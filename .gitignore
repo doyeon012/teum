@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.DS_Store
+dist/
+.next/
+# 기획노트.md 에서 만들어 보는 파일
+docs/기획노트_미리보기.html
