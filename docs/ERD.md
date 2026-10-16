@@ -1,21 +1,22 @@
-# 틈 ERD (2026-10-16 v2)
+# 틈 ERD (2026-10-16 v2.1)
 
-> Postgres 15+. 스토리보드 24화면 + 정책 10개 기준.
+> Postgres 15+. 스토리보드 29화면 + 정책 13개 기준.
+> v2.1: 스토리보드↔ERD 불일치 19개 처리(`docs/화면별데이터.md`) — 칸 9개 + `cron_runs` 추가, 대결 매주 이어짐 규칙.
 > v1 초안을 Codex 리뷰 + Claude 반대편 4관점(판정·실용·기획QA·운영보안)으로 검토해 고친 판. 논쟁 기록은 아래 "v1에서 바뀐 것".
 > 원칙: **그 주(그 달)의 숫자는 그때 확정해서 남긴다** — 나중에 시간표·목표·기록을 고쳐도 지난 회고와 팀 점수가 바뀌지 않게.
 
-## 테이블 24개 — 만드는 순서대로
+## 테이블 25개 — 만드는 순서대로
 
 | 단계 | 테이블 | 개수 |
 |---|---|---|
 | ① 혼자 쓰기 | users, timetables, timetable_blocks, categories, challenges, challenge_members, member_periods, records, user_weeks | 9 |
-| ① 어드민 | login_events, admin_actions, inquiries (+ `users.role`) | 3 |
+| ① 어드민 | login_events, admin_actions, inquiries, cron_runs (+ `users.role`·`disabled_at`·`last_seen_at`) | 4 |
 | ③ 알림 | push_subscriptions, notification_prefs, notifications | 3 |
 | ④ 틈 변화·월간 | shift_codes, week_shifts, week_exceptions, monthly_goals, suggestion_dismissals | 5 |
 | ⑤ 그룹 | groups, group_members, cheers | 3 |
 | ⑥ 팀 대결 | battles | 1 |
 
-뒤 단계 테이블은 그 단계에서 빈 테이블로 추가한다. ①의 12개는 나중에 넣으면 과거 데이터(목표·확정 숫자·로그인 기록)를 되살릴 수 없어서 처음부터 넣는다.
+뒤 단계 테이블은 그 단계에서 빈 테이블로 추가한다. ①의 13개는 나중에 넣으면 과거 데이터(목표·확정 숫자·로그인 기록)를 되살릴 수 없어서 처음부터 넣는다.
 
 > 어드민은 ① 기본부터(2026-10-16 도연 결정). 시스템 로그(에러·요청)는 DB가 아니라 로그 서비스(Render 기본 로그)로, DB에는 업무 기록(로그인·관리자 행동·문의)만.
 
@@ -59,10 +60,13 @@ erDiagram
     text email "탈퇴 시 삭제"
     text name "탈퇴 시 삭제"
     text_arr types "worker·student·shift·parent·freelancer·custom"
+    text custom_type "'+ 직접' 유형 이름, custom일 때만"
     bool meals_as_gap
     text role "user·admin"
     int best_streak "최고 연속(주) — 줄어들지 않음"
+    timestamptz last_seen_at "마지막 접속, 하루 1번만 갱신"
     timestamptz created_at
+    timestamptz disabled_at "관리자가 로그인 막음 — 탈퇴와 별개"
     timestamptz deleted_at
   }
   timetables {
@@ -101,7 +105,7 @@ erDiagram
     text scope "solo·group (바꾸기 없음)"
     uuid group_id FK "scope=group일 때만"
     bool is_habit "틈 0분"
-    text when_hint "언제: 출퇴근"
+    text when_hint "틈 묶음 코드: commute·lunch·evening·weekend·null"
     timestamptz created_at
     timestamptz archived_at
   }
@@ -176,6 +180,7 @@ erDiagram
     smallint attempts
     uuid record_id FK "타이머 알림만"
     timestamptz sent_at
+    text last_error "마지막 실패 이유: 410, 타임아웃…"
   }
   shift_codes {
     uuid id PK
@@ -241,6 +246,7 @@ erDiagram
     uuid id PK
     uuid user_id FK "실패면 null"
     text result "success·fail"
+    text reason "실패 이유, 성공이면 null"
     text user_agent
     inet ip
     timestamptz created_at "90일 뒤 삭제"
@@ -257,7 +263,10 @@ erDiagram
   inquiries {
     uuid id PK
     uuid user_id FK
+    text kind "bug·idea·other"
     text body
+    text app_version
+    text user_agent
     text status "open·answered·closed"
     text answer
     uuid answered_by FK
@@ -267,8 +276,8 @@ erDiagram
   battles {
     uuid id PK
     uuid group_a FK
-    uuid group_b FK
-    date week_start
+    uuid group_b FK "초대 중엔 null"
+    date week_start "초대 중엔 null"
     text mode "avg·challenge"
     uuid challenge_a FK "mode=challenge일 때"
     uuid challenge_b FK
@@ -277,6 +286,12 @@ erDiagram
     numeric score_a "확정"
     numeric score_b
     timestamptz finalized_at
+    timestamptz stopped_at "그만두기 — 이번 주까지, 다음 주 행 안 만듦"
+  }
+  cron_runs {
+    text name PK "finalize_week·send_notifications…"
+    timestamptz last_run_at
+    bool last_ok
   }
 ```
 
@@ -295,7 +310,9 @@ erDiagram
 | `cheers`: `UNIQUE (from_user, to_member, emoji, on_date)` | 같은 이모지 하루 한 번 |
 | `notifications`: `UNIQUE (user_id, kind, send_at)` | 같은 알림 두 번 안 쌓임 |
 | `users`: `CHECK (role IN ('user','admin'))` | 관리자 구분 |
-| `battles`: `CHECK (group_a <> group_b)`, `UNIQUE (LEAST(group_a,group_b), GREATEST(group_a,group_b), week_start)`, `CHECK (mode='avg' OR (challenge_a IS NOT NULL AND challenge_b IS NOT NULL))` | 자기 팀과 대결 없음, 같은 대결 중복 없음 |
+| `battles`: `CHECK (group_a <> group_b)`, `UNIQUE (LEAST(group_a,group_b), GREATEST(group_a,group_b), week_start)`, `CHECK (status='invited' OR (group_b IS NOT NULL AND week_start IS NOT NULL))`, `CHECK (mode='avg' OR status='invited' OR (challenge_a IS NOT NULL AND challenge_b IS NOT NULL))` | 자기 팀과 대결 없음, 같은 대결 중복 없음, 초대 중에만 상대 칸 비움 |
+| `inquiries`: `CHECK (kind IN ('bug','idea','other'))` | 문의 종류 3개 |
+| `challenges`: `CHECK (when_hint IN ('commute','lunch','evening','weekend'))` (null 허용) | 언제 = 틈 묶음 이름과 맞춤 |
 
 나머지 조회용 인덱스는 3단계 DDL 때 (records(member_id, started_at), notifications(send_at) WHERE status='pending' 등).
 
@@ -327,16 +344,26 @@ erDiagram
 - **그룹 = 모임.** 그 안에서 각자 자기 챌린지를 걸 수도 있고(챌린지 여러 개 → 같은 group_id, 참여 1명씩), 하나를 같이 할 수도 있다(챌린지 1개 → 참여 여러 명). 친구 테이블은 따로 두지 않는다(관계는 그룹으로만).
 - 그룹 챌린지 참여자는 그 그룹 멤버여야 한다 — 앱에서 검사 + 테스트(DB 복합 FK는 구조가 무거워져서 안 씀).
 - 그룹 나가기는 한 트랜잭션: `group_members.left_at` + 그 그룹 챌린지들의 `challenge_members.left_at`.
-- 대결 초대: `battles.invite_code` 링크 → 상대 그룹 주인이 수락하면 다음 주부터.
+- 대결 초대: `battles.invite_code` 링크 → 상대 그룹 주인이 수락하면 다음 주부터. 초대 중 행은 `group_b`·`week_start`·`challenge_b`가 null.
+- **대결은 매주 이어진다**: 확정 크론이 `done`이 된 대결마다 같은 조합(그룹·mode·챌린지)으로 다음 주 행을 `accepted`로 만든다. 단 `stopped_at`이 있으면 안 만든다(그만두기 = 이번 주까지). "3승 1패"·월 순위는 같은 조합의 행을 모아 계산.
+- **챌린지 단위 초대**: 그룹 초대 링크에 `?c=<challenge_id>`를 붙인다(저장 안 함). 가입 후 그 챌린지 참여 화면으로 보냄. 그룹 초대 = 챌린지 초대로 통일.
+- **초대 띠 '괜찮아요'**: `suggestion_dismissals`에 `invite:<challenge_id>` + 그 주로 저장 → 그 주만 숨김.
+
+**틈 묶음**
+- 묶음 이름(출퇴근·점심 후·저녁·주말)은 그 주 틈 구간에서 **규칙으로 계산**하고 저장하지 않는다. `challenges.when_hint`는 그 코드 목록에서 고른다(9번 "지금 출퇴근 틈" 매칭용).
+- 월 목표 숫자의 단위 글자("10곳")는 칸 없이 `sentence`에 둔다. `unit`은 minutes·count·null 그대로.
 
 **알림**
 - 크론(1시간): `send_at <= now() AND (expires_at IS NULL OR expires_at > now())`인 pending을 `FOR UPDATE SKIP LOCKED`로 집어 `sending`으로 바꾸고 보낸다. 늦게 돌아도 밀린 것을 따라잡는다.
-- 타이머 알림은 보내기 직전에 `ended_at IS NULL`을 다시 확인한다.
+- 타이머 알림은 켠 뒤 2시간·4시간에 **최대 2번**. 보내기 직전에 `ended_at IS NULL`을 다시 확인한다.
+- 보내다 실패하면 `attempts`+1, `last_error`에 이유. 크론은 돌 때마다 `cron_runs`에 `last_run_at`·`last_ok`를 남긴다("보낼 게 없음"과 "크론이 죽음" 구분).
 - 푸시 410 응답이면 구독 삭제.
 
 **어드민**
 - 관리자는 `users.role='admin'`. 관리자 API는 전부 role 검사 + `admin_actions`에 기록(바꾸기 전·후).
-- 관리자 화면(MVP 최소): 사용자 목록, 문의 답변, 알림 큐 상태(실패 다시 보내기), 로그인 기록.
+- 관리자 화면(MVP 최소): 사용자 목록, 문의 답변, 알림 큐 상태(실패 다시 보내기), 로그인 기록. `admin_actions`를 보는 화면은 없음(DB 직접 조회, 일부러 비움).
+- 로그인 막기: `users.disabled_at`. 인증 가드가 요청마다 확인. 탈퇴(`deleted_at`)와 섞지 않는다.
+- 마지막 접속: 인증 가드가 `last_seen_at`이 오늘(KST) 전이면 그때만 갱신(하루 1번 쓰기).
 - 관리자도 남의 기록 시각·내용은 기본으로 안 본다(합계만). 문의 처리에 필요할 때만, 그 열람도 `admin_actions`에 남긴다.
 - `login_events`는 90일, 보낸 알림·지운 기록은 30일 뒤 정리(0.5GB 아끼기).
 
@@ -369,3 +396,7 @@ erDiagram
 | `battles.invite_code`, 그룹 나가기 트랜잭션, 그룹 챌린지 참여 검사 | Claude 재검토 | 관계를 화면과 대조하다 발견 |
 | 어드민 3테이블 + `users.role` | 도연 | 기획에 어드민이 통째로 빠져 있었음 |
 | 이름 정리: `min_session_minutes`, 사용자 행동 `_at` / 크론 확정 `finalized_at` | Claude | 분 단위·"끝" 표시 이름이 섞여 있었음 |
+| v2.1: 칸 9개(`inquiries.kind`·`app_version`·`user_agent`, `login_events.reason`, `users.disabled_at`·`last_seen_at`·`custom_type`, `notifications.last_error`, `battles.stopped_at`) + `cron_runs` | 화면↔ERD 대조 → 도연 승인 | 관리자·문의·설정 화면에 있는데 담을 칸이 없었음 |
+| v2.1: 대결 매주 이어짐, 초대 중 null 허용 | 화면↔ERD 대조 → 도연 승인 | 14번 "3승 1패"를 만들 다음 주 행의 주인이 없었음 |
+| v2.1: `when_hint` 자유 글 → 틈 묶음 코드 | 화면↔ERD 대조 → 도연 승인 | 9번 "지금 출퇴근 틈"과 맞출 수 없었음 |
+| 일부러 비움: 카테고리 순서 바꾸기(`sort`=만든 순서), 알림 요일 바꾸기(`weekday` 고정값) | 도연 승인 | MVP 화면 없음, 칸은 나중을 위해 유지 |

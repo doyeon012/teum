@@ -208,7 +208,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
 <div class="wrap">
 
 <header>
-  <span class="meta">2026-10-16 · MVP 전체 · 화면 24개 · 기준 너비 390px</span>
+  <span class="meta">2026-10-16 · MVP 전체 · 화면 29개 · 기준 너비 390px</span>
   <h1>틈 스토리보드 MVP</h1>
   <p class="lead board-only">끌어서 움직이고, 오른쪽 아래 − + 또는 Ctrl/⌘+휠로 크기를 바꿉니다(100% = 한 줄이 창에 딱 맞는 크기). 화면을 누르면 설명과 이동 경로가 보입니다.</p>
 </header>
@@ -231,6 +231,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
   <div class="group"><h3>언제든</h3><div class="frames" data-src="s18"></div></div>
   <div class="group"><h3>빈 상태 · 처음 쓸 때</h3><div class="frames" data-src="s19 s20 s21"></div></div>
   <div class="group"><h3>예외 · 잘못됐을 때</h3><div class="frames" data-src="s22 s23 s24"></div></div>
+  <div class="group"><h3>문의 · 관리자</h3><div class="frames" data-src="s25 s26 s27 s28 s29"></div></div>
 </div>
 
 
@@ -263,7 +264,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
       <li><span class="n">3</span><div><b>구글로 시작.</b> <span class="tap">누르면 → 구글 로그인 → 처음이면 2번, 이미 설정했으면 9번 오늘.</span></div></li>
     </ol>
     <div class="states"><h3>상태</h3><ul>
-      <li>초대 링크로 들어옴: 2번 위에 "민준님이 '토익 900'에 초대했어요" 띠. 설정이 끝나면 13번 그 챌린지 참여 화면으로.</li>
+      <li>초대 링크로 들어옴: 2번 위에 "민준님이 '토익 900'에 초대했어요" 띠. 설정이 끝나면 13번 그 챌린지 참여 화면으로. 챌린지 초대는 그룹 초대 링크에 챌린지가 붙은 것(따로 코드 없음).</li>
       <li>테스트 모드 미등록 계정: "초대받은 사람만 쓸 수 있어요".</li>
     </ul></div>
   </div>
@@ -346,7 +347,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
   <div class="notes">
     <p class="purpose"><b>목적:</b> 에브리타임 시간표처럼 매주 반복되는 시간을 한 번 넣는다. 기본 생활이 미리 채워져 있어 5분이면 끝난다.</p>
     <ol class="items">
-      <li><span class="n">1</span><div><b>시간표 여러 개.</b> 평소 / 시험 기간 / 방학처럼 여러 개를 저장하고 고른다. <span class="tap">누르면 → 목록, 새로 만들기(지금 것 복사).</span></div></li>
+      <li><span class="n">1</span><div><b>시간표 여러 개.</b> 평소 / 시험 기간 / 방학처럼 여러 개를 저장하고 고른다. <span class="tap">누르면 → 목록, 새로 만들기(지금 것 복사), 지우기.</span> 지우면 다음 주부터 빠지고, 지난 기록은 그대로.</div></li>
       <li><span class="n">2</span><div><b>기본 생활.</b> 잠·식사·준비가 기본값으로 들어 있다. 식사를 틈으로 칠지는 고른다(밥 먹으며 책 읽는 사람).</div></li>
       <li><span class="n">3</span><div><b>유형 칩.</b> 2번에서 고른 유형의 블록을 바로 넣는다. 학생이면 수업·공강, 육아면 등원·하원.</div></li>
       <li><span class="n">4</span><div><b>주간 시간표.</b> 빈 칸을 길게 눌러 드래그로 추가(30분 단위). "같은 시간 다른 요일에도"로 월~금 근무를 한 번에. 출퇴근은 넣지 않는다(= 틈).</div></li>
@@ -355,6 +356,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <div class="states"><h3>상태</h3><ul>
       <li><b>교대근무 유형:</b> 시간표 대신 근무 코드 정의 — D 07–15:30 / E 15–23:30 / N 23–07:30 / OFF, 코드마다 <b>근무 후 수면</b>(N → 다음 날 08–15)도 저장. 매주 7번에서 요일마다 코드 탭.</li>
       <li>고정 일정 vs 챌린지 안내: 근무·교회처럼 고를 수 없는 것만. 헬스·독서는 챌린지로.</li>
+      <li>기본 시간표 지우기: 지우기 전에 다른 시간표를 기본으로 고르게 한다. 하나뿐이면 지우기 없음.</li>
     </ul></div>
   </div>
 </section>
@@ -411,7 +413,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     </div>
     <div class="el">
       <div class="row"><b>타이머 2시간 넘었을 때</b><span class="toggle on" style="flex:none"></span></div>
-      <div class="small">"아직 하고 있어요?"</div>
+      <div class="small">"아직 하고 있어요?" · 4시간에 한 번 더, 그 뒤엔 안 보내요</div>
     </div>
     <div class="el fill" style="font-size:12px"><i class="m">2</i>시각은 눌러서 바꿀 수 있어요 (정시 단위)</div>
     <div class="grow"></div>
@@ -471,13 +473,13 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <ol class="items">
       <li><span class="n">1</span><div><b>틈 총량과 계산식.</b> 숫자가 이상하면 바로 의심할 수 있게.</div></li>
       <li><span class="n">2</span><div><b>요일별 막대.</b> 요일마다 다르다 → 주간 단위인 이유. <span class="tap">누르면 → 그날 틈 목록.</span></div></li>
-      <li><span class="n">3</span><div><b>틈 묶음.</b> 시간표 빈 구간에 이름을 붙여 묶음. 챌린지 "언제"를 고를 때 이 이름을 쓴다.</div></li>
+      <li><span class="n">3</span><div><b>틈 묶음.</b> 시간표 빈 구간에 규칙으로 이름을 붙여 묶음(저장하지 않고 계산). 챌린지 "언제"를 고를 때 이 이름 목록에서 고른다.</div></li>
       <li><span class="n">4</span><div><b>이번 주만 다른 일정.</b> <span class="tap">누르면 → 7번.</span></div></li>
       <li><span class="n">5</span><div><b>챌린지 정하러 가기.</b> <span class="tap">누르면 → 8번.</span></div></li>
-      <li><span class="n">6</span><div><b>이번 주 쉬어가기.</b> 아픈 주, 바쁜 주. <span class="tap">누르면 → 확인 한 번 → 이번 주 챌린지 모두 보류, 그룹·팀 평균에서 빠짐.</span> 다음 주엔 자동으로 돌아온다.</div></li>
+      <li><span class="n">6</span><div><b>이번 주 쉬어가기.</b> 아픈 주, 바쁜 주. <span class="tap">누르면 → 확인 한 번 → 이번 주 챌린지 모두 보류, 그룹·팀 평균에서 빠짐.</span> 다음 주엔 자동으로 돌아온다. 월 챌린지는 보류 대신 쉬는 주만큼 목표가 줄어든다(4주 중 1주 → 75%).</div></li>
     </ol>
     <div class="states"><h3>상태</h3><ul>
-      <li>시간표를 고친 직후: "시간표가 바뀌어 틈이 2시간 늘었어요".</li>
+      <li>시간표를 고친 직후: "다음 주부터 틈이 2시간 늘어요". 이번 주는 그대로(이번 주만 바꾸려면 7번).</li>
       <li>교대근무: 이번 주 근무표를 아직 안 넣었으면 7번으로 먼저 안내.</li>
     </ul></div>
   </div>
@@ -635,7 +637,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
       <li><span class="n">2</span><div><b>제안 한 줄.</b> 지금 틈 구간 + 그 구간에 "언제"로 걸린 챌린지. 일일 미션 역할을 하지만 실패가 없다. 알림으로는 보내지 않는다.</div></li>
       <li><span class="n">3</span><div><b>진행률.</b> 오늘 할 만한 것 3개만 위로, 나머지는 접힘. 그룹 챌린지는 기록하면 그룹 진행률도 같이 오른다(기록은 한 번). <span class="tap">카드를 누르면 → 이번 주 그 챌린지 기록 목록 → 하나 골라 10번.</span></div></li>
       <li><span class="n">4</span><div><b>챌린지 고르기.</b> 마지막에 기록한 것이 미리 선택.</div></li>
-      <li><span class="n">5</span><div><b>+5 / +15 / +30 / +60분.</b> 5분 조각도 기록. <span class="tap">누르면 → 바로 저장, "독서 15분 기록했어요 · 되돌리기 · 고치기" 토스트. 고치기 → 10번.</span></div></li>
+      <li><span class="n">5</span><div><b>+5 / +15 / +30 / +60분.</b> 5분 조각도 기록. 고른 챌린지가 <b>횟수</b>면 이 줄이 <b>+1회 / +2 / +3</b>으로 바뀐다(코테 2문제 = +2). <span class="tap">누르면 → 바로 저장, "독서 15분 기록했어요 · 되돌리기 · 고치기" 토스트. 고치기 → 10번.</span></div></li>
       <li><span class="n">6</span><div><b>방금 끝.</b> 길이는 1회 최소 시간 → 최근 3번 평균 → 30분 순으로 추정. 습관(아침밥)은 1회로.</div></li>
       <li><span class="n">7</span><div><b>타이머.</b> "방금 끝"보다 작게. <span class="tap">누르면 → 서버에 시작 시각만 저장, 기록 줄이 "독서 12:34 진행 중 · 끝"으로 바뀜.</span></div></li>
       <li><span class="n">8</span><div><b>아래 탭 4개.</b> 오늘 / 이번 주(6·8·16번) / 챌린지(12번) / 설정(18번). 처음 한 번(1~5번)과 시트(10·11번)를 빼면 어느 화면에나 있다.</div></li>
@@ -644,6 +646,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
       <li>오프라인(지하철): 폰에 먼저 저장, "연결되면 올릴게요". 진행률은 바로 반영.</li>
       <li>쉬어가는 주: 진행률 대신 "이번 주는 쉬어가요 · 다시 시작" 한 줄. 기록은 그래도 가능.</li>
       <li>타이머가 다른 기기에서 켜져 있음: 여기도 같은 "진행 중" (한 사람당 하나).</li>
+      <li>습관(아침밥) 챌린지를 고름: 기록 줄이 "오늘 먹었어요" 버튼 하나(0분 기록, 1회).</li>
     </ul></div>
   </div>
 </section>
@@ -728,6 +731,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <div class="states"><h3>상태</h3><ul>
       <li>언제 뜨나: 7번에서 틈이 줄었을 때, 또는 목요일까지 진행이 틈에 비해 많이 남았을 때(앱을 열면 한 번).</li>
       <li>팀 대결 중: 목표를 줄여도 팀 점수는 달성률이라 불리해지지 않는다는 안내 한 줄.</li>
+      <li>조정하면 원래 목표·조정 시각·그때 틈이 남는다(회고에서 "야근으로 2h → 1h 30m 조정").</li>
     </ul></div>
   </div>
 </section>
@@ -775,7 +779,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     </ol>
     <div class="states"><h3>상태</h3><ul>
       <li>같이 하는 챌린지가 없음: "이번 주 같이 해볼래?" + 만들기 버튼만.</li>
-      <li>초대받음: 맨 위에 "민준님이 '토익 900'에 초대했어요 · 참여 / 괜찮아요".</li>
+      <li>초대받음: 맨 위에 "민준님이 '토익 900'에 초대했어요 · 참여 / 괜찮아요". 괜찮아요는 <b>그 주에만</b> 숨긴다. 다음 주엔 다시 뜰 수 있다(써보고 거슬리면 바꿈).</li>
     </ul></div>
   </div>
 </section>
@@ -794,10 +798,13 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
       <div class="segs"><span class="on">이번 주</span><span>이번 달</span></div>
       <div class="small">다음에도</div>
       <div class="segs"><span class="on">이어하기</span><span>끝나면 끝</span></div>
+      <div class="small">언제 · 월 목표 (선택)</div>
+      <div class="row"><span>출퇴근 ▾</span><span class="small" style="flex:none;white-space:nowrap">책 12권 읽기 ▾</span></div>
     </div>
     <div class="el"><i class="m">3</i>
       <div class="small">누구랑</div>
-      <div class="segs"><span>혼자</span><span class="on">그룹</span><span>팀 대결</span></div>
+      <div class="segs"><span>혼자</span><span class="on">그룹</span></div>
+      <div class="small">그룹 · 10월 이직 준비 ▾ (또는 새 그룹)</div>
     </div>
     <div class="el fill"><i class="m">4</i>
       <div class="small">내 목표 · 네 틈 기준 2~3시간이 적당해요</div>
@@ -812,14 +819,15 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <p class="purpose"><b>목적:</b> 혼자든 같이든 챌린지 하나를 만든다. 틈의 모든 목표가 이 화면에서 나온다(챌린지 메타). 첫 번째 킥이 여기서 보인다.</p>
     <ol class="items">
       <li><span class="n">1</span><div><b>이름·카테고리.</b> 카테고리는 선택. 대분류만 먼저, 소분류는 펼쳐서.</div></li>
-      <li><span class="n">2</span><div><b>측정·기간·반복.</b> 하루 단위는 없다. 습관이면 "틈 0분" 체크.</div></li>
-      <li><span class="n">3</span><div><b>누구랑.</b> 혼자 / 그룹(2~10명) / 팀 대결(그룹끼리). 혼자 만든 것도 나중에 그룹으로 바꿀 수 있다.</div></li>
+      <li><span class="n">2</span><div><b>측정·기간·반복·언제·월 목표.</b> 하루 단위는 없다. 습관이면 "틈 0분" 체크. <b>언제</b>는 6번 틈 묶음 이름(출퇴근·점심 후·저녁·주말) 중에서 고른다(선택). <b>월 목표</b>는 17번에서 정한 것 중 하나에 잇는다(선택).</div></li>
+      <li><span class="n">3</span><div><b>누구랑.</b> 혼자 / 그룹. 그룹이면 <b>내 그룹에서 고르거나 새로 만든다</b>(그룹 = 모임, 2~10명). 그룹 안에서 각자 다른 챌린지를 걸어도 되고, 이 챌린지에 같이 참여해도 된다. 팀 대결은 챌린지가 아니라 그룹끼리 14번에서. 혼자↔그룹 바꾸기는 없다(비공개 기록이 공개되지 않게) — 새로 만든다.</div></li>
       <li><span class="n">4</span><div><b>내 목표 + 틈 기준 추천.</b> <b>"이번 주 틈의 12%"</b> — 할 수 있는 도전인지 정하기 전에 보인다 (킥 ①). 같은 그룹이어도 목표는 각자.</div></li>
-      <li><span class="n">5</span><div><b>만들고 초대.</b> <span class="tap">누르면 → 링크 복사 → 카톡으로 보냄 → 받은 사람은 1번부터 시작해 자기 틈 보고 자기 목표로 참여.</span></div></li>
+      <li><span class="n">5</span><div><b>만들고 초대.</b> <span class="tap">누르면 → 링크 복사 → 카톡으로 보냄 → 받은 사람은 1번부터 시작해 자기 틈 보고 자기 목표로 참여.</span> 링크는 그룹 초대 링크에 이 챌린지가 붙은 것(따로 코드 없음).</div></li>
     </ol>
     <div class="states"><h3>상태</h3><ul>
       <li>초대받아 들어온 사람: 이 화면이 "참여하기"로 바뀌고 1·2는 읽기 전용, 4번 내 목표만 정한다.</li>
       <li>틈보다 큰 목표: "이번 주 틈의 70%예요. 괜찮아요?" 한 줄만. 막지 않는다.</li>
+      <li>수정 모드(8번 카드에서 들어옴): 버튼이 "저장"으로 바뀌고, 아래에 <b>끝내기</b>. 끝내면 다음 주부터 안 보이고 지난 기록·회고는 남는다(보관). 화면 안에서 한 번 더 확인.</li>
     </ul></div>
   </div>
 </section>
@@ -829,7 +837,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
   <div class="screen-head"><h2><span class="sid">화면 14</span> 팀 대결</h2><span class="tag">쉬는 시간 · 킥 ③</span></div>
   <div class="phone">
     <div class="status"></div>
-    <div class="small">11월 1주 시즌 · 목요일</div>
+    <div class="small">11월 1주 시즌 · 목요일 · 평균 모드</div>
     <div class="el fill"><i class="m">1</i>
       <div class="row"><b>이직 준비 팀</b><b style="flex:none;white-space:nowrap">82%</b></div>
       <div class="bar"><i style="width:82%"></i></div>
@@ -851,6 +859,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <div class="grow"></div>
     <div class="thumb">
       <div class="el btn ghost"><i class="m">4</i>다른 팀 초대하기</div>
+      <div class="small" style="text-align:center"><i class="m" style="position:static;display:inline-block;margin-right:6px">5</i><u>이 대결 그만두기</u></div>
     </div>
   </div>
   <div class="notes">
@@ -859,10 +868,13 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
       <li><span class="n">1</span><div><b>팀 점수 = 팀원 평균 달성률.</b> 인원이 달라도, 삶이 달라도(간호사 지은 + 직장인 도연) 공정.</div></li>
       <li><span class="n">2</span><div><b>팀원 진행.</b> 각자 자기 목표 대비. 팀 안에서는 줄 세우지 않는다(이름순). 쉬어가는 사람은 평균에서 빠진다.</div></li>
       <li><span class="n">3</span><div><b>시즌 팀 순위.</b> 주 단위 대결, 월 단위 순위. 팀 단위만.</div></li>
-      <li><span class="n">4</span><div><b>다른 팀 초대.</b> <span class="tap">누르면 → 대결 초대 링크 → 상대 그룹 대표가 수락하면 다음 주부터.</span></div></li>
+      <li><span class="n">4</span><div><b>다른 팀 초대.</b> 방식을 먼저 고른다: <b>평균</b>(그룹에 건 챌린지 전부, 기본) 또는 <b>챌린지 지정</b>("이번 주는 독서로 붙자" — 양쪽이 하나씩 고름). <span class="tap">누르면 → 대결 초대 링크 → 상대 그룹 주인이 수락하면 다음 주부터.</span></div></li>
+      <li><span class="n">5</span><div><b>그만두기.</b> 대결은 한 번 붙으면 <b>매주 같은 조합으로 이어진다</b>(월요일 점수 확정 때 다음 주 대결이 생김). 그만두면 다음 주부터 안 생기고, 이번 주 대결은 끝까지 간다. 양쪽 주인 누구나. <span class="tap">누르면 → 확인 한 번.</span></div></li>
     </ol>
     <div class="states"><h3>상태</h3><ul>
-      <li>대결 끝(일요일): "이직 준비 팀 승! 82% vs 76%" — 진 팀에도 "같이 해서 76% 채웠어요".</li>
+      <li>대결 끝: 점수는 <b>월요일 낮 12시</b>에 확정(일요일 밤 지하철 기록이 올라올 여유). 그 전까지는 "집계 중". 확정 뒤 "이직 준비 팀 승! 82% vs 76%" — 진 팀에도 "같이 해서 76% 채웠어요".</li>
+      <li>초대 중(상대가 아직 수락 안 함): 1·2·3 대신 "토익 900 팀의 답을 기다리는 중 · 초대 취소". 상대 팀·주·챌린지는 수락할 때 정해진다.</li>
+      <li>그룹이 1명뿐: 초대 버튼 흐리게 "2명부터 할 수 있어요".</li>
       <li>알려진 약점: 목표를 일부러 낮게 잡을 수 있다. 가까운 사람끼리라 감수, 지역 리그 때 다시.</li>
       <li>확장: 지역 리그, 시즌 보상(팀 단위)은 MVP 뒤.</li>
     </ul></div>
@@ -908,7 +920,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <p class="purpose"><b>목적:</b> 실패감 없이 한 주를 닫고, 쌓인 걸 보여주고, 다음 주로 잇는다.</p>
     <ol class="items">
       <li><span class="n">1</span><div><b>의도대로 쓴 시간 / 기록 안 된 시간.</b> "흘려보낸"이라고 부르지 않는다(깜빡한 사람이 억울하지 않게).</div></li>
-      <li><span class="n">2</span><div><b>카테고리별.</b> 챌린지 하나에 카테고리 하나라 합계가 맞다.</div></li>
+      <li><span class="n">2</span><div><b>카테고리별.</b> 챌린지 하나에 카테고리 하나라 합계가 맞다. 막대는 강조색 하나의 진하기로만 나누고, 카테고리는 아래 이름 글자로 구분한다(카테고리마다 색을 주지 않음).</div></li>
       <li><span class="n">3</span><div><b>챌린지 결과 — 사실만.</b> 다 채운 건 ✓, 못 채운 건 "다음 주로 / 이번 주는 여기까지". 빨간색·"실패" 없음. 안 고르면 "여기까지".</div></li>
       <li><span class="n">4</span><div><b>팀 결과.</b> 이겼든 졌든 "같이 ○% 채웠어요".</div></li>
       <li><span class="n">5</span><div><b>쌓인 것.</b> 누적(줄어들지 않음)과 <b>주 단위 연속</b>. 끊겨도 0을 크게 보여주지 않고, 최고 기록은 남는다.</div></li>
@@ -916,6 +928,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     </ol>
     <div class="states"><h3>상태</h3><ul>
       <li>일요일에 안 열었음: 월요일에 열면 지난주 회고부터(건너뛰기 가능).</li>
+      <li>숫자는 <b>월요일 낮 12시에 확정</b>된다. 그 전에 연 회고는 "아직 올라올 기록이 있으면 바뀔 수 있어요" 한 줄. 확정 뒤에 올라온 기록은 내 통계에만 들어가고 회고·팀 점수는 그대로.</li>
       <li>쉬어간 주: "이번 주는 쉬어갔어요" 한 줄과 누적만.</li>
     </ul></div>
   </div>
@@ -1037,8 +1050,9 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     </div>
     <div class="el"><i class="m">3</i>
       <div class="row"><b>알림</b><span class="small" style="flex:none;white-space:nowrap">›</span></div>
-      <div class="small">일 20시 회고 · 월 7시 틈 · 타이머 2시간</div>
+      <div class="small">일 20시 회고 · 월 7시 틈 · 타이머 2·4시간</div>
       <div class="small">이 폰: 홈 화면에 추가됨 ✓</div>
+      <div class="row"><span class="small">화면</span><span class="small" style="flex:none;white-space:nowrap">자동 · 라이트 · 다크</span></div>
     </div>
     <div class="el"><i class="m">4</i>
       <div class="row"><b>카테고리</b><span class="small" style="flex:none;white-space:nowrap">›</span></div>
@@ -1054,25 +1068,25 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     </div>
     <div class="grow"></div>
     <div class="row tight" style="position:relative;font-size:12px"><i class="m">7</i>
-      <span class="small" style="text-align:center">로그아웃</span><span class="small" style="text-align:center">탈퇴</span>
+      <span class="small" style="text-align:center">문의하기</span><span class="small" style="text-align:center">로그아웃</span><span class="small" style="text-align:center">탈퇴</span>
     </div>
     <div class="tabbar"><span>오늘</span><span>이번 주</span><span>챌린지</span><b>설정</b></div>
   </div>
   <div class="notes">
     <p class="purpose"><b>목적:</b> 처음 한 번 정한 것(유형·시간표·알림)을 나중에 고치는 곳. 자주 오는 화면이 아니라서 목록 하나로 끝낸다.</p>
     <ol class="items">
-      <li><span class="n">1</span><div><b>내 정보 + 유형.</b> 이름·이메일은 구글에서 받은 것 그대로(수정 없음). <span class="tap">유형 바꾸기 → 2번.</span> 유형은 앱 제안에만 쓰여서 바꿔도 챌린지는 그대로.</div></li>
+      <li><span class="n">1</span><div><b>내 정보 + 유형.</b> 이름·이메일은 구글에서 받은 것 그대로(수정 없음). <span class="tap">유형 바꾸기 → 2번.</span> 유형은 앱 제안에만 쓰여서 바꿔도 챌린지는 그대로. "혼자 사는 사람"처럼 2번에서 "+ 직접"으로 쓴 이름도 그대로 저장된다.</div></li>
       <li><span class="n">2</span><div><b>내 시간표.</b> <span class="tap">누르면 → 3번 내 시간표.</span> 저장된 시간표 여러 개 중 기본을 고르고, 교대근무자는 근무 코드(D/E/N) 시각도 여기서. 바꾸면 <b>다음 주부터</b> 반영(이번 주는 7번).</div></li>
-      <li><span class="n">3</span><div><b>알림.</b> <span class="tap">누르면 → 5번 알림.</span> 이 기기의 설치·허용 상태도 보인다. 설치 전이면 <span class="tap">"홈 화면에 추가" → 4번.</span></div></li>
+      <li><span class="n">3</span><div><b>알림.</b> <span class="tap">누르면 → 5번 알림.</span> 이 기기의 설치·허용 상태도 보인다. 설치 전이면 <span class="tap">"홈 화면에 추가" → 4번.</span> 아래 <b>화면</b>은 자동(기기 설정 따름) / 라이트 / 다크 중 고른다. 기본은 자동, 이 기기에만 저장.</div></li>
       <li><span class="n">4</span><div><b>카테고리.</b> 기본 대분류 11개는 숨기기만, 소분류는 추가·이름 바꾸기·숨기기. 지우지 않고 숨긴다(지난 회고 합계가 깨지지 않게).</div></li>
-      <li><span class="n">5</span><div><b>내 그룹 · 나가기.</b> 나가면 그 주부터 그룹·팀 평균에서 빠진다. 내 기록은 내 챌린지로 남는다(혼자 챌린지로 바뀜). 마지막 사람이 나가면 그룹은 닫힌다.</div></li>
+      <li><span class="n">5</span><div><b>내 그룹 · 나가기.</b> 나가면 그 그룹과 <b>그 그룹에 건 챌린지 참여가 같이 끝난다</b>. 지난 기록은 그룹 쪽에 남아 확정된 평균이 바뀌지 않는다. 계속하고 싶으면 "혼자 이어하기"로 같은 챌린지를 혼자 새로 만든다. 주인이 나가면 가장 오래된 멤버가 주인이 되고, 마지막 사람이 나가면 그룹은 닫힌다.</div></li>
       <li><span class="n">6</span><div><b>공개 범위 안내.</b> 바꾸는 설정이 아니라 읽는 문장(정책: 공개 범위). 시간표·다른 챌린지·기록 시각은 누구에게도 안 보인다.</div></li>
-      <li><span class="n">7</span><div><b>로그아웃 · 탈퇴.</b> <span class="tap">로그아웃 → 1번.</span> 탈퇴는 화면 안에서 한 번 더 확인 → 기록 모두 삭제, 그룹에는 "나간 사람"으로만 남음.</div></li>
+      <li><span class="n">7</span><div><b>문의하기 · 로그아웃 · 탈퇴.</b> <span class="tap">문의하기 → 25번.</span> <span class="tap">로그아웃 → 1번.</span> 탈퇴는 화면 안에서 한 번 더 확인 → 이름·이메일과 개인 기록 삭제, 그룹에는 "나간 사람"으로만 남고 확정된 집계 숫자만 남는다(정책: 탈퇴).</div></li>
     </ol>
     <div class="states"><h3>상태</h3><ul>
       <li>팀 대결 중에 나가기: "이번 주 대결은 남은 팀원 평균으로 계산돼요" 한 줄 안내 후 나감.</li>
       <li>알림 허용을 거부한 기기: 3번 칸에 "이 폰은 알림이 꺼져 있어요 · 켜는 방법".</li>
-      <li>테마(밝게/어둡게)·언어 설정은 MVP에 없다. 기기 설정을 따른다.</li>
+      <li>언어 설정은 MVP에 없다(한국어만).</li>
     </ul></div>
   </div>
 </section>
@@ -1294,19 +1308,19 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
         <span class="el ghost" style="text-align:center"><i class="m">3</i>안 했어요 (삭제)</span>
         <span class="el btn" style="flex:2">이렇게 저장</span>
       </div>
-      <div class="small" style="text-align:center"><i class="m" style="position:static;display:inline-block;margin-right:6px">4</i>자정 넘긴 기록은 두 날로 나눠 들어가요</div>
+      <div class="small" style="text-align:center"><i class="m" style="position:static;display:inline-block;margin-right:6px">4</i>자정 넘긴 시간은 두 날로 나눠 들어가요</div>
     </div>
   </div>
   <div class="notes">
     <p class="purpose"><b>목적:</b> 타이머를 끄는 걸 잊고 잔 다음 날 아침. 9시간 기록이 그대로 들어가면 회고가 망가진다. <b>추정치를 미리 채워서 한 번 누르면 끝</b>나게 한다. 서버가 혼자 끄지는 않는다(사용자가 정한다).</p>
     <ol class="items">
-      <li><span class="n">1</span><div><b>앱을 열면 시트가 먼저.</b> 조건: 타이머가 6시간 이상 켜져 있음 (2시간 알림 2번을 보내도 반응 없음). 9번 위에 시트로.</div></li>
+      <li><span class="n">1</span><div><b>앱을 열면 시트가 먼저.</b> 조건: 타이머가 6시간 이상 켜져 있음 (2시간·4시간 알림을 보내도 반응 없음, 알림은 최대 2번). 9번 위에 시트로.</div></li>
       <li><span class="n">2</span><div><b>끝 시각 추정.</b> "방금 끝"과 같은 규칙: 1회 최소 시간 → 최근 3번 평균 → 30분. 시작 시각은 타이머 그대로. <span class="tap">누르면 → 10번 시트와 같은 휠로 수정.</span></div></li>
       <li><span class="n">3</span><div><b>안 했어요 / 저장.</b> 삭제하면 기록 없음, 연속 기록엔 영향 없음(다른 기록이 있으면). 저장하면 추정 길이로 기록.</div></li>
-      <li><span class="n">4</span><div><b>자정 나누기.</b> 끝 시각을 00:30으로 고치면 22:10~24:00(어제)과 00:00~00:30(오늘)으로 나눠 저장(정책: 기록). 일요일 밤이면 두 주로.</div></li>
+      <li><span class="n">4</span><div><b>자정 넘김.</b> 끝 시각을 00:30으로 고쳐도 기록은 <b>한 줄</b>로 저장된다. 시간은 합계를 낼 때 22:10~24:00(어제)·00:00~00:30(오늘)로 나눠 들어가고, <b>횟수는 끝난 날(오늘)에 1회</b>(정책: 기록). 일요일 밤이면 두 주로 나뉜다.</div></li>
     </ol>
     <div class="states"><h3>상태</h3><ul>
-      <li>6시간 전에 열었음(예: 새벽 2시): 시트 대신 9번 기록 줄에 "독서 3h 50m 진행 중 · 끝"이 평소처럼. 2시간 알림만.</li>
+      <li>6시간 전에 열었음(예: 새벽 2시): 시트 대신 9번 기록 줄에 "독서 3h 50m 진행 중 · 끝"이 평소처럼. 알림은 2시간·4시간에 한 번씩, 그 뒤엔 더 안 보낸다.</li>
       <li>타이머가 켜진 채 "방금 끝"이나 +N분을 누름: 타이머 먼저 처리하라고 이 시트가 뜬다. 한 사람당 타이머 하나(정책).</li>
       <li>다른 기기에서 이미 껐음: 시트 없이 9번. 서버가 기준이라 기기끼리 어긋나지 않는다.</li>
       <li>서버가 자고 있어서(Render) 상태를 못 읽음: 폰에 남은 "진행 중" 표시를 보여주고, 깨어나면 시트.</li>
@@ -1314,15 +1328,194 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
   </div>
 </section>
 
+<!-- 25 -->
+<section class="screen" id="s25">
+  <div class="screen-head"><h2><span class="sid">화면 25</span> 문의하기</h2><span class="tag">설정에서 · 필요할 때</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <b style="font-size:16px">문의하기</b>
+    <div class="el"><i class="m">1</i>
+      <div class="small">어떤 일인가요</div>
+      <div class="segs"><span class="on">안 돼요</span><span>이런 게 있으면</span><span>그 외</span></div>
+    </div>
+    <div class="el" style="min-height:120px"><i class="m">2</i>
+      <div class="small">내용</div>
+      <div>타이머를 껐는데 기록이 두 개 생겼어요</div>
+    </div>
+    <div class="el fill" style="font-size:12px"><i class="m">3</i>보내면 이 폰 정보(앱 버전·브라우저)가 같이 가요. 기록 내용은 안 가요</div>
+    <div class="el btn"><i class="m">4</i>보내기</div>
+    <div class="el"><i class="m">5</i>
+      <div class="small">내 문의</div>
+      <div class="row"><span>알림이 두 번 와요</span><span class="small" style="flex:none;white-space:nowrap">답변 왔어요 ›</span></div>
+      <div class="row"><span>그룹 이름 바꾸고 싶어요</span><span class="small" style="flex:none;white-space:nowrap">받았어요</span></div>
+    </div>
+    <div class="grow"></div>
+    <div class="tabbar"><span>오늘</span><span>이번 주</span><span>챌린지</span><b>설정</b></div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 가족·여자친구가 쓰다가 막히면 카톡 대신 앱 안에서 말할 곳. 관리자는 27번에서 답한다.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>종류 3개.</b> 안 돼요(고장) / 이런 게 있으면(제안) / 그 외. 관리자 쪽에서 나눠 보기용.</div></li>
+      <li><span class="n">2</span><div><b>내용.</b> 글만. 사진 첨부는 MVP에 없다(저장 공간 0원).</div></li>
+      <li><span class="n">3</span><div><b>같이 가는 정보.</b> 앱 버전·브라우저만. 기록 내용·시간표는 안 보낸다(공개 범위).</div></li>
+      <li><span class="n">4</span><div><b>보내기.</b> <span class="tap">누르면 → "받았어요" 토스트, 5번 목록 맨 위에.</span></div></li>
+      <li><span class="n">5</span><div><b>내 문의.</b> 받았어요 / 답변 왔어요. 답변은 누르면 펼쳐진다. 답변 알림은 MVP에 없다(알림은 딱 3개).</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>오프라인: 보내기 버튼 흐리게 "연결되면 보낼 수 있어요"(문의는 폰에 쌓아두지 않음).</li>
+      <li>문의가 없음: 5번 칸 대신 "궁금한 게 생기면 여기로".</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 26 -->
+<section class="screen" id="s26">
+  <div class="screen-head"><h2><span class="sid">화면 26</span> 관리자 · 사용자 목록</h2><span class="tag">관리자만 · PC에선 표로</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="row"><b style="font-size:16px">관리자</b><span class="small" style="flex:none">사용자 · 문의 · 알림 · 로그인</span></div>
+    <div class="row tight" style="position:relative"><i class="m">1</i><span class="el fill" style="text-align:center"><b>12</b><span class="small">사용자</span></span><span class="el fill" style="text-align:center"><b>9</b><span class="small">이번 주 기록</span></span><span class="el fill" style="text-align:center"><b>2</b><span class="small">답 안 한 문의</span></span></div>
+    <div class="el"><i class="m">2</i><div class="small">검색 · 이름 또는 이메일</div></div>
+    <div class="el"><i class="m">3</i>
+      <div class="row"><b>김도연</b><span class="small" style="flex:none">관리자</span></div>
+      <div class="small">가입 10/14 · 마지막 접속 오늘 · 챌린지 6 · 그룹 2</div>
+    </div>
+    <div class="el">
+      <div class="row"><b>이지은</b><span class="small" style="flex:none">사용자</span></div>
+      <div class="small">가입 10/20 · 마지막 접속 3일 전 · 챌린지 2 · 그룹 1</div>
+    </div>
+    <div class="el off">
+      <div class="row"><b>(나간 사람)</b><span class="small" style="flex:none">탈퇴</span></div>
+      <div class="small">탈퇴 10/25 · 집계만 남음</div>
+    </div>
+    <div class="grow"></div>
+    <div class="row tight" style="position:relative"><i class="m">4</i><span class="el ghost qbtn">로그인 막기</span><span class="el ghost qbtn">관리자로</span></div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 지금 누가 쓰고 있는지, 문제 있는 사람은 없는지 한눈에. 관리자도 <b>남의 기록 내용은 안 본다</b> — 숫자(개수·마지막 접속)만.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>요약 3개.</b> 사용자 수, 이번 주 기록한 사람, 답 안 한 문의(누르면 27번).</div></li>
+      <li><span class="n">2</span><div><b>검색.</b> 이름·이메일.</div></li>
+      <li><span class="n">3</span><div><b>사용자 줄.</b> 가입일·마지막 접속·챌린지 수·그룹 수. 기록 시각·챌린지 이름은 안 보인다. <span class="tap">누르면 → 그 사람 로그인 기록(29번 필터).</span></div></li>
+      <li><span class="n">4</span><div><b>로그인 막기 · 관리자로.</b> 화면 안에서 한 번 더 확인. 누가 언제 무엇을 했는지 관리자 행동 기록에 남는다(바꾸기 전·후).</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>관리자가 아닌 사람이 주소로 들어옴: 404(관리자 화면이 있다는 것도 안 알려줌).</li>
+      <li>마지막 접속: 앱을 연 날 기준으로 <b>하루에 한 번만</b> 갱신된다(요청마다 쓰지 않음). 그래서 "오늘 / 3일 전"처럼 날짜 단위로만 보인다.</li>
+      <li>로그인 막힌 사람: 줄이 흐려지고 "막힘 10/22". 막아도 기록은 그대로, 다시 풀 수 있다. 막힌 사람은 다음 요청부터 바로 로그아웃된다.</li>
+      <li>PC(1024px+): 같은 내용을 표로, 열 정렬 가능.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 27 -->
+<section class="screen" id="s27">
+  <div class="screen-head"><h2><span class="sid">화면 27</span> 관리자 · 문의 답변</h2><span class="tag">관리자만</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="segs" style="position:relative"><i class="m">1</i><span class="on">답 안 함 2</span><span>답함</span><span>닫음</span></div>
+    <div class="el"><i class="m">2</i>
+      <div class="row"><b>안 돼요</b><span class="small" style="flex:none">이지은 · 2시간 전</span></div>
+      <div>타이머를 껐는데 기록이 두 개 생겼어요</div>
+      <div class="small">앱 1.0.3 · iOS Safari 17</div>
+    </div>
+    <div class="el" style="min-height:96px"><i class="m">3</i>
+      <div class="small">답변</div>
+      <div>확인해 보니 폰과 PC에서 거의 동시에 끄셨어요. 하나 지웠고, 다음 버전에서 막을게요.</div>
+    </div>
+    <div class="row tight" style="position:relative"><i class="m">4</i><span class="el ghost qbtn">기록 열어보기</span><span class="el btn" style="flex:2">답변 보내기</span></div>
+    <div class="grow"></div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 문의를 받아서 답하고 닫는다. 버그 문의는 GitHub 이슈로 옮기는 출발점.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>상태별.</b> 답 안 함 / 답함 / 닫음.</div></li>
+      <li><span class="n">2</span><div><b>문의.</b> 종류·보낸 사람·시각·앱 버전·브라우저.</div></li>
+      <li><span class="n">3</span><div><b>답변.</b> 보내면 사용자 25번에 "답변 왔어요".</div></li>
+      <li><span class="n">4</span><div><b>기록 열어보기.</b> 문의 처리에 꼭 필요할 때만. 이유를 한 줄 적어야 열리고, <b>열어본 사실이 관리자 행동 기록에 남는다</b>(정책: 공개 범위).</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>더 묻고 싶으면: 새 문의로(대화 이어 쓰기는 MVP에 없음).</li>
+      <li>버그면: 답변 아래 "GitHub 이슈로 옮기기" 링크(새 이슈 화면을 연다, 자동 생성은 아님).</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 28 -->
+<section class="screen" id="s28">
+  <div class="screen-head"><h2><span class="sid">화면 28</span> 관리자 · 알림 큐</h2><span class="tag core">관리자만 · 핵심 난제</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="el fill"><i class="m">1</i>
+      <div class="row"><span>마지막 크론</span><b style="flex:none">21:02 · 정상</b></div>
+      <div class="small">보냄 14 · 대기 3 · 실패 1 (최근 24시간)</div>
+    </div>
+    <div class="segs" style="position:relative"><i class="m">2</i><span>대기</span><span class="on">실패 1</span><span>보냄</span></div>
+    <div class="el warnbox" style="gap:6px"><i class="m">3</i>
+      <div class="row"><b>일요일 회고</b><span class="small" style="flex:none">이지은</span></div>
+      <div>20:00 예정 · 3번 시도 · 구독 만료(410)</div>
+    </div>
+    <div class="row tight" style="position:relative"><i class="m">4</i><span class="el ghost qbtn">다시 보내기</span><span class="el ghost qbtn">취소</span></div>
+    <div class="grow"></div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 0원 크론(GitHub Actions 1시간)이 제대로 도는지, 알림이 두 번 가거나 안 가지 않는지 확인. 알림 설계(큐·만료·중복 방지)가 실제로 동작하는 걸 보는 화면.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>크론 상태.</b> 크론이 돌 때마다 남기는 실행 기록에서 마지막 시각과 정상 여부를 읽는다. 보낼 알림이 없어서 조용한 것과 크론이 멈춘 것을 구분하려고. 1시간 넘게 안 돌았거나 마지막 실행이 실패면 경고색.</div></li>
+      <li><span class="n">2</span><div><b>상태별.</b> 대기 / 실패 / 보냄. 보냄은 30일 뒤 지워진다.</div></li>
+      <li><span class="n">3</span><div><b>실패 이유.</b> 시도 횟수와 마지막 실패 이유(응답 코드·메시지)를 알림마다 저장해 보여준다. 410이면 구독은 이미 지워졌다(사용자가 다시 켜야 함).</div></li>
+      <li><span class="n">4</span><div><b>다시 보내기 · 취소.</b> 만료 시각이 지났으면 다시 보내기 불가(월요일 알림이 화요일에 가지 않게). 관리자 행동 기록에 남는다.</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>알림은 종류·시각만 보인다(기록 내용 없음).</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 29 -->
+<section class="screen" id="s29">
+  <div class="screen-head"><h2><span class="sid">화면 29</span> 관리자 · 로그인 기록</h2><span class="tag">관리자만</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="el"><i class="m">1</i><div class="small">사용자 · 전체 ▾ · 결과 · 전체 ▾</div></div>
+    <div class="el"><i class="m">2</i>
+      <div class="row"><b>이지은</b><span class="small" style="flex:none">성공</span></div>
+      <div class="small">10/21 07:42 · iOS Safari · 121.138.x.x</div>
+    </div>
+    <div class="el">
+      <div class="row"><b>김도연</b><span class="small" style="flex:none">성공</span></div>
+      <div class="small">10/21 07:10 · macOS Chrome · 121.138.x.x</div>
+    </div>
+    <div class="el warnbox">
+      <div class="row"><b>(알 수 없음)</b><span class="small" style="flex:none">실패</span></div>
+      <div class="small">10/20 23:55 · 구글 응답 오류</div>
+    </div>
+    <div class="el fill" style="font-size:12px"><i class="m">3</i>90일 지난 기록은 자동으로 지워져요</div>
+    <div class="grow"></div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> "로그인이 안 돼요" 문의를 확인하고, 이상한 접속이 없는지 본다.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>필터.</b> 사용자(26번에서 누르면 그 사람으로) · 성공/실패.</div></li>
+      <li><span class="n">2</span><div><b>한 줄.</b> 시각·기기(브라우저)·IP(뒷자리 가림)·결과. 실패면 이유(구글 응답 오류, 막힌 계정 등)도.</div></li>
+      <li><span class="n">3</span><div><b>보존 90일.</b> 0.5GB 무료 DB를 아끼고, 오래된 개인정보를 남기지 않는다.</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>관리자 자신의 로그인도 같은 목록에 남는다.</li>
+    </ul></div>
+  </div>
+</section>
+
+
 
 </div>
 
 
 <script>
 (function(){
-  var pages=['s1','s2','s3','s4','s5','s6','s7','s8','s9','s10','s11','s16','s12','s13','s14','s15','s17','s18','s19','s20','s21','s22','s23','s24'];
+  var pages=['s1','s2','s3','s4','s5','s6','s7','s8','s9','s10','s11','s16','s12','s13','s14','s15','s17','s18','s19','s20','s21','s22','s23','s24','s25','s26','s27','s28','s29'];
   // 화면 이동: [어디서, 어디로, 무엇을 눌러서]. tab·push·link 는 화면이 아닌 입구
-  var EXT={tab:'아래 탭',push:'알림',link:'초대 링크'};
+  var EXT={tab:'아래 탭',push:'알림',link:'초대 링크',admin:'관리자 메뉴'};
   var NAV=[
     ['s1','s2','처음 로그인'],['s1','s9','이미 설정함'],
     ['s2','s3','다음'],['s3','s4','다음'],['s4','s5','추가했어요 · 나중에'],['s5','s6','알림 켜기 · 나중에'],
@@ -1333,20 +1526,22 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     ['s10','s9','저장 · 삭제'],['s11','s9','맞추기 · 그대로'],
     ['s16','s10','칠해진 칸'],
     ['s12','s14','팀 대결 카드'],['s12','s13','+ 같이 해볼래?'],
-    ['s13','s8','만들기 (8번에서 왔을 때)'],['s13','s12','만들고 초대 (그룹·팀)'],
-    ['s14','s12','뒤로'],
+    ['s13','s8','만들기 · 저장 · 끝내기 (8번에서 왔을 때)'],['s13','s12','만들고 초대 (그룹·팀)'],
+    ['s14','s12','뒤로 · 그만두기'],
     ['s15','s17','월 마지막 일요일이면 먼저'],['s15','s6','다음 주 틈 보기'],
     ['s17','s6','첫 주 정하러 가기 → 8번'],
     ['s18','s2','유형 바꾸기'],['s18','s3','내 시간표'],['s18','s5','알림'],['s18','s4','홈 화면에 추가'],['s18','s1','로그아웃'],
     ['tab','s9','오늘'],['tab','s6','이번 주'],['tab','s12','챌린지'],['tab','s18','설정'],
-    ['push','s15','일요일 저녁'],['push','s6','월요일 아침'],['push','s9','타이머 2시간'],
+    ['push','s15','일요일 저녁'],['push','s6','월요일 아침'],['push','s9','타이머 2·4시간'],
     ['link','s1','처음이면 가입부터'],['link','s13','참여하기'],
     ['s9','s19','챌린지 0개면'],['s19','s8','챌린지 정하기'],['s19','s13','제안 이름 누름'],['s19','s3','시간표 없으면'],
     ['s15','s20','첫 주면'],['s20','s6','다음 주 틈 보기'],
     ['s12','s21','멤버가 나뿐이면'],['s21','s13','+ 같이 해볼래?'],
     ['s5','s22','허용 거부하면'],['s18','s22','알림 꺼짐 칸'],['s22','s5','켠 뒤 다시 확인'],['s22','s6','이대로 쓸게요'],
     ['s9','s23','연결 없으면'],['s23','s10','겹침 토스트 보기'],
-    ['s9','s24','타이머 6시간 넘게 켜져 있으면'],['s24','s10','시각 수정'],['s24','s9','저장 · 삭제']
+    ['s9','s24','타이머 6시간 넘게 켜져 있으면'],['s24','s10','시각 수정'],['s24','s9','저장 · 삭제'],
+    ['s18','s25','문의하기'],['s25','s18','뒤로'],['s27','s25','답변 → 사용자에게'],
+    ['admin','s26','관리자 메뉴'],['admin','s27','관리자 메뉴'],['admin','s28','관리자 메뉴'],['admin','s29','관리자 메뉴'],['s26','s27','답 안 한 문의'],['s26','s29','사용자 누름']
   ];
   function nameOf(id){ return document.getElementById(id).querySelector('h2').textContent.replace(/^화면 \d+\s*/,''); }
   function chip(id,how){
