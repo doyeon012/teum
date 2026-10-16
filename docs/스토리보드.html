@@ -45,7 +45,7 @@ header{display:flex;flex-direction:column;gap:10px}
 .tag.core{border-color:var(--mark);color:var(--mark)}
 
 /* 폰 와이어프레임 */
-.phone{width:390px;max-width:100%;background:var(--paper);border:2px solid var(--wf-strong);border-radius:28px;
+.phone{box-sizing:border-box;width:390px;max-width:100%;background:var(--paper);border:2px solid var(--wf-strong);border-radius:28px;
   padding:20px 18px 22px;display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.55;position:relative}
 .phone .status{height:14px;display:flex;justify-content:center}
 .phone .status::before{content:"";width:70px;height:14px;border-radius:8px;background:var(--wf)}
@@ -98,21 +98,28 @@ ol.items .tap{color:var(--muted)}
 .legend .sid{font-size:11px;margin:0}
 .legend-m{position:static}
 /* 보드 = 피그마식 캔버스: 끌어서 상하좌우로 움직인다. 스크롤바는 숨김 */
-.board{display:flex;flex-direction:column;gap:64px;padding-block:8px 96px;overflow-x:auto;overflow-y:visible;scrollbar-width:none;cursor:grab;-webkit-user-select:none;user-select:none;touch-action:pan-x pan-y}
+.board{display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:calc(112px*var(--z)) calc(128px*var(--z));padding-block:8px 96px;overflow-x:auto;overflow-y:visible;scrollbar-width:none;cursor:grab;-webkit-user-select:none;user-select:none;touch-action:pan-x pan-y}
 .board::-webkit-scrollbar{display:none}
 .board.dragging{cursor:grabbing}
 .board.dragging .frame{pointer-events:none}
 .group{display:flex;flex-direction:column;gap:20px;flex:none;width:max-content}
 .group h3{padding-bottom:10px;border-bottom:1px solid var(--line)}
-.frames{display:flex;flex-wrap:nowrap;gap:40px;align-items:flex-start}
+.frames{display:flex;flex-wrap:nowrap;gap:calc(80px*var(--z));align-items:flex-start}
 .frame{flex:none}
-.frame{display:flex;flex-direction:column;gap:12px;width:312px;color:var(--ink);text-decoration:none;cursor:pointer;border-radius:12px;outline-offset:6px}
+.frame{display:flex;flex-direction:column;gap:8px;width:calc(390px*var(--z));color:var(--ink);text-decoration:none;cursor:pointer;border-radius:12px;outline-offset:6px}
 .frame:focus-visible .mini{border-color:var(--mark)}
 .frame:focus-visible{outline:2px solid var(--mark)}
-.fname{font-size:13px;font-weight:500;display:flex;align-items:center}
-.fname .sid{font-size:10px}
-.mini{width:312px;max-width:100%;overflow:hidden;border:2px solid transparent;border-radius:18px}
-.mini .phone{transform:scale(.8);transform-origin:top left;pointer-events:none}
+.fname{font-size:12px;font-weight:500;display:flex;align-items:baseline;gap:6px;line-height:1.4}
+.zoom{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;align-items:center;gap:4px;padding:4px;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.zoom button{font:500 14px/1 var(--f-body);color:var(--ink);background:transparent;border:0;border-radius:6px;padding:8px 10px;cursor:pointer}
+.zoom button:hover,.zoom button:focus-visible{background:var(--wf);outline:none}
+.zoom .pct{font-family:var(--f-mono);font-size:12px;color:var(--muted);min-width:44px;text-align:center}
+body.detail .zoom{display:none}
+.fname .sid{font-size:10px;flex:none;white-space:nowrap}
+/* 줌: --z 하나로 프레임 크기·간격이 같이 바뀐다 */
+.board{--z:.5}
+.mini{width:calc(390px*var(--z));overflow:hidden;border:2px solid transparent;border-radius:calc(28px*var(--z) + 4px)}
+.mini .phone{width:390px;max-width:none;transform:scale(var(--z));transform-origin:top left;pointer-events:none}
 .mini-empty{width:312px;max-width:100%;height:576px;border:2px dashed var(--line);border-radius:18px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;font-size:12px;line-height:1.8;color:var(--muted)}
 .decide-card .mini-empty{height:auto;min-height:0;padding:20px;border-style:solid;border-color:var(--line);color:var(--ink);justify-content:flex-start;text-align:left;align-items:flex-start;line-height:1.7}
 
@@ -189,7 +196,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
 <header>
   <span class="meta">2026-10-16 · MVP 전체 · 화면 24개 · 기준 너비 390px</span>
   <h1>틈 스토리보드 MVP</h1>
-  <p class="lead board-only">빈 곳을 끌어서 움직이고, 화면을 누르면 설명과 이동 경로가 보입니다. 상세에서는 화살표 키로 넘기고 Esc로 돌아옵니다.</p>
+  <p class="lead board-only">끌어서 움직이고, 오른쪽 아래 − + 또는 Ctrl/⌘+휠로 크기를 바꿉니다. 화면을 누르면 설명과 이동 경로가 보입니다.</p>
 </header>
 
 <div class="pager" id="pager" hidden>
@@ -1409,8 +1416,24 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
   document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('on')});
   document.body.classList.remove('detail');
   document.querySelectorAll('.frames[data-src] .frame').forEach(function(a){
-    var h=hs[a.getAttribute('href').slice(1)]; if(h) a.querySelector('.mini').style.height=Math.ceil(h*.8)+'px';
+    a.dataset.h=hs[a.getAttribute('href').slice(1)]||0;
   });
+  // 줌: 버튼 · Ctrl/⌘+휠 · 트랙패드 핀치. 기본 50%
+  var board0=document.getElementById('board'), Z=[.3,.4,.5,.65,.8,1], zi=2;
+  try{var saved=parseFloat(localStorage.getItem('teum-sb-zoom')); if(Z.indexOf(saved)>=0) zi=Z.indexOf(saved)}catch(e){}
+  var bar=document.createElement('div'); bar.className='zoom board-only'; bar.setAttribute('role','group'); bar.setAttribute('aria-label','확대·축소');
+  bar.innerHTML='<button type="button" data-d="-1" aria-label="축소">−</button><span class="pct"></span><button type="button" data-d="1" aria-label="확대">+</button>';
+  document.body.appendChild(bar);
+  function setZoom(i){
+    zi=Math.max(0,Math.min(Z.length-1,i)); var z=Z[zi];
+    board0.style.setProperty('--z',z);
+    board0.querySelectorAll('.frame[data-h]').forEach(function(a){a.querySelector('.mini').style.height=Math.ceil(a.dataset.h*z)+'px'});
+    bar.querySelector('.pct').textContent=Math.round(z*100)+'%';
+    try{localStorage.setItem('teum-sb-zoom',z)}catch(e){}
+  }
+  bar.addEventListener('click',function(e){var b=e.target.closest('button'); if(b) setZoom(zi+parseInt(b.dataset.d,10))});
+  board0.addEventListener('wheel',function(e){ if(!(e.ctrlKey||e.metaKey)) return; e.preventDefault(); setZoom(zi+(e.deltaY<0?1:-1)); },{passive:false});
+  setZoom(zi);
   sizeMinis=function(){};
   // 보드 끌어서 움직이기 (마우스). 5px 넘게 움직이면 드래그로 보고 클릭은 막는다. 터치는 기본 스크롤
   var board=document.getElementById('board'), drag=null, justDragged=false;
