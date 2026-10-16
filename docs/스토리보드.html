@@ -218,6 +218,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
   <div class="group"><h3>일요일 저녁 · 월말</h3><div class="frames" data-src="s15 s17"></div></div>
   <div class="group"><h3>언제든</h3><div class="frames" data-src="s18"></div></div>
   <div class="group"><h3>빈 상태 · 처음 쓸 때</h3><div class="frames" data-src="s19 s20 s21"></div></div>
+  <div class="group"><h3>예외 · 잘못됐을 때</h3><div class="frames" data-src="s22 s23 s24"></div></div>
   <div class="group"><h3>정체성과 정한 것</h3><div class="frames"><a class="frame decide-card" href="#decide"><span class="fname">정체성 · 킥 · 정책</span><div class="mini-empty"><div><b>내 틈에 맞춰 하는 챌린지</b><br>혼자도, 같이도, 팀으로도. 강제 없음<br><br>킥 ① 할 수 있는 도전만<br>킥 ② 실패하기 전에 조정<br>킥 ③ 바쁜 사람도 짐이 안 되는 팀<br>킥 ④ 3초 기록<br><br>사용자 4명: 도연 · 지은 · 민준 · 수연<br><br>정책 10개: 한 주 · 월 목표 · 연속 기록 · 쉬어가기 · 팀 점수 …</div></div></a></div></div>
 </div>
 
@@ -1187,6 +1188,126 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
   </div>
 </section>
 
+<!-- 22 -->
+<section class="screen" id="s22">
+  <div class="screen-head"><h2><span class="sid">화면 22</span> 예외 · 알림을 거부했을 때</h2><span class="tag">5번·18번의 변형</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div><b style="font-size:16px">이 3가지만 알려드려요</b><div class="small">이 외의 알림은 보내지 않아요</div></div>
+    <div class="el warnbox" style="gap:8px"><i class="m">1</i>
+      <div><b>이 폰은 알림이 꺼져 있어요</b></div>
+      <div>아이폰: 설정 → 알림 → 틈 → 허용<br>안드로이드: 설정 → 앱 → 틈 → 알림</div>
+      <div class="el btn ghost" style="padding:10px;border-color:var(--warn);color:var(--warn)">켠 다음 여기 눌러 다시 확인</div>
+    </div>
+    <div class="el off"><div class="row"><b>일요일 저녁 8시</b><span class="toggle" style="flex:none"></span></div><div class="small">"이번 주 돌아볼까요?"</div></div>
+    <div class="el off"><div class="row"><b>월요일 아침 7시</b><span class="toggle" style="flex:none"></span></div></div>
+    <div class="el off"><div class="row"><b>타이머 2시간 넘었을 때</b><span class="toggle" style="flex:none"></span></div></div>
+    <div class="el hint"><i class="m">2</i>알림 없이도 써요. 일요일에 앱을 열면 회고부터 보여드려요</div>
+    <div class="grow"></div>
+    <div class="thumb"><div class="el btn ghost" style="padding:10px"><i class="m">3</i>이대로 쓸게요</div></div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 기기 허용 창에서 "안 함"을 눌렀거나 나중에 껐을 때. 웹은 한 번 거부되면 <b>앱에서 다시 물을 수 없다</b> — 기기 설정으로 가야 한다. 그 길만 알려주고, 못 받아도 앱이 굴러간다는 걸 보여준다.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>켜는 방법 + 다시 확인.</b> 기기별 경로를 글로. "다시 확인" <span class="tap">누르면 → 허용 상태를 다시 읽고, 켜졌으면 5번 원래 화면으로.</span> 거부 상태에서 토글은 모두 꺼짐·비활성.</div></li>
+      <li><span class="n">2</span><div><b>안 받아도 되는 이유.</b> 알림은 흐름을 돕는 것이지 조건이 아니다. 일요일·월요일에 앱을 열면 15번·6번부터 보여주는 걸로 대신한다(15번 상태 "일요일에 안 열었음"과 같은 규칙).</div></li>
+      <li><span class="n">3</span><div><b>이대로 쓸게요.</b> <span class="tap">누르면 → 6번.</span> 18번 설정 3번 칸에는 "알림 꺼짐 · 켜는 방법"이 계속 남는다. 다시 묻지는 않는다.</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>아이폰인데 홈 화면에 추가 안 함: 거부가 아니라 "아직 못 켬". 1번 대신 "홈 화면에 추가하면 켤 수 있어요 → 4번" (5번 상태와 같음).</li>
+      <li>카톡 인앱 브라우저: 푸시 자체가 안 됨. "사파리/크롬으로 열기" 안내만.</li>
+      <li>허용했는데 서버 구독 저장 실패(오프라인): "연결되면 마저 켤게요" 토스트, 다음 접속 때 자동 재시도.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 23 -->
+<section class="screen" id="s23">
+  <div class="screen-head"><h2><span class="sid">화면 23</span> 예외 · 오프라인에서 기록</h2><span class="tag core">9번의 변형 · 지하철</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="el hint" style="border:1.5px dashed var(--wf-strong)"><i class="m">1</i>연결이 없어요 · 기록은 폰에 저장해 두고 연결되면 올릴게요</div>
+    <div class="el fill">
+      <div class="small">10월 22일 목요일</div>
+      <div><b>오늘 틈 3시간 10분</b> · 이번 주 남은 틈 14h</div>
+    </div>
+    <div class="el"><i class="m">2</i>
+      <div class="row"><b>독서</b><span class="small" style="flex:none;white-space:nowrap">1h 55m / 3h</span></div>
+      <div class="bar"><i style="width:64%"></i></div>
+      <div class="small">방금 +15분 · 올리기 전 ⏳</div>
+    </div>
+    <div class="el">
+      <div class="row"><b>이력서</b><span class="small" style="flex:none;white-space:nowrap">1h 10m / 1h 30m</span></div>
+      <div class="bar"><i style="width:78%"></i></div>
+    </div>
+    <div class="el off"><i class="m">3</i>
+      <div class="row"><span class="small">▶ 타이머</span><span class="small" style="flex:none">연결되면 쓸 수 있어요</span></div>
+    </div>
+    <div class="grow"></div>
+    <div class="thumb">
+      <div class="row tight"><span class="el qbtn" style="border-color:var(--ink)"><b>독서</b></span><span class="el qbtn">이력서</span><span class="el qbtn">아침밥</span></div>
+      <div class="row tight"><span class="el qbtn"><b>+5분</b></span><span class="el qbtn"><b>+15분</b></span><span class="el qbtn">+30분</span><span class="el qbtn">+60분</span></div>
+      <div class="row tight"><span class="el btn" style="flex:2"><i class="m">4</i>방금 끝</span><span class="el ghost qbtn off">▶ 타이머</span></div>
+    </div>
+    <div class="tabbar"><b>오늘</b><span>이번 주</span><span>챌린지</span><span>설정</span></div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 지하철에서 연결이 끊겨도 <b>3초 기록은 똑같이 된다.</b> 끊김을 숨기지 않되(한 줄 띠), 사용자가 할 일은 없다. 킥 ④와 Render 무료(깰 때 1분)를 이 화면이 받쳐준다.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>오프라인 띠.</b> 연결이 없거나 서버가 1분째 응답이 없을 때 같은 띠. 빨간색 아님. 연결되면 "기록 2개 올렸어요"로 바뀌었다가 사라진다.</div></li>
+      <li><span class="n">2</span><div><b>기록은 즉시 반영.</b> 진행률은 폰에 저장한 값으로 바로 오른다. 올리기 전 기록엔 ⏳ 작게. 기기가 기록마다 고유 ID를 붙여 두 번 올라가지 않는다(정책: 기록).</div></li>
+      <li><span class="n">3</span><div><b>타이머만 막는다.</b> 타이머는 서버 시각이 기준이라 오프라인에서 시작할 수 없다. 대신 "방금 끝"과 +N분으로 사후 기록. 이미 켜진 타이머의 "끝"은 눌린 시각을 폰에 저장했다가 올린다.</div></li>
+      <li><span class="n">4</span><div><b>방금 끝 / +N분.</b> 9번과 똑같이 동작. 차이는 2번의 ⏳뿐.</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>올렸는데 서버가 "이미 있음"(중복 ID): 조용히 성공 처리. 사용자에겐 안 보인다.</li>
+      <li>올렸는데 겹침 경고(같은 시간대 기록): 저장은 되고 "겹치는 기록이 있어요 · 보기" 토스트 → 10번.</li>
+      <li>아이폰은 백그라운드 동기화 없음: 앱을 다시 열 때 올린다. 며칠 안 열어도 폰에 남아 있다.</li>
+      <li>올리기 전 기록을 수정·삭제: 폰에서 바로 고치고, 올릴 때 최종본만.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 24 -->
+<section class="screen" id="s24">
+  <div class="screen-head"><h2><span class="sid">화면 24</span> 예외 · 타이머 켜둔 채 자정 넘김</h2><span class="tag">9번·10번의 변형 · 다음 날 아침</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="el fill" style="opacity:.6">오늘 (홈) — 뒤에 흐리게</div>
+    <div class="grow"></div>
+    <div class="el sheet">
+      <div class="small" style="text-align:center">━━</div>
+      <b><i class="m">1</i>독서 타이머가 어제 22:10부터 켜져 있어요</b>
+      <div class="small">9시간 20분째 · 알림 2번 보냈어요</div>
+      <div class="el"><i class="m">2</i>
+        <div class="small">실제로 한 시간은?</div>
+        <div class="row"><span>22:10 → <b>23:30</b></span><span class="small" style="flex:none;white-space:nowrap">1h 20m</span></div>
+        <div class="small">최근 독서 평균 1h 20m으로 맞춰뒀어요 · 눌러서 수정</div>
+      </div>
+      <div class="row tight">
+        <span class="el ghost" style="text-align:center"><i class="m">3</i>안 했어요 (삭제)</span>
+        <span class="el btn" style="flex:2">이렇게 저장</span>
+      </div>
+      <div class="small" style="text-align:center"><i class="m" style="position:static;display:inline-block;margin-right:6px">4</i>자정 넘긴 기록은 두 날로 나눠 들어가요</div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 타이머를 끄는 걸 잊고 잔 다음 날 아침. 9시간 기록이 그대로 들어가면 회고가 망가진다. <b>추정치를 미리 채워서 한 번 누르면 끝</b>나게 한다. 서버가 혼자 끄지는 않는다(사용자가 정한다).</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>앱을 열면 시트가 먼저.</b> 조건: 타이머가 6시간 이상 켜져 있음 (2시간 알림 2번을 보내도 반응 없음). 9번 위에 시트로.</div></li>
+      <li><span class="n">2</span><div><b>끝 시각 추정.</b> "방금 끝"과 같은 규칙: 1회 최소 시간 → 최근 3번 평균 → 30분. 시작 시각은 타이머 그대로. <span class="tap">누르면 → 10번 시트와 같은 휠로 수정.</span></div></li>
+      <li><span class="n">3</span><div><b>안 했어요 / 저장.</b> 삭제하면 기록 없음, 연속 기록엔 영향 없음(다른 기록이 있으면). 저장하면 추정 길이로 기록.</div></li>
+      <li><span class="n">4</span><div><b>자정 나누기.</b> 끝 시각을 00:30으로 고치면 22:10~24:00(어제)과 00:00~00:30(오늘)으로 나눠 저장(정책: 기록). 일요일 밤이면 두 주로.</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>6시간 전에 열었음(예: 새벽 2시): 시트 대신 9번 기록 줄에 "독서 3h 50m 진행 중 · 끝"이 평소처럼. 2시간 알림만.</li>
+      <li>타이머가 켜진 채 "방금 끝"이나 +N분을 누름: 타이머 먼저 처리하라고 이 시트가 뜬다. 한 사람당 타이머 하나(정책).</li>
+      <li>다른 기기에서 이미 껐음: 시트 없이 9번. 서버가 기준이라 기기끼리 어긋나지 않는다.</li>
+      <li>서버가 자고 있어서(Render) 상태를 못 읽음: 폰에 남은 "진행 중" 표시를 보여주고, 깨어나면 시트.</li>
+    </ul></div>
+  </div>
+</section>
+
 <!-- 정한 것 -->
 <section class="decide" id="decide">
   <h2>정체성 · 킥 · 정책 (10-16)</h2>
@@ -1243,7 +1364,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
 
 <script>
 (function(){
-  var pages=['s1','s2','s3','s4','s5','s6','s7','s8','s9','s10','s11','s16','s12','s13','s14','s15','s17','s18','s19','s20','s21','decide'];
+  var pages=['s1','s2','s3','s4','s5','s6','s7','s8','s9','s10','s11','s16','s12','s13','s14','s15','s17','s18','s19','s20','s21','s22','s23','s24','decide'];
   // 화면 이동: [어디서, 어디로, 무엇을 눌러서]. tab·push·link 는 화면이 아닌 입구
   var EXT={tab:'아래 탭',push:'알림',link:'초대 링크'};
   var NAV=[
@@ -1266,7 +1387,10 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     ['link','s1','처음이면 가입부터'],['link','s13','참여하기'],
     ['s9','s19','챌린지 0개면'],['s19','s8','챌린지 정하기'],['s19','s13','제안 이름 누름'],['s19','s3','시간표 없으면'],
     ['s15','s20','첫 주면'],['s20','s6','다음 주 틈 보기'],
-    ['s12','s21','멤버가 나뿐이면'],['s21','s13','+ 같이 해볼래?']
+    ['s12','s21','멤버가 나뿐이면'],['s21','s13','+ 같이 해볼래?'],
+    ['s5','s22','허용 거부하면'],['s18','s22','알림 꺼짐 칸'],['s22','s5','켠 뒤 다시 확인'],['s22','s6','이대로 쓸게요'],
+    ['s9','s23','연결 없으면'],['s23','s10','겹침 토스트 보기'],
+    ['s9','s24','타이머 6시간 넘게 켜져 있으면'],['s24','s10','시각 수정'],['s24','s9','저장 · 삭제']
   ];
   function nameOf(id){ return document.getElementById(id).querySelector('h2').textContent.replace(/^화면 \d+\s*/,''); }
   function chip(id,how){
