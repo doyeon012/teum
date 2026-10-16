@@ -100,7 +100,8 @@ ol.items .tap{color:var(--muted)}
 .board{display:flex;flex-wrap:wrap;gap:48px 64px;padding-block:8px 24px;align-items:flex-start}
 .group{display:flex;flex-direction:column;gap:14px;flex:0 1 auto;min-width:0;max-width:100%}
 .group h3{padding-bottom:8px;border-bottom:1px solid var(--line)}
-.frames{display:flex;flex-wrap:wrap;gap:28px}
+.frames{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.frames .col{display:flex;flex-direction:column;gap:28px;width:312px;max-width:100%}
 .frame{display:flex;flex-direction:column;gap:10px;width:312px;max-width:100%;color:var(--ink);text-decoration:none;cursor:pointer;border-radius:12px;outline-offset:6px}
 .frame:hover .mini,.frame:focus-visible .mini{border-color:var(--mark)}
 .frame:focus-visible{outline:2px solid var(--mark)}
@@ -1493,6 +1494,23 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     var h=hs[a.getAttribute('href').slice(1)]; if(h) a.querySelector('.mini').style.height=Math.ceil(h*.8)+'px';
   });
   sizeMinis=function(){};
+  // 보드: 줄 높이에 맞추지 않고, 제일 짧은 열 아래에 다음 프레임을 붙인다 (1번 밑이 비지 않게)
+  function masonry(){
+    document.querySelectorAll('.frames[data-src]').forEach(function(box){
+      var frames=Array.prototype.slice.call(box.querySelectorAll('.frame'));
+      if(!frames.length) return;
+      var w=box.clientWidth, n=Math.max(1,Math.min(frames.length,Math.floor((w+28)/(312+28))));
+      box.querySelectorAll('.col').forEach(function(c){c.remove()});
+      var cols=[],h=[];
+      for(var i=0;i<n;i++){var c=document.createElement('div');c.className='col';box.appendChild(c);cols.push(c);h.push(0)}
+      frames.forEach(function(f){
+        var k=0; for(var i=1;i<n;i++) if(h[i]<h[k]) k=i;   // 제일 짧은 열(같으면 왼쪽)
+        cols[k].appendChild(f); h[k]+=f.getBoundingClientRect().height+28;
+      });
+    });
+  }
+  masonry();
+  var rt; window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(masonry,120)});
   show();
 })();
 </script>
