@@ -19,7 +19,7 @@
 
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:1680px;margin:0 auto;padding-block:40px 80px;display:flex;flex-direction:column;gap:48px}
+.wrap{max-width:1680px;margin:0 auto;padding-block:40px 120px;display:flex;flex-direction:column;gap:48px}
 h1,h2,h3{text-wrap:balance;line-height:1.3;margin:0}
 h1{font-size:28px}
 h2{font-size:21px}
@@ -97,12 +97,16 @@ ol.items .tap{color:var(--muted)}
 .legend li{display:flex;align-items:center;gap:10px}
 .legend .sid{font-size:11px;margin:0}
 .legend-m{position:static}
-.board{display:flex;flex-wrap:wrap;gap:48px 64px;padding-block:8px 24px;align-items:flex-start}
-.group{display:flex;flex-direction:column;gap:14px;flex:0 1 auto;min-width:0;max-width:100%}
-.group h3{padding-bottom:8px;border-bottom:1px solid var(--line)}
-.frames{display:flex;flex-wrap:nowrap;gap:28px;align-items:flex-start;overflow-x:auto;padding-bottom:10px;scrollbar-width:thin}
+/* 보드 = 피그마식 캔버스: 끌어서 상하좌우로 움직인다. 스크롤바는 숨김 */
+.board{display:flex;flex-direction:column;gap:64px;padding-block:8px 96px;overflow-x:auto;overflow-y:visible;scrollbar-width:none;cursor:grab;-webkit-user-select:none;user-select:none;touch-action:pan-x pan-y}
+.board::-webkit-scrollbar{display:none}
+.board.dragging{cursor:grabbing}
+.board.dragging .frame{pointer-events:none}
+.group{display:flex;flex-direction:column;gap:20px;flex:none;width:max-content}
+.group h3{padding-bottom:10px;border-bottom:1px solid var(--line)}
+.frames{display:flex;flex-wrap:nowrap;gap:40px;align-items:flex-start}
 .frame{flex:none}
-.frame{display:flex;flex-direction:column;gap:10px;width:312px;max-width:100%;color:var(--ink);text-decoration:none;cursor:pointer;border-radius:12px;outline-offset:6px}
+.frame{display:flex;flex-direction:column;gap:12px;width:312px;color:var(--ink);text-decoration:none;cursor:pointer;border-radius:12px;outline-offset:6px}
 .frame:focus-visible .mini{border-color:var(--mark)}
 .frame:focus-visible{outline:2px solid var(--mark)}
 .fname{font-size:13px;font-weight:500;display:flex;align-items:center}
@@ -185,7 +189,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
 <header>
   <span class="meta">2026-10-16 · MVP 전체 · 화면 24개 · 기준 너비 390px</span>
   <h1>틈 스토리보드 MVP</h1>
-  <p class="lead board-only">화면을 누르면 설명과 이동 경로가 보입니다. 화살표 키로 넘기고, Esc로 돌아옵니다.</p>
+  <p class="lead board-only">빈 곳을 끌어서 움직이고, 화면을 누르면 설명과 이동 경로가 보입니다. 상세에서는 화살표 키로 넘기고 Esc로 돌아옵니다.</p>
 </header>
 
 <div class="pager" id="pager" hidden>
@@ -1408,6 +1412,26 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     var h=hs[a.getAttribute('href').slice(1)]; if(h) a.querySelector('.mini').style.height=Math.ceil(h*.8)+'px';
   });
   sizeMinis=function(){};
+  // 보드 끌어서 움직이기 (마우스). 5px 넘게 움직이면 드래그로 보고 클릭은 막는다. 터치는 기본 스크롤
+  var board=document.getElementById('board'), drag=null, justDragged=false;
+  board.addEventListener('dragstart',function(e){e.preventDefault()});
+  board.addEventListener('pointerdown',function(e){
+    if(e.pointerType!=='mouse'||e.button!==0) return;
+    e.preventDefault();  // 끄는 동안 글자 선택 막기
+    drag={x:e.clientX,y:e.clientY,l:board.scrollLeft,t:window.scrollY,moved:false};
+  });
+  window.addEventListener('pointermove',function(e){
+    if(!drag) return;
+    var dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+    if(!drag.moved&&Math.abs(dx)+Math.abs(dy)<5) return;
+    if(!drag.moved){drag.moved=true;board.classList.add('dragging')}
+    board.scrollLeft=drag.l-dx; window.scrollTo(0,drag.t-dy);
+  });
+  window.addEventListener('pointerup',function(){
+    if(drag&&drag.moved){board.classList.remove('dragging');justDragged=true;setTimeout(function(){justDragged=false},0)}
+    drag=null;
+  });
+  board.addEventListener('click',function(ev){if(justDragged){ev.preventDefault();ev.stopPropagation()}},true);
   show();
 })();
 </script>
