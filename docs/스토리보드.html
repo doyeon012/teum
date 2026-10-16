@@ -137,8 +137,8 @@ body.detail .screen.on{align-items:start}
 body.detail .wrap{gap:20px;padding-block:20px 24px}
 body.detail .screen.on{gap:16px 40px;transform-origin:top left}
 /* 상세 오른쪽: 2×2 카드 — 목적 · 화면 요소 / 상태 · 이동. 칸 높이를 맞춰 정사각형 느낌으로 */
-body.detail .screen.on{grid-template-columns:auto minmax(0,1fr)}
-body.detail .screen.on .notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;align-items:stretch;align-content:start;gap:16px;font-size:14px;max-width:960px;padding-top:0}
+body.detail .screen.on{grid-template-columns:auto minmax(0,760px);justify-content:center;column-gap:48px;max-width:1320px;margin-inline:auto;width:100%}
+body.detail .screen.on .notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;align-items:stretch;align-content:start;gap:16px;font-size:14px;max-width:760px;padding-top:0}
 @media (max-width:1099px){body.detail .screen.on .notes{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto}}
 .card,.notes .states{display:flex;flex-direction:column;gap:14px;padding:22px 24px;background:var(--paper);border:1px solid var(--line);border-radius:14px;min-width:0;min-height:0}
 .card>h3,.notes .states>h3{font-size:12px;font-weight:500;letter-spacing:.08em;color:var(--muted);margin:0}
@@ -1421,7 +1421,8 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     var avail=window.innerHeight-el.getBoundingClientRect().top-16;
     // 폰은 되도록 크게: 창보다 길 때만 그만큼 줄인다
     var room=avail-(ph.getBoundingClientRect().top-el.getBoundingClientRect().top), h=ph.offsetHeight;
-    if(h>room) ph.style.zoom=Math.max(.62,room/h).toFixed(3);
+    // 창 높이에 맞춰 키우거나 줄인다 (짧은 화면은 최대 125%까지 크게)
+    ph.style.zoom=Math.max(.62,Math.min(1.25,room/h)).toFixed(3);
     // 카드는 거의 그대로: 그래도 넘치면 카드 칸만 살짝(85%까지)
     var nt=el.querySelector('.notes'); nt.style.zoom='';
     var nr=avail-(nt.getBoundingClientRect().top-el.getBoundingClientRect().top), nh=nt.scrollHeight;
