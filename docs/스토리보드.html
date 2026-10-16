@@ -1,0 +1,1254 @@
+<title>틈 스토리보드 MVP</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* 레이아웃: 화면마다 [왼쪽 흑백 폰 와이어프레임 | 오른쪽 번호별 설명], 좁으면 위아래로 쌓기 */
+:root{
+  --bg:#f5f6f7; --paper:#ffffff; --ink:#1d2226; --muted:#5d666e; --line:#c9cfd4;
+  --wf:#e7eaed; --wf-strong:#9aa3ab; --mark:#2f5bd3; --mark-ink:#ffffff; --warn:#b4541a;
+  --f-body:"IBM Plex Sans KR",-apple-system,"Apple SD Gothic Neo",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#15181b; --paper:#1d2125; --ink:#e6e9ec; --muted:#9aa3ab; --line:#3a4148;
+  --wf:#2a3036; --wf-strong:#5f6a73; --mark:#7c9cff; --mark-ink:#0e1320; --warn:#f0a06b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#15181b; --paper:#1d2125; --ink:#e6e9ec; --muted:#9aa3ab; --line:#3a4148;
+  --wf:#2a3036; --wf-strong:#5f6a73; --mark:#7c9cff; --mark-ink:#0e1320; --warn:#f0a06b; color-scheme:dark}
+
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1680px;margin:0 auto;padding-block:40px 80px;display:flex;flex-direction:column;gap:48px}
+h1,h2,h3{text-wrap:balance;line-height:1.3;margin:0}
+h1{font-size:28px}
+h2{font-size:21px}
+h3{font-size:14px;letter-spacing:.04em;color:var(--muted);font-weight:500}
+p{margin:0}
+.lead{color:var(--muted);max-width:80ch}
+header{display:flex;flex-direction:column;gap:10px}
+.meta{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+
+/* 흐름 */
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.flow a{display:inline-flex;gap:6px;align-items:center;padding:6px 12px;border:1px solid var(--line);border-radius:999px;
+  background:var(--paper);color:var(--ink);text-decoration:none;font-size:14px}
+.flow a:hover,.flow a:focus-visible{border-color:var(--mark);outline:none}
+.flow .arrow{color:var(--muted)}
+.flow .star{color:var(--mark);font-weight:700}
+
+/* 화면 섹션 */
+.screen{display:grid;grid-template-columns:390px minmax(0,1fr);gap:28px 56px;padding-top:40px;border-top:1px solid var(--line)}
+@media (max-width:760px){.screen{grid-template-columns:minmax(0,1fr)}.phone{margin:0 auto}}
+.screen-head{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline}
+.tag{font-family:var(--f-mono);font-size:12px;padding:2px 8px;border:1px solid var(--line);border-radius:4px;color:var(--muted)}
+.tag.core{border-color:var(--mark);color:var(--mark)}
+
+/* 폰 와이어프레임 */
+.phone{width:390px;max-width:100%;background:var(--paper);border:2px solid var(--wf-strong);border-radius:28px;
+  padding:20px 18px 22px;display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.55;position:relative}
+.phone .status{height:14px;display:flex;justify-content:center}
+.phone .status::before{content:"";width:70px;height:14px;border-radius:8px;background:var(--wf)}
+.phone .grow{flex:1;min-height:12px}
+.el{position:relative;border:1.5px solid var(--wf-strong);border-radius:8px;padding:12px 14px;background:var(--paper);display:flex;flex-direction:column;gap:6px}
+.el.fill{background:var(--wf);border-color:transparent}
+.el.btn{text-align:center;font-weight:700;padding:14px;background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.el.btn.ghost{background:var(--paper);color:var(--ink)}
+.el.off{opacity:.45;border-style:dashed}
+.row{display:flex;gap:16px;align-items:center;position:relative}
+.row>*{flex:1;min-width:0}
+.row.tight{gap:8px}
+.small{font-size:11px;color:var(--muted)}
+.big{font-size:30px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:3px;background:var(--wf);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--wf-strong)}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:70px}
+.days span{background:var(--wf-strong);border-radius:3px 3px 0 0}
+.daylbl{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:10px;color:var(--muted)}
+.chip{display:inline-block;font-size:10px;padding:2px 8px;border:1px solid var(--wf-strong);border-radius:999px;color:var(--muted)}
+.m{position:absolute;top:-9px;left:-9px;width:20px;height:20px;border-radius:50%;background:var(--mark);color:var(--mark-ink);
+  font:500 11px/20px var(--f-mono);text-align:center;font-style:normal;z-index:1}
+.thumb{border-top:1px dashed var(--wf-strong);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.thumb-lbl{font-size:10px;color:var(--muted);text-align:right}
+
+/* 설명 */
+.notes{display:flex;flex-direction:column;gap:24px;min-width:0;padding-top:4px}
+.purpose{font-size:16px;max-width:65ch}
+ol.items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16px}
+ol.items li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:14px}
+ol.items .n{width:22px;height:22px;border-radius:50%;background:var(--mark);color:var(--mark-ink);font:500 12px/22px var(--f-mono);text-align:center;margin-top:1px}
+ol.items b{font-weight:700}
+ol.items .tap{color:var(--muted)}
+.states{display:flex;flex-direction:column;gap:10px;padding:16px 20px;background:var(--paper);border:1px solid var(--line);border-radius:8px}
+.states ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.ask{color:var(--warn);font-weight:500}
+
+/* 정할 것 */
+.decide{display:flex;flex-direction:column;gap:16px;padding-top:32px;border-top:1px solid var(--line)}
+.qs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.q{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.q .id{font-family:var(--f-mono);font-size:12px;color:var(--warn)}
+.q p{color:var(--muted);font-size:14px}
+.q .rec{color:var(--ink);font-size:14px}
+
+/* 보드(피그마식 전체 보기) + 상세(한 화면씩) */
+.sid{display:inline-block;font-family:var(--f-mono);font-size:.72em;font-weight:500;padding:2px 8px;margin-right:8px;border-radius:4px;background:var(--ink);color:var(--paper);vertical-align:middle}
+.legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px 28px;font-size:13px;color:var(--muted)}
+.legend li{display:flex;align-items:center;gap:10px}
+.legend .sid{font-size:11px;margin:0}
+.legend-m{position:static}
+.board{display:flex;flex-wrap:wrap;gap:48px 64px;padding-block:8px 24px;align-items:flex-start}
+.group{display:flex;flex-direction:column;gap:14px;flex:0 1 auto;min-width:0;max-width:100%}
+.group h3{padding-bottom:8px;border-bottom:1px solid var(--line)}
+.frames{display:flex;flex-wrap:wrap;gap:28px}
+.frame{display:flex;flex-direction:column;gap:10px;width:312px;max-width:100%;color:var(--ink);text-decoration:none;cursor:pointer;border-radius:12px;outline-offset:6px}
+.frame:hover .mini,.frame:focus-visible .mini{border-color:var(--mark)}
+.frame:focus-visible{outline:2px solid var(--mark)}
+.fname{font-size:13px;font-weight:500;display:flex;align-items:center}
+.fname .sid{font-size:10px}
+.mini{width:312px;max-width:100%;overflow:hidden;border:2px solid transparent;border-radius:18px;transition:border-color .15s}
+.mini .phone{transform:scale(.8);transform-origin:top left;pointer-events:none}
+.mini-empty{width:312px;max-width:100%;height:576px;border:2px dashed var(--line);border-radius:18px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;font-size:12px;line-height:1.8;color:var(--muted)}
+.decide-card .mini-empty{height:auto;min-height:0;padding:20px;border-style:solid;border-color:var(--warn);color:var(--ink);justify-content:flex-start;text-align:left;align-items:flex-start}
+.decide-card:hover .mini-empty{background:var(--paper)}
+.later{opacity:.7}
+.pager[hidden]{display:none}
+.pager{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:12px 16px;background:var(--paper);border:1px solid var(--line);border-radius:10px}
+.pager a{color:var(--ink);text-decoration:none;padding:6px 12px;border:1px solid var(--line);border-radius:6px;font-size:14px}
+.pager a:hover,.pager a:focus-visible{border-color:var(--mark);outline:none}
+.pager a[aria-disabled="true"]{opacity:.35;pointer-events:none}
+.pager .where{flex:1;font-family:var(--f-mono);font-size:13px;color:var(--muted);text-align:center;min-width:0}
+.pager .nav{display:flex;gap:8px}
+body.detail .board-only,body.detail header{display:none}
+body.detail .screen.on{align-items:start}
+body.detail .screen.on .phone{position:sticky;top:calc(env(safe-area-inset-top,0px) + 84px)}
+body.detail .screen,body.detail .decide{display:none}
+body.detail .screen.on,body.detail .decide.on{display:grid;border-top:0;padding-top:0}
+body.detail .decide.on{display:flex}
+body:not(.detail) .screen,body:not(.detail) .decide{display:none}
+@media (prefers-reduced-motion:reduce){.mini{transition:none}}
+.tt{display:grid;grid-template-columns:18px repeat(7,minmax(0,1fr));grid-template-rows:18px repeat(17,13px);gap:2px 3px;font-size:10px;text-align:center;color:var(--muted)}
+.tt .h{grid-column:1;text-align:right;line-height:13px}
+.tt .blk{background:var(--wf-strong);color:var(--paper);border-radius:4px;font-size:10px;font-weight:500;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;letter-spacing:.1em}
+.tt .blk.soft{background:var(--wf);color:var(--ink);border:1.5px dashed var(--wf-strong)}
+.tabbar{display:flex;justify-content:space-around;gap:8px;border-top:1px solid var(--wf-strong);padding-top:10px;font-size:11px;color:var(--muted)}
+.tabbar b{color:var(--ink)}
+.cat{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--wf-strong);flex:none}
+.stack{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px}
+.stack i{display:block;background:var(--wf-strong)}
+.stack i:nth-child(2){opacity:.75}.stack i:nth-child(3){opacity:.5}.stack i:nth-child(4){opacity:.3}
+.toggle{width:34px;height:20px;border-radius:10px;background:var(--wf);border:1.5px solid var(--wf-strong);position:relative}
+.toggle.on{background:var(--wf-strong)}
+.toggle.on::after{content:"";position:absolute;right:2px;top:2px;width:13px;height:13px;border-radius:50%;background:var(--paper)}
+.el.emo{padding:8px 4px;text-align:center;font-size:16px}
+.identity{display:flex;flex-direction:column;gap:10px;padding:20px 24px;background:var(--paper);border:1px solid var(--line);border-radius:10px;max-width:80ch}
+.id-line{font-size:20px;font-weight:700;line-height:1.4}
+.el.pick{padding:10px 8px;text-align:center;border-color:var(--ink);font-weight:700}
+.el.emo2{padding:10px 8px;text-align:center}
+.el.chip2{padding:8px 6px;text-align:center;font-size:11px}
+.el.seg{padding:6px 10px;font-size:12px}
+.el.qbtn{padding:12px 4px;text-align:center}
+.el.sheet{border-radius:16px;gap:12px;padding:18px}
+.el.hint{background:var(--wf);border-color:transparent;font-size:12px}
+.el.warnbox{border-color:var(--warn);color:var(--warn);font-size:11px}
+.segs{display:flex;border:1.5px solid var(--wf-strong);border-radius:8px;overflow:hidden;font-size:11px}
+.segs span{flex:1;text-align:center;padding:7px 4px}
+.segs span+span{border-left:1.5px solid var(--wf-strong)}
+.segs .on{background:var(--ink);color:var(--paper);font-weight:700}
+.codes{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.codes span{text-align:center;padding:8px 0;border-radius:6px;background:var(--wf-strong);color:var(--paper);font:500 11px/1 var(--f-mono)}
+.codes span.off{background:var(--wf);color:var(--muted)}
+.tt.tl{grid-template-rows:18px repeat(17,11px)}
+.tt .gap{background:var(--wf);border-radius:3px}
+.tt .fillb{background:var(--ink);border-radius:3px;opacity:.85}
+.lg{display:inline-flex;align-items:center;gap:6px;flex:none!important;color:var(--muted)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px}
+.sw.blk{background:var(--wf-strong)}.sw.gap{background:var(--wf);border:1px solid var(--wf-strong)}.sw.fillb{background:var(--ink)}
+/* 화면 이동 */
+.tap a,.mv a{color:var(--mark);text-decoration:underline;text-underline-offset:3px}
+.moves{border-color:var(--mark)}
+.mvrow{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:start;font-size:14px}
+.mvrow>span:first-child{color:var(--muted);padding-top:3px}
+.mv{display:flex;flex-wrap:wrap;gap:8px}
+.mv a,.mv span.ext{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;text-decoration:none;color:var(--ink);background:var(--bg)}
+.mv a:hover,.mv a:focus-visible{border-color:var(--mark);outline:none}
+.mv .sid{font-size:10px;margin:0}
+.mv span.ext{color:var(--muted);border-style:dashed}
+.mv small{color:var(--muted)}
+.navmap{display:flex;flex-direction:column;gap:14px}
+.tblwrap{overflow-x:auto}
+.navtbl{border-collapse:collapse;width:100%;min-width:640px;font-size:13px;background:var(--paper)}
+.navtbl th,.navtbl td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+.navtbl th{font-weight:500;color:var(--muted);background:var(--bg)}
+.navtbl td:first-child{white-space:nowrap}
+.navtbl td:first-child a{color:var(--ink);text-decoration:none;font-weight:500}
+.flow .lbl{font-size:13px;color:var(--muted);margin-right:4px}
+.flow .sid{font-size:10px;margin:0}
+</style>
+
+
+<div class="wrap">
+
+<header>
+  <span class="meta">2026-10-16 · MVP 전체 · 화면 18개 · 기준 너비 390px</span>
+  <h1>틈 스토리보드 MVP</h1>
+  <p class="lead board-only">틈은 내 틈에 맞춰 하는 가벼운 챌린지 앱입니다. 혼자 해도, 같이 해도, 팀으로 겨뤄도 되고 강제는 없습니다. 화면 18개를 쓰는 상황별로 묶었고, 프레임을 누르면 한 화면씩 설명과 함께 넘겨 볼 수 있습니다. 화면마다 "이동" 칸에 어디서 오고 어디로 가는지 링크로 이어 두었습니다. 예시는 도연의 실제 한 주(이력서, 독서, 경제 공부, 헬스, 아침밥, 스케일링)입니다.</p>
+  <div class="flow board-only" id="loop" aria-label="한 주 흐름"></div>
+  <ul class="legend board-only">
+    <li><span class="sid">화면 9</span> 화면 번호 (1~18, 모두 MVP). 16~18은 나중에 추가해서 번호만 뒤에 있어요</li>
+    <li><i class="m legend-m">3</i> 설명 번호: 화면 안에서 1부터 다시 셉니다</li>
+  </ul>
+</header>
+
+<div class="pager" id="pager" hidden>
+  <a class="back" href="#board">← 전체 보기</a>
+  <span class="where" id="where"></span>
+  <span class="nav">
+    <a id="prev" href="#s1" aria-label="이전 화면">‹ 이전</a>
+    <a id="next" href="#s2" aria-label="다음 화면">다음 ›</a>
+  </span>
+</div>
+
+<div class="board board-only" id="board">
+  <div class="group"><h3>처음 한 번</h3><div class="frames" data-src="s1 s2 s3 s4 s5"></div></div>
+  <div class="group"><h3>주초 · 월요일</h3><div class="frames" data-src="s6 s7 s8"></div></div>
+  <div class="group"><h3>매일 · 지하철에서</h3><div class="frames" data-src="s9 s10 s11 s16"></div></div>
+  <div class="group"><h3>쉬는 시간 · 같이</h3><div class="frames" data-src="s12 s13 s14"></div></div>
+  <div class="group"><h3>일요일 저녁 · 월말</h3><div class="frames" data-src="s15 s17"></div></div>
+  <div class="group"><h3>언제든</h3><div class="frames" data-src="s18"></div></div>
+  <div class="group"><h3>정체성과 정한 것</h3><div class="frames"><a class="frame decide-card" href="#decide"><span class="fname">정체성 · 킥 · 정책</span><div class="mini-empty"><div><b>내 틈에 맞춰 하는 가벼운 챌린지</b><br>혼자도, 같이도, 팀으로도. 강제 없음<br><br>킥 ① 할 수 있는 도전만<br>킥 ② 실패하기 전에 조정<br>킥 ③ 바쁜 사람도 짐이 안 되는 팀<br>킥 ④ 3초 기록<br><br>사용자 4명: 도연 · 지은 · 민준 · 수연<br><br>정책 10개: 한 주 · 월 목표 · 연속 기록 · 쉬어가기 · 팀 점수 …</div></div></a></div></div>
+</div>
+
+<section class="navmap board-only" aria-labelledby="navmap-h">
+  <h2 id="navmap-h">화면 이동 한눈에</h2>
+  <p class="lead">어디를 누르면 어디로 가는지. 아래 탭 4개(오늘 9 · 이번 주 6/16 · 챌린지 12 · 설정 18)는 1~5번과 시트(10·11)를 빼면 어디서나 눌러요. 번호를 누르면 그 화면으로 갑니다.</p>
+  <div class="tblwrap"><table class="navtbl" id="navtbl"><thead><tr><th>화면</th><th>여기로 오는 길</th><th>여기서 가는 곳</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<!-- 1 -->
+<section class="screen" id="s1">
+  <div class="screen-head"><h2><span class="sid">화면 1</span> 시작 · 구글 로그인</h2><span class="tag">처음 한 번</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="grow"></div>
+    <div class="el fill" style="text-align:center;padding:28px 12px"><i class="m">1</i>
+      <div class="big">틈</div>
+      <div>내 틈에 맞춘 가벼운 챌린지</div>
+    </div>
+    <div class="el"><i class="m">2</i>
+      <div>① 내 시간표를 넣으면 이번 주 틈이 보여요</div>
+      <div>② 틈에 맞춰 챌린지를 정해요</div>
+      <div>③ 혼자, 같이, 팀으로. 못 해도 괜찮아요</div>
+    </div>
+    <div class="grow"></div>
+    <div class="thumb">
+      <div class="el btn"><i class="m">3</i>G 구글로 시작</div>
+      <div class="small" style="text-align:center">이름과 이메일만 받아요</div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 회원가입 없이 구글 로그인 한 번으로 시작. 틈이 어떤 앱인지 세 줄로 끝낸다.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>이름과 한 줄.</b> "챌린지"를 앞에 두되, 부담 없는 말투로.</div></li>
+      <li><span class="n">2</span><div><b>세 줄 설명.</b> 틈 → 챌린지 → 같이. 세 번째 줄 "못 해도 괜찮아요"가 정체성.</div></li>
+      <li><span class="n">3</span><div><b>구글로 시작.</b> <span class="tap">누르면 → 구글 로그인 → 처음이면 2번, 이미 설정했으면 9번 오늘.</span></div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>초대 링크로 들어옴: 2번 위에 "민준님이 '토익 900'에 초대했어요" 띠. 설정이 끝나면 13번 그 챌린지 참여 화면으로.</li>
+      <li>테스트 모드 미등록 계정: "초대받은 사람만 쓸 수 있어요".</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="screen" id="s2">
+  <div class="screen-head"><h2><span class="sid">화면 2</span> 나는?</h2><span class="tag">처음 한 번 · 설정에서 수정</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div><b style="font-size:16px">나는? (여러 개 골라도 돼요)</b><div class="small">고른 대로 시간표 칩과 추천이 달라져요</div></div>
+    <div class="el"><i class="m">1</i>
+      <div class="row tight">
+        <span class="el pick">직장인 ✓</span><span class="el emo2">학생</span>
+      </div>
+      <div class="row tight">
+        <span class="el emo2">교대근무</span><span class="el emo2">육아</span>
+      </div>
+      <div class="row tight">
+        <span class="el emo2">프리랜서</span><span class="el emo2" style="border-style:dashed">+ 직접</span>
+      </div>
+    </div>
+    <div class="el fill"><i class="m">2</i>
+      <div class="small">직장인을 고르면</div>
+      <div>시간표 칩: 근무 · 출퇴근 · 점심</div>
+      <div>추천 챌린지: 이력서, 독서, 운동</div>
+    </div>
+    <div class="grow"></div>
+    <div class="thumb">
+      <div class="el btn"><i class="m">3</i>다음</div>
+      <div class="small" style="text-align:center"><u>건너뛰기</u></div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 사람을 칸에 끼워 맞추는 게 아니라 <b>시작을 돕는</b> 용도. 대부분 여러 그룹에 걸쳐 있어서 여러 개를 고를 수 있다.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>유형 6개, 여러 개 선택.</b> 알바하는 학생은 학생 + 직장인. <span class="tap">누르면 → 켜고 끄기.</span></div></li>
+      <li><span class="n">2</span><div><b>고르면 달라지는 것 미리보기.</b> 시간표 칩, 추천 챌린지, 교대근무면 근무 코드 화면, 월요일 알림 문구.</div></li>
+      <li><span class="n">3</span><div><b>다음 / 건너뛰기.</b> <span class="tap">누르면 → 3번 내 시간표.</span> 건너뛰면 칩은 기본 생활만.</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>교대근무 선택: 3번에 근무 코드(D/E/N/OFF) 정의 칸이 추가된다.</li>
+      <li>나중에 바꾸기: 설정 → 나는?</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="screen" id="s3">
+  <div class="screen-head"><h2><span class="sid">화면 3</span> 내 시간표</h2><span class="tag">처음 한 번 · 바뀌면 수정</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="row"><b style="font-size:16px">매주 반복되는 시간</b><span class="el seg" style="flex:none;position:relative"><i class="m">1</i>평소 ▾</span></div>
+    <div class="el fill"><i class="m">2</i>
+      <div class="small">기본 생활 (누구나)</div>
+      <div class="row"><span>잠</span><span style="flex:none;white-space:nowrap">23:30 ~ 07:00</span></div>
+      <div class="row"><span>식사 3끼 · 준비</span><span class="small" style="flex:none;white-space:nowrap">틈에서 빼기 ✓</span></div>
+    </div>
+    <div class="row tight" style="position:relative"><i class="m">3</i>
+      <span class="el chip2">+ 근무</span><span class="el chip2">+ 점심</span><span class="el chip2">+ 교회</span><span class="el chip2" style="border-style:dashed">+ 직접</span>
+    </div>
+    <div class="el" style="padding:10px 8px"><i class="m">4</i>
+      <div class="tt">
+        <span></span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span>
+        <span class="h" style="grid-row:2">7</span><span class="h" style="grid-row:5">10</span><span class="h" style="grid-row:8">13</span><span class="h" style="grid-row:11">16</span><span class="h" style="grid-row:14">19</span><span class="h" style="grid-row:17">22</span>
+        <b class="blk" style="grid-column:2;grid-row:4/13">근무</b>
+        <b class="blk" style="grid-column:3;grid-row:4/13">근무</b>
+        <b class="blk" style="grid-column:4;grid-row:4/13">근무</b>
+        <b class="blk" style="grid-column:5;grid-row:4/13">근무</b>
+        <b class="blk" style="grid-column:6;grid-row:4/13">근무</b>
+        <b class="blk soft" style="grid-column:7;grid-row:4/6">리더</b>
+        <b class="blk" style="grid-column:8;grid-row:5/11">교회</b>
+      </div>
+    </div>
+    <div class="grow"></div>
+    <div class="thumb">
+      <div class="el btn"><i class="m">5</i>이 시간표로 계산 · 틈 26h</div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 에브리타임 시간표처럼 매주 반복되는 시간을 한 번 넣는다. 기본 생활이 미리 채워져 있어 5분이면 끝난다.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>시간표 여러 개.</b> 평소 / 시험 기간 / 방학처럼 여러 개를 저장하고 고른다. <span class="tap">누르면 → 목록, 새로 만들기(지금 것 복사).</span></div></li>
+      <li><span class="n">2</span><div><b>기본 생활.</b> 잠·식사·준비가 기본값으로 들어 있다. 식사를 틈으로 칠지는 고른다(밥 먹으며 책 읽는 사람).</div></li>
+      <li><span class="n">3</span><div><b>유형 칩.</b> 2번에서 고른 유형의 블록을 바로 넣는다. 학생이면 수업·공강, 육아면 등원·하원.</div></li>
+      <li><span class="n">4</span><div><b>주간 시간표.</b> 빈 칸을 길게 눌러 드래그로 추가(30분 단위). "같은 시간 다른 요일에도"로 월~금 근무를 한 번에. 출퇴근은 넣지 않는다(= 틈).</div></li>
+      <li><span class="n">5</span><div><b>계산.</b> 버튼에 틈을 미리 보여준다. <span class="tap">누르면 → 4번 홈 화면에 추가.</span></div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li><b>교대근무 유형:</b> 시간표 대신 근무 코드 정의 — D 07–15:30 / E 15–23:30 / N 23–07:30 / OFF, 코드마다 <b>근무 후 수면</b>(N → 다음 날 08–15)도 저장. 매주 7번에서 요일마다 코드 탭.</li>
+      <li>고정 일정 vs 챌린지 안내: 근무·교회처럼 고를 수 없는 것만. 헬스·독서는 챌린지로.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="screen" id="s4">
+  <div class="screen-head"><h2><span class="sid">화면 4</span> 홈 화면에 추가</h2><span class="tag">처음 한 번 · 아이폰 기준</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div><b style="font-size:16px">홈 화면에 추가하면 앱처럼 써요</b><div class="small">아이폰은 이렇게 해야 알림을 받을 수 있어요</div></div>
+    <div class="el fill"><i class="m">1</i><div class="small">지금 쓰는 기기: 아이폰 · Safari</div></div>
+    <div class="el"><i class="m">2</i>
+      <div>① 아래 공유 버튼 <b>⬆</b></div>
+      <div>② <b>홈 화면에 추가</b></div>
+      <div>③ 홈 화면의 <b>틈</b> 아이콘으로 열기</div>
+    </div>
+    <div class="el fill"><i class="m">3</i>
+      <div>홈 화면에서 열면</div>
+      <div class="small">전체 화면 · 알림 · 지하철에서도 기록</div>
+    </div>
+    <div class="grow"></div>
+    <div class="thumb">
+      <div class="el btn ghost"><i class="m">4</i>나중에 할게요</div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 웹앱이 앱처럼 동작하게 홈 화면에 설치시킨다. 아이폰은 설치해야만 알림이 오므로 알림보다 먼저.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>기기 감지.</b> 아이폰 Safari / 안드로이드 Chrome / PC에 맞춰 안내가 바뀐다.</div></li>
+      <li><span class="n">2</span><div><b>3단계 그림 안내.</b> 아이폰은 설치 창을 웹이 띄울 수 없다. 안드로이드는 이 자리에 <b>"설치" 버튼 하나</b>.</div></li>
+      <li><span class="n">3</span><div><b>왜 필요한지 한 줄.</b> 설득은 이 정도만.</div></li>
+      <li><span class="n">4</span><div><b>나중에.</b> <span class="tap">누르면 → 5번 알림.</span> 9번 오늘 위에 띠로 한 번 더, 그 뒤엔 설정에만.</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>이미 홈 화면에서 열었음: 건너뛴다.</li>
+      <li>카카오톡 인앱 브라우저: "Safari(또는 Chrome)에서 열어주세요" + 주소 복사. 초대 링크는 대부분 카톡으로 오니 꼭 필요.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="screen" id="s5">
+  <div class="screen-head"><h2><span class="sid">화면 5</span> 알림 받기</h2><span class="tag">처음 한 번 · 설정에서 수정</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div><b style="font-size:16px">이 3가지만 알려드려요</b><div class="small">이 외의 알림은 보내지 않아요</div></div>
+    <div class="el"><i class="m">1</i>
+      <div class="row"><b>일요일 저녁 8시</b><span class="toggle on" style="flex:none"></span></div>
+      <div class="small">"이번 주 돌아볼까요?"</div>
+    </div>
+    <div class="el">
+      <div class="row"><b>월요일 아침 7시</b><span class="toggle on" style="flex:none"></span></div>
+      <div class="small">"이번 주 틈은 26시간이에요"</div>
+    </div>
+    <div class="el">
+      <div class="row"><b>타이머 2시간 넘었을 때</b><span class="toggle on" style="flex:none"></span></div>
+      <div class="small">"아직 하고 있어요?"</div>
+    </div>
+    <div class="el fill" style="font-size:12px"><i class="m">2</i>시각은 눌러서 바꿀 수 있어요 (정시 단위)</div>
+    <div class="grow"></div>
+    <div class="thumb">
+      <div class="el btn"><i class="m">3</i>알림 켜기</div>
+      <div class="el btn ghost" style="padding:10px">나중에</div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 한 주의 흐름(월요일 계획, 일요일 회고)이 앱을 안 열어도 굴러가게. 잔소리가 되지 않게 3개로 못 박는다.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>알림 3개, 각각 켜고 끄기.</b> 무엇을 언제 보내는지 다 보여주고 허락받는다.</div></li>
+      <li><span class="n">2</span><div><b>시각 바꾸기.</b> 정시 단위(0원 운영: 1시간마다 확인).</div></li>
+      <li><span class="n">3</span><div><b>알림 켜기.</b> <span class="tap">누르면 → 기기 허용 창 → 6번 이번 주 틈.</span></div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li><b>교대근무:</b> 월요일 알림 대신 "근무표 넣을까요?", 시각은 직접 (나이트 뒤 자는 시간 피하기).</li>
+      <li>허용 거부: "설정 앱에서 켜는 방법"만 남기고 넘어간다.</li>
+      <li>아이폰 설치 전: 버튼 대신 "홈 화면에 추가하면 켤 수 있어요" + 4번 링크.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="screen" id="s6">
+  <div class="screen-head"><h2><span class="sid">화면 6</span> 이번 주 틈</h2><span class="tag">주초 · 월요일</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="small">10월 19일 – 25일 · 시간표: 평소</div>
+    <div class="el fill"><i class="m">1</i>
+      <div class="small">이번 주 틈</div>
+      <div class="big">26시간 30분</div>
+      <div class="small">깨어 있는 115h 30m − 고정 89h</div>
+    </div>
+    <div class="el"><i class="m">2</i>
+      <div class="days">
+        <span style="height:45%"></span><span style="height:30%"></span><span style="height:45%"></span><span style="height:30%"></span><span style="height:35%"></span><span style="height:70%"></span><span style="height:40%"></span>
+      </div>
+      <div class="daylbl"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div>
+    </div>
+    <div class="el"><i class="m">3</i>
+      <div class="row"><span>출퇴근</span><span class="small" style="flex:none;white-space:nowrap">15h</span></div>
+      <div class="row"><span>점심 후</span><span class="small" style="flex:none;white-space:nowrap">4h 10m</span></div>
+      <div class="row"><span>저녁·주말</span><span class="small" style="flex:none;white-space:nowrap">7h 20m</span></div>
+    </div>
+    <div class="el" style="border-style:dashed"><i class="m">4</i>
+      <div class="row"><span>이번 주만 다른 일정</span><span class="small" style="flex:none;white-space:nowrap">수 야근 +3h ›</span></div>
+    </div>
+    <div class="grow"></div>
+    <div class="thumb">
+      <div class="el btn"><i class="m">5</i>챌린지 정하러 가기</div>
+      <div class="small" style="text-align:center"><i class="m" style="position:static;display:inline-block;margin-right:6px">6</i><u>이번 주는 쉬어갈래요</u></div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> "아, 이번 주 이만큼 있구나"를 보여준다. 틈이 엔진이라는 게 드러나는 첫 화면.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>틈 총량과 계산식.</b> 숫자가 이상하면 바로 의심할 수 있게.</div></li>
+      <li><span class="n">2</span><div><b>요일별 막대.</b> 요일마다 다르다 → 주간 단위인 이유. <span class="tap">누르면 → 그날 틈 목록.</span></div></li>
+      <li><span class="n">3</span><div><b>틈 묶음.</b> 시간표 빈 구간에 이름을 붙여 묶음. 챌린지 "언제"를 고를 때 이 이름을 쓴다.</div></li>
+      <li><span class="n">4</span><div><b>이번 주만 다른 일정.</b> <span class="tap">누르면 → 7번.</span></div></li>
+      <li><span class="n">5</span><div><b>챌린지 정하러 가기.</b> <span class="tap">누르면 → 8번.</span></div></li>
+      <li><span class="n">6</span><div><b>이번 주 쉬어가기.</b> 아픈 주, 바쁜 주. <span class="tap">누르면 → 확인 한 번 → 이번 주 챌린지 모두 보류, 그룹·팀 평균에서 빠짐.</span> 다음 주엔 자동으로 돌아온다.</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>시간표를 고친 직후: "시간표가 바뀌어 틈이 2시간 늘었어요".</li>
+      <li>교대근무: 이번 주 근무표를 아직 안 넣었으면 7번으로 먼저 안내.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="screen" id="s7">
+  <div class="screen-head"><h2><span class="sid">화면 7</span> 이번 주만 다른 일정 · 근무표</h2><span class="tag">주초 · 필요할 때</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="el fill" style="opacity:.6">이번 주 틈 — 뒤에 흐리게</div>
+    <div class="grow"></div>
+    <div class="el sheet">
+      <div class="small" style="text-align:center">━━</div>
+      <b>이번 주만 (10/19 – 10/25)</b>
+      <div class="el"><i class="m">1</i>
+        <div class="row"><span>수 근무 → <b>21시까지</b></span><span class="small" style="flex:none;white-space:nowrap">틈 −3h</span></div>
+      </div>
+      <div class="el">
+        <div class="row"><span>토 리더모임 <b>빠짐</b></span><span class="small" style="flex:none;white-space:nowrap">틈 +2h</span></div>
+      </div>
+      <div class="row tight" style="position:relative"><i class="m">2</i>
+        <span class="el chip2">+ 이번 주만 추가</span>
+        <span class="el chip2">여행·휴가</span>
+      </div>
+      <div class="el" style="border-style:dashed"><i class="m">3</i>
+        <div class="small">교대근무라면 · 이번 주 근무표</div>
+        <div class="codes"><span>D</span><span>D</span><span>E</span><span>E</span><span class="off">OFF</span><span>N</span><span>N</span></div>
+        <div class="daylbl"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div>
+      </div>
+      <div class="el fill"><i class="m">4</i>
+        <div class="row"><span>이번 주 틈</span><b style="flex:none;white-space:nowrap">26h 30m → 25h 30m</b></div>
+      </div>
+      <div class="el btn">저장</div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 반복 시간표는 그대로 두고, 이번 주에만 다른 것(야근, 여행, 빠지는 모임)과 교대근무의 이번 주 근무표를 넣는다. 아래에서 올라오는 시트.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>이번 주 예외.</b> 블록을 이번 주만 늘리기·줄이기·빼기. 틈 변화를 옆에. <span class="tap">누르면 → 시간 수정 / 원래대로.</span></div></li>
+      <li><span class="n">2</span><div><b>추가 / 여행·휴가.</b> 이번 주에만 있는 일정, 여행은 날짜 범위로 한 번에(제주 금–일).</div></li>
+      <li><span class="n">3</span><div><b>근무표 (교대근무 유형만).</b> 요일마다 코드를 탭해서 돌린다(D → E → N → OFF). 근무 후 수면까지 자동 반영. 1분이면 끝.</div></li>
+      <li><span class="n">4</span><div><b>바뀐 틈 미리보기.</b> <span class="tap">저장하면 → 6번 숫자가 바뀌고, 틈이 줄었으면 11번 목표 조정 제안.</span></div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>다음 주: 예외는 자동으로 사라진다. 근무표는 비워지고 알림으로 다시 묻는다.</li>
+      <li>주 중간 수정: 이미 지난 날은 회고 숫자에만 반영.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="screen" id="s8">
+  <div class="screen-head"><h2><span class="sid">화면 8</span> 내 챌린지 정하기</h2><span class="tag core">주초 · 핵심</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="el" style="border-style:dashed"><i class="m">6</i>
+      <div class="small">10월 목표</div>
+      <div>포트폴리오 완성 · 이력서 마무리 · 건강 챙기기</div>
+    </div>
+    <div class="el fill"><i class="m">1</i>
+      <div class="row"><span>틈 26h 중 <b>12h</b> 쓰기로</span><span class="small" style="flex:none;white-space:nowrap">남은 틈 14h</span></div>
+      <div class="bar"><i style="width:46%"></i></div>
+    </div>
+    <div class="el"><i class="m">2</i>
+      <div class="row"><b>이력서 다듬기</b><span class="chip" style="flex:none;white-space:nowrap">그룹 · 10월 이직 준비</span></div>
+      <div>총 2시간 · 이번 주 · 이어하기</div>
+      <div class="cat"><span class="dot"></span>커리어 › 이직 서류</div>
+    </div>
+    <div class="el">
+      <div class="row"><b>독서</b><span class="chip" style="flex:none;white-space:nowrap">혼자</span></div>
+      <div>총 3시간 · 언제: 출퇴근</div>
+    </div>
+    <div class="el">
+      <div class="row"><b>헬스</b><span class="chip" style="flex:none;white-space:nowrap">혼자</span></div>
+      <div>3회 · 1회 1시간</div>
+    </div>
+    <div class="el">
+      <div class="row"><b>아침밥 먹기</b><span class="chip" style="flex:none;white-space:nowrap">습관 · 틈 0분</span></div>
+      <div>5회 · 이번 주</div>
+    </div>
+    <div class="el">
+      <div class="row"><b>스케일링</b><span class="chip" style="flex:none;white-space:nowrap">1회 · 끝나면 끝</span></div>
+    </div>
+    <div class="el fill"><i class="m">3</i>
+      <div class="small">틈이 제안해요</div>
+      <div class="row"><span>AI 동향 1시간 해볼래요?</span><span style="flex:none;white-space:nowrap"><u>담기</u> · <u>괜찮아요</u></span></div>
+    </div>
+    <div class="el ghost" style="text-align:center;border-style:dashed"><i class="m">4</i>+ 챌린지</div>
+    <div class="thumb">
+      <div class="el btn"><i class="m">5</i>이번 주 시작</div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 이번 주 틈에 맞춰 챌린지를 정한다. 지난주 것은 이어하기로 이미 들어와 있어서, 대부분 숫자만 보고 시작한다.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>틈 사용량.</b> 챌린지를 넣을수록 남은 틈이 줄어든다. 넘쳐도 막지 않고 경고만.</div></li>
+      <li><span class="n">2</span><div><b>챌린지 카드.</b> 측정·기간·반복·참여(혼자 / 그룹 이름)·카테고리. 습관(아침밥)은 "틈 0분". <span class="tap">누르면 → 13번 수정.</span></div></li>
+      <li><span class="n">3</span><div><b>앱 제안 1개.</b> 유형·카테고리·남은 틈을 보고 주간 또는 월간 챌린지 하나. 거절하면 이유를 묻지 않고 사라진다.</div></li>
+      <li><span class="n">4</span><div><b>+ 챌린지.</b> <span class="tap">누르면 → 13번 만들기.</span></div></li>
+      <li><span class="n">5</span><div><b>이번 주 시작.</b> <span class="tap">누르면 → 9번 오늘.</span> 주 중간에도 고칠 수 있다.</div></li>
+      <li><span class="n">6</span><div><b>이번 달 목표.</b> 17번에서 정한 추상적인 월 목표. 챌린지를 만들 때 "어느 월 목표에 연결할까요?"를 고르면, 그 시간이 월 목표 아래에 쌓인다(선택).</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>지난주 회고에서 "다음 주로 넘긴" 양: 해당 카드에 "+40분 넘어옴".</li>
+      <li>첫 주: 2번 유형에 맞는 추천 3개를 회색으로 깔고 "눌러서 담기".</li>
+      <li>이번 달 챌린지(포트폴리오 완성): 카드에 "이번 달 · 6h / 10h"로 같이 보인다.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section class="screen" id="s9">
+  <div class="screen-head"><h2><span class="sid">화면 9</span> 오늘 (홈)</h2><span class="tag core">핵심 · 매일</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="el fill"><i class="m">1</i>
+      <div class="small">10월 22일 목요일</div>
+      <div><b>오늘 틈 3시간 10분</b> · 이번 주 남은 틈 14h</div>
+      <div class="small">6주 연속 이어가는 중</div>
+    </div>
+    <div class="el hint"><i class="m">2</i>지금 출퇴근 틈 · 독서 어때요?</div>
+    <div class="el"><i class="m">3</i>
+      <div class="row"><b>이력서</b><span class="small" style="flex:none;white-space:nowrap">1h 10m / 1h 30m</span></div>
+      <div class="bar"><i style="width:78%"></i></div>
+    </div>
+    <div class="el">
+      <div class="row"><b>독서</b><span class="small" style="flex:none;white-space:nowrap">1h 40m / 3h</span></div>
+      <div class="bar"><i style="width:55%"></i></div>
+    </div>
+    <div class="el">
+      <div class="row"><b>아침밥</b><span class="small" style="flex:none;white-space:nowrap">3 / 5회</span></div>
+      <div class="bar"><i style="width:60%"></i></div>
+    </div>
+    <div class="small" style="text-align:center">헬스 · 경제 · 스케일링 ⌄</div>
+    <div class="grow"></div>
+    <div class="thumb">
+      <div class="row tight"><i class="m">4</i>
+        <span class="el qbtn" style="border-color:var(--ink)"><b>독서</b></span><span class="el qbtn">이력서</span><span class="el qbtn">아침밥</span>
+      </div>
+      <div class="row tight"><i class="m">5</i>
+        <span class="el qbtn"><b>+5분</b></span><span class="el qbtn"><b>+15분</b></span><span class="el qbtn">+30분</span><span class="el qbtn">+60분</span>
+      </div>
+      <div class="row tight">
+        <span class="el btn" style="flex:2"><i class="m">6</i>방금 끝</span>
+        <span class="el ghost qbtn"><i class="m">7</i>▶ 타이머</span>
+      </div>
+    </div>
+    <div class="tabbar" style="position:relative"><i class="m">8</i><b>오늘</b><span>이번 주</span><span>챌린지</span><span>설정</span></div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 앱을 열면 바로 여기. 3초 안에 기록하고 닫는다. 홈에는 진행률, 기록 버튼, 제안 한 줄만.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>오늘 틈 + 연속 주.</b> 주간 틈에서 계산한 오늘 몫. 아래 작게 "6주 연속" (그 주에 기록이 하나라도 있으면 이어짐).</div></li>
+      <li><span class="n">2</span><div><b>제안 한 줄.</b> 지금 틈 구간 + 그 구간에 "언제"로 걸린 챌린지. 일일 미션 역할을 하지만 실패가 없다. 알림으로는 보내지 않는다.</div></li>
+      <li><span class="n">3</span><div><b>진행률.</b> 오늘 할 만한 것 3개만 위로, 나머지는 접힘. 그룹 챌린지는 기록하면 그룹 진행률도 같이 오른다(기록은 한 번). <span class="tap">카드를 누르면 → 이번 주 그 챌린지 기록 목록 → 하나 골라 10번.</span></div></li>
+      <li><span class="n">4</span><div><b>챌린지 고르기.</b> 마지막에 기록한 것이 미리 선택.</div></li>
+      <li><span class="n">5</span><div><b>+5 / +15 / +30 / +60분.</b> 5분 조각도 기록. <span class="tap">누르면 → 바로 저장, "독서 15분 기록했어요 · 되돌리기 · 고치기" 토스트. 고치기 → 10번.</span></div></li>
+      <li><span class="n">6</span><div><b>방금 끝.</b> 길이는 1회 최소 시간 → 최근 3번 평균 → 30분 순으로 추정. 습관(아침밥)은 1회로.</div></li>
+      <li><span class="n">7</span><div><b>타이머.</b> "방금 끝"보다 작게. <span class="tap">누르면 → 서버에 시작 시각만 저장, 기록 줄이 "독서 12:34 진행 중 · 끝"으로 바뀜.</span></div></li>
+      <li><span class="n">8</span><div><b>아래 탭 4개.</b> 오늘 / 이번 주(6·8·16번) / 챌린지(12번) / 설정(18번). 처음 한 번(1~5번)과 시트(10·11번)를 빼면 어느 화면에나 있다.</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>오프라인(지하철): 폰에 먼저 저장, "연결되면 올릴게요". 진행률은 바로 반영.</li>
+      <li>쉬어가는 주: 진행률 대신 "이번 주는 쉬어가요 · 다시 시작" 한 줄. 기록은 그래도 가능.</li>
+      <li>타이머가 다른 기기에서 켜져 있음: 여기도 같은 "진행 중" (한 사람당 하나).</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="screen" id="s10">
+  <div class="screen-head"><h2><span class="sid">화면 10</span> 기록 수정</h2><span class="tag">필요할 때</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="el fill" style="opacity:.6">오늘 (홈) — 뒤에 흐리게</div>
+    <div class="grow"></div>
+    <div class="el sheet">
+      <div class="small" style="text-align:center">━━</div>
+      <b>기록 고치기</b>
+      <div class="el"><i class="m">1</i><div class="small">챌린지</div>독서 ▾</div>
+      <div class="row" style="position:relative"><i class="m">2</i>
+        <div class="el"><div class="small">시작</div>07:42</div>
+        <div class="el"><div class="small">끝</div>08:12</div>
+      </div>
+      <div class="small">30분 · 이번 주 독서에 더해짐</div>
+      <div class="el warnbox"><i class="m">3</i>08:00–08:20 이력서 기록과 시간이 겹쳐요</div>
+      <div class="row tight">
+        <span class="el ghost" style="text-align:center"><i class="m">4</i>삭제</span>
+        <span class="el btn" style="flex:2">저장</span>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> "방금 끝"의 추정이 틀렸을 때 고친다. 홈을 벗어나지 않는 시트.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>챌린지 바꾸기.</b> 잘못 고르고 기록했을 때.</div></li>
+      <li><span class="n">2</span><div><b>시작·끝.</b> 휠 피커, 5분 단위. 끝을 바꾸면 길이가 따라 바뀐다.</div></li>
+      <li><span class="n">3</span><div><b>겹침 경고.</b> 같은 시간대 기록이 있으면 알려주고 저장은 막지 않는다 (기록 정합성).</div></li>
+      <li><span class="n">4</span><div><b>삭제 / 저장.</b> 삭제는 시트 안에서 "한 번 더 누르면 삭제".</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>자정·주를 넘는 기록: 저장할 때 두 주로 나눠 반영.</li>
+      <li>팀 대결 중인 챌린지 기록 수정: 팀 점수도 다시 계산된다.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 11 -->
+<section class="screen" id="s11">
+  <div class="screen-head"><h2><span class="sid">화면 11</span> 목표 조정 제안</h2><span class="tag core">틈이 줄었을 때 · 킥 ②</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="el fill" style="opacity:.6">오늘 (홈) — 뒤에 흐리게</div>
+    <div class="grow"></div>
+    <div class="el sheet">
+      <div class="small" style="text-align:center">━━</div>
+      <b>수요일 야근으로 이번 주 틈이 3시간 줄었어요</b>
+      <div class="small">미리 맞춰둘까요? 고른 것만 바뀌어요</div>
+      <div class="el"><i class="m">1</i>
+        <div class="row"><span>이력서 2h → <b>1h 30m</b></span><span class="toggle on" style="flex:none"></span></div>
+        <div class="small">그룹 챌린지 · 내 목표만 바뀌어요</div>
+      </div>
+      <div class="el">
+        <div class="row"><span>독서 3h → <b>2h 30m</b></span><span class="toggle on" style="flex:none"></span></div>
+      </div>
+      <div class="el">
+        <div class="row"><span>헬스 3회 그대로</span><span class="toggle" style="flex:none"></span></div>
+      </div>
+      <div class="el fill"><i class="m">2</i>
+        <div class="row"><span>남은 틈</span><b style="flex:none;white-space:nowrap">여유 2h 10m</b></div>
+      </div>
+      <div class="row tight">
+        <span class="el ghost" style="text-align:center"><i class="m">3</i>그대로 둘게요</span>
+        <span class="el btn" style="flex:2">이렇게 맞추기</span>
+      </div>
+      <div class="small" style="text-align:center"><i class="m" style="position:static;display:inline-block;margin-right:6px">4</i><u>이번 주는 쉬어갈래요</u></div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 실패를 없애는 게 아니라, <b>실패하기 전에 현실에 맞춘다.</b> 틈 계산이 있어야만 할 수 있는 틈의 두 번째 킥.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>챌린지별 조정안.</b> 줄어든 틈만큼 남은 진행을 기준으로 나눠서 제안. 하나씩 켜고 끈다. 그룹 챌린지는 내 목표만 바뀌고 다른 사람에겐 알리지 않는다.</div></li>
+      <li><span class="n">2</span><div><b>결과 미리보기.</b> 맞추면 남은 틈에 여유가 생기는지.</div></li>
+      <li><span class="n">3</span><div><b>그대로 / 맞추기.</b> 그대로 두면 다시 묻지 않는다(그 주엔).</div></li>
+      <li><span class="n">4</span><div><b>쉬어가기.</b> 줄어든 게 너무 크면(아픈 주) 한 주를 통째로 보류.</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>언제 뜨나: 7번에서 틈이 줄었을 때, 또는 목요일까지 진행이 틈에 비해 많이 남았을 때(앱을 열면 한 번).</li>
+      <li>팀 대결 중: 목표를 줄여도 팀 점수는 달성률이라 불리해지지 않는다는 안내 한 줄.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 12 -->
+<section class="screen" id="s12">
+  <div class="screen-head"><h2><span class="sid">화면 12</span> 챌린지 탭</h2><span class="tag">쉬는 시간 · 아래 탭</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <b style="font-size:16px">같이 하는 챌린지</b>
+    <div class="el"><i class="m">1</i>
+      <div class="row"><b>10월 이직 준비</b><span class="small" style="flex:none;white-space:nowrap">3명 · 이번 주</span></div>
+      <div class="row"><span class="small">도연 · 이력서 1h 30m</span><span class="small" style="flex:none;white-space:nowrap">78%</span></div>
+      <div class="bar"><i style="width:78%"></i></div>
+      <div class="row"><span class="small">민수 · 코테 5문제</span><span class="small" style="flex:none;white-space:nowrap">60%</span></div>
+      <div class="bar"><i style="width:60%"></i></div>
+      <div class="row"><span class="small">하은 · 쉬어가는 중</span><span class="small" style="flex:none;white-space:nowrap">—</span></div>
+      <div class="row"><span class="small">그룹 평균</span><b style="flex:none;white-space:nowrap">69%</b></div>
+      <div class="row tight" style="position:relative"><i class="m">2</i>
+        <span class="el emo">👏</span><span class="el emo">🔥</span><span class="el emo">💪</span><span class="el emo">❤️</span>
+      </div>
+    </div>
+    <div class="el"><i class="m">3</i>
+      <div class="row"><b>팀 대결 · 11월 1주</b><span class="small" style="flex:none;white-space:nowrap">›</span></div>
+      <div class="row"><span>우리 팀 <b>82%</b></span><span style="flex:none;white-space:nowrap">상대 팀 76%</span></div>
+    </div>
+    <div class="el fill"><i class="m">4</i>
+      <div class="small">받은 응원</div>
+      <div>여자친구 🔥 독서 · 오늘</div>
+    </div>
+    <div class="grow"></div>
+    <div class="thumb">
+      <div class="el btn"><i class="m">5</i>+ 같이 해볼래? (챌린지 만들기)</div>
+    </div>
+    <div class="tabbar"><span>오늘</span><span>이번 주</span><b>챌린지</b><span>설정</span></div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 같이 하는 챌린지를 한곳에서. 각자 자기 목표를 하고 있다는 게 보이고, 응원만 주고받는다. 홈이 아니라 따로 탭.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>그룹 카드.</b> 멤버 각자 자기 목표와 달성률(이름순, 순위 없음), 그룹 평균. 쉬어가는 사람은 "—"로 평균에서 빠진다.</div></li>
+      <li><span class="n">2</span><div><b>응원 이모지 4개.</b> 댓글 대신. 같은 이모지는 하루 한 번.</div></li>
+      <li><span class="n">3</span><div><b>팀 대결 요약.</b> <span class="tap">누르면 → 14번.</span></div></li>
+      <li><span class="n">4</span><div><b>받은 응원.</b> 최근 것만.</div></li>
+      <li><span class="n">5</span><div><b>챌린지 만들기.</b> <span class="tap">누르면 → 13번 (참여 방식: 그룹).</span></div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>같이 하는 챌린지가 없음: "이번 주 같이 해볼래?" + 만들기 버튼만.</li>
+      <li>초대받음: 맨 위에 "민준님이 '토익 900'에 초대했어요 · 참여 / 괜찮아요".</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 13 -->
+<section class="screen" id="s13">
+  <div class="screen-head"><h2><span class="sid">화면 13</span> 챌린지 만들기 · 초대</h2><span class="tag">같이 하고 싶을 때</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <b style="font-size:16px">챌린지 만들기</b>
+    <div class="el"><i class="m">1</i><div class="small">이름 · 카테고리 (선택)</div>11월 독서 · 자기계발 › 독서</div>
+    <div class="el"><i class="m">2</i>
+      <div class="small">무엇으로 잴까요</div>
+      <div class="segs"><span class="on">총 시간</span><span>횟수</span><span>횟수+최소</span></div>
+      <div class="small">기간</div>
+      <div class="segs"><span class="on">이번 주</span><span>이번 달</span></div>
+      <div class="small">다음에도</div>
+      <div class="segs"><span class="on">이어하기</span><span>끝나면 끝</span></div>
+    </div>
+    <div class="el"><i class="m">3</i>
+      <div class="small">누구랑</div>
+      <div class="segs"><span>혼자</span><span class="on">그룹</span><span>팀 대결</span></div>
+    </div>
+    <div class="el fill"><i class="m">4</i>
+      <div class="small">내 목표 · 네 틈 기준 2~3시간이 적당해요</div>
+      <div class="row"><b>3시간</b><span class="small" style="flex:none;white-space:nowrap">이번 주 틈의 12%</span></div>
+    </div>
+    <div class="grow"></div>
+    <div class="thumb">
+      <div class="el btn"><i class="m">5</i>만들고 초대 링크 복사</div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 혼자든 같이든 챌린지 하나를 만든다. 틈의 모든 목표가 이 화면에서 나온다(챌린지 메타). 첫 번째 킥이 여기서 보인다.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>이름·카테고리.</b> 카테고리는 선택. 대분류만 먼저, 소분류는 펼쳐서.</div></li>
+      <li><span class="n">2</span><div><b>측정·기간·반복.</b> 하루 단위는 없다. 습관이면 "틈 0분" 체크.</div></li>
+      <li><span class="n">3</span><div><b>누구랑.</b> 혼자 / 그룹(2~10명) / 팀 대결(그룹끼리). 혼자 만든 것도 나중에 그룹으로 바꿀 수 있다.</div></li>
+      <li><span class="n">4</span><div><b>내 목표 + 틈 기준 추천.</b> <b>"이번 주 틈의 12%"</b> — 할 수 있는 도전인지 정하기 전에 보인다 (킥 ①). 같은 그룹이어도 목표는 각자.</div></li>
+      <li><span class="n">5</span><div><b>만들고 초대.</b> <span class="tap">누르면 → 링크 복사 → 카톡으로 보냄 → 받은 사람은 1번부터 시작해 자기 틈 보고 자기 목표로 참여.</span></div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>초대받아 들어온 사람: 이 화면이 "참여하기"로 바뀌고 1·2는 읽기 전용, 4번 내 목표만 정한다.</li>
+      <li>틈보다 큰 목표: "이번 주 틈의 70%예요. 괜찮아요?" 한 줄만. 막지 않는다.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 14 -->
+<section class="screen" id="s14">
+  <div class="screen-head"><h2><span class="sid">화면 14</span> 팀 대결</h2><span class="tag">쉬는 시간 · 킥 ③</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="small">11월 1주 시즌 · 목요일</div>
+    <div class="el fill"><i class="m">1</i>
+      <div class="row"><b>이직 준비 팀</b><b style="flex:none;white-space:nowrap">82%</b></div>
+      <div class="bar"><i style="width:82%"></i></div>
+      <div class="row"><span>토익 900 팀</span><span style="flex:none;white-space:nowrap">76%</span></div>
+      <div class="bar"><i style="width:76%;opacity:.5"></i></div>
+    </div>
+    <div class="el"><i class="m">2</i>
+      <div class="small">우리 팀 (각자 자기 목표 대비)</div>
+      <div class="row"><span class="small">도연 · 이력서 1h 30m</span><span class="small" style="flex:none;white-space:nowrap">78%</span></div>
+      <div class="row"><span class="small">민수 · 코테 5문제</span><span class="small" style="flex:none;white-space:nowrap">60%</span></div>
+      <div class="row"><span class="small">지은 · 영어 2h</span><span class="small" style="flex:none;white-space:nowrap">100%</span></div>
+      <div class="row"><span class="small">하은 · 쉬어가는 중</span><span class="small" style="flex:none;white-space:nowrap">평균에서 빠짐</span></div>
+    </div>
+    <div class="el"><i class="m">3</i>
+      <div class="small">이번 달 팀 순위</div>
+      <div class="row"><span>1 · 이직 준비 팀</span><span class="small" style="flex:none;white-space:nowrap">3승 1패</span></div>
+      <div class="row"><span>2 · 토익 900 팀</span><span class="small" style="flex:none;white-space:nowrap">2승 2패</span></div>
+    </div>
+    <div class="grow"></div>
+    <div class="thumb">
+      <div class="el btn ghost"><i class="m">4</i>다른 팀 초대하기</div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 재미. 그룹끼리 겨룬다. <b>시간 많은 팀이 아니라 자기 목표를 잘 채운 팀이 이긴다</b> — 바쁜 사람도 짐이 되지 않는 공정한 대결.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>팀 점수 = 팀원 평균 달성률.</b> 인원이 달라도, 삶이 달라도(간호사 지은 + 직장인 도연) 공정.</div></li>
+      <li><span class="n">2</span><div><b>팀원 진행.</b> 각자 자기 목표 대비. 팀 안에서는 줄 세우지 않는다(이름순). 쉬어가는 사람은 평균에서 빠진다.</div></li>
+      <li><span class="n">3</span><div><b>시즌 팀 순위.</b> 주 단위 대결, 월 단위 순위. 팀 단위만.</div></li>
+      <li><span class="n">4</span><div><b>다른 팀 초대.</b> <span class="tap">누르면 → 대결 초대 링크 → 상대 그룹 대표가 수락하면 다음 주부터.</span></div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>대결 끝(일요일): "이직 준비 팀 승! 82% vs 76%" — 진 팀에도 "같이 해서 76% 채웠어요".</li>
+      <li>알려진 약점: 목표를 일부러 낮게 잡을 수 있다. 가까운 사람끼리라 감수, 지역 리그 때 다시.</li>
+      <li>확장: 지역 리그, 시즌 보상(팀 단위)은 MVP 뒤.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 15 -->
+<section class="screen" id="s15">
+  <div class="screen-head"><h2><span class="sid">화면 15</span> 주말 회고</h2><span class="tag">일요일 저녁</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <b style="font-size:16px">이번 주 돌아보기</b>
+    <div class="el fill"><i class="m">1</i>
+      <div class="row"><span>의도대로 쓴 시간</span><b style="flex:none;white-space:nowrap">14h</b></div>
+      <div class="row"><span class="small">기록 안 된 시간</span><span class="small" style="flex:none;white-space:nowrap">12h 30m</span></div>
+    </div>
+    <div class="el"><i class="m">2</i>
+      <div class="small">어디에 썼나</div>
+      <div class="stack"><i style="width:40%"></i><i style="width:25%"></i><i style="width:20%"></i><i style="width:15%"></i></div>
+      <div class="small">커리어 5h 40m · 자기계발 3h 30m · 운동 3h · 재테크 1h 50m</div>
+    </div>
+    <div class="el"><i class="m">3</i>
+      <div class="row"><span>독서</span><span style="flex:none;white-space:nowrap">2h 30m / 2h 30m ✓</span></div>
+      <div class="row"><span>헬스</span><span style="flex:none;white-space:nowrap">2 / 3회</span></div>
+      <div class="row tight">
+        <span class="el qbtn">다음 주로 1회</span><span class="el qbtn">이번 주는 여기까지</span>
+      </div>
+      <div class="row"><span>아침밥</span><span style="flex:none;white-space:nowrap">4 / 5회</span></div>
+    </div>
+    <div class="el"><i class="m">4</i>
+      <div class="row"><span>팀 대결</span><b style="flex:none;white-space:nowrap">이직 준비 팀 승 · 82%</b></div>
+    </div>
+    <div class="el fill"><i class="m">5</i>
+      <div class="small">쌓인 것</div>
+      <div>이번 달 커리어 <b>11h</b> · 올해 해본 챌린지 <b>12개</b></div>
+      <div>연속 <b>6주</b> · 최고 9주</div>
+    </div>
+    <div class="thumb">
+      <div class="el btn"><i class="m">6</i>다음 주 틈 보기</div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 실패감 없이 한 주를 닫고, 쌓인 걸 보여주고, 다음 주로 잇는다.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>의도대로 쓴 시간 / 기록 안 된 시간.</b> "흘려보낸"이라고 부르지 않는다(깜빡한 사람이 억울하지 않게).</div></li>
+      <li><span class="n">2</span><div><b>카테고리별.</b> 챌린지 하나에 카테고리 하나라 합계가 맞다.</div></li>
+      <li><span class="n">3</span><div><b>챌린지 결과 — 사실만.</b> 다 채운 건 ✓, 못 채운 건 "다음 주로 / 이번 주는 여기까지". 빨간색·"실패" 없음. 안 고르면 "여기까지".</div></li>
+      <li><span class="n">4</span><div><b>팀 결과.</b> 이겼든 졌든 "같이 ○% 채웠어요".</div></li>
+      <li><span class="n">5</span><div><b>쌓인 것.</b> 누적(줄어들지 않음)과 <b>주 단위 연속</b>. 끊겨도 0을 크게 보여주지 않고, 최고 기록은 남는다.</div></li>
+      <li><span class="n">6</span><div><b>다음 주 틈 보기.</b> <span class="tap">누르면 → 다음 주 6번.</span> 월 마지막 일요일이면 그 전에 <b>월 회고 한 장 + 17번 다음 달 목표</b>.</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>일요일에 안 열었음: 월요일에 열면 지난주 회고부터(건너뛰기 가능).</li>
+      <li>쉬어간 주: "이번 주는 쉬어갔어요" 한 줄과 누적만.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 16 -->
+<section class="screen" id="s16">
+  <div class="screen-head"><h2><span class="sid">화면 16</span> 이번 주 타임라인</h2><span class="tag">아래 탭 "이번 주" · 보기만</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="row"><b style="font-size:16px">이번 주</b><span class="segs" style="flex:none;position:relative;width:150px"><i class="m">1</i><span>요약</span><span class="on">타임라인</span></span></div>
+    <div class="el" style="padding:10px 8px"><i class="m">2</i>
+      <div class="tt tl">
+        <span></span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span>
+        <span class="h" style="grid-row:2">7</span><span class="h" style="grid-row:5">10</span><span class="h" style="grid-row:8">13</span><span class="h" style="grid-row:11">16</span><span class="h" style="grid-row:14">19</span><span class="h" style="grid-row:17">22</span>
+        <b class="gap" style="grid-column:2/9;grid-row:2/4"></b>
+        <b class="gap" style="grid-column:2/7;grid-row:13/18"></b>
+        <b class="gap" style="grid-column:7/9;grid-row:4/18"></b>
+        <b class="blk" style="grid-column:2;grid-row:4/13"></b>
+        <b class="blk" style="grid-column:3;grid-row:4/13"></b>
+        <b class="blk" style="grid-column:4;grid-row:4/16"></b>
+        <b class="blk" style="grid-column:5;grid-row:4/13"></b>
+        <b class="blk" style="grid-column:6;grid-row:4/13"></b>
+        <b class="blk soft" style="grid-column:7;grid-row:4/6"></b>
+        <b class="blk" style="grid-column:8;grid-row:5/11"></b>
+        <b class="fillb" style="grid-column:2;grid-row:2/3"></b>
+        <b class="fillb" style="grid-column:2;grid-row:14/16"></b>
+        <b class="fillb" style="grid-column:3;grid-row:2/4"></b>
+        <b class="fillb" style="grid-column:3;grid-row:13/14"></b>
+        <b class="fillb" style="grid-column:4;grid-row:2/3"></b>
+        <b class="fillb" style="grid-column:5;grid-row:2/4"></b>
+        <b class="fillb" style="grid-column:5;grid-row:15/17"></b>
+      </div>
+    </div>
+    <div class="row tight" style="position:relative;font-size:11px"><i class="m">3</i>
+      <span class="lg"><i class="sw blk"></i>고정</span><span class="lg"><i class="sw gap"></i>빈 틈</span><span class="lg"><i class="sw fillb"></i>채운 틈</span>
+    </div>
+    <div class="el fill"><i class="m">4</i>
+      <div class="row"><span>목요일까지 채운 틈</span><b style="flex:none;white-space:nowrap">7h 40m / 26h</b></div>
+      <div class="small">수요일 야근 3시간 반영됨</div>
+    </div>
+    <div class="grow"></div>
+    <div class="tabbar"><span>오늘</span><b>이번 주</b><span>챌린지</span><span>설정</span></div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 한 주가 지나면서 <b>틈이 기록으로 채워지는 모습</b>을 본다. 계획 화면이 아니라 보기 화면. 계획은 여전히 "얼마나"로 한다(시각 블록으로 계획하면 화요일에 무너진다).</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>요약 / 타임라인.</b> "이번 주" 탭 안에서 6번 요약(숫자)과 이 타임라인을 오간다.</div></li>
+      <li><span class="n">2</span><div><b>요일 × 시간.</b> 고정 일정(시간표 + 이번 주 예외), 빈 틈, 기록이 들어간 틈을 칠한다. 기록 시각은 "방금 끝"·타이머·+N분의 시작·끝 시각. <span class="tap">칠해진 칸을 누르면 → 그 기록(10번 수정으로).</span></div></li>
+      <li><span class="n">3</span><div><b>범례.</b> 색은 시안 단계에서. 흑백에선 진하기로 구분.</div></li>
+      <li><span class="n">4</span><div><b>지금까지 채운 틈.</b> 숫자 한 줄. 남은 틈을 재촉하는 문구는 쓰지 않는다.</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>시각 없이 들어간 기록(+30분만 누름): 누른 시각에서 거꾸로 칠한다.</li>
+      <li>교대근무: 근무 코드 블록과 근무 후 수면이 같이 칠해진다.</li>
+      <li>쉬어가는 주: 타임라인은 보이고, 위에 "쉬어가는 주" 띠.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 17 -->
+<section class="screen" id="s17">
+  <div class="screen-head"><h2><span class="sid">화면 17</span> 다음 달 목표</h2><span class="tag">월 마지막 일요일</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <div class="el fill"><i class="m">1</i>
+      <div class="small">10월 돌아보기</div>
+      <div class="row"><span>포트폴리오 완성</span><span style="flex:none;white-space:nowrap">11h · 끝냈어요 ✓</span></div>
+      <div class="row"><span>건강 챙기기</span><span style="flex:none;white-space:nowrap">헬스 10회 · 검진 ✓</span></div>
+    </div>
+    <b style="font-size:16px">11월엔 뭘 하고 싶어요?</b>
+    <div class="el"><i class="m">2</i>
+      <div>이직 서류 넣기</div>
+      <div class="small">숫자 (선택) · 지원 10곳</div>
+    </div>
+    <div class="el">
+      <div>제주 여행 잘 다녀오기</div>
+      <div class="small">숫자 없음</div>
+    </div>
+    <div class="el">
+      <div>경제 공부 습관 들이기</div>
+      <div class="small">숫자 (선택) · 8시간</div>
+    </div>
+    <div class="el ghost" style="text-align:center;border-style:dashed"><i class="m">3</i>+ 목표</div>
+    <div class="grow"></div>
+    <div class="thumb">
+      <div class="el btn"><i class="m">4</i>11월 첫 주 정하러 가기</div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 한 달 방향을 <b>추상적으로</b> 정한다. 구체적인 건 매주 일요일 챌린지에서. 월 목표 → 주 챌린지 두 층.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>지난달 돌아보기.</b> 월 목표마다 연결된 주 챌린지에서 쌓인 시간·횟수와 "끝냈어요". 사실만.</div></li>
+      <li><span class="n">2</span><div><b>월 목표.</b> 문장만 써도 된다. 숫자는 선택. 3~5개 권장(막지는 않음). 카테고리는 선택.</div></li>
+      <li><span class="n">3</span><div><b>+ 목표.</b> 지난달 목표 중 이어갈 것을 불러올 수 있다.</div></li>
+      <li><span class="n">4</span><div><b>첫 주로.</b> <span class="tap">누르면 → 다음 주 6번 → 8번.</span> 8번 위에 월 목표가 보이고 "이번 주엔 뭘 할까요?"로 연결.</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>월 중간에 처음 시작: 8번에서 "이번 달 목표도 정할래요?" 한 번만 묻는다. 건너뛰어도 된다.</li>
+      <li>월 목표 없이 주 챌린지만 써도 된다(월 목표는 선택).</li>
+      <li>달이 주 중간에 바뀜(11/1 토): 월 목표는 그 주 일요일 회고에서 묻고, 기록은 날짜 기준으로 각 달에 쌓인다.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 18 -->
+<section class="screen" id="s18">
+  <div class="screen-head"><h2><span class="sid">화면 18</span> 설정</h2><span class="tag">언제든 · 아래 탭</span></div>
+  <div class="phone">
+    <div class="status"></div>
+    <b style="font-size:16px">설정</b>
+    <div class="el"><i class="m">1</i>
+      <div class="row"><b>김도연</b><span class="small" style="flex:none;white-space:nowrap">구글 · kim…@gmail.com</span></div>
+      <div class="row"><span class="small">직장인 · 혼자 사는 사람</span><span class="small" style="flex:none;white-space:nowrap">유형 바꾸기 ›</span></div>
+    </div>
+    <div class="el"><i class="m">2</i>
+      <div class="row"><b>내 시간표</b><span class="small" style="flex:none;white-space:nowrap">›</span></div>
+      <div class="small">지금: 평일 출근 · 저장된 시간표 2개 (평일 출근, 재택 주)</div>
+    </div>
+    <div class="el"><i class="m">3</i>
+      <div class="row"><b>알림</b><span class="small" style="flex:none;white-space:nowrap">›</span></div>
+      <div class="small">일 20시 회고 · 월 7시 틈 · 타이머 2시간</div>
+      <div class="small">이 폰: 홈 화면에 추가됨 ✓</div>
+    </div>
+    <div class="el"><i class="m">4</i>
+      <div class="row"><b>카테고리</b><span class="small" style="flex:none;white-space:nowrap">›</span></div>
+      <div class="small">대분류 11개 · 내가 만든 소분류 3개</div>
+    </div>
+    <div class="el"><i class="m">5</i>
+      <div class="row"><b>내 그룹</b><span class="small" style="flex:none;white-space:nowrap">›</span></div>
+      <div class="row"><span class="small">10월 이직 준비 · 3명</span><span class="small" style="flex:none;white-space:nowrap">나가기</span></div>
+      <div class="row"><span class="small">이직 준비 팀 · 팀 대결 중</span><span class="small" style="flex:none;white-space:nowrap">나가기</span></div>
+    </div>
+    <div class="el fill"><i class="m">6</i>
+      <div class="small">그룹에 보이는 것: 그룹에 건 챌린지의 내 목표·달성률만</div>
+    </div>
+    <div class="grow"></div>
+    <div class="row tight" style="position:relative;font-size:12px"><i class="m">7</i>
+      <span class="small" style="text-align:center">로그아웃</span><span class="small" style="text-align:center">탈퇴</span>
+    </div>
+    <div class="tabbar"><span>오늘</span><span>이번 주</span><span>챌린지</span><b>설정</b></div>
+  </div>
+  <div class="notes">
+    <p class="purpose"><b>목적:</b> 처음 한 번 정한 것(유형·시간표·알림)을 나중에 고치는 곳. 자주 오는 화면이 아니라서 목록 하나로 끝낸다.</p>
+    <ol class="items">
+      <li><span class="n">1</span><div><b>내 정보 + 유형.</b> 이름·이메일은 구글에서 받은 것 그대로(수정 없음). <span class="tap">유형 바꾸기 → 2번.</span> 유형은 앱 제안에만 쓰여서 바꿔도 챌린지는 그대로.</div></li>
+      <li><span class="n">2</span><div><b>내 시간표.</b> <span class="tap">누르면 → 3번 내 시간표.</span> 저장된 시간표 여러 개 중 기본을 고르고, 교대근무자는 근무 코드(D/E/N) 시각도 여기서. 바꾸면 <b>다음 주부터</b> 반영(이번 주는 7번).</div></li>
+      <li><span class="n">3</span><div><b>알림.</b> <span class="tap">누르면 → 5번 알림.</span> 이 기기의 설치·허용 상태도 보인다. 설치 전이면 <span class="tap">"홈 화면에 추가" → 4번.</span></div></li>
+      <li><span class="n">4</span><div><b>카테고리.</b> 기본 대분류 11개는 숨기기만, 소분류는 추가·이름 바꾸기·숨기기. 지우지 않고 숨긴다(지난 회고 합계가 깨지지 않게).</div></li>
+      <li><span class="n">5</span><div><b>내 그룹 · 나가기.</b> 나가면 그 주부터 그룹·팀 평균에서 빠진다. 내 기록은 내 챌린지로 남는다(혼자 챌린지로 바뀜). 마지막 사람이 나가면 그룹은 닫힌다.</div></li>
+      <li><span class="n">6</span><div><b>공개 범위 안내.</b> 바꾸는 설정이 아니라 읽는 문장(정책: 공개 범위). 시간표·다른 챌린지·기록 시각은 누구에게도 안 보인다.</div></li>
+      <li><span class="n">7</span><div><b>로그아웃 · 탈퇴.</b> <span class="tap">로그아웃 → 1번.</span> 탈퇴는 화면 안에서 한 번 더 확인 → 기록 모두 삭제, 그룹에는 "나간 사람"으로만 남음.</div></li>
+    </ol>
+    <div class="states"><h3>상태</h3><ul>
+      <li>팀 대결 중에 나가기: "이번 주 대결은 남은 팀원 평균으로 계산돼요" 한 줄 안내 후 나감.</li>
+      <li>알림 허용을 거부한 기기: 3번 칸에 "이 폰은 알림이 꺼져 있어요 · 켜는 방법".</li>
+      <li>테마(밝게/어둡게)·언어 설정은 MVP에 없다. 기기 설정을 따른다.</li>
+    </ul></div>
+  </div>
+</section>
+
+<!-- 정한 것 -->
+<section class="decide" id="decide">
+  <h2>정체성 · 킥 · 정책 (10-16)</h2>
+  <div class="identity">
+    <p class="id-line">틈은 내 틈에 맞춰 하는 가벼운 챌린지 앱이다. 혼자 해도, 같이 해도, 팀으로 겨뤄도 된다. 강제는 없다.</p>
+    <p>시간 많은 사람이 이기는 게 아니라, <b>자기 틈을 잘 쓴 사람이 이긴다.</b> 같은 챌린지도 각자 가진 틈만큼.</p>
+    <p class="small" style="font-size:13px">기능을 더할 때 묻는 3가지: ① 킥을 강하게 하나? ② 3초 기록을 방해하지 않나? ③ 개인을 혼내지 않나? (개인 순위·실패 표시·하루 단위 연속 기록·하루 미션은 탈락)</p>
+  </div>
+  <div class="qs">
+    <div class="q"><span class="id">킥 ① · 화면 13</span><b>할 수 있는 도전만 고르게 해준다</b>
+      <p>"이 챌린지는 네 이번 주 틈의 12%". 틈 기준으로 목표를 추천한다.</p></div>
+    <div class="q"><span class="id">킥 ② · 화면 11</span><b>실패하기 전에 조정한다</b>
+      <p>야근·여행으로 틈이 줄면 "목표 줄일까요?"를 먼저 묻는다.</p></div>
+    <div class="q"><span class="id">킥 ③ · 화면 14</span><b>바쁜 사람도 짐이 안 되는 팀</b>
+      <p>팀 점수 = 평균 달성률. 쉬어가는 사람은 평균에서 빠진다.</p></div>
+    <div class="q"><span class="id">킥 ④ · 화면 9</span><b>인증샷 없는 3초 기록</b>
+      <p>끝낸 직후 탭 한 번. +5분부터.</p></div>
+    <div class="q"><span class="id">챌린지 메타</span><b>모든 목표는 챌린지</b>
+      <p>해야 할 일·하고 싶은 일, 주기·단발을 나누지 않는다. 시간·횟수, 주·달, 이어하기, 혼자·그룹·팀. 습관은 "틈 0분".</p></div>
+    <div class="q"><span class="id">사용자 스토리</span><b>도연 · 지은 · 민준 · 수연</b>
+      <p>직장인, 3교대 간호사(근무 코드), 대학생+알바(시간표 여러 개), 워킹맘(5분 조각, 쉬어가기). 모두 같은 틀로 표현됨.</p></div>
+    <div class="q"><span class="id">하지 않는 것</span><b>개인 순위 · 하루 미션 · 하루 단위 연속 · 실패 표시 · 댓글 · 돈</b>
+      <p>돈(참가비)과 지역 리그는 커지면 확장.</p></div>
+    <div class="q"><span class="id">써보고 정할 것</span><b>킥이 실제로 와닿나</b>
+      <p>4~6주 써보고: 바쁜 주에도 끝까지 가나, 조정 제안을 받아들이나, 초대받은 사람이 들어오나, 기록이 끊기지 않나.</p></div>
+  </div>
+  <h2 style="margin-top:16px">정책</h2>
+  <div class="qs">
+    <div class="q"><span class="id">한 주</span><b>월 00:00 ~ 일 24:00 · 계획은 일요일 저녁</b>
+      <p>일요일 회고에서 바로 다음 주를 정한다. 월요일 7시 알림은 확인용. 안 정했으면 지난주 "이어하기"로 버튼 한 번.</p></div>
+    <div class="q"><span class="id">월 목표</span><b>월 마지막 일요일에 추상적으로</b>
+      <p>문장만 OK, 숫자 선택. 주 챌린지를 연결하면 시간이 쌓인다. 월 회고는 마지막 주 회고에 한 장 붙음.</p></div>
+    <div class="q"><span class="id">연속 기록</span><b>주 단위 · 기록 하나면 이어짐</b>
+      <p>쉬어간 주는 끊기지 않고 멈춤. 끊기면 조용히 1부터, 최고 기록은 남는다. 하루 단위 연속은 없다.</p></div>
+    <div class="q"><span class="id">쉬어가기</span><b>그 주 챌린지 보류</b>
+      <p>그룹·팀 평균에서 빠지고, 연속 기록은 멈춘다. 기록은 그래도 가능. 다음 주엔 자동으로 돌아온다.</p></div>
+    <div class="q"><span class="id">팀 점수</span><b>팀원 평균 달성률 (각자 목표 대비)</b>
+      <p>주 단위 대결, 월 단위 팀 순위. 팀 안은 이름순, 순위 없음. 달성률은 100%에서 멈춤(넘쳐도 100%).</p></div>
+    <div class="q"><span class="id">목표 조정</span><b>틈이 줄면 먼저 묻는다</b>
+      <p>이번 주만 다른 일정으로 틈이 줄었을 때, 또는 목요일까지 진행이 많이 남았을 때. "그대로"를 고르면 그 주엔 다시 묻지 않는다.</p></div>
+    <div class="q"><span class="id">기록</span><b>5분 단위</b>
+      <p>+5/+15/+30/+60, 방금 끝(최소 시간 → 최근 3번 평균 → 30분). 자정·주를 넘으면 나눠서 반영. 겹치면 경고만.</p></div>
+    <div class="q"><span class="id">알림</span><b>딱 3개, 정시 단위</b>
+      <p>일요일 회고 · 월요일 틈(교대근무는 근무표 넣기) · 타이머 2시간. 각각 끄기·시각 바꾸기.</p></div>
+    <div class="q"><span class="id">틈에 넣는 기준</span><b>틈에서 시간을 떼어줘야 하는 일</b>
+      <p>습관(아침밥)은 "틈 0분" 챌린지. 결과 숫자(체중)는 담지 않는다.</p></div>
+    <div class="q"><span class="id">공개 범위</span><b>그룹에 건 챌린지만</b>
+      <p>시간표·다른 챌린지·기록 시각은 공개하지 않는다. 응원 이모지는 같은 것 하루 한 번.</p></div>
+  </div>
+</section>
+
+</div>
+
+
+<script>
+(function(){
+  var pages=['s1','s2','s3','s4','s5','s6','s7','s8','s9','s10','s11','s16','s12','s13','s14','s15','s17','s18','decide'];
+  // 화면 이동: [어디서, 어디로, 무엇을 눌러서]. tab·push·link 는 화면이 아닌 입구
+  var EXT={tab:'아래 탭',push:'알림',link:'초대 링크'};
+  var NAV=[
+    ['s1','s2','처음 로그인'],['s1','s9','이미 설정함'],
+    ['s2','s3','다음'],['s3','s4','다음'],['s4','s5','추가했어요 · 나중에'],['s5','s6','알림 켜기 · 나중에'],
+    ['s6','s7','이번 주만 다른 일정'],['s6','s8','챌린지 정하기'],['s6','s16','타임라인으로'],['s16','s6','요약으로'],
+    ['s7','s6','저장'],['s7','s11','저장 후 틈이 줄었으면'],
+    ['s8','s13','카드 · + 챌린지'],['s8','s9','이번 주 시작'],
+    ['s9','s10','토스트 고치기 · 카드 → 기록'],['s9','s11','목요일인데 많이 남았으면'],
+    ['s10','s9','저장 · 삭제'],['s11','s9','맞추기 · 그대로'],
+    ['s16','s10','칠해진 칸'],
+    ['s12','s14','팀 대결 카드'],['s12','s13','+ 같이 해볼래?'],
+    ['s13','s8','만들기 (8번에서 왔을 때)'],['s13','s12','만들고 초대 (그룹·팀)'],
+    ['s14','s12','뒤로'],
+    ['s15','s17','월 마지막 일요일이면 먼저'],['s15','s6','다음 주 틈 보기'],
+    ['s17','s6','첫 주 정하러 가기 → 8번'],
+    ['s18','s2','유형 바꾸기'],['s18','s3','내 시간표'],['s18','s5','알림'],['s18','s4','홈 화면에 추가'],['s18','s1','로그아웃'],
+    ['tab','s9','오늘'],['tab','s6','이번 주'],['tab','s12','챌린지'],['tab','s18','설정'],
+    ['push','s15','일요일 저녁'],['push','s6','월요일 아침'],['push','s9','타이머 2시간'],
+    ['link','s1','처음이면 가입부터'],['link','s13','참여하기']
+  ];
+  function nameOf(id){ return document.getElementById(id).querySelector('h2').textContent.replace(/^화면 \d+\s*/,''); }
+  function chip(id,how){
+    if(EXT[id]){ var s=document.createElement('span'); s.className='ext'; s.textContent=EXT[id]+' · '+how; return s; }
+    var a=document.createElement('a'); a.href='#'+id;
+    var sid=document.createElement('span'); sid.className='sid'; sid.textContent=id.slice(1);
+    var t=document.createElement('span'); t.textContent=nameOf(id);
+    var h=document.createElement('small'); h.textContent=how;
+    a.appendChild(sid); a.appendChild(t); a.appendChild(h); return a;
+  }
+  function mvList(edges,key){
+    var d=document.createElement('div'); d.className='mv';
+    edges.forEach(function(e){ d.appendChild(chip(e[key],e[2])); });
+    if(!edges.length){ var s=document.createElement('span'); s.className='small'; s.textContent='없음'; d.appendChild(s); }
+    return d;
+  }
+  function mvRow(label,list){
+    var r=document.createElement('div'); r.className='mvrow';
+    var l=document.createElement('span'); l.textContent=label; r.appendChild(l); r.appendChild(list); return r;
+  }
+  var tbody=document.querySelector('#navtbl tbody');
+  pages.filter(function(p){return p!=='decide'}).sort(function(a,b){return a.slice(1)-b.slice(1)}).forEach(function(id){
+    var ins=NAV.filter(function(e){return e[1]===id}), outs=NAV.filter(function(e){return e[0]===id});
+    // 상세 화면: 설명 아래에 "이동" 칸
+    var box=document.createElement('div'); box.className='states moves';
+    var h=document.createElement('h3'); h.textContent='이동'; box.appendChild(h);
+    box.appendChild(mvRow('오는 길',mvList(ins,0)));
+    box.appendChild(mvRow('가는 곳',mvList(outs,1)));
+    document.getElementById(id).querySelector('.notes').appendChild(box);
+    // 보드: 이동표 한 줄
+    var tr=document.createElement('tr'), td0=document.createElement('td'), a=document.createElement('a');
+    a.href='#'+id; a.textContent=id.slice(1)+' '+nameOf(id); td0.appendChild(a); tr.appendChild(td0);
+    var td1=document.createElement('td'); td1.appendChild(mvList(ins,0)); tr.appendChild(td1);
+    var td2=document.createElement('td'); td2.appendChild(mvList(outs,1)); tr.appendChild(td2);
+    tbody.appendChild(tr);
+  });
+  // 설명 속 "N번"을 링크로
+  document.querySelectorAll('.notes .tap').forEach(function(t){
+    t.innerHTML=t.innerHTML.replace(/(\d{1,2})번/g,function(m,n){ return document.getElementById('s'+n)?'<a href="#s'+n+'">'+m+'</a>':m; });
+  });
+  // 보드 위: 한 주 흐름
+  var loop=document.getElementById('loop');
+  var lb=document.createElement('span'); lb.className='lbl'; lb.textContent='한 주 흐름'; loop.appendChild(lb);
+  [['s15','일 저녁'],['s17','월말만'],['s6','이번 주 틈'],['s8','챌린지'],['s9','매일 기록'],['s16','타임라인'],['s15','다시 일요일']].forEach(function(p,i){
+    if(i){ var ar=document.createElement('span'); ar.className='arrow'; ar.textContent='→'; loop.appendChild(ar); }
+    var a=document.createElement('a'); a.href='#'+p[0];
+    var sid=document.createElement('span'); sid.className='sid'; sid.textContent=p[0].slice(1);
+    a.appendChild(sid); a.appendChild(document.createTextNode(p[1])); loop.appendChild(a);
+  });
+  // 보드: 각 화면의 폰을 복제해 작게
+  document.querySelectorAll('.frames[data-src]').forEach(function(box){
+    box.getAttribute('data-src').split(' ').forEach(function(id){
+      var sec=document.getElementById(id), ph=sec.querySelector('.phone');
+      var title=sec.querySelector('h2').cloneNode(true);
+      var a=document.createElement('a'); a.className='frame'; a.href='#'+id;
+      var name=document.createElement('span'); name.className='fname'; name.innerHTML=title.innerHTML;
+      var mini=document.createElement('div'); mini.className='mini';
+      mini.appendChild(ph.cloneNode(true));
+      a.appendChild(name); a.appendChild(mini); box.appendChild(a);
+    });
+  });
+  function sizeMinis(){
+    // 상세 화면의 원본 폰 높이를 기준으로 미니 높이 맞추기
+    document.querySelectorAll('.mini').forEach(function(m){
+      var h=m.firstChild.offsetHeight; if(h) m.style.height=Math.ceil(h*.8)+'px';
+    });
+  }
+  function label(id){
+    if(id==='decide') return '정체성 · '+pages.length+' / '+pages.length;
+    var t=document.getElementById(id).querySelector('h2').textContent.replace(/^화면 \d+\s*/,'');
+    return '화면 '+id.slice(1)+' · '+t+' · '+(pages.indexOf(id)+1)+' / '+pages.length;
+  }
+  var pager=document.getElementById('pager'), prev=document.getElementById('prev'), next=document.getElementById('next');
+  function show(){
+    var id=(location.hash||'').slice(1);
+    document.querySelectorAll('.screen.on,.decide.on').forEach(function(e){e.classList.remove('on')});
+    var i=pages.indexOf(id);
+    if(i<0){ document.body.classList.remove('detail'); pager.hidden=true; sizeMinis(); return; }
+    document.body.classList.add('detail'); pager.hidden=false;
+    document.getElementById(id).classList.add('on');
+    document.getElementById('where').textContent=label(id);
+    prev.href='#'+(pages[i-1]||id); prev.setAttribute('aria-disabled', i===0);
+    next.href='#'+(pages[i+1]||id); next.setAttribute('aria-disabled', i===pages.length-1);
+    window.scrollTo(0,0);
+  }
+  window.addEventListener('hashchange',show);
+  document.addEventListener('keydown',function(e){
+    if(!document.body.classList.contains('detail')) return;
+    if(e.key==='ArrowLeft'&&prev.getAttribute('aria-disabled')!=='true') location.hash=prev.getAttribute('href');
+    if(e.key==='ArrowRight'&&next.getAttribute('aria-disabled')!=='true') location.hash=next.getAttribute('href');
+    if(e.key==='Escape') location.hash='board';
+  });
+  // 보드에서는 원본이 숨겨져 높이를 못 재므로, 잠깐 보이게 해서 잰다
+  document.body.classList.add('detail');
+  document.querySelectorAll('.screen').forEach(function(s){s.classList.add('on')});
+  var hs={}; document.querySelectorAll('.screen').forEach(function(s){hs[s.id]=s.querySelector('.phone').offsetHeight});
+  document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('on')});
+  document.body.classList.remove('detail');
+  document.querySelectorAll('.frames[data-src] .frame').forEach(function(a){
+    var h=hs[a.getAttribute('href').slice(1)]; if(h) a.querySelector('.mini').style.height=Math.ceil(h*.8)+'px';
+  });
+  sizeMinis=function(){};
+  show();
+})();
+</script>
+
