@@ -177,15 +177,6 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
 .mv .sid{font-size:10px;margin:0}
 .mv span.ext{color:var(--muted);border-style:dashed}
 .mv small{color:var(--muted)}
-.navmap{display:flex;flex-direction:column;gap:14px}
-.tblwrap{overflow-x:auto}
-.navtbl{border-collapse:collapse;width:100%;min-width:640px;font-size:13px;background:var(--paper)}
-.navtbl th,.navtbl td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
-.navtbl th{font-weight:500;color:var(--muted);background:var(--bg)}
-.navtbl td:first-child{white-space:nowrap}
-.navtbl td:first-child a{color:var(--ink);text-decoration:none;font-weight:500}
-.flow .lbl{font-size:13px;color:var(--muted);margin-right:4px}
-.flow .sid{font-size:10px;margin:0}
 </style>
 
 
@@ -215,17 +206,8 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
   <div class="group"><h3>언제든</h3><div class="frames" data-src="s18"></div></div>
   <div class="group"><h3>빈 상태 · 처음 쓸 때</h3><div class="frames" data-src="s19 s20 s21"></div></div>
   <div class="group"><h3>예외 · 잘못됐을 때</h3><div class="frames" data-src="s22 s23 s24"></div></div>
-  <div class="group"><h3>이동</h3><div class="frames">
-    <a class="frame decide-card" href="#navmap"><span class="fname">화면 이동 한눈에</span><div class="mini-empty"><div><b>한 주 흐름 + 이동표</b><br>24화면이 어디서 와서 어디로 가는지</div></div></a>
-  </div></div>
 </div>
 
-<section class="decide" id="navmap">
-  <h2>화면 이동 한눈에</h2>
-  <div class="flow" id="loop" aria-label="한 주 흐름"></div>
-  <p class="lead">아래 탭 4개(오늘 9 · 이번 주 6/16 · 챌린지 12 · 설정 18)는 1~5번과 시트(10·11)를 빼면 어디서나 눌러요. 번호를 누르면 그 화면으로 갑니다. 19~21은 빈 상태, 22~24는 예외 상황(기존 화면의 변형).</p>
-  <div class="tblwrap"><table class="navtbl" id="navtbl"><thead><tr><th>화면</th><th>여기로 오는 길</th><th>여기서 가는 곳</th></tr></thead><tbody></tbody></table></div>
-</section>
 
 <!-- 1 -->
 <section class="screen" id="s1">
@@ -1313,7 +1295,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
 
 <script>
 (function(){
-  var pages=['s1','s2','s3','s4','s5','s6','s7','s8','s9','s10','s11','s16','s12','s13','s14','s15','s17','s18','s19','s20','s21','s22','s23','s24','navmap'];
+  var pages=['s1','s2','s3','s4','s5','s6','s7','s8','s9','s10','s11','s16','s12','s13','s14','s15','s17','s18','s19','s20','s21','s22','s23','s24'];
   // 화면 이동: [어디서, 어디로, 무엇을 눌러서]. tab·push·link 는 화면이 아닌 입구
   var EXT={tab:'아래 탭',push:'알림',link:'초대 링크'};
   var NAV=[
@@ -1360,34 +1342,17 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     var r=document.createElement('div'); r.className='mvrow';
     var l=document.createElement('span'); l.textContent=label; r.appendChild(l); r.appendChild(list); return r;
   }
-  var tbody=document.querySelector('#navtbl tbody');
-  pages.filter(function(p){return p.charAt(0)==='s'}).sort(function(a,b){return a.slice(1)-b.slice(1)}).forEach(function(id){
+  pages.forEach(function(id){
     var ins=NAV.filter(function(e){return e[1]===id}), outs=NAV.filter(function(e){return e[0]===id});
-    // 상세 화면: 설명 아래에 "이동" 칸
     var box=document.createElement('div'); box.className='states moves';
     var h=document.createElement('h3'); h.textContent='이동'; box.appendChild(h);
     box.appendChild(mvRow('오는 길',mvList(ins,0)));
     box.appendChild(mvRow('가는 곳',mvList(outs,1)));
     document.getElementById(id).querySelector('.notes').appendChild(box);
-    // 보드: 이동표 한 줄
-    var tr=document.createElement('tr'), td0=document.createElement('td'), a=document.createElement('a');
-    a.href='#'+id; a.textContent=id.slice(1)+' '+nameOf(id); td0.appendChild(a); tr.appendChild(td0);
-    var td1=document.createElement('td'); td1.appendChild(mvList(ins,0)); tr.appendChild(td1);
-    var td2=document.createElement('td'); td2.appendChild(mvList(outs,1)); tr.appendChild(td2);
-    tbody.appendChild(tr);
   });
   // 설명 속 "N번"을 링크로
   document.querySelectorAll('.notes .tap').forEach(function(t){
     t.innerHTML=t.innerHTML.replace(/(\d{1,2})번/g,function(m,n){ return document.getElementById('s'+n)?'<a href="#s'+n+'">'+m+'</a>':m; });
-  });
-  // 보드 위: 한 주 흐름
-  var loop=document.getElementById('loop');
-  var lb=document.createElement('span'); lb.className='lbl'; lb.textContent='한 주 흐름'; loop.appendChild(lb);
-  [['s15','일 저녁'],['s17','월말만'],['s6','이번 주 틈'],['s8','챌린지'],['s9','매일 기록'],['s16','타임라인'],['s15','다시 일요일']].forEach(function(p,i){
-    if(i){ var ar=document.createElement('span'); ar.className='arrow'; ar.textContent='→'; loop.appendChild(ar); }
-    var a=document.createElement('a'); a.href='#'+p[0];
-    var sid=document.createElement('span'); sid.className='sid'; sid.textContent=p[0].slice(1);
-    a.appendChild(sid); a.appendChild(document.createTextNode(p[1])); loop.appendChild(a);
   });
   // 보드: 각 화면의 폰을 복제해 작게
   document.querySelectorAll('.frames[data-src]').forEach(function(box){
