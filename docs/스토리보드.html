@@ -100,18 +100,18 @@ ol.items .tap{color:var(--muted)}
 .board{display:flex;flex-wrap:wrap;gap:48px 64px;padding-block:8px 24px;align-items:flex-start}
 .group{display:flex;flex-direction:column;gap:14px;flex:0 1 auto;min-width:0;max-width:100%}
 .group h3{padding-bottom:8px;border-bottom:1px solid var(--line)}
-.frames{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
-.frames .col{display:flex;flex-direction:column;gap:28px;width:312px;max-width:100%}
+.frames{display:flex;flex-wrap:nowrap;gap:28px;align-items:flex-start;overflow-x:auto;padding-bottom:10px;scrollbar-width:thin}
+.frame{flex:none}
 .frame{display:flex;flex-direction:column;gap:10px;width:312px;max-width:100%;color:var(--ink);text-decoration:none;cursor:pointer;border-radius:12px;outline-offset:6px}
-.frame:hover .mini,.frame:focus-visible .mini{border-color:var(--mark)}
+.frame:focus-visible .mini{border-color:var(--mark)}
 .frame:focus-visible{outline:2px solid var(--mark)}
 .fname{font-size:13px;font-weight:500;display:flex;align-items:center}
 .fname .sid{font-size:10px}
-.mini{width:312px;max-width:100%;overflow:hidden;border:2px solid transparent;border-radius:18px;transition:border-color .15s}
+.mini{width:312px;max-width:100%;overflow:hidden;border:2px solid transparent;border-radius:18px}
 .mini .phone{transform:scale(.8);transform-origin:top left;pointer-events:none}
 .mini-empty{width:312px;max-width:100%;height:576px;border:2px dashed var(--line);border-radius:18px;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;font-size:12px;line-height:1.8;color:var(--muted)}
-.decide-card .mini-empty{height:auto;min-height:0;padding:20px;border-style:solid;border-color:var(--warn);color:var(--ink);justify-content:flex-start;text-align:left;align-items:flex-start}
-.decide-card:hover .mini-empty{background:var(--paper)}
+.decide-card .mini-empty{height:auto;min-height:0;padding:20px;border-style:solid;border-color:var(--line);color:var(--ink);justify-content:flex-start;text-align:left;align-items:flex-start;line-height:1.7}
+
 .later{opacity:.7}
 .pager[hidden]{display:none}
 .pager{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:12px 16px;background:var(--paper);border:1px solid var(--line);border-radius:10px}
@@ -194,12 +194,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
 <header>
   <span class="meta">2026-10-16 · MVP 전체 · 화면 24개 · 기준 너비 390px</span>
   <h1>틈 스토리보드 MVP</h1>
-  <p class="lead board-only">틈은 내 틈에 맞춰 하는 챌린지 앱입니다. 혼자 해도, 같이 해도, 팀으로 겨뤄도 되고 강제는 없습니다. 화면 24개를 쓰는 상황별로 묶었고, 프레임을 누르면 한 화면씩 설명과 함께 넘겨 볼 수 있습니다. 화면마다 "이동" 칸에 어디서 오고 어디로 가는지 링크로 이어 두었습니다. 예시는 도연의 실제 한 주(이력서, 독서, 경제 공부, 헬스, 아침밥, 스케일링)입니다.</p>
-  <div class="flow board-only" id="loop" aria-label="한 주 흐름"></div>
-  <ul class="legend board-only">
-    <li><span class="sid">화면 9</span> 화면 번호 (1~24, 모두 MVP). 16~24는 나중에 추가해서 번호만 뒤에 있어요. 19~21은 빈 상태, 22~24는 예외 상황(기존 화면의 변형)</li>
-    <li><i class="m legend-m">3</i> 설명 번호: 화면 안에서 1부터 다시 셉니다</li>
-  </ul>
+  <p class="lead board-only">화면을 누르면 설명과 이동 경로가 보입니다. 화살표 키로 넘기고, Esc로 돌아옵니다.</p>
 </header>
 
 <div class="pager" id="pager" hidden>
@@ -220,12 +215,16 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
   <div class="group"><h3>언제든</h3><div class="frames" data-src="s18"></div></div>
   <div class="group"><h3>빈 상태 · 처음 쓸 때</h3><div class="frames" data-src="s19 s20 s21"></div></div>
   <div class="group"><h3>예외 · 잘못됐을 때</h3><div class="frames" data-src="s22 s23 s24"></div></div>
-  <div class="group"><h3>정체성과 정한 것</h3><div class="frames"><a class="frame decide-card" href="#decide"><span class="fname">정체성 · 킥 · 정책</span><div class="mini-empty"><div><b>내 틈에 맞춰 하는 챌린지</b><br>혼자도, 같이도, 팀으로도. 강제 없음<br><br>킥 ① 할 수 있는 도전만<br>킥 ② 실패하기 전에 조정<br>킥 ③ 바쁜 사람도 짐이 안 되는 팀<br>킥 ④ 3초 기록<br><br>사용자 4명: 도연 · 지은 · 민준 · 수연<br><br>정책 10개: 한 주 · 월 목표 · 연속 기록 · 쉬어가기 · 팀 점수 …</div></div></a></div></div>
+  <div class="group"><h3>문서</h3><div class="frames">
+    <a class="frame decide-card" href="#decide"><span class="fname">정체성 · 킥 · 정책</span><div class="mini-empty"><div><b>내 틈에 맞춰 하는 챌린지</b><br>킥 4개 · 정책 10개 · 사용자 4명</div></div></a>
+    <a class="frame decide-card" href="#navmap"><span class="fname">화면 이동 한눈에</span><div class="mini-empty"><div><b>한 주 흐름 + 이동표</b><br>24화면이 어디서 와서 어디로 가는지</div></div></a>
+  </div></div>
 </div>
 
-<section class="navmap board-only" aria-labelledby="navmap-h">
-  <h2 id="navmap-h">화면 이동 한눈에</h2>
-  <p class="lead">어디를 누르면 어디로 가는지. 아래 탭 4개(오늘 9 · 이번 주 6/16 · 챌린지 12 · 설정 18)는 1~5번과 시트(10·11)를 빼면 어디서나 눌러요. 번호를 누르면 그 화면으로 갑니다.</p>
+<section class="decide" id="navmap">
+  <h2>화면 이동 한눈에</h2>
+  <div class="flow" id="loop" aria-label="한 주 흐름"></div>
+  <p class="lead">아래 탭 4개(오늘 9 · 이번 주 6/16 · 챌린지 12 · 설정 18)는 1~5번과 시트(10·11)를 빼면 어디서나 눌러요. 번호를 누르면 그 화면으로 갑니다. 19~21은 빈 상태, 22~24는 예외 상황(기존 화면의 변형).</p>
   <div class="tblwrap"><table class="navtbl" id="navtbl"><thead><tr><th>화면</th><th>여기로 오는 길</th><th>여기서 가는 곳</th></tr></thead><tbody></tbody></table></div>
 </section>
 
@@ -1365,7 +1364,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
 
 <script>
 (function(){
-  var pages=['s1','s2','s3','s4','s5','s6','s7','s8','s9','s10','s11','s16','s12','s13','s14','s15','s17','s18','s19','s20','s21','s22','s23','s24','decide'];
+  var pages=['s1','s2','s3','s4','s5','s6','s7','s8','s9','s10','s11','s16','s12','s13','s14','s15','s17','s18','s19','s20','s21','s22','s23','s24','navmap','decide'];
   // 화면 이동: [어디서, 어디로, 무엇을 눌러서]. tab·push·link 는 화면이 아닌 입구
   var EXT={tab:'아래 탭',push:'알림',link:'초대 링크'};
   var NAV=[
@@ -1413,7 +1412,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     var l=document.createElement('span'); l.textContent=label; r.appendChild(l); r.appendChild(list); return r;
   }
   var tbody=document.querySelector('#navtbl tbody');
-  pages.filter(function(p){return p!=='decide'}).sort(function(a,b){return a.slice(1)-b.slice(1)}).forEach(function(id){
+  pages.filter(function(p){return p.charAt(0)==='s'}).sort(function(a,b){return a.slice(1)-b.slice(1)}).forEach(function(id){
     var ins=NAV.filter(function(e){return e[1]===id}), outs=NAV.filter(function(e){return e[0]===id});
     // 상세 화면: 설명 아래에 "이동" 칸
     var box=document.createElement('div'); box.className='states moves';
@@ -1460,8 +1459,9 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     });
   }
   function label(id){
-    if(id==='decide') return '정체성 · '+pages.length+' / '+pages.length;
-    var t=document.getElementById(id).querySelector('h2').textContent.replace(/^화면 \d+\s*/,'');
+    var el=document.getElementById(id);
+    if(!el.classList.contains('screen')) return el.querySelector('h2').textContent+' · '+(pages.indexOf(id)+1)+' / '+pages.length;
+    var t=el.querySelector('h2').textContent.replace(/^화면 \d+\s*/,'');
     return '화면 '+id.slice(1)+' · '+t+' · '+(pages.indexOf(id)+1)+' / '+pages.length;
   }
   var pager=document.getElementById('pager'), prev=document.getElementById('prev'), next=document.getElementById('next');
@@ -1494,23 +1494,6 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     var h=hs[a.getAttribute('href').slice(1)]; if(h) a.querySelector('.mini').style.height=Math.ceil(h*.8)+'px';
   });
   sizeMinis=function(){};
-  // 보드: 줄 높이에 맞추지 않고, 제일 짧은 열 아래에 다음 프레임을 붙인다 (1번 밑이 비지 않게)
-  function masonry(){
-    document.querySelectorAll('.frames[data-src]').forEach(function(box){
-      var frames=Array.prototype.slice.call(box.querySelectorAll('.frame'));
-      if(!frames.length) return;
-      var w=box.clientWidth, n=Math.max(1,Math.min(frames.length,Math.floor((w+28)/(312+28))));
-      box.querySelectorAll('.col').forEach(function(c){c.remove()});
-      var cols=[],h=[];
-      for(var i=0;i<n;i++){var c=document.createElement('div');c.className='col';box.appendChild(c);cols.push(c);h.push(0)}
-      frames.forEach(function(f){
-        var k=0; for(var i=1;i<n;i++) if(h[i]<h[k]) k=i;   // 제일 짧은 열(같으면 왼쪽)
-        cols[k].appendChild(f); h[k]+=f.getBoundingClientRect().height+28;
-      });
-    });
-  }
-  masonry();
-  var rt; window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(masonry,120)});
   show();
 })();
 </script>
