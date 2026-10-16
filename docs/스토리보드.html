@@ -109,7 +109,7 @@ ol.items .tap{color:var(--muted)}
 .frame{display:flex;flex-direction:column;gap:8px;width:calc(390px*var(--z));color:var(--ink);text-decoration:none;cursor:pointer;border-radius:12px;outline-offset:6px}
 .frame:focus-visible .mini{border-color:var(--mark)}
 .frame:focus-visible{outline:2px solid var(--mark)}
-.fname{font-size:12px;font-weight:500;display:flex;align-items:baseline;gap:6px;line-height:1.4}
+.fname{font-size:12px;font-weight:500;display:flex;align-items:baseline;gap:6px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .zoom{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;align-items:center;gap:4px;padding:4px;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
 .zoom button{font:500 14px/1 var(--f-body);color:var(--ink);background:transparent;border:0;border-radius:6px;padding:8px 10px;cursor:pointer}
 .zoom button:hover,.zoom button:focus-visible{background:var(--wf);outline:none}
@@ -133,7 +133,23 @@ body.detail .zoom{display:none}
 .pager .nav{display:flex;gap:8px}
 body.detail .board-only,body.detail header{display:none}
 body.detail .screen.on{align-items:start}
-body.detail .screen.on .phone{position:sticky;top:calc(env(safe-area-inset-top,0px) + 84px)}
+/* 상세: 한 화면에 다 보이게. 넓으면 설명을 두 칸(번호 설명 | 상태·이동)으로, 그래도 넘치면 JS가 창 높이에 맞춰 줄인다 */
+body.detail .wrap{gap:20px;padding-block:20px 24px}
+body.detail .screen.on{gap:16px 40px;transform-origin:top left}
+/* 상세 오른쪽: 카드 3단 — 목적 / 화면 요소 / (상태 | 이동) */
+body.detail .screen.on .notes{font-size:14px;gap:14px;max-width:920px;padding-top:0}
+.card{display:flex;flex-direction:column;gap:12px;padding:16px 20px;background:var(--paper);border:1px solid var(--line);border-radius:10px;min-width:0}
+.card>h3,.states>h3{font-size:12px;font-weight:500;letter-spacing:.06em;color:var(--muted);margin:0}
+.notes .purpose{max-width:none;font-size:15px;line-height:1.65;border-left:3px solid var(--mark)}
+.notes .purpose b:first-child{display:none}
+body.detail .screen.on ol.items{gap:10px}
+body.detail .screen.on ol.items li{gap:12px}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:stretch}
+@media (max-width:1099px){.duo{grid-template-columns:minmax(0,1fr)}}
+.duo .states{padding:16px 20px;gap:10px;border-radius:10px}
+.duo .states ul{gap:6px;font-size:13px}
+.moves{border-color:var(--line)}
+.mvrow{grid-template-columns:52px minmax(0,1fr);font-size:13px}
 body.detail .screen,body.detail .decide{display:none}
 body.detail .screen.on,body.detail .decide.on{display:grid;border-top:0;padding-top:0}
 body.detail .decide.on{display:flex}
@@ -196,7 +212,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
 <header>
   <span class="meta">2026-10-16 · MVP 전체 · 화면 24개 · 기준 너비 390px</span>
   <h1>틈 스토리보드 MVP</h1>
-  <p class="lead board-only">끌어서 움직이고, 오른쪽 아래 − + 또는 Ctrl/⌘+휠로 크기를 바꿉니다. 화면을 누르면 설명과 이동 경로가 보입니다.</p>
+  <p class="lead board-only">끌어서 움직이고, 오른쪽 아래 − + 또는 Ctrl/⌘+휠로 크기를 바꿉니다(100% = 한 줄이 창에 딱 맞는 크기). 화면을 누르면 설명과 이동 경로가 보입니다.</p>
 </header>
 
 <div class="pager" id="pager" hidden>
@@ -1361,6 +1377,13 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     box.appendChild(mvRow('가는 곳',mvList(outs,1)));
     document.getElementById(id).querySelector('.notes').appendChild(box);
   });
+  // 상세 오른쪽을 카드로 정리: 목적 / 화면 요소 / (상태 | 이동)
+  document.querySelectorAll('.screen .notes').forEach(function(n){
+    var pur=n.querySelector('.purpose'); if(pur){ pur.classList.add('card'); var h=document.createElement('h3'); h.textContent='목적'; pur.insertBefore(h,pur.firstChild); }
+    var ol=n.querySelector('ol.items'); if(ol){ var c=document.createElement('div'); c.className='card'; var h2=document.createElement('h3'); h2.textContent='화면 요소'; n.insertBefore(c,ol); c.appendChild(h2); c.appendChild(ol); }
+    var st=n.querySelector('.states:not(.moves)'), mv=n.querySelector('.moves');
+    if(st||mv){ var d=document.createElement('div'); d.className='duo'; n.appendChild(d); if(st) d.appendChild(st); if(mv) d.appendChild(mv); }
+  });
   // 설명 속 "N번"을 링크로
   document.querySelectorAll('.notes .tap').forEach(function(t){
     t.innerHTML=t.innerHTML.replace(/(\d{1,2})번/g,function(m,n){ return document.getElementById('s'+n)?'<a href="#s'+n+'">'+m+'</a>':m; });
@@ -1389,6 +1412,21 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     var t=el.querySelector('h2').textContent.replace(/^화면 \d+\s*/,'');
     return '화면 '+id.slice(1)+' · '+t+' · '+(pages.indexOf(id)+1)+' / '+pages.length;
   }
+  // 상세가 창보다 길면 그 화면 전체를 줄여서 스크롤 없이 보이게 (너무 작아지지 않게 60%까지)
+  function fitDetail(){
+    var el=document.querySelector('.screen.on'); if(!el) return;
+    var ph=el.querySelector('.phone'); el.style.zoom=''; ph.style.zoom='';
+    if(window.innerWidth<760) return;
+    var avail=window.innerHeight-el.getBoundingClientRect().top-16;
+    // 1) 폰 그림만 먼저 줄인다 (설명 글씨는 그대로)
+    var phTop=ph.getBoundingClientRect().top-el.getBoundingClientRect().top;
+    var room=avail-phTop, h=ph.offsetHeight;
+    if(h>room) ph.style.zoom=Math.max(.55,room/h).toFixed(3);
+    // 2) 그래도 설명이 길어 넘치면 전체를 줄인다
+    var all=el.scrollHeight;
+    if(all>avail) el.style.zoom=Math.max(.7,avail/all).toFixed(3);
+  }
+  var ft; window.addEventListener('resize',function(){clearTimeout(ft);ft=setTimeout(fitDetail,120)});
   var pager=document.getElementById('pager'), prev=document.getElementById('prev'), next=document.getElementById('next');
   function show(){
     var id=(location.hash||'').slice(1);
@@ -1401,6 +1439,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     prev.href='#'+(pages[i-1]||id); prev.setAttribute('aria-disabled', i===0);
     next.href='#'+(pages[i+1]||id); next.setAttribute('aria-disabled', i===pages.length-1);
     window.scrollTo(0,0);
+    fitDetail();
   }
   window.addEventListener('hashchange',show);
   document.addEventListener('keydown',function(e){
@@ -1418,21 +1457,28 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
   document.querySelectorAll('.frames[data-src] .frame').forEach(function(a){
     a.dataset.h=hs[a.getAttribute('href').slice(1)]||0;
   });
-  // 줌: 버튼 · Ctrl/⌘+휠 · 트랙패드 핀치. 기본 50%
-  var board0=document.getElementById('board'), Z=[.3,.4,.5,.65,.8,1], zi=2;
-  try{var saved=parseFloat(localStorage.getItem('teum-sb-zoom')); if(Z.indexOf(saved)>=0) zi=Z.indexOf(saved)}catch(e){}
+  // 줌: 100% = 제일 긴 묶음(5화면)이 창 너비에 딱 들어가는 크기. 버튼 · Ctrl/⌘+휠 · 트랙패드 핀치
+  var board0=document.getElementById('board'), F=[.6,.8,1,1.25,1.5,2], zi=2;
+  try{var saved=parseFloat(localStorage.getItem('teum-sb-zoom2')); if(F.indexOf(saved)>=0) zi=F.indexOf(saved)}catch(e){}
   var bar=document.createElement('div'); bar.className='zoom board-only'; bar.setAttribute('role','group'); bar.setAttribute('aria-label','확대·축소');
   bar.innerHTML='<button type="button" data-d="-1" aria-label="축소">−</button><span class="pct"></span><button type="button" data-d="1" aria-label="확대">+</button>';
   document.body.appendChild(bar);
+  function fitZ(){
+    var n=0; board0.querySelectorAll('.frames').forEach(function(f){n=Math.max(n,f.querySelectorAll('.frame').length)});
+    var w=board0.clientWidth-8;                       // 5화면 = 5×390 + 4×80 (간격)
+    return Math.max(.2,Math.min(1,w/(n*390+(n-1)*80)));
+  }
   function setZoom(i){
-    zi=Math.max(0,Math.min(Z.length-1,i)); var z=Z[zi];
-    board0.style.setProperty('--z',z);
+    zi=Math.max(0,Math.min(F.length-1,i)); var z=fitZ()*F[zi];
+    board0.style.setProperty('--z',z.toFixed(4));
     board0.querySelectorAll('.frame[data-h]').forEach(function(a){a.querySelector('.mini').style.height=Math.ceil(a.dataset.h*z)+'px'});
-    bar.querySelector('.pct').textContent=Math.round(z*100)+'%';
-    try{localStorage.setItem('teum-sb-zoom',z)}catch(e){}
+    bar.querySelector('.pct').textContent=Math.round(F[zi]*100)+'%';
+    try{localStorage.setItem('teum-sb-zoom2',F[zi])}catch(e){}
   }
   bar.addEventListener('click',function(e){var b=e.target.closest('button'); if(b) setZoom(zi+parseInt(b.dataset.d,10))});
   board0.addEventListener('wheel',function(e){ if(!(e.ctrlKey||e.metaKey)) return; e.preventDefault(); setZoom(zi+(e.deltaY<0?1:-1)); },{passive:false});
+  var zt; window.addEventListener('resize',function(){clearTimeout(zt);zt=setTimeout(function(){setZoom(zi)},120)});
+  window.addEventListener('hashchange',function(){ if(!document.body.classList.contains('detail')) setZoom(zi) });
   setZoom(zi);
   sizeMinis=function(){};
   // 보드 끌어서 움직이기 (마우스). 5px 넘게 움직이면 드래그로 보고 클릭은 막는다. 터치는 기본 스크롤
