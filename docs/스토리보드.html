@@ -136,20 +136,18 @@ body.detail .screen.on{align-items:start}
 /* 상세: 한 화면에 다 보이게. 넓으면 설명을 두 칸(번호 설명 | 상태·이동)으로, 그래도 넘치면 JS가 창 높이에 맞춰 줄인다 */
 body.detail .wrap{gap:20px;padding-block:20px 24px}
 body.detail .screen.on{gap:16px 40px;transform-origin:top left}
-/* 상세 오른쪽: 카드 3단 — 목적 / 화면 요소 / (상태 | 이동) */
-body.detail .screen.on .notes{font-size:14px;gap:14px;max-width:920px;padding-top:0}
-.card{display:flex;flex-direction:column;gap:12px;padding:16px 20px;background:var(--paper);border:1px solid var(--line);border-radius:10px;min-width:0}
-.card>h3,.states>h3{font-size:12px;font-weight:500;letter-spacing:.06em;color:var(--muted);margin:0}
-.notes .purpose{max-width:none;font-size:15px;line-height:1.65;border-left:3px solid var(--mark)}
-.notes .purpose b:first-child{display:none}
-body.detail .screen.on ol.items{gap:10px}
+/* 상세 오른쪽: 2×2 카드 — 목적 · 화면 요소 / 상태 · 이동. 칸 높이를 맞춰 정사각형 느낌으로 */
+body.detail .screen.on{grid-template-columns:auto minmax(0,1fr)}
+body.detail .screen.on .notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;align-items:stretch;align-content:start;gap:16px;font-size:14px;max-width:960px;padding-top:0}
+@media (max-width:1099px){body.detail .screen.on .notes{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto}}
+.card,.notes .states{display:flex;flex-direction:column;gap:14px;padding:22px 24px;background:var(--paper);border:1px solid var(--line);border-radius:14px;min-width:0;min-height:0}
+.card>h3,.notes .states>h3{font-size:12px;font-weight:500;letter-spacing:.08em;color:var(--muted);margin:0}
+.notes .purpose{max-width:none;font-size:17px;line-height:1.7;border-top:3px solid var(--mark)}
+body.detail .screen.on ol.items{gap:12px}
 body.detail .screen.on ol.items li{gap:12px}
-.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:stretch}
-@media (max-width:1099px){.duo{grid-template-columns:minmax(0,1fr)}}
-.duo .states{padding:16px 20px;gap:10px;border-radius:10px}
-.duo .states ul{gap:6px;font-size:13px}
+.notes .states ul{gap:8px;font-size:13.5px;line-height:1.6}
 .moves{border-color:var(--line)}
-.mvrow{grid-template-columns:52px minmax(0,1fr);font-size:13px}
+.mvrow{grid-template-columns:56px minmax(0,1fr);font-size:13px}
 body.detail .screen,body.detail .decide{display:none}
 body.detail .screen.on,body.detail .decide.on{display:grid;border-top:0;padding-top:0}
 body.detail .decide.on{display:flex}
@@ -1379,10 +1377,13 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
   });
   // 상세 오른쪽을 카드로 정리: 목적 / 화면 요소 / (상태 | 이동)
   document.querySelectorAll('.screen .notes').forEach(function(n){
-    var pur=n.querySelector('.purpose'); if(pur){ pur.classList.add('card'); var h=document.createElement('h3'); h.textContent='목적'; pur.insertBefore(h,pur.firstChild); }
+    var pur=n.querySelector('.purpose'); if(pur){
+      var lead=pur.querySelector('b'); if(lead&&/^목적/.test(lead.textContent)){ lead.remove(); pur.innerHTML=pur.innerHTML.replace(/^\s*/,''); }
+      var txt=document.createElement('p'); txt.innerHTML=pur.innerHTML; pur.innerHTML=''; pur.classList.add('card');
+      var h=document.createElement('h3'); h.textContent='목적'; pur.appendChild(h); pur.appendChild(txt); }
     var ol=n.querySelector('ol.items'); if(ol){ var c=document.createElement('div'); c.className='card'; var h2=document.createElement('h3'); h2.textContent='화면 요소'; n.insertBefore(c,ol); c.appendChild(h2); c.appendChild(ol); }
     var st=n.querySelector('.states:not(.moves)'), mv=n.querySelector('.moves');
-    if(st||mv){ var d=document.createElement('div'); d.className='duo'; n.appendChild(d); if(st) d.appendChild(st); if(mv) d.appendChild(mv); }
+    if(st) n.appendChild(st); if(mv) n.appendChild(mv);
   });
   // 설명 속 "N번"을 링크로
   document.querySelectorAll('.notes .tap').forEach(function(t){
@@ -1418,13 +1419,13 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     var ph=el.querySelector('.phone'); el.style.zoom=''; ph.style.zoom='';
     if(window.innerWidth<760) return;
     var avail=window.innerHeight-el.getBoundingClientRect().top-16;
-    // 1) 폰 그림만 먼저 줄인다 (설명 글씨는 그대로)
-    var phTop=ph.getBoundingClientRect().top-el.getBoundingClientRect().top;
-    var room=avail-phTop, h=ph.offsetHeight;
-    if(h>room) ph.style.zoom=Math.max(.55,room/h).toFixed(3);
-    // 2) 그래도 설명이 길어 넘치면 전체를 줄인다
-    var all=el.scrollHeight;
-    if(all>avail) el.style.zoom=Math.max(.7,avail/all).toFixed(3);
+    // 폰은 되도록 크게: 창보다 길 때만 그만큼 줄인다
+    var room=avail-(ph.getBoundingClientRect().top-el.getBoundingClientRect().top), h=ph.offsetHeight;
+    if(h>room) ph.style.zoom=Math.max(.62,room/h).toFixed(3);
+    // 카드는 거의 그대로: 그래도 넘치면 카드 칸만 살짝(85%까지)
+    var nt=el.querySelector('.notes'); nt.style.zoom='';
+    var nr=avail-(nt.getBoundingClientRect().top-el.getBoundingClientRect().top), nh=nt.scrollHeight;
+    if(nh>nr) nt.style.zoom=Math.max(.85,nr/nh).toFixed(3);
   }
   var ft; window.addEventListener('resize',function(){clearTimeout(ft);ft=setTimeout(fitDetail,120)});
   var pager=document.getElementById('pager'), prev=document.getElementById('prev'), next=document.getElementById('next');
