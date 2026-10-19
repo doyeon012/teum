@@ -921,17 +921,17 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
   <div class="notes">
     <p class="purpose"><b>목적:</b> 동기부여. 사람을 모으려면 "내가 몇 등인지"가 보여야 한다. 단 <b>시간 많은 사람이 아니라 자기 틈을 잘 채운 사람이 1등</b> — 순위 기준은 <b>틈 채움률</b>(채운 시간 ÷ 확정 틈). 간호사 지은과 직장인 도연이 같은 조건으로 겨룬다.</p>
     <ol class="items">
-      <li><span class="n">1</span><div><b>범위 3단계.</b> 그룹(지금 보는 그룹 안) · 친구(같은 그룹에 한 번이라도 있는 사람 전부) · 전체. 기본은 친구.</div></li>
+      <li><span class="n">1</span><div><b>범위 3단계.</b> 그룹(지금 보는 그룹 안) · 친구(<b>지금</b> 같은 그룹에 있는 사람 — 그룹을 나가면 서로 안 보임) · 전체. 기본은 친구.</div></li>
       <li><span class="n">2</span><div><b>내 자리.</b> 몇 위인지와 채움률, 채운 시간. 목록에서 내가 안 보일 만큼 아래여도 여기엔 항상 있다.</div></li>
       <li><span class="n">3</span><div><b>순위 목록.</b> 닉네임과 채움률만. 기록 시각·챌린지 내용은 안 보인다. 채움률은 100%에서 멈춘다. 같은 %면 같은 순위.</div></li>
-      <li><span class="n">4</span><div><b>응원.</b> 줄을 누르면 12번과 같은 응원 이모지 4개 (캐시워크식). 전체 범위에서는 응원 없음(모르는 사람).</div></li>
+      <li><span class="n">4</span><div><b>응원.</b> 줄을 누르면 12번과 같은 응원 이모지 4개 (캐시워크식). 챌린지가 아니라 <b>사람에게</b> 보내는 응원 — 받은 사람 12번 "받은 응원"에 "민수 🔥 · 순위에서". 전체 범위에서는 응원 없음(모르는 사람).</div></li>
       <li><span class="n">5</span><div><b>주간 / 이번 달 누적.</b> 주간이 메인 — 매주 새로 시작(허들식). 이번 달 누적은 그 달 채운 시간 ÷ 그 달 틈. <b>일간 순위는 없다</b> (교대근무는 틈 0인 날이 있다).</div></li>
     </ol>
     <div class="states"><h3>상태</h3><ul>
       <li>주중: 지금까지 기록으로 계산, "집계 중". 월요일 낮 12시 크론이 확정한 숫자(user_weeks)로 지난주 순위가 고정된다.</li>
       <li>이번 주 확정 틈이 3시간 미만: 전체 범위에서만 빠진다. "이번 주는 틈이 3시간이 안 돼서 전체 순위엔 안 나와요" (작게 잡고 100% 채우는 꼼수 방지). 그룹·친구에서는 나온다.</li>
       <li>쉬어가는 주: 순위에서 빠지고 "쉬어가는 중".</li>
-      <li>설정 "순위에 안 나오기"를 켬: 남의 목록에서 빠진다. 내 자리(2)는 나에게만 보인다. 가족 그룹 같은 데서 쓰라고 둔다.</li>
+      <li>설정 "순위에 안 나오기"를 켬: 남의 목록과 인원 수에서 빠진다. 내 자리(2)는 나에게만 보인다. 가족 그룹 같은 데서 쓰라고 둔다.</li>
       <li>친구가 없음(그룹에 나 혼자): 친구·그룹 대신 전체만, "같이 할 사람을 초대하면 친구 순위가 생겨요".</li>
       <li>알려진 약점: 기록은 본인이 누르므로 전체 상위는 거짓일 수 있다. 100~200명 규모라 감수, 문제가 되면 상위권 확인 절차를 나중에.</li>
     </ul></div>
@@ -1100,7 +1100,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <div class="el"><i class="m">1</i>
       <div class="row"><b>김도연</b><span class="small" style="flex:none;white-space:nowrap">구글 · kim…@gmail.com</span></div>
       <div class="row"><span class="small">직장인 · 혼자 사는 사람</span><span class="small" style="flex:none;white-space:nowrap">유형 바꾸기 ›</span></div>
-      <div class="row"><span class="small">닉네임 도연 · 순위에 나오기</span><span class="toggle on" style="flex:none"></span></div>
+      <div class="row"><span class="small">닉네임 틈러4821 · 순위에 나오기</span><span class="toggle on" style="flex:none"></span></div>
     </div>
     <div class="el"><i class="m">2</i>
       <div class="row"><b>내 시간표</b><span class="small" style="flex:none;white-space:nowrap">›</span></div>
@@ -1133,13 +1133,13 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
   <div class="notes">
     <p class="purpose"><b>목적:</b> 처음 한 번 정한 것(유형·시간표·알림)을 나중에 고치는 곳. 자주 오는 화면이 아니라서 목록 하나로 끝낸다.</p>
     <ol class="items">
-      <li><span class="n">1</span><div><b>내 정보 + 유형.</b> 이름·이메일은 구글에서 받은 것 그대로(수정 없음). <b>닉네임</b>은 순위에 보이는 이름(처음엔 이름, 수정 가능, 겹치면 안 됨). <b>순위에 나오기</b>를 끄면 남의 순위 목록에서 빠진다(30번). <span class="tap">유형 바꾸기 → 2번.</span> 유형은 앱 제안에만 쓰여서 바꿔도 챌린지는 그대로. "혼자 사는 사람"처럼 2번에서 "+ 직접"으로 쓴 이름도 그대로 저장된다.</div></li>
+      <li><span class="n">1</span><div><b>내 정보 + 유형.</b> 이름·이메일은 구글에서 받은 것 그대로(수정 없음). <b>닉네임</b>은 순위에 보이는 이름(처음엔 자동 "틈러1234" — 실명이 전체 순위에 나가지 않게, 수정 가능, 겹치면 안 됨). <b>순위에 나오기</b>를 끄면 남의 순위 목록에서 빠진다(30번). <span class="tap">유형 바꾸기 → 2번.</span> 유형은 앱 제안에만 쓰여서 바꿔도 챌린지는 그대로. "혼자 사는 사람"처럼 2번에서 "+ 직접"으로 쓴 이름도 그대로 저장된다.</div></li>
       <li><span class="n">2</span><div><b>내 시간표.</b> <span class="tap">누르면 → 3번 내 시간표.</span> 저장된 시간표 여러 개 중 기본을 고르고, 교대근무자는 근무 코드(D/E/N) 시각도 여기서. 바꾸면 <b>다음 주부터</b> 반영(이번 주는 7번).</div></li>
       <li><span class="n">3</span><div><b>알림.</b> <span class="tap">누르면 → 5번 알림.</span> 이 기기의 허용 상태도 보인다. 웹에서 열었으면 <span class="tap">"앱 받기" → 4번.</span> 아래 <b>화면</b>은 자동(기기 설정 따름) / 라이트 / 다크 중 고른다. 기본은 자동, 이 기기에만 저장.</div></li>
       <li><span class="n">4</span><div><b>카테고리.</b> 기본 대분류 11개는 숨기기만, 소분류는 추가·이름 바꾸기·숨기기. 지우지 않고 숨긴다(지난 회고 합계가 깨지지 않게).</div></li>
-      <li><span class="n">5</span><div><b>내 그룹 · 나가기.</b> 나가면 그 그룹과 <b>그 그룹에 건 챌린지 참여가 같이 끝난다</b>. 지난 기록은 그룹 쪽에 남아 확정된 평균이 바뀌지 않는다. 계속하고 싶으면 "혼자 이어하기"로 같은 챌린지를 혼자 새로 만든다. 주인이 나가면 가장 오래된 멤버가 주인이 되고, 마지막 사람이 나가면 그룹은 닫힌다.</div></li>
+      <li><span class="n">5</span><div><b>내 그룹 · 나가기.</b> 나가면 그 그룹과 <b>그 그룹에 건 챌린지 참여가 같이 끝난다</b>. 지난 기록은 그룹 쪽에 남아 확정된 평균이 바뀌지 않는다. 계속하고 싶으면 "혼자 이어하기"로 같은 챌린지를 혼자 새로 만든다. 주인이 나가면 가장 오래된 멤버가 주인이 되고, 마지막 사람이 나가면 그룹은 닫힌다. 그룹 주인은 <b>초대 링크 다시 만들기</b>도 여기서 — 옛 링크는 바로 막힌다(링크가 엉뚱한 데 퍼졌을 때).</div></li>
       <li><span class="n">6</span><div><b>공개 범위 안내.</b> 바꾸는 설정이 아니라 읽는 문장(정책: 공개 범위). 시간표·다른 챌린지·기록 시각은 누구에게도 안 보인다.</div></li>
-      <li><span class="n">7</span><div><b>문의하기 · 로그아웃 · 탈퇴.</b> <span class="tap">문의하기 → 25번.</span> <span class="tap">로그아웃 → 1번.</span> 탈퇴는 화면 안에서 한 번 더 확인 → 이름·이메일과 개인 기록 삭제, 그룹에는 "나간 사람"으로만 남고 확정된 집계 숫자만 남는다(정책: 탈퇴).</div></li>
+      <li><span class="n">7</span><div><b>문의하기 · 로그아웃 · 탈퇴.</b> <span class="tap">문의하기 → 25번.</span> <span class="tap">로그아웃 → 1번.</span> 탈퇴는 화면 안에서 한 번 더 확인 → 이름·이메일과 개인 기록 삭제, 그룹에는 "나간 사람"으로만 남고 확정된 집계 숫자만 남는다(정책: 탈퇴). 로그아웃 아래 <b>모든 기기에서 로그아웃</b>(폰을 잃어버렸을 때 — 다른 기기의 로그인이 전부 풀린다).</div></li>
     </ol>
     <div class="states"><h3>상태</h3><ul>
       <li>팀 대결 중에 나가기: "이번 주 대결은 남은 팀원 평균으로 계산돼요" 한 줄 안내 후 나감.</li>
@@ -1481,7 +1481,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
       <div class="small">답변</div>
       <div>확인해 보니 폰과 PC에서 거의 동시에 끄셨어요. 하나 지웠고, 다음 버전에서 막을게요.</div>
     </div>
-    <div class="row tight" style="position:relative"><i class="m">4</i><span class="el ghost qbtn">기록 열어보기</span><span class="el btn" style="flex:2">답변 보내기</span></div>
+    <div class="row tight" style="position:relative"><i class="m">4</i><span class="el btn" style="flex:1">답변 보내기</span></div>
     <div class="grow"></div>
   </div>
   <div class="notes">
@@ -1490,7 +1490,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
       <li><span class="n">1</span><div><b>상태별.</b> 답 안 함 / 답함 / 닫음.</div></li>
       <li><span class="n">2</span><div><b>문의.</b> 종류·보낸 사람·시각·앱 버전·기기.</div></li>
       <li><span class="n">3</span><div><b>답변.</b> 보내면 사용자 25번에 "답변 왔어요".</div></li>
-      <li><span class="n">4</span><div><b>기록 열어보기.</b> 문의 처리에 꼭 필요할 때만. 이유를 한 줄 적어야 열리고, <b>열어본 사실이 관리자 행동 기록에 남는다</b>(정책: 공개 범위).</div></li>
+      <li><span class="n">4</span><div><b>답변 보내기.</b> 관리자 화면에서 남의 기록은 보지 않는다(합계만). 문의 처리에 기록이 꼭 필요하면 DB에서 직접 보고 그 사실을 남긴다 — 관리자가 도연 혼자라 화면은 만들지 않음(10-19 안티 리뷰 뒤 "기록 열어보기" 버튼 삭제).</div></li>
     </ol>
     <div class="states"><h3>상태</h3><ul>
       <li>더 묻고 싶으면: 새 문의로(대화 이어 쓰기는 MVP에 없음).</li>

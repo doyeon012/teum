@@ -53,14 +53,16 @@ erDiagram
   users ||--o{ group_members : ""
   groups ||--o{ battles : "a팀 / b팀"
   users ||--o{ cheers : "보낸"
-  challenge_members ||--o{ cheers : "받은"
+  users ||--o{ cheers : "받은"
+  challenge_members o|--o{ cheers : "어느 챌린지에 (순위에서 보내면 없음)"
 
   users {
     uuid id PK
     text google_sub UK
     text email "탈퇴 시 삭제"
     text name "탈퇴 시 삭제"
-    text nickname UK "순위에 보이는 이름"
+    text nickname UK "순위에 보이는 이름 — 가입 때 자동 '틈러1234', 수정 가능"
+    int token_version "모든 기기 로그아웃 때 +1, JWT와 비교"
     bool hide_from_ranking "순위에 안 나오기"
     text_arr types "worker·student·shift·parent·freelancer·custom"
     text custom_type "'+ 직접' 유형 이름, custom일 때만"
@@ -154,7 +156,7 @@ erDiagram
     bool is_rest "쉬어가기 — 여기 한 곳만"
     bool adjust_dismissed "조정 제안 '그대로'"
     timestamptz reviewed_at
-    int gap_minutes "확정 틈"
+    int gap_minutes "그 주 틈 — 주 행 만들 때 계산, 확정 전엔 예외 바꿀 때 다시, 월 12:00 확정"
     int filled_minutes "확정 채운 시간 (틈을 넘으면 틈까지) — 채움률 순위"
     int streak "확정 연속"
     timestamptz finalized_at "월 12:00 크론"
@@ -241,7 +243,8 @@ erDiagram
   cheers {
     uuid id PK
     uuid from_user FK
-    uuid to_member FK
+    uuid to_user FK
+    uuid to_member FK "그룹 카드에서 보내면 그 참여, 순위에서 보내면 null"
     text emoji
     date on_date "KST"
   }
@@ -310,7 +313,7 @@ erDiagram
 | `challenge_members`: `UNIQUE (challenge_id, user_id)` | 중복 참여 없음 |
 | `challenges`: `CHECK ((scope='group') = (group_id IS NOT NULL))` | 그룹 챌린지만 그룹을 가짐 |
 | `categories`: `UNIQUE NULLS NOT DISTINCT (user_id, parent_id, name)` + `(user_id, parent_id)` → `(user_id, id)` 복합 FK | 같은 이름 중복 없음, 남의 대분류 밑에 못 붙임 |
-| `cheers`: `UNIQUE (from_user, to_member, emoji, on_date)` | 같은 이모지 하루 한 번 |
+| `cheers`: `UNIQUE NULLS NOT DISTINCT (from_user, to_user, to_member, emoji, on_date)` | 같은 대상에게 같은 이모지 하루 한 번 (챌린지 응원과 사람 응원은 따로) |
 | `notifications`: `UNIQUE (user_id, kind, send_at)` | 같은 알림 두 번 안 쌓임 |
 | `users`: `CHECK (role IN ('user','admin'))` | 관리자 구분 |
 | `battles`: `CHECK (group_a <> group_b)`, `UNIQUE (LEAST(group_a,group_b), GREATEST(group_a,group_b), week_start)`, `CHECK (status='invited' OR (group_b IS NOT NULL AND week_start IS NOT NULL))`, `CHECK (mode='avg' OR status='invited' OR (challenge_a IS NOT NULL AND challenge_b IS NOT NULL))` | 자기 팀과 대결 없음, 같은 대결 중복 없음, 초대 중에만 상대 칸 비움 |
@@ -334,7 +337,7 @@ erDiagram
 
 **주·기간**
 - `member_periods`·`user_weeks` 행은 필요할 때 만든다(조회·기록·확정 때 get-or-create, `ON CONFLICT DO NOTHING`).
-- **월요일 12:00 KST 크론이 지난주를 한 번만 확정**: 틈·달성률·연속·팀 점수 저장, `best_streak` 갱신. 그 뒤에 올라온 기록은 개인 통계에만 들어가고 확정 숫자는 그대로.
+- **월요일 12:00 KST 크론이 지난주를 한 번만 확정**(합계는 `records.created_at <= 월 12:00`인 것만 — 크론이 늦게 돌아도 같은 결과): 틈·달성률·연속·팀 점수 저장, `best_streak` 갱신. 그 뒤에 올라온 기록은 개인 통계에만 들어가고 확정 숫자는 그대로.
 - **쉬어가기**: `user_weeks.is_rest` 한 곳. 주 챌린지는 그 주 보류, **월 챌린지는 쉬는 주만큼 목표를 줄여** 계산(예: 4주 중 1주 쉼 → 75%)(정한 규칙).
 - 다음 주로 넘긴 양은 저장하지 않고 `outcome='carry'`와 지난 기간 숫자로 계산.
 - 시간표를 고치면 새 `timetables` 행. 이번 주 `user_weeks.timetable_id`는 그대로라 "다음 주부터" 반영.
@@ -344,6 +347,7 @@ erDiagram
 - 그룹 화면은 "합계만 돌려주는 쿼리 하나"로만 읽는다. 기록 시각·다른 챌린지는 절대 안 나감.
 - 그룹 나가기: `left_at` 기록. 계속하고 싶으면 혼자 챌린지를 새로 만들어 이어감. 지난 기록은 그룹 쪽에 남는다(확정된 평균이 안 바뀜).
 - 정원 10명: 참여할 때 `groups` 행을 `FOR UPDATE`로 잠그고 센다.
+- **개인 순위**: 채움률 = 채운 시간(겹침 합침, `range_agg`) ÷ `user_weeks.gap_minutes`, 100%에서 멈춤. 친구 = **지금** 같은 그룹(`left_at IS NULL`)에 있는 사람. `hide_from_ranking`은 목록·인원 수 모두에서 뺀다. 순위 테이블은 따로 두지 않는다.
 - **그룹 = 모임.** 그 안에서 각자 자기 챌린지를 걸 수도 있고(챌린지 여러 개 → 같은 group_id, 참여 1명씩), 하나를 같이 할 수도 있다(챌린지 1개 → 참여 여러 명). 친구 테이블은 따로 두지 않는다(관계는 그룹으로만).
 - 그룹 챌린지 참여자는 그 그룹 멤버여야 한다 — 앱에서 검사 + 테스트(DB 복합 FK는 구조가 무거워져서 안 씀).
 - 그룹 나가기는 한 트랜잭션: `group_members.left_at` + 그 그룹 챌린지들의 `challenge_members.left_at`.
@@ -371,7 +375,7 @@ erDiagram
 - `login_events`는 90일, 보낸 알림·지운 기록은 30일 뒤 정리(0.5GB 아끼기).
 
 **탈퇴**
-- 접속 차단 → 세션·푸시 구독 삭제, 대기 알림 취소 → 이름·이메일 삭제 → 확정된 집계 숫자만 남김. 그룹 주인이면 가장 오래된 멤버에게 넘기고, 없으면 그룹 닫기.
+- 접속 차단(`token_version` +1) → 푸시 구독 삭제, 대기 알림 취소 → 이름·이메일 삭제, 닉네임은 "나간 사람" → 확정된 집계 숫자만 남김. 그룹 주인이면 가장 오래된 멤버에게 넘기고, 없으면 그룹 닫기.
 
 ## v1에서 바뀐 것 (논쟁 기록)
 
@@ -404,4 +408,7 @@ erDiagram
 | v2.1: `when_hint` 자유 글 → 틈 묶음 코드 | 화면↔ERD 대조 → 도연 승인 | 9번 "지금 출퇴근 틈"과 맞출 수 없었음 |
 | v2.2: `push_subscriptions` endpoint·keys → `token`·`platform`, `installed` 삭제 | Expo 전환 → 도연 승인 | 웹 푸시(PWA)가 아니라 Expo Push. "홈 화면에 추가" 여부는 앱에서 의미 없음 |
 | v2.2: `users.nickname`·`hide_from_ranking`, `user_weeks.filled_minutes` | 개인 순위 추가 → 도연 승인 | 순위 = 확정 숫자 정렬. 테이블 추가 없이 채움률(filled ÷ gap) |
+| v2.2: `user_weeks.gap_minutes`를 주 행 만들 때부터 저장 | API 안티 리뷰(Claude·Codex) | 주중 순위의 분모가 없었음. 틈은 시간표·예외로만 정해져 미리 계산 가능 |
+| v2.2: `users.token_version` | API 안티 리뷰 → 도연 승인 | 30일 토큰을 끊을 수단이 없었음(폰 분실). 가드가 이미 users를 읽어서 비용 없음 |
+| v2.2: `cheers.to_user` + `to_member` null 허용 | 도연 결정(순위 화면에서도 응원) | 친구 범위에는 같은 챌린지가 없을 수 있어 사람에게 보내는 응원이 필요 |
 | 일부러 비움: 카테고리 순서 바꾸기(`sort`=만든 순서), 알림 요일 바꾸기(`weekday` 고정값) | 도연 승인 | MVP 화면 없음, 칸은 나중을 위해 유지 |
