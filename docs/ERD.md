@@ -1,6 +1,7 @@
-# 틈 ERD (2026-10-16 v2.1)
+# 틈 ERD (2026-10-19 v2.2)
 
-> Postgres 15+. 스토리보드 29화면 + 정책 13개 기준.
+> Postgres 15+. 스토리보드 30화면 + 정책 13개 기준.
+> v2.2(10-19): Expo 전환(푸시 구독 = Expo 토큰, `installed` 삭제) + 개인 순위 칸 3개. 핵심 6개 도연 확인.
 > v2.1: 스토리보드↔ERD 불일치 19개 처리(`docs/화면별데이터.md`) — 칸 9개 + `cron_runs` 추가, 대결 매주 이어짐 규칙.
 > v1 초안을 Codex 리뷰 + Claude 반대편 4관점(판정·실용·기획QA·운영보안)으로 검토해 고친 판. 논쟁 기록은 아래 "v1에서 바뀐 것".
 > 원칙: **그 주(그 달)의 숫자는 그때 확정해서 남긴다** — 나중에 시간표·목표·기록을 고쳐도 지난 회고와 팀 점수가 바뀌지 않게.
@@ -163,7 +164,6 @@ erDiagram
     uuid user_id FK
     text token UK "ExponentPushToken (10-19, 이전 endpoint+keys)"
     text platform "ios·android"
-    bool installed
     timestamptz last_seen_at
   }
   notification_prefs {
@@ -183,7 +183,7 @@ erDiagram
     smallint attempts
     uuid record_id FK "타이머 알림만"
     timestamptz sent_at
-    text last_error "마지막 실패 이유: 410, 타임아웃…"
+    text last_error "마지막 실패 이유: DeviceNotRegistered, 타임아웃…"
   }
   shift_codes {
     uuid id PK
@@ -360,7 +360,7 @@ erDiagram
 - 크론(1시간): `send_at <= now() AND (expires_at IS NULL OR expires_at > now())`인 pending을 `FOR UPDATE SKIP LOCKED`로 집어 `sending`으로 바꾸고 보낸다. 늦게 돌아도 밀린 것을 따라잡는다.
 - 타이머 알림은 켠 뒤 2시간·4시간에 **최대 2번**. 보내기 직전에 `ended_at IS NULL`을 다시 확인한다.
 - 보내다 실패하면 `attempts`+1, `last_error`에 이유. 크론은 돌 때마다 `cron_runs`에 `last_run_at`·`last_ok`를 남긴다("보낼 게 없음"과 "크론이 죽음" 구분).
-- 푸시 410 응답이면 구독 삭제.
+- Expo Push 응답이 `DeviceNotRegistered`면 그 토큰 구독 삭제.
 
 **어드민**
 - 관리자는 `users.role='admin'`. 관리자 API는 전부 role 검사 + `admin_actions`에 기록(바꾸기 전·후).
@@ -402,4 +402,6 @@ erDiagram
 | v2.1: 칸 9개(`inquiries.kind`·`app_version`·`user_agent`, `login_events.reason`, `users.disabled_at`·`last_seen_at`·`custom_type`, `notifications.last_error`, `battles.stopped_at`) + `cron_runs` | 화면↔ERD 대조 → 도연 승인 | 관리자·문의·설정 화면에 있는데 담을 칸이 없었음 |
 | v2.1: 대결 매주 이어짐, 초대 중 null 허용 | 화면↔ERD 대조 → 도연 승인 | 14번 "3승 1패"를 만들 다음 주 행의 주인이 없었음 |
 | v2.1: `when_hint` 자유 글 → 틈 묶음 코드 | 화면↔ERD 대조 → 도연 승인 | 9번 "지금 출퇴근 틈"과 맞출 수 없었음 |
+| v2.2: `push_subscriptions` endpoint·keys → `token`·`platform`, `installed` 삭제 | Expo 전환 → 도연 승인 | 웹 푸시(PWA)가 아니라 Expo Push. "홈 화면에 추가" 여부는 앱에서 의미 없음 |
+| v2.2: `users.nickname`·`hide_from_ranking`, `user_weeks.filled_minutes` | 개인 순위 추가 → 도연 승인 | 순위 = 확정 숫자 정렬. 테이블 추가 없이 채움률(filled ÷ gap) |
 | 일부러 비움: 카테고리 순서 바꾸기(`sort`=만든 순서), 알림 요일 바꾸기(`weekday` 고정값) | 도연 승인 | MVP 화면 없음, 칸은 나중을 위해 유지 |

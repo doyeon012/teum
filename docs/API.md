@@ -16,7 +16,7 @@
 > - 로그인: `GET /auth/google`·`/callback` 2개 대신 **`POST /v1/auth/google`** 하나 — body `{ idToken }`(구글 ID 토큰, 앱은 `expo-auth-session`, 웹 빌드는 구글 JS 로그인으로 받음) → 서버가 구글 공개키로 검증 → 처음이면 가입 + 기본 대분류 복사 → `{ token, next: 'TYPE' | 'TIMETABLE' | 'HOME' }`. 막힌 계정은 403 `LOGIN_BLOCKED`. 성공·실패 모두 `login_events`.
 > - 로그아웃: `POST /v1/auth/logout`은 **삭제**(토큰은 클라이언트가 지운다). 대신 `DELETE /push-subscriptions`만 부른다.
 > - CSRF 항목은 해당 없음(쿠키가 아니라 자동으로 실리지 않는다). `state` 비교도 불필요.
-> - 푸시 구독(2-③): `PUT /v1/push-subscriptions` body는 `{ token: 'ExponentPushToken[...]', platform: 'ios' | 'android', installed }`, 삭제는 `?token=`. 발송은 Expo Push API, 응답 `DeviceNotRegistered`면 구독 삭제(웹 푸시의 410과 같은 규칙).
+> - 푸시 구독(2-③): `PUT /v1/push-subscriptions` body는 `{ token: 'ExponentPushToken[...]', platform: 'ios' | 'android' }`, 삭제는 `?token=`. 발송은 Expo Push API, 응답 `DeviceNotRegistered`면 구독 삭제(웹 푸시의 410과 같은 규칙).
 > - 이전 초안에서 뺐던 `POST /auth/google`(ID 토큰)이 **되살아난 것**이다. 엔드포인트 수 변동: auth 4 → 2 (`google`, 삭제된 `logout`·`callback`).
 
 
@@ -197,7 +197,7 @@
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
 | PUT | /v1/notification-prefs | 알림 3개 켜기·끄기·요일·시(정시) | 5, 18, 22 | W notification_prefs, notifications(대기분 취소 후 다시 채움) | ③ | 조회는 `GET /me` |
-| PUT | /v1/push-subscriptions | 이 기기 구독 upsert(`endpoint`, `keys`, `installed`) + `last_seen_at` | 4, 5, 22 | W push_subscriptions | ③ | endpoint 기준 멱등. 실패하면 다음 접속 때 재시도 |
+| PUT | /v1/push-subscriptions | 이 기기 구독 upsert(`token`, `platform`) + `last_seen_at` | 5, 22 | W push_subscriptions | ③ | token 기준 멱등. 실패하면 다음 접속 때 재시도 |
 | DELETE | /v1/push-subscriptions?endpoint= | 이 기기 구독 삭제(로그아웃·끄기) | 18 | W push_subscriptions | ③ | |
 
 ### inquiries — 문의 (2)
@@ -319,7 +319,7 @@ W = 지난주 월요일(kstWeekStart(now) − 7일), 조건 now ≥ W+7일 12:00
 4. 보내기(트랜잭션 밖):
    timer_nag → records.ended_at IS NULL AND deleted_at IS NULL 다시 확인, 꺼졌으면 canceled
    그 사람 push_subscriptions 전부에 web-push
-     410/404 → 그 구독 DELETE
+     DeviceNotRegistered → 그 구독 DELETE
    하나라도 성공 → sent, sent_at=now() / 전부 실패 → attempts<3 이면 pending, 아니면 failed
 5. 만료: status='pending' AND expires_at <= now() → canceled (월요일 알림이 화요일에 안 감)
 ```
