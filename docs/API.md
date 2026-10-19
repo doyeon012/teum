@@ -188,6 +188,7 @@
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
 | GET | /v1/groups/{id}/battle?week= | 이번 주 대결: 팀 점수(확정 전엔 계산·"집계 중"), 팀원 진행 이름순, 이번 달 팀 순위(승패) | 14 | R battles, groups, group_members, challenge_members, member_periods, records(합계), user_weeks.is_rest | ⑥ | 그룹 멤버만. 상대 팀은 점수·인원만 |
+| GET | /v1/rankings?scope=group\|friends\|all&week=&groupId= | 개인 순위: 이번 주 틈 채움률 순. 확정 전 주는 "집계 중". all은 확정 틈 3시간 이상만 | 순위(추가 예정) | R user_weeks, users, group_members | ⑥ | 닉네임·채움률만. hide_from_ranking 제외 |
 | POST | /v1/groups/{id}/battles | 대결 초대 만들기: `mode`(avg/challenge), `challenge_a` → `invite_code` | 14 | W battles(status=invited) / R group_members | ⑥ | 2명 이상(409 `GROUP_TOO_SMALL`). 수락은 `/invites/{code}/accept`. 초대 중 행은 `group_b`·`week_start`·`challenge_b`가 null |
 | POST | /v1/battles/{id}/stop | 그만두기: `stopped_at` → 이번 주까지만 하고 다음 주 행을 안 만듦 | 14 | W battles | ⑥ | 양쪽 그룹 주인 누구나. 멱등 |
 

@@ -59,6 +59,8 @@ erDiagram
     text google_sub UK
     text email "탈퇴 시 삭제"
     text name "탈퇴 시 삭제"
+    text nickname UK "순위에 보이는 이름"
+    bool hide_from_ranking "순위에 안 나오기"
     text_arr types "worker·student·shift·parent·freelancer·custom"
     text custom_type "'+ 직접' 유형 이름, custom일 때만"
     bool meals_as_gap
@@ -152,6 +154,7 @@ erDiagram
     bool adjust_dismissed "조정 제안 '그대로'"
     timestamptz reviewed_at
     int gap_minutes "확정 틈"
+    int filled_minutes "확정 채운 시간 (틈을 넘으면 틈까지) — 채움률 순위"
     int streak "확정 연속"
     timestamptz finalized_at "월 12:00 크론"
   }
