@@ -158,8 +158,8 @@ erDiagram
   push_subscriptions {
     uuid id PK
     uuid user_id FK
-    text endpoint UK
-    jsonb keys
+    text token UK "ExponentPushToken (10-19, 이전 endpoint+keys)"
+    text platform "ios·android"
     bool installed
     timestamptz last_seen_at
   }

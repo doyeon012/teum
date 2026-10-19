@@ -10,6 +10,16 @@
 
 ### 1-1. 인증 — httpOnly 쿠키 + Vercel rewrites (2026-10-16 도연 결정 A)
 
+> **2026-10-19 Expo 전환: B안으로 확정.** 앱에는 브라우저 쿠키가 없다. 아래 A 설명은 기록으로 남기고, 실제는 다음과 같다.
+> - `Authorization: Bearer <JWT>`. 앱은 `expo-secure-store`, 웹 빌드는 localStorage. 수명 30일, 리프레시 없음(MVP).
+> - CORS: `WEB_ORIGIN`(웹 빌드 주소)만 허용. 앱은 출처가 없어 CORS 대상이 아니다.
+> - 로그인: `GET /auth/google`·`/callback` 2개 대신 **`POST /v1/auth/google`** 하나 — body `{ idToken }`(구글 ID 토큰, 앱은 `expo-auth-session`, 웹 빌드는 구글 JS 로그인으로 받음) → 서버가 구글 공개키로 검증 → 처음이면 가입 + 기본 대분류 복사 → `{ token, next: 'TYPE' | 'TIMETABLE' | 'HOME' }`. 막힌 계정은 403 `LOGIN_BLOCKED`. 성공·실패 모두 `login_events`.
+> - 로그아웃: `POST /v1/auth/logout`은 **삭제**(토큰은 클라이언트가 지운다). 대신 `DELETE /push-subscriptions`만 부른다.
+> - CSRF 항목은 해당 없음(쿠키가 아니라 자동으로 실리지 않는다). `state` 비교도 불필요.
+> - 푸시 구독(2-③): `PUT /v1/push-subscriptions` body는 `{ token: 'ExponentPushToken[...]', platform: 'ios' | 'android', installed }`, 삭제는 `?token=`. 발송은 Expo Push API, 응답 `DeviceNotRegistered`면 구독 삭제(웹 푸시의 410과 같은 규칙).
+> - 이전 초안에서 뺐던 `POST /auth/google`(ID 토큰)이 **되살아난 것**이다. 엔드포인트 수 변동: auth 4 → 2 (`google`, 삭제된 `logout`·`callback`).
+
+
 **구글 OAuth(코드 방식) → 우리 서버가 JWT 발급 → `httpOnly` 쿠키로 굽는다.** 콜백도 vercel.app 주소(`/api/v1/auth/google/callback`)로 받아 쿠키가 web 주소에 붙는다. 브라우저는 Render를 직접 부르지 않고 Vercel `/api/*`로 부른다. `next.config` rewrites가 Render로 중계하므로 브라우저 입장에서는 같은 주소(vercel.app)라 쿠키가 1st-party다 → iOS Safari에서도 막히지 않는다. 구성은 [인프라.md](인프라.md) 1장.
 
 - 쿠키: `teum_session` = JWT, `httpOnly; Secure; SameSite=Lax; Path=/`, 수명 30일, 리프레시 토큰 없음(MVP). JS가 토큰을 못 읽으니 localStorage에 두지 않는다(XSS로 토큰이 새지 않음).

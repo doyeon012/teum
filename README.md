@@ -13,13 +13,13 @@
 ```
 teum/
 ├── docs/          기획·스토리보드·일정·조사
-├── apps/web/      Next.js (프론트)  — 코드 시작할 때 생성
+├── apps/mobile/   Expo · React Native (프론트: iOS·안드로이드·웹)  — 코드 시작할 때 생성
 └── apps/api/      NestJS (백엔드)   — 코드 시작할 때 생성
 ```
 
 - 레포 하나에 앱 두 개(모노레포). 두 앱은 서로 코드를 직접 가져다 쓰지 않는 독립 폴더.
-- 타입 공유는 공용 패키지 대신 **OpenAPI**: `apps/api`가 Swagger 문서를 만들고 `apps/web`이 그걸로 타입을 생성.
-- 배포 0원: Vercel(`apps/web`) · Render(`apps/api`) · Neon(Postgres)
+- 타입 공유는 공용 패키지 대신 **OpenAPI**: `apps/api`가 Swagger 문서를 만들고 `apps/mobile`이 그걸로 타입을 생성.
+- 배포 0원: Vercel(`apps/mobile` 웹 빌드) · Render(`apps/api`) · Neon(Postgres). 앱은 EAS → TestFlight·Play 내부 테스트
 
 ## 문서
 
