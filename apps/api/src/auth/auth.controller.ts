@@ -1,5 +1,6 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { ApiOkResponse, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { IsString, MaxLength, MinLength } from 'class-validator';
 import { AuthService } from './auth.service.js';
 import { Public } from './public.decorator.js';
@@ -26,6 +27,7 @@ export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
+  @Throttle({ default: { ttl: 60_000, limit: 10 } }) // 구글 검증은 바깥 호출이라 더 좁게
   @Post('google')
   @HttpCode(200)
   @ApiOkResponse({ type: LoginResponseDto })
