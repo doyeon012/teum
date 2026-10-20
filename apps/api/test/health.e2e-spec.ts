@@ -23,7 +23,10 @@ describe('GET /v1/health', () => {
   });
 
   it('?db=1 은 진짜 Postgres에 SELECT 1', () => {
-    return request(app.getHttpServer()).get('/v1/health?db=1').expect(200).expect({ ok: true, version: 'dev', db: 'ok' });
+    return request(app.getHttpServer())
+      .get('/v1/health?db=1')
+      .expect(200)
+      .expect({ ok: true, version: 'dev', db: 'ok' });
   });
 
   it('버전 없는 경로는 404', () => {

@@ -21,7 +21,10 @@ describe('구글 로그인 · 인증 가드', () => {
   let app: INestApplication;
   let db: DataSource;
   const http = () => request(app.getHttpServer());
-  const login = (sub: string) => http().post('/v1/auth/google').send({ idToken: `google:${sub}` });
+  const login = (sub: string) =>
+    http()
+      .post('/v1/auth/google')
+      .send({ idToken: `google:${sub}` });
 
   beforeAll(async () => {
     const moduleFixture = await Test.createTestingModule({ imports: [AppModule] })

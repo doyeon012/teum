@@ -19,7 +19,10 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   if (!Number.isInteger(port) || port <= 0) throw new Error(`PORT가 숫자가 아닙니다: ${String(raw.PORT)}`);
   const jwtSecret = String(raw.JWT_SECRET);
   if (jwtSecret.length < 32) throw new Error('JWT_SECRET이 너무 짧습니다 (32자 이상, openssl rand -base64 48)');
-  const clientIds = String(raw.GOOGLE_CLIENT_IDS).split(',').map((s) => s.trim()).filter(Boolean);
+  const clientIds = String(raw.GOOGLE_CLIENT_IDS)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   return {
     DATABASE_URL: String(raw.DATABASE_URL),
     PORT: port,

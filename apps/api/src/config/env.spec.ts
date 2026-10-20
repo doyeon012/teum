@@ -20,7 +20,9 @@ describe('validateEnv', () => {
 
   it('하나라도 없으면 시작에서 멈춘다', () => {
     expect(() => validateEnv({ ...ok, DATABASE_URL: '' })).toThrow(/DATABASE_URL/);
-    expect(() => validateEnv({ PORT: '4000' })).toThrow(/DATABASE_URL, WEB_ORIGIN, CRON_SECRET, JWT_SECRET, GOOGLE_CLIENT_IDS/);
+    expect(() => validateEnv({ PORT: '4000' })).toThrow(
+      /DATABASE_URL, WEB_ORIGIN, CRON_SECRET, JWT_SECRET, GOOGLE_CLIENT_IDS/,
+    );
   });
 
   it('PORT가 숫자가 아니면 멈춘다', () => {

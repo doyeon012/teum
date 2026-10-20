@@ -34,7 +34,10 @@ describe('TeumNamingStrategy', () => {
   });
 
   it('63자를 넘으면 잘라서 해시를 붙인다', () => {
-    const name = n.foreignKeyName('a_very_long_table_name_for_testing', ['someVeryLongColumnName', 'anotherLongColumnName']);
+    const name = n.foreignKeyName('a_very_long_table_name_for_testing', [
+      'someVeryLongColumnName',
+      'anotherLongColumnName',
+    ]);
     expect(name.length).toBeLessThanOrEqual(63);
     expect(name).toMatch(/_[0-9a-f]{8}$/);
   });

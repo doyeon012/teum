@@ -54,7 +54,11 @@ export default function Index() {
     setAuthState('out');
   };
 
-  const status = health ? `연결됨 · ${health.version}` : healthError ? `연결 안 됨 · ${healthError}` : '서버 깨우는 중…';
+  const status = health
+    ? `연결됨 · ${health.version}`
+    : healthError
+      ? `연결 안 됨 · ${healthError}`
+      : '서버 깨우는 중…';
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
