@@ -13,6 +13,8 @@ export default defineConfig({
       PORT: '4000',
       WEB_ORIGIN: 'http://localhost:8081',
       CRON_SECRET: 'e2e-cron-secret',
+      JWT_SECRET: 'e2e-jwt-secret-e2e-jwt-secret-e2e-jwt',
+      GOOGLE_CLIENT_IDS: 'e2e-client.apps.googleusercontent.com',
     },
   },
 });

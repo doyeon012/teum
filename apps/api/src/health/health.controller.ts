@@ -2,6 +2,7 @@ import { Controller, Get, Query, ServiceUnavailableException } from '@nestjs/com
 import { ApiOkResponse, ApiProperty, ApiPropertyOptional, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { Public } from '../auth/public.decorator.js';
 
 export class HealthDto {
   @ApiProperty({ example: true })
@@ -16,6 +17,7 @@ export class HealthDto {
 
 // 앱을 열 때 먼저 던져 Render를 깨운다. 기본은 DB를 건드리지 않는다(10분마다 깨우기가 Neon까지 깨우지 않게, 인프라 4장).
 @ApiTags('system')
+@Public()
 @Controller('health')
 export class HealthController {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}

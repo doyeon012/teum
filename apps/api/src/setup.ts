@@ -6,7 +6,8 @@ export function setupApp(app: INestApplication): void {
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' }); // → /v1/...
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   const origins = (process.env.WEB_ORIGIN ?? '').split(',').map((o) => o.trim()).filter(Boolean);
-  app.enableCors({ origin: origins }); // 앱은 출처가 없어 대상 아님. 웹 빌드 주소만 허용
+  // 앱은 출처가 없어 대상 아님. 웹 빌드 주소만 허용. 자동 연장 토큰 헤더는 웹 JS 가 읽을 수 있게 노출
+  app.enableCors({ origin: origins, exposedHeaders: ['X-New-Token'] });
 }
 
 export function buildOpenApi(app: INestApplication): OpenAPIObject {

@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import type { DataSourceOptions } from 'typeorm';
+import { User } from '../users/user.entity.js';
 import { TeumNamingStrategy } from './naming-strategy.js';
 
 // 앱(Nest)과 마이그레이션 CLI가 같은 설정을 쓴다. dist에서 실행되므로 경로는 이 파일 기준 .js.
@@ -11,7 +12,8 @@ export function dbOptions(url: string): DataSourceOptions {
     type: 'postgres',
     url,
     namingStrategy: new TeumNamingStrategy(),
-    entities: [`${here}../**/*.entity.js`],
+    // 경로 패턴(dist/**/*.entity.js)으로 찾으면 테스트(src)와 빌드(dist)의 클래스가 달라 메타데이터를 못 찾는다 → 직접 나열
+    entities: [User],
     migrations: [`${here}../migrations/*.js`],
     migrationsTableName: 'typeorm_migrations',
     synchronize: false, // 어디서든 끈다. 변경은 마이그레이션 파일로만 (ERD 이름 규칙)

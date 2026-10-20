@@ -1,0 +1,35 @@
+import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { ApiOkResponse, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { IsString, MaxLength, MinLength } from 'class-validator';
+import { AuthService } from './auth.service.js';
+import { Public } from './public.decorator.js';
+
+export class GoogleLoginDto {
+  @ApiProperty({ description: '구글이 준 ID 토큰(JWT)' })
+  @IsString()
+  @MinLength(10)
+  @MaxLength(4096)
+  idToken: string;
+}
+
+export class LoginResponseDto {
+  @ApiProperty({ description: '우리 JWT. Authorization: Bearer 로 보낸다' })
+  token: string;
+
+  @ApiProperty({ enum: ['TYPE', 'HOME'], description: '로그인 뒤 갈 화면' })
+  next: 'TYPE' | 'HOME';
+}
+
+@ApiTags('auth')
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly auth: AuthService) {}
+
+  @Public()
+  @Post('google')
+  @HttpCode(200)
+  @ApiOkResponse({ type: LoginResponseDto })
+  login(@Body() body: GoogleLoginDto): Promise<LoginResponseDto> {
+    return this.auth.loginWithGoogle(body.idToken);
+  }
+}
