@@ -10,3 +10,4 @@
 | 2026-10-20 | [Render 빌드에서 `nest: not found`](2026-10-20_render-nest-not-found.md) | Render | #11 |
 | 2026-10-20 | [Vercel 이 모노레포 루트를 `apps/api` 로 잡음](2026-10-20_vercel-root-autodetect.md) | Vercel | #11 |
 | 2026-10-20 | [헬스체크 경로가 `/health` 가 아니라 `/v1/health`](2026-10-20_health-path-versioning.md) | NestJS · Render | #11 |
+| 2026-10-20 | [GitHub Actions 가 billing issue 로 잠김 (보류)](2026-10-20_github-actions-billing-lock.md) | GitHub | #11 |

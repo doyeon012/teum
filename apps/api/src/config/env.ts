@@ -3,9 +3,10 @@ export type Env = {
   DATABASE_URL: string;
   PORT: number;
   WEB_ORIGIN: string;
+  CRON_SECRET: string;
 };
 
-const REQUIRED = ['DATABASE_URL', 'PORT', 'WEB_ORIGIN'] as const;
+const REQUIRED = ['DATABASE_URL', 'PORT', 'WEB_ORIGIN', 'CRON_SECRET'] as const;
 
 export function validateEnv(raw: Record<string, unknown>): Env {
   const missing = REQUIRED.filter((k) => typeof raw[k] !== 'string' || raw[k] === '');
@@ -14,5 +15,10 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   }
   const port = Number(raw.PORT);
   if (!Number.isInteger(port) || port <= 0) throw new Error(`PORT가 숫자가 아닙니다: ${String(raw.PORT)}`);
-  return { DATABASE_URL: String(raw.DATABASE_URL), PORT: port, WEB_ORIGIN: String(raw.WEB_ORIGIN) };
+  return {
+    DATABASE_URL: String(raw.DATABASE_URL),
+    PORT: port,
+    WEB_ORIGIN: String(raw.WEB_ORIGIN),
+    CRON_SECRET: String(raw.CRON_SECRET),
+  };
 }
