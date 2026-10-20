@@ -1,0 +1,29 @@
+{
+  "name": "teum",
+  "private": true,
+  "description": "루트는 커밋 훅·포맷 도구만 둔다. 앱 의존성은 apps/*/package.json (코드설계.md 5장)",
+  "scripts": {
+    "prepare": "husky",
+    "format": "prettier --write \"apps/*/src/**/*.{ts,tsx}\" \"apps/api/test/**/*.ts\"",
+    "format:check": "prettier --check \"apps/*/src/**/*.{ts,tsx}\" \"apps/api/test/**/*.ts\""
+  },
+  "lint-staged": {
+    "apps/api/**/*.ts": [
+      "prettier --write",
+      "oxlint -c apps/api/oxlint.json"
+    ],
+    "apps/mobile/**/*.{ts,tsx}": [
+      "prettier --write",
+      "bash -c 'cd apps/mobile && npx eslint --max-warnings 0 \"$@\"' --"
+    ]
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "husky": "9.1.7",
+    "lint-staged": "17.6.0",
+    "oxlint": "1.58.0",
+    "prettier": "3.9.9"
+  }
+}

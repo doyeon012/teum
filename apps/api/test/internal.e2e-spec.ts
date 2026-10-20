@@ -31,9 +31,6 @@ describe('/v1/internal/* (크론)', () => {
   });
 
   it('틀리면 404', () => {
-    return request(app.getHttpServer())
-      .post('/v1/internal/cleanup')
-      .set('X-Cron-Secret', 'wrong')
-      .expect(404);
+    return request(app.getHttpServer()).post('/v1/internal/cleanup').set('X-Cron-Secret', 'wrong').expect(404);
   });
 });

@@ -7,16 +7,15 @@ export function setupApp(app: INestApplication): void {
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' }); // → /v1/...
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
-  const origins = (process.env.WEB_ORIGIN ?? '').split(',').map((o) => o.trim()).filter(Boolean);
+  const origins = (process.env.WEB_ORIGIN ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
   // 앱은 출처가 없어 대상 아님. 웹 빌드 주소만 허용. 자동 연장 토큰 헤더는 웹 JS 가 읽을 수 있게 노출
   app.enableCors({ origin: origins, exposedHeaders: ['X-New-Token'] });
 }
 
 export function buildOpenApi(app: INestApplication): OpenAPIObject {
-  const config = new DocumentBuilder()
-    .setTitle('틈 API')
-    .setVersion('1')
-    .addBearerAuth()
-    .build();
+  const config = new DocumentBuilder().setTitle('틈 API').setVersion('1').addBearerAuth().build();
   return SwaggerModule.createDocument(app, config);
 }
