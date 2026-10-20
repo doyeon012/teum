@@ -4,7 +4,17 @@
     "/v1/health": {
       "get": {
         "operationId": "HealthController_get_v1",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "db",
+            "required": false,
+            "in": "query",
+            "description": "1이면 DB에 SELECT 1",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -51,6 +61,11 @@
             "type": "string",
             "example": "a1b2c3d",
             "description": "배포된 커밋 SHA (로컬은 dev)"
+          },
+          "db": {
+            "type": "string",
+            "example": "ok",
+            "description": "?db=1 일 때만"
           }
         },
         "required": [

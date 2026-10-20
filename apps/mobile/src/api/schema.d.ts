@@ -32,6 +32,11 @@ export interface components {
              * @example a1b2c3d
              */
             version: string;
+            /**
+             * @description ?db=1 일 때만
+             * @example ok
+             */
+            db?: string;
         };
     };
     responses: never;
@@ -44,7 +49,10 @@ export type $defs = Record<string, never>;
 export interface operations {
     HealthController_get_v1: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 1이면 DB에 SELECT 1 */
+                db?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
