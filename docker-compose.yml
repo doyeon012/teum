@@ -1,0 +1,16 @@
+# 로컬 개발용 Postgres (docs/인프라.md 3장). 운영은 Neon.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: teum
+      POSTGRES_PASSWORD: teum # 로컬 전용 값이라 커밋해도 됨
+      POSTGRES_DB: teum
+      TZ: UTC
+    ports: ["5433:5432"] # 5432는 다른 프로젝트와 겹쳐서 5433
+    volumes: [teum-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U teum"]
+      interval: 5s
+volumes:
+  teum-db:
