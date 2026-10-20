@@ -10,3 +10,5 @@ coverage/
 *.tsbuildinfo
 # 기획노트.md 에서 만들어 보는 파일
 docs/기획노트_미리보기.html
+# 운영 비밀 값 원본 (레포 안이지만 절대 커밋 안 함)
+.secrets.env
