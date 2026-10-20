@@ -187,7 +187,7 @@
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
-| GET | /v1/rankings?scope=group\|friends\|all&period=week\|month&at=&groupId= | 개인 순위 + 내 자리. 채움률 = 채운 시간 ÷ 틈(100%에서 멈춤). 틈은 `user_weeks.gap_minutes`(주 행 만들 때 계산, 확정 전에도 있음), 채운 시간은 그 기간 기록을 **겹침 합쳐서**(`range_agg`) 더함. 확정 전이면 "집계 중", 확정 뒤엔 `filled_minutes` 저장값. `month`는 그 달 주들의 합(달을 걸친 주는 날짜로 나눔). `all`은 그 주 틈 180분 이상만. 쉬어가는 주는 빠짐 | 12, 30 | R user_weeks, users, group_members, records(확정 전) | ⑤ | 닉네임·채움률만. `hide_from_ranking`인 사람은 목록과 인원 수 모두에서 빠짐. 친구 = **지금** 같은 그룹에 있는 사람(`left_at IS NULL`). 100~200명이라 요청마다 계산해도 쿼리 한 번 |
+| GET | /v1/rankings?scope=group\|friends&period=week\|month&at=&groupId= | 개인 순위 + 내 자리. 채움률 = 채운 시간 ÷ 틈(100%에서 멈춤). 틈은 `user_weeks.gap_minutes`(주 행 만들 때 계산, 확정 전에도 있음), 채운 시간은 그 기간 기록을 **겹침 합쳐서**(`range_agg`) 더함. 확정 전이면 "집계 중", 확정 뒤엔 `filled_minutes` 저장값. `month`는 그 달 주들의 합(달을 걸친 주는 날짜로 나눔). 쉬어가는 주는 빠짐. 전체 순위(`scope=all`)는 MVP에 없음(10-20) | 12, 30 | R user_weeks, users, group_members, records(확정 전) | ⑤ | 닉네임·채움률만. `hide_from_ranking`인 사람은 목록과 인원 수 모두에서 빠짐. 친구 = **지금** 같은 그룹에 있는 사람(`left_at IS NULL`). 사용자 30명 이하라 요청마다 계산해도 쿼리 한 번 |
 
 ### notifications — 설정·구독 (3)
 

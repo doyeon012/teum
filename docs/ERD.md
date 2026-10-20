@@ -1,7 +1,7 @@
 # 틈 ERD (2026-10-19 v2.2)
 
 > Postgres 15+. 스토리보드 30화면 + 정책 13개 기준.
-> v2.2(10-19): Expo 전환(푸시 구독 = Expo 토큰, `installed` 삭제) + 개인 순위 칸 3개. 핵심 6개 도연 확인.
+> v2.3(10-20): 이름 규칙, 부분 유니크로 NULLS NOT DISTINCT 대체(TypeORM). v2.2(10-19): Expo 전환(푸시 구독 = Expo 토큰, `installed` 삭제) + 개인 순위 칸 3개. 핵심 6개 도연 확인.
 > v2.1: 스토리보드↔ERD 불일치 19개 처리(`docs/화면별데이터.md`) — 칸 9개 + `cron_runs` 추가, 대결 매주 이어짐 규칙.
 > v1 초안을 Codex 리뷰 + Claude 반대편 4관점(판정·실용·기획QA·운영보안)으로 검토해 고친 판. 논쟁 기록은 아래 "v1에서 바뀐 것".
 > 원칙: **그 주(그 달)의 숫자는 그때 확정해서 남긴다** — 나중에 시간표·목표·기록을 고쳐도 지난 회고와 팀 점수가 바뀌지 않게.
@@ -312,8 +312,8 @@ erDiagram
 | `member_periods`: `UNIQUE (member_id, period_start)`, `CHECK (target >= 0)` | 같은 기간 목표 하나 |
 | `challenge_members`: `UNIQUE (challenge_id, user_id)` | 중복 참여 없음 |
 | `challenges`: `CHECK ((scope='group') = (group_id IS NOT NULL))` | 그룹 챌린지만 그룹을 가짐 |
-| `categories`: `UNIQUE NULLS NOT DISTINCT (user_id, parent_id, name)` + `(user_id, parent_id)` → `(user_id, id)` 복합 FK | 같은 이름 중복 없음, 남의 대분류 밑에 못 붙임 |
-| `cheers`: `UNIQUE NULLS NOT DISTINCT (from_user, to_user, to_member, emoji, on_date)` | 같은 대상에게 같은 이모지 하루 한 번 (챌린지 응원과 사람 응원은 따로) |
+| `categories`: 부분 유니크 2개 — `uq_categories_top_name (user_id, name) WHERE parent_id IS NULL`, `uq_categories_sub_name (user_id, parent_id, name) WHERE parent_id IS NOT NULL` + `(user_id, parent_id)` → `(user_id, id)` 복합 FK | 같은 이름 중복 없음, 남의 대분류 밑에 못 붙임 (10-20: NULLS NOT DISTINCT를 TypeORM이 표현 못 해서 같은 뜻의 부분 인덱스 2개로) |
+| `cheers`: 부분 유니크 2개 — `uq_cheers_member_daily (from_user, to_member, emoji, on_date) WHERE to_member IS NOT NULL`, `uq_cheers_person_daily (from_user, to_user, emoji, on_date) WHERE to_member IS NULL` | 같은 대상에게 같은 이모지 하루 한 번 (챌린지 응원과 사람 응원은 따로). 10-20: NULLS NOT DISTINCT 대신 |
 | `notifications`: `UNIQUE (user_id, kind, send_at)` | 같은 알림 두 번 안 쌓임 |
 | `users`: `CHECK (role IN ('user','admin'))` | 관리자 구분 |
 | `battles`: `CHECK (group_a <> group_b)`, `UNIQUE (LEAST(group_a,group_b), GREATEST(group_a,group_b), week_start)`, `CHECK (status='invited' OR (group_b IS NOT NULL AND week_start IS NOT NULL))`, `CHECK (mode='avg' OR status='invited' OR (challenge_a IS NOT NULL AND challenge_b IS NOT NULL))` | 자기 팀과 대결 없음, 같은 대결 중복 없음, 초대 중에만 상대 칸 비움 |
@@ -321,6 +321,21 @@ erDiagram
 | `challenges`: `CHECK (when_hint IN ('commute','lunch','evening','weekend'))` (null 허용) | 언제 = 틈 묶음 이름과 맞춤 |
 
 나머지 조회용 인덱스는 3단계 DDL 때 (records(member_id, started_at), notifications(send_at) WHERE status='pending' 등).
+
+## 이름 규칙 (2026-10-20, TypeORM 이름 변환 규칙으로 강제)
+
+| 대상 | 규칙 | 예 |
+|---|---|---|
+| 테이블·칼럼 | snake_case (코드는 camelCase) | `challenge_members.joined_at` ↔ `joinedAt` |
+| PK | `pk_<테이블>` | `pk_records` |
+| FK | `fk_<테이블>_<칼럼들>` | `fk_records_member_id_user_id` |
+| 유니크 | `uq_<테이블>_<칼럼들>` 또는 뜻이 드러나는 이름 | `uq_records_user_id_client_event_id`, `uq_records_active_user` |
+| 인덱스 | `idx_<테이블>_<칼럼들>` | `idx_records_member_id_started_at` |
+| CHECK | `ck_<테이블>_<뜻>` | `ck_records_ended_after_started` |
+
+- 에러 로그의 제약 이름만 보고 어떤 규칙에 걸렸는지 안다. 서버는 이 이름으로 DB 에러를 API 에러 코드로 바꾼다(예: `uq_records_active_user` → `TIMER_RUNNING`).
+- PK uuid는 Postgres 내장 `gen_random_uuid()` (확장 없이).
+- ORM은 TypeORM 1.1 (인프라 문서). `synchronize`는 어디서든 끄고, 변경은 마이그레이션 파일로만.
 
 ## 규칙 (코드에서 지킬 것)
 
