@@ -12,6 +12,7 @@ export default defineConfig({
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgresql://teum:teum@localhost:5433/teum_test',
       PORT: '4000',
       WEB_ORIGIN: 'http://localhost:8081',
+      CRON_SECRET: 'e2e-cron-secret',
     },
   },
 });
