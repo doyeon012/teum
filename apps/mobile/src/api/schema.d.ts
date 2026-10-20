@@ -20,6 +20,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AuthController_login_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MeController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -37,6 +69,30 @@ export interface components {
              * @example ok
              */
             db?: string;
+        };
+        GoogleLoginDto: {
+            /** @description 구글이 준 ID 토큰(JWT) */
+            idToken: string;
+        };
+        LoginResponseDto: {
+            /** @description 우리 JWT. Authorization: Bearer 로 보낸다 */
+            token: string;
+            /**
+             * @description 로그인 뒤 갈 화면
+             * @enum {string}
+             */
+            next: "TYPE" | "HOME";
+        };
+        MeDto: {
+            id: string;
+            name?: string | null;
+            email?: string | null;
+            /** @example 틈러1234 */
+            nickname: string;
+            /** @description null = 아직 안 고름 */
+            types?: string[] | null;
+            /** @enum {string} */
+            role: "user" | "admin";
         };
     };
     responses: never;
@@ -65,6 +121,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthDto"];
+                };
+            };
+        };
+    };
+    AuthController_login_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleLoginDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponseDto"];
+                };
+            };
+        };
+    };
+    MeController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeDto"];
                 };
             };
         };
