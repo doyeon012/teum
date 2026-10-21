@@ -4,14 +4,14 @@
  */
 
 export interface paths {
-    "/v1/health": {
+    "/v1/me": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["HealthController_get_v1"];
+        get: operations["MeController_get_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -36,14 +36,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/me": {
+    "/v1/health": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["MeController_get_v1"];
+        get: operations["HealthController_get_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -56,19 +56,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        HealthDto: {
-            /** @example true */
-            ok: boolean;
-            /**
-             * @description 배포된 커밋 SHA (로컬은 dev)
-             * @example a1b2c3d
-             */
-            version: string;
-            /**
-             * @description ?db=1 일 때만
-             * @example ok
-             */
-            db?: string;
+        MeDto: {
+            id: string;
+            name?: string | null;
+            email?: string | null;
+            /** @example 틈러1234 */
+            nickname: string;
+            /** @description null = 아직 안 고름 */
+            types?: string[] | null;
+            /** @enum {string} */
+            role: "user" | "admin";
         };
         GoogleLoginDto: {
             /** @description 구글이 준 ID 토큰(JWT) */
@@ -83,16 +80,19 @@ export interface components {
              */
             next: "TYPE" | "HOME";
         };
-        MeDto: {
-            id: string;
-            name?: string | null;
-            email?: string | null;
-            /** @example 틈러1234 */
-            nickname: string;
-            /** @description null = 아직 안 고름 */
-            types?: string[] | null;
-            /** @enum {string} */
-            role: "user" | "admin";
+        HealthDto: {
+            /** @example true */
+            ok: boolean;
+            /**
+             * @description 배포된 커밋 SHA (로컬은 dev)
+             * @example a1b2c3d
+             */
+            version: string;
+            /**
+             * @description ?db=1 일 때만
+             * @example ok
+             */
+            db?: string;
         };
     };
     responses: never;
@@ -103,12 +103,9 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    HealthController_get_v1: {
+    MeController_get_v1: {
         parameters: {
-            query?: {
-                /** @description 1이면 DB에 SELECT 1 */
-                db?: string;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -120,7 +117,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HealthDto"];
+                    "application/json": components["schemas"]["MeDto"];
                 };
             };
         };
@@ -148,9 +145,12 @@ export interface operations {
             };
         };
     };
-    MeController_get_v1: {
+    HealthController_get_v1: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 1이면 DB에 SELECT 1 */
+                db?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -162,7 +162,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MeDto"];
+                    "application/json": components["schemas"]["HealthDto"];
                 };
             };
         };

@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, QueryFailedError } from 'typeorm';
-import { apiError } from '../common/api-error.js';
+import { apiError } from '../common/errors.js';
 import { User } from '../users/user.entity.js';
 import { GoogleVerifier } from './google-verifier.js';
 import { nowSec, TokenService } from './token.service.js';
@@ -25,12 +25,12 @@ export class AuthService {
       profile = await this.google.verify(idToken);
     } catch (e) {
       this.log.warn(`google token rejected: ${(e as Error).message}`);
-      throw apiError(401, 'UNAUTHENTICATED', '구글 로그인을 확인하지 못했어요');
+      throw apiError('UNAUTHENTICATED', '구글 로그인을 확인하지 못했어요');
     }
 
     const user = await this.findOrCreate(profile.sub, profile.email, profile.name);
-    if (user.disabledAt) throw apiError(403, 'LOGIN_BLOCKED', '로그인이 막힌 계정이에요');
-    if (user.deletedAt) throw apiError(403, 'LOGIN_BLOCKED', '탈퇴한 계정이에요');
+    if (user.disabledAt) throw apiError('LOGIN_BLOCKED');
+    if (user.deletedAt) throw apiError('LOGIN_BLOCKED', '탈퇴한 계정이에요');
 
     const token = await this.tokens.sign(user.id, user.tokenVersion, nowSec());
     // 'TIMETABLE'(시간표 없음)은 시간표 이슈(#14)에서 더한다.
