@@ -1,15 +1,12 @@
-# 틈 API 목록 (2026-10-19, ERD v2.2 기준)
+# 틈 API 목록
 
-> 기준: `docs/ERD.md` v2.2(테이블 25개) · 기획노트 4장(정책 13개, MVP 표) · 스토리보드 30화면.
-> **2026-10-19: Expo 전환으로 인증을 Bearer로(auth 4 → 2), 개인 순위 1개 추가 → 68개.** 같은 날 안티 리뷰(Claude·Codex) 반영: 모든 기기 로그아웃·초대 코드 다시 만들기 추가, 타이머 "안 했어요"(→ `DELETE /records/{id}`)·관리자 기록 열어보기 삭제 → **68개 그대로**.
-> 이전 초안(api-draft.md, ERD v1 기준, 58개)에서 바뀐 것: 타이머를 `records`로 합침, 기간 목표(`member_periods`)·주 상태(`user_weeks`) 경로 정리, 어드민·문의·크론 확정 추가, 화면이 없는 API 정리.
-> (10-16 기준 69개였음 — 불일치 처리로 시간표 지우기·대결 그만두기·정리 크론 분리 등 추가.) "순서"는 기획노트 만드는 순서 ①~⑥.
+> 기준: `docs/ERD.md` · 기획노트 4장(정책, MVP 표) · 스토리보드 30화면. "순서"는 기획노트 만드는 순서 ①~⑥. 지금 규칙만 적는다 — 개수 변천·이전 초안과의 차이는 git 기록.
 
 ---
 
 ## 1. 원칙
 
-### 1-1. 인증 — Bearer JWT (2026-10-19 Expo 전환으로 확정)
+### 1-1. 인증 — Bearer JWT
 
 - `Authorization: Bearer <JWT>`. 앱은 `expo-secure-store`, 웹 빌드는 localStorage(XSS는 CSP·외부 스크립트 최소화로 감수). 수명 30일, 리프레시 토큰 없음(MVP).
 - **자동 연장:** 만료가 7일 안으로 남은 토큰이 오면 응답 헤더 `X-New-Token`에 새 토큰(30일)을 실어 보낸다. **단 구글로 로그인한 날부터 90일까지만** — JWT에 처음 로그인 시각(`auth_time`)을 넣고, 90일이 지나면 연장하지 않는다(새 토큰 만료도 90일을 넘지 않게). 석 달에 한 번 구글 버튼 탭. 훔친 토큰이 연장으로 영원히 살지 않게(10-19 도연 결정, 리프레시 회전 대신).
@@ -19,8 +16,7 @@
 - 로그인: **`POST /v1/auth/google`** body `{ idToken }`(앱은 `expo-auth-session`, 웹 빌드는 구글 JS 로그인) → 서버가 구글 공개키로 검증 → 처음이면 가입(닉네임은 자동 `틈러` + 숫자 4자리, 겹치면 다시 뽑음) + 기본 대분류 11개 복사 → `{ token, next: 'TYPE' | 'HOME' }`. 시간표가 없는지는 앱이 `GET /v1/timetables`로 판단한다(10-21 — auth·users 는 timetables 아래라 못 읽음). 막힌 계정은 403 `LOGIN_BLOCKED`. 성공·실패 모두 `login_events`(실패면 `reason`).
 - 로그아웃: 서버 API 없음. 앱이 토큰을 지우고 `DELETE /push-subscriptions?token=`만 부른다.
 - CORS: `WEB_ORIGIN`(웹 빌드 주소)만 허용. 앱은 출처가 없어 대상이 아니다. 쿠키를 안 쓰니 CSRF·`state` 비교는 해당 없음.
-- **요청마다 users 행 1개 읽기** (`token_version` 없음): 가드가 `users`(PK)를 읽어 `deleted_at`(탈퇴)·`disabled_at`(로그인 막기)·`role`을 함께 본다 → 탈퇴·로그인 막기가 **바로** 반영된다. 같은 자리에서 `last_seen_at`이 오늘(KST) 전이면 갱신(하루 1번 쓰기).
-- 기록: 10-16에는 httpOnly 쿠키 + Vercel rewrites(A안)로 정했으나, 앱에는 브라우저 쿠키가 없어 B안으로 바꿨다. 엔드포인트 표는 auth만 바뀐다.
+- **요청마다 users 행 1개 읽기**: 가드가 `users`(PK)를 읽어 `token_version`·`deleted_at`(탈퇴)·`disabled_at`(로그인 막기)·`role`을 함께 본다 → 탈퇴·로그인 막기가 **바로** 반영된다. 같은 자리에서 `last_seen_at`이 오늘(KST) 전이면 갱신(하루 1번 쓰기).
 
 ### 1-2. 버전
 
@@ -92,7 +88,7 @@
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
 | GET | /v1/timetables | 보관 안 된 시간표 + 블록 + 교대 코드 | 3, 7, 18 | R timetables, timetable_blocks, shift_codes | ① | 작아서 상세 GET 없음 |
-| POST | /v1/timetables | 시간표 만들기(이름, 블록 전체, `copy_from` 선택). 첫 시간표면 기본 + **이번 주 `user_weeks.timetable_id`가 비어 있으면 채움** | 3, 18 | W timetables, timetable_blocks, user_weeks | ① | 여러 개는 ④. 자정 넘는 블록은 1행(`end_min` ≤ 2880). 서버는 범위·`kind`만 검사, 겹침은 계산이 합침 |
+| POST | /v1/timetables | 시간표 만들기(이름 — 없으면 '평소', 블록 전체). 첫 시간표면 기본. 같은 사람의 쓰기는 users 행 잠금으로 한 줄로 | 3, 18 | W timetables, timetable_blocks | ① | 여러 개·복사는 ④. 이번 주 `user_weeks.timetable_id` 채우기는 weeks 모듈(주 행을 만들 때 기본 시간표). 자정 넘는 블록은 1행(`end_min` ≤ 2880). 서버는 범위·`kind`·이름(제어 문자 없이)만 검사, 겹침은 앱이 막고 계산이 합침 |
 | PUT | /v1/timetables/{id} | 이름·`is_default`·블록 전체 교체. **블록이 바뀌면 새 행을 만들고 옛 행 `archived_at`** → 새 id 반환 | 3, 18 | R timetables / W timetables, timetable_blocks | ① | 이번 주 `user_weeks.timetable_id`는 옛 행 그대로 → "다음 주부터" 반영. 기본 바꾸기도 다음 주부터 |
 | DELETE | /v1/timetables/{id} | 지우기(`archived_at`). 기본 시간표는 못 지움(409 `DEFAULT_TIMETABLE` — 먼저 다른 시간표를 기본으로, 스토리보드 3번) | 3 | W timetables | ① | 이번 주 `user_weeks.timetable_id`는 그대로 → "다음 주부터" |
 | PUT | /v1/shift-codes | 교대 코드 전체 교체(D/E/N/OFF, 근무·수면 시각, `sleep_day_offset`) | 3, 18 | W shift_codes | ④ | 교대근무 유형만. `week_shifts`가 참조 중인 코드는 지우지 않고 남김 |
@@ -228,7 +224,6 @@
 
 순서별: ① 36 · ② 3 · ③ 6 · ④ 11 · ⑤ 9 · ⑥ 3
 
-이전 초안에서 뺀 것: `GET /challenges/{id}`(8·12·초대 미리보기 응답으로 충분), `GET /weeks/{w}/overrides`(`GET /weeks/{w}`에 합침), `PATCH /timetables/{id}`+`PUT …/blocks`(PUT 하나로, 버전 규칙 때문), `DELETE /challenges/{id}/members/me`(나가기는 그룹 단위, 거절은 dismissals), `POST /internal/weeks/close`(finalize로 이름·범위 변경), 10-19 안티 리뷰로 `DELETE /timer`(→ `DELETE /records/{id}`), `POST /admin/inquiries/{id}/record-views`(관리자는 도연 혼자, 필요하면 DB에서 직접 — 화면 27번 버튼도 삭제). 10-16에 뺐던 `POST /auth/google`은 Expo 전환으로 되살아남.
 
 ---
 

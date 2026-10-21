@@ -3,13 +3,17 @@
 모노레포: `apps/api`(NestJS 12 · TypeORM 1.1 · Postgres) · `apps/mobile`(Expo 58 · expo-router) · `docs/`.
 코드 모양·폴더·테스트 기준은 **`docs/코드설계.md`**, 왜 이 스택인지는 `docs/기획노트.md` 5장.
 
+## 문서
+- 계획이 바뀌면 **같은 작업 안에서** 관련 문서(API·ERD·화면별데이터·스토리보드·이슈 본문·README)를 같이 고친다. 문서에는 지금 규칙만 — 바뀐 과정은 git 기록.
+- 스토리보드.html 은 대부분 CSS·JS 다. 화면 N번은 `id="sN"` 절만 읽는다.
+
 ## 이슈를 시작할 때
 1. `docs/API.md` 의 그 엔드포인트 줄 · `docs/ERD.md` 의 그 테이블 · `docs/화면별데이터.md` 의 그 화면 줄을 먼저 읽는다.
 2. 코드가 문서와 달라져야 하면 **문서를 먼저 고치고**(날짜 적기) 코드를 쓴다.
 3. 브랜치 `feat/<이슈번호>-<slug>`, PR 하나, Squash. 커밋·push·머지는 도연 OK 뒤에.
 
 ## 지킬 것 (짧은 판 — 상세는 코드설계.md)
-- api: 모듈 14개, 의존은 코드설계 2장 표의 **한 방향만**(위가 아래를 부름). 쓰기는 소유 모듈 서비스만, 읽기는 조회 메서드(집계 모듈 admin·rankings·review 만 읽기 SQL 허용). 모듈 안은 controller(검증·응답) · service(로직·트랜잭션) · entity · e2e. 에러는 `apiError('CODE')` — 코드는 `common/errors.ts` 상수 표(= API.md 1-3)만.
+- api: 모듈 14개, 의존은 코드설계 2장 표의 **한 방향만**(위가 아래를 부름). 쓰기는 소유 모듈 서비스만, 읽기는 조회 메서드(예외는 코드설계 2-1: 집계 모듈 admin·rankings·review + notifications 타이머 확인의 읽기 SQL, users 행 잠금). 모듈 안은 controller(검증·응답) · service(로직·트랜잭션) · entity · e2e. 에러는 `apiError('CODE')` — 코드는 `common/errors.ts` 상수 표(= API.md 1-3)만.
 - 테이블 변경은 `npm run migration:generate` 로만, **추가만**(서버 시작 때 자동 실행). 새 엔티티는 `db/options.ts` entities 에 추가.
 - mobile: 서버 호출은 `lib/api.ts` + `useApi` 훅만, 타입은 `api/schema.d.ts`(생성) 만, UI 는 `components/ui/` 키트와 `theme.ts` 토큰만. 세션은 루트 Context 하나. 상태·폼 라이브러리 없음. 오프라인은 기록(`lib/records/`)만.
 - 계산은 서버에만: 틈 = `weeks/gap.ts`, 집계 = `review/aggregate.ts` 순수 함수 하나씩. 앱은 미리보기 API 를 부른다.

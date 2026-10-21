@@ -9,7 +9,7 @@ npm run start:dev   # localhost:4000 · Swagger localhost:4000/docs
 npm test                         # 단위 (mock)
 npm run test:e2e                 # 진짜 Postgres — Docker 안 teum_test 를 만들고 마이그레이션 후 실행
 npm run migration:generate -- src/migrations/<이름>   # 엔티티와 DB를 비교해 SQL 생성 (빌드 후 dist 로 실행)
-npm run migration:run            # 운영 Neon 은 Actions migrate.yml 에서 DATABASE_URL_DIRECT 로
+npm run migration:run            # 운영 Neon 은 서버가 켜질 때 migrationsRun 으로 (Actions 잠김, 10-20)
 npm run openapi                  # openapi.json → apps/mobile 에서 npm run gen:api
 ```
 
