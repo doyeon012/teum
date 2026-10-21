@@ -22,7 +22,8 @@
 
 ## 머지 전 (GitHub Actions 는 계정 잠금으로 안 돎 — 로컬에서)
 - api: `docker compose up -d` → `npm run lint && npm run build && npm test && npm run test:e2e`
-- mobile: `npm run lint && npm run typecheck && npm run build:web`
+- mobile: `npm run lint && npm run typecheck && npm test && npm run build:web`
+- 화면: 로컬(API + Docker DB + Expo 웹)을 ego-lite 로 띄워 기능 흐름 · 리뷰 지적 재현 · 고친 뒤를 직접 돌린다(320px · 라이트/다크 포함)
 
 ## 운영 · 환경
 - 웹 https://teum-chi.vercel.app · api https://teum-api.onrender.com (`/v1/health`) · DB Neon · 크론 cron-job.org. main 머지 = 배포.
