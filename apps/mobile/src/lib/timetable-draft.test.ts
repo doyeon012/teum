@@ -8,10 +8,8 @@ import {
   basicBlocks,
   basicProblem,
   DEFAULT_BASIC,
-  daysText,
   findOverlap,
   firstOverlap,
-  groupFixed,
   span,
   splitTimetable,
 } from './timetable-draft.ts';
@@ -130,13 +128,5 @@ describe('표시', () => {
   it('자정 넘김은 "다음 날"', () => {
     assert.equal(span(1410, 1860), '23:30–다음 날 07:00');
     assert.equal(span(540, 1080), '09:00–18:00');
-  });
-
-  it('같은 이름·시각은 한 줄, 월–금 · 매일', () => {
-    const g = groupFixed(WORK);
-    assert.equal(g.length, 1);
-    assert.equal(daysText(g[0].days), '월–금');
-    assert.equal(daysText([0, 1, 2, 3, 4, 5, 6]), '매일');
-    assert.equal(daysText([1, 3]), '화 목');
   });
 });

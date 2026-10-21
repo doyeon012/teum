@@ -10,20 +10,28 @@ export function Chip({
   label,
   on,
   onPress,
+  disabled,
   style,
 }: {
   label: string;
   on?: boolean;
   onPress?: () => void;
+  disabled?: boolean; // 켜진 채 잠금(시간표 '이미 있음' 요일) — 흐리게, 눌러도 안 바뀜
   style?: StyleProp<ViewStyle>; // 줄 맞춤(요일 7칸)만. 색·크기는 바꾸지 않는다
 }) {
   const c = usePalette();
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: !!on }}
-      style={[styles.chip, { backgroundColor: on ? c.accent : c.surface, borderColor: on ? c.accent : c.track }, style]}
+      accessibilityState={{ checked: !!on, disabled: !!disabled }}
+      style={[
+        styles.chip,
+        { backgroundColor: on ? c.accent : c.surface, borderColor: on ? c.accent : c.track },
+        disabled && styles.disabled,
+        style,
+      ]}
     >
       <Text kind="strong" color={on ? 'onAccent' : 'ink'} style={styles.label}>
         {label}
@@ -42,4 +50,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   label: { fontWeight: '600' },
+  disabled: { opacity: 0.5 },
 });

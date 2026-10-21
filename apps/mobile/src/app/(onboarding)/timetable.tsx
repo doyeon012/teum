@@ -1,11 +1,12 @@
 // 3 내 시간표 — GET·POST·PUT /v1/timetables + PATCH /me { mealsAsGap } (화면별데이터 3번, 설계 10-21).
-// 이번 단계: 기본 생활 · 유형 칩 → 미리 채운 시트 · 고정 일정 목록 · 저장. 요일×시간 그리드(드래그)는 다음 단계.
+// 위쪽(기본 생활 한 줄 · 칩 한 줄 · 안내 한 줄)은 고정, 그 아래 요일×시간 그리드만 스크롤, 저장은 맨 아래(grill 10-21).
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, Loading, Pressable, Sheet, Text, TimeStepper, Warn } from '@/components/ui';
+import { TimetableGrid } from '@/components/timetable-grid';
+import { Button, Chip, Loading, Pressable, Sheet, Text, TimeStepper, Warn } from '@/components/ui';
 import {
   ApiError,
   type BlockInput,
@@ -21,21 +22,20 @@ import {
   ALL_DAYS,
   type BasicLife,
   basicBlocks,
+  DAY,
   DAY_NAMES,
-  daysText,
   basicProblem,
   blockText,
+  clock,
   endAfter,
   findOverlap,
   firstOverlap,
-  groupKey,
-  type Group,
-  groupFixed,
   type Meal,
   RESERVED_LABELS,
   span,
   splitTimetable,
 } from '@/lib/timetable-draft';
+import { sameDays } from '@/lib/timetable-grid';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 import { PREVIEW_NOTE, type TimetableChip, USER_TYPE_OPTIONS } from '@/lib/user-types';
@@ -56,8 +56,9 @@ export default function TimetableScreen() {
   return <Editor current={list.data.find((t) => t.isDefault)} />;
 }
 
-// 시트에 띄우는 내용. group 이 있으면 그 줄 고치기, 없으면 새로 넣기.
-type Seed = { label: string; days: number[]; start: number; end: number; group?: Group; hint?: string };
+// 시트에 띄우는 내용. index 가 있으면 그 한 줄(그 요일만) 고치기, 없으면 새로 넣기.
+// locked = 고칠 때 켜진 채 잠그는 요일(그 요일 + 같은 일정이 이미 있는 요일, grill Q13).
+type Seed = { label: string; days: number[]; start: number; end: number; index?: number; locked?: number[]; hint?: string };
 
 function Editor({ current }: { current: Timetable | undefined }) {
   const c = usePalette();
@@ -76,7 +77,9 @@ function Editor({ current }: { current: Timetable | undefined }) {
   const types = me?.types ?? [];
   const chips = USER_TYPE_OPTIONS.filter((o) => types.includes(o.key)).flatMap((o) => o.timetableChips);
   const notes = types.map((k) => PREVIEW_NOTE[k]).filter((n): n is string => !!n);
-  const groups = groupFixed(fixed);
+  // 안내 한 줄: 유형 안내가 먼저, 없으면 고정 일정이 0개일 때만(grill Q11)
+  const hint = notes[0] ?? (fixed.length === 0 ? '출퇴근은 넣지 않아요 — 그게 틈이에요' : null);
+  const basicList = useMemo(() => basicBlocks(basic), [basic]);
 
   const openChip = (chip: TimetableChip) =>
     setSeed(
@@ -90,16 +93,27 @@ function Editor({ current }: { current: Timetable | undefined }) {
             hint: '요일마다 시간이 다르면 시간별로 나눠 넣어요',
           },
     );
+  const editFixed = (index: number) => {
+    const b = fixed[index];
+    setSeed({
+      label: b.label,
+      days: [b.weekday],
+      start: b.startMin,
+      end: b.endMin % DAY,
+      index,
+      locked: [b.weekday, ...sameDays(fixed, index)],
+    });
+  };
 
-  const applySeed = (blocks: BlockInput[], group?: Group) => {
-    setFixed((prev) => [...prev.filter((b) => !group || groupKey(b) !== group.key), ...blocks]);
+  const applySeed = (blocks: BlockInput[], index?: number) => {
+    setFixed((prev) => [...prev.filter((_, i) => i !== index), ...blocks]);
     setSeed(null);
   };
 
   const save = async () => {
     setBusy(true);
     setError(null);
-    const blocks = [...basicBlocks(basic), ...fixed];
+    const blocks = [...basicList, ...fixed];
     // 시트에서 막지만, 저장 직전에 전체를 한 번 더 본다(겹침은 앱에서만 막는다 — 서버는 받아 줌)
     const pair = firstOverlap(blocks);
     if (pair) {
@@ -122,86 +136,52 @@ function Editor({ current }: { current: Timetable | undefined }) {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <Text kind="hero">내 시간표</Text>
-        <Text color="inkSub">매주 반복되는 시간을 한 번 넣어요. 근무·수업처럼 고를 수 없는 것만요.</Text>
-
-        <Card>
-          <Text kind="xs" color="inkSub">
-            기본 생활
+      <View style={styles.top}>
+        <Text kind="title">내 시간표</Text>
+        <Pressable
+          onPress={() => setBasicOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`기본 생활: 잠 ${span(basic.sleepStart, endAfter(basic.sleepStart, basic.wake))}, 식사 ${basic.meals.length}끼, 준비 30분. 고치기`}
+          style={[styles.rowBtn, styles.basicRow, { backgroundColor: c.surface }]}
+        >
+          <Text kind="sub" num style={styles.grow} numberOfLines={1}>
+            {/* 한 줄에 맞추려고 '다음 날'은 뺀다 — 잠은 밤→아침이라 읽힘(320 폭 10-21 ego-lite) */}
+            잠 {clock(basic.sleepStart)}–{clock(basic.wake)} · 식사 {basic.meals.length}끼 · 준비 30분
           </Text>
-          <Pressable onPress={() => setBasicOpen(true)} accessibilityRole="button" style={styles.rowBtn}>
-            <View style={styles.grow}>
-              <Text kind="strong">잠 {span(basic.sleepStart, endAfter(basic.sleepStart, basic.wake))}</Text>
-              <Text kind="sub" color="inkSub">
-                {basic.meals.map((m) => `${m.label} ${span(m.start, m.end)}`).join(' · ')}
-              </Text>
-              <Text kind="sub" color="inkSub">
-                일어나서 준비 30분 · 매일 같음
-              </Text>
-            </View>
-            <Text kind="strong" color="accent">
-              고치기
-            </Text>
-          </Pressable>
-          <View style={styles.chips}>
-            <Chip label="식사도 틈으로 치기" on={mealsAsGap} onPress={() => setMealsAsGap((v) => !v)} />
-          </View>
-          <Text kind="xs" color="inkSub">
-            밥 먹으며 책 읽는 사람은 켜요
+          <Text kind="sub" color="accent" style={styles.strong}>
+            고치기
           </Text>
-        </Card>
+        </Pressable>
+      </View>
+      {/* 칩은 한 줄, 넘치면 옆으로(grill Q10) — 줄을 바꾸면 그리드가 줄어든다 */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipRow}>
+        <Chip label="식사도 틈으로 치기" on={mealsAsGap} onPress={() => setMealsAsGap((v) => !v)} />
+        {chips.map((chip) => (
+          <Chip key={chip.label} label={`+ ${chip.label}`} onPress={() => openChip(chip)} />
+        ))}
+        <Chip label="+ 직접" onPress={() => setSeed({ label: '', days: [], start: 9 * 60, end: 10 * 60 })} />
+      </ScrollView>
+      {hint ? (
+        <Text kind="xs" color="inkSub" style={styles.hint}>
+          {hint}
+        </Text>
+      ) : null}
 
-        <Card>
-          <Text kind="xs" color="inkSub">
-            고정 일정
-          </Text>
-          <View style={styles.chips}>
-            {chips.map((chip) => (
-              <Chip key={chip.label} label={`+ ${chip.label}`} onPress={() => openChip(chip)} />
-            ))}
-            <Chip label="+ 직접" onPress={() => setSeed({ label: '', days: [], start: 9 * 60, end: 10 * 60 })} />
-          </View>
-          {notes.map((n) => (
-            <Text key={n} kind="sub" color="inkSub">
-              {n}
-            </Text>
-          ))}
-          {groups.length === 0 ? (
-            <Text kind="sub" color="inkSub" style={styles.gapTop}>
-              아직 없어요. 출퇴근은 넣지 않아요 — 그게 틈이에요. 헬스·독서처럼 고르는 건 챌린지로.
-            </Text>
-          ) : (
-            groups.map((g) => (
-              <Pressable
-                key={g.key}
-                onPress={() =>
-                  setSeed({ label: g.label, days: g.days, start: g.startMin, end: g.endMin % 1440, group: g })
-                }
-                accessibilityRole="button"
-                accessibilityHint="눌러서 고치거나 지워요"
-                style={[styles.rowBtn, styles.item, { borderColor: c.line }]}
-              >
-                <View style={styles.grow}>
-                  <Text kind="strong">{g.label}</Text>
-                  <Text kind="sub" color="inkSub" num>
-                    {daysText(g.days)} · {span(g.startMin, g.endMin)}
-                  </Text>
-                </View>
-                <Text kind="sub" color="accent">
-                  고치기
-                </Text>
-              </Pressable>
-            ))
-          )}
-        </Card>
+      <View style={[styles.grid, { backgroundColor: c.surface }]}>
+        <TimetableGrid
+          basic={basicList}
+          fixed={fixed}
+          wake={basic.wake}
+          onCreate={(day, start, end) => setSeed({ label: '', days: [day], start, end })}
+          onEditFixed={editFixed}
+          onEditBasic={() => setBasicOpen(true)}
+        />
+      </View>
 
+      <View style={styles.actions}>
         <View accessibilityLiveRegion="polite" aria-live="polite">
           {error ? <Warn>{error}</Warn> : null}
         </View>
-      </ScrollView>
-
-      <View style={styles.actions}>
         <Button onPress={() => void save()} busy={busy}>
           이 시간표로 저장
         </Button>
@@ -210,9 +190,9 @@ function Editor({ current }: { current: Timetable | undefined }) {
       {seed ? (
         <BlockSheet
           seed={seed}
-          others={[...basicBlocks(basic), ...fixed.filter((b) => !seed.group || groupKey(b) !== seed.group.key)]}
+          others={[...basicList, ...fixed.filter((_, i) => i !== seed.index)]}
           onClose={() => setSeed(null)}
-          onApply={(blocks) => applySeed(blocks, seed.group)}
+          onApply={(blocks) => applySeed(blocks, seed.index)}
         />
       ) : null}
       {basicOpen ? (
@@ -230,7 +210,8 @@ function Editor({ current }: { current: Timetable | undefined }) {
   );
 }
 
-// 고정 일정 하나 넣기·고치기. 지우기는 2단계("한 번 더 누르면 지워요", UI방향 Sheet).
+// 고정 일정 하나 넣기·고치기. 고칠 땐 그 요일 한 줄만(써보고 정함, grill Q6), 다른 요일을 켜면 복사.
+// 지우기는 2단계("한 번 더 누르면 지워요", UI방향 Sheet).
 function BlockSheet({
   seed,
   others,
@@ -268,13 +249,15 @@ function BlockSheet({
           : clash
             ? `겹치는 일정이 있어요: ${blockText(clash)}`
             : null;
+  const locked = seed.locked ?? [];
   const toggleDay = (d: number) => setDays((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d].sort()));
+  const editing = seed.index !== undefined;
 
   return (
     <Sheet
       open
       onClose={onClose}
-      title={seed.group ? '고정 일정 고치기' : '고정 일정 넣기'}
+      title={editing ? `${DAY_NAMES[seed.days[0]]}요일 일정 고치기` : '고정 일정 넣기'}
       footer={
         <View style={styles.footer}>
           {/* 경고는 버튼 바로 위 — 내용이 길어 스크롤돼도 왜 버튼이 꺼졌는지 보이게(10-21 ego-lite) */}
@@ -282,13 +265,13 @@ function BlockSheet({
             {problem && (label.trim() !== '' || clash) ? <Warn>{problem}</Warn> : null}
           </View>
           <View style={styles.sheetActions}>
-            {seed.group ? (
+            {editing ? (
               <Button kind="text" onPress={() => (confirmDelete ? onApply([]) : setConfirmDelete(true))}>
                 {confirmDelete ? '한 번 더 누르면 지워요' : '지우기'}
               </Button>
             ) : null}
             <Button onPress={() => onApply(blocks)} disabled={!!problem} style={styles.grow}>
-              {seed.group ? '고치기' : '넣기'}
+              {editing ? '고치기' : '넣기'}
             </Button>
           </View>
         </View>
@@ -321,10 +304,26 @@ function BlockSheet({
           요일
         </Text>
         <View style={styles.days}>
-          {ALL_DAYS.map((d) => (
-            <Chip key={d} label={DAY_NAMES[d]} on={days.includes(d)} onPress={() => toggleDay(d)} style={styles.day} />
-          ))}
+          {ALL_DAYS.map((d) =>
+            editing && d === seed.days[0] ? (
+              // 고치는 요일 — 켜진 채 고정(끄면 지우기와 헷갈림, 지우기는 아래 버튼)
+              <Chip key={d} label={DAY_NAMES[d]} on style={styles.day} />
+            ) : locked.includes(d) ? (
+              <Chip key={d} label={DAY_NAMES[d]} on disabled style={styles.day} />
+            ) : (
+              <Chip key={d} label={DAY_NAMES[d]} on={days.includes(d)} onPress={() => toggleDay(d)} style={styles.day} />
+            ),
+          )}
         </View>
+        {locked.length > 1 ? (
+          <Text kind="xs" color="inkSub">
+            흐린 요일엔 같은 일정이 이미 있어요. 다른 요일을 켜면 거기에도 넣어요
+          </Text>
+        ) : editing ? (
+          <Text kind="xs" color="inkSub">
+            다른 요일을 켜면 거기에도 넣어요
+          </Text>
+        ) : null}
       </View>
       <TimeStepper label="시작" value={start} onChange={setStart} />
       <TimeStepper label="끝" value={end} onChange={setEnd} hint={endMin > 1440 ? '다음 날' : undefined} />
@@ -337,7 +336,7 @@ function BlockSheet({
   );
 }
 
-// 잠·식사 시각. 7일 모두 같은 값(요일마다 다르면 다음 단계 그리드에서).
+// 잠·식사 시각. 7일 모두 같은 값(요일마다 다른 건 그리드에 고정 일정으로).
 function BasicSheet({
   value,
   fixed,
@@ -392,15 +391,18 @@ function BasicSheet({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.xl - 4, paddingTop: space.xl },
-  scroll: { paddingHorizontal: space.xl - 4, paddingTop: space.xl, paddingBottom: space.xxl, gap: space.m },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, marginTop: space.xs },
+  top: { paddingHorizontal: space.l, paddingTop: space.l, gap: space.s },
+  basicRow: { borderRadius: radius.m, paddingHorizontal: space.m },
+  chipRow: { flexGrow: 0, marginTop: space.s },
+  chips: { flexDirection: 'row', gap: space.s, paddingHorizontal: space.l },
+  hint: { paddingHorizontal: space.l, marginTop: space.s },
+  grid: { flex: 1, marginTop: space.s, marginHorizontal: space.s, borderRadius: radius.m, overflow: 'hidden' },
   days: { flexDirection: 'row', gap: space.xs },
   // 7칸이 320 폭에서도 한 줄에 (칸 높이 44는 유지)
   day: { flex: 1, paddingHorizontal: 0, alignItems: 'center' },
   rowBtn: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 44 },
-  item: { borderTopWidth: 1, paddingTop: space.m, marginTop: space.xs },
   grow: { flex: 1 },
-  gapTop: { marginTop: space.xs },
+  strong: { fontWeight: '700' },
   field: { gap: space.s },
   // 16 미만이면 iOS 웹에서 입력칸 누를 때 화면이 확대된다 (mobile-native)
   inputSize: { fontSize: 16 },
@@ -411,7 +413,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.m,
     minHeight: 48,
   },
-  actions: { padding: space.l, paddingBottom: space.xl },
+  actions: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.l, gap: space.s },
   footer: { gap: space.s },
   sheetActions: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   sheetButton: { alignSelf: 'stretch' },
