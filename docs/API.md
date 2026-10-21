@@ -92,7 +92,7 @@
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
 | GET | /v1/timetables | 보관 안 된 시간표 + 블록 + 교대 코드 | 3, 7, 18 | R timetables, timetable_blocks, shift_codes | ① | 작아서 상세 GET 없음 |
-| POST | /v1/timetables | 시간표 만들기(이름, 블록 전체, `copy_from` 선택). 첫 시간표면 기본 + **이번 주 `user_weeks.timetable_id`가 비어 있으면 채움** | 3, 18 | W timetables, timetable_blocks, user_weeks | ① | 여러 개는 ④. 자정 넘는 블록은 서버가 2행으로 |
+| POST | /v1/timetables | 시간표 만들기(이름, 블록 전체, `copy_from` 선택). 첫 시간표면 기본 + **이번 주 `user_weeks.timetable_id`가 비어 있으면 채움** | 3, 18 | W timetables, timetable_blocks, user_weeks | ① | 여러 개는 ④. 자정 넘는 블록은 1행(`end_min` ≤ 2880). 서버는 범위·`kind`만 검사, 겹침은 계산이 합침 |
 | PUT | /v1/timetables/{id} | 이름·`is_default`·블록 전체 교체. **블록이 바뀌면 새 행을 만들고 옛 행 `archived_at`** → 새 id 반환 | 3, 18 | R timetables / W timetables, timetable_blocks | ① | 이번 주 `user_weeks.timetable_id`는 옛 행 그대로 → "다음 주부터" 반영. 기본 바꾸기도 다음 주부터 |
 | DELETE | /v1/timetables/{id} | 지우기(`archived_at`). 기본 시간표는 못 지움(409 `DEFAULT_TIMETABLE` — 먼저 다른 시간표를 기본으로, 스토리보드 3번) | 3 | W timetables | ① | 이번 주 `user_weeks.timetable_id`는 그대로 → "다음 주부터" |
 | PUT | /v1/shift-codes | 교대 코드 전체 교체(D/E/N/OFF, 근무·수면 시각, `sleep_day_offset`) | 3, 18 | W shift_codes | ④ | 교대근무 유형만. `week_shifts`가 참조 중인 코드는 지우지 않고 남김 |
