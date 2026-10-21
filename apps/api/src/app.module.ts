@@ -10,6 +10,7 @@ import { validateEnv } from './config/env.js';
 import { DbModule } from './db/db.module.js';
 import { HealthModule } from './health/health.module.js';
 import { InternalModule } from './internal/internal.module.js';
+import { TimetablesModule } from './timetables/timetables.module.js';
 import { UsersModule } from './users/users.module.js';
 
 // 모듈 imports 만. 의존 방향은 docs/코드설계.md 2장 표 (위가 아래를 부른다).
@@ -22,6 +23,7 @@ import { UsersModule } from './users/users.module.js';
     DbModule,
     UsersModule,
     AuthModule,
+    TimetablesModule,
     HealthModule,
     InternalModule,
   ],

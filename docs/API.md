@@ -16,7 +16,7 @@
 - **끊기:** JWT에 `users.token_version`을 넣고 가드가 비교한다(어차피 요청마다 users 행을 읽으므로 추가 비용 없음). "모든 기기에서 로그아웃"(`POST /me/logout-all`)이 +1 하면 기존 토큰이 전부 무효.
 - 앱·웹은 요청마다 `X-Client: ios|android|web/<버전>`을 보낸다(로그인 기록·문의의 기기 표시. UA 파싱 대신).
 - 구글 ID 토큰의 `aud`는 iOS·안드로이드·웹 클라이언트 ID 3개 중 하나면 통과(`GOOGLE_CLIENT_IDS`, 쉼표 구분).
-- 로그인: **`POST /v1/auth/google`** body `{ idToken }`(앱은 `expo-auth-session`, 웹 빌드는 구글 JS 로그인) → 서버가 구글 공개키로 검증 → 처음이면 가입(닉네임은 자동 `틈러` + 숫자 4자리, 겹치면 다시 뽑음) + 기본 대분류 11개 복사 → `{ token, next: 'TYPE' | 'TIMETABLE' | 'HOME' }`. 막힌 계정은 403 `LOGIN_BLOCKED`. 성공·실패 모두 `login_events`(실패면 `reason`).
+- 로그인: **`POST /v1/auth/google`** body `{ idToken }`(앱은 `expo-auth-session`, 웹 빌드는 구글 JS 로그인) → 서버가 구글 공개키로 검증 → 처음이면 가입(닉네임은 자동 `틈러` + 숫자 4자리, 겹치면 다시 뽑음) + 기본 대분류 11개 복사 → `{ token, next: 'TYPE' | 'HOME' }`. 시간표가 없는지는 앱이 `GET /v1/timetables`로 판단한다(10-21 — auth·users 는 timetables 아래라 못 읽음). 막힌 계정은 403 `LOGIN_BLOCKED`. 성공·실패 모두 `login_events`(실패면 `reason`).
 - 로그아웃: 서버 API 없음. 앱이 토큰을 지우고 `DELETE /push-subscriptions?token=`만 부른다.
 - CORS: `WEB_ORIGIN`(웹 빌드 주소)만 허용. 앱은 출처가 없어 대상이 아니다. 쿠키를 안 쓰니 CSRF·`state` 비교는 해당 없음.
 - **요청마다 users 행 1개 읽기** (`token_version` 없음): 가드가 `users`(PK)를 읽어 `deleted_at`(탈퇴)·`disabled_at`(로그인 막기)·`role`을 함께 본다 → 탈퇴·로그인 막기가 **바로** 반영된다. 같은 자리에서 `last_seen_at`이 오늘(KST) 전이면 갱신(하루 1번 쓰기).
@@ -76,13 +76,13 @@
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
 | GET | /v1/health | 서버 깨우기·상태 | 1, 9 | — | ① | 공개. 앱 열 때 먼저 던지고 기다리지 않음(Render 깨우기) |
-| POST | /v1/auth/google | 구글 ID 토큰 검증 → JWT 발급. 처음이면 가입 + 기본 대분류 11개 복사. 응답 `next`로 2번(유형)·3번(시간표)·9번(홈) 중 어디로 갈지 | 1 | R users / W users, categories, login_events | ① | 공개. 막힌 계정(`disabled_at`)·테스트 미등록은 403 `LOGIN_BLOCKED` + 실패 기록(`reason`) |
+| POST | /v1/auth/google | 구글 ID 토큰 검증 → JWT 발급. 처음이면 가입 + 기본 대분류 11개 복사. 응답 `next`로 2번(유형)·9번(홈) 중 어디로 갈지(3번은 앱이 판단) | 1 | R users / W users, categories, login_events | ① | 공개. 막힌 계정(`disabled_at`)·테스트 미등록은 403 `LOGIN_BLOCKED` + 실패 기록(`reason`) |
 
 ### me (4)
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
-| GET | /v1/me | 이름·이메일·**닉네임·순위에 나오기**·유형·`meals_as_gap`·role, 시간표 있음 여부, 알림 설정 3개, 저장된 시간표 수, 카테고리 수 | 2, 5, 18, 22 | R users, notification_prefs, timetables, categories | ① | 알림 설정 GET을 따로 두지 않음. 기기 허용 상태는 기기 값(expo-notifications) |
+| GET | /v1/me | 이름·이메일·**닉네임·순위에 나오기**·유형·`meals_as_gap`·role, 알림 설정 3개, 카테고리 수 | 2, 5, 18, 22 | R users, notification_prefs, categories | ① | 알림 설정 GET을 따로 두지 않음. 기기 허용 상태는 기기 값(expo-notifications) |
 | PATCH | /v1/me | 유형(여러 개, `custom`이면 `custom_type` 이름), 식사를 틈으로 칠지, **닉네임, 순위에 나오기(`hide_from_ranking`)** | 2, 3, 18 | W users | ① | `meals_as_gap` 바꾸면 틈은 다음 계산부터. 닉네임 겹치면 409 `NICKNAME_TAKEN`, 2~12자 |
 | DELETE | /v1/me | 탈퇴: 한 트랜잭션 — 막기 → 푸시 구독 삭제·대기 알림 취소 → 그룹 주인 넘김/닫기 → 이름·이메일 null, 닉네임은 "나간 사람"으로, `deleted_at` | 18 | W users, push_subscriptions, notifications, groups, group_members, challenge_members | ① | 확정 숫자(`member_periods`·`user_weeks`)는 남김. 개인 기록 삭제는 `records.deleted_at` 후 30일 정리. 순위에서는 빠짐 |
 | POST | /v1/me/logout-all | 모든 기기에서 로그아웃: `token_version` +1, 내 푸시 구독 전부 삭제 | 18 | W users, push_subscriptions | ① | 폰을 잃어버렸을 때. 이 기기도 다시 로그인 |

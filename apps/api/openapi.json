@@ -22,7 +22,9 @@
             "bearer": []
           }
         ],
-        "tags": ["me"]
+        "tags": [
+          "me"
+        ]
       },
       "patch": {
         "operationId": "MeController_update_v1",
@@ -54,7 +56,9 @@
             "bearer": []
           }
         ],
-        "tags": ["me"]
+        "tags": [
+          "me"
+        ]
       }
     },
     "/v1/auth/google": {
@@ -83,7 +87,140 @@
             }
           }
         },
-        "tags": ["auth"]
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/timetables": {
+      "get": {
+        "operationId": "TimetablesController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimetablesDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "timetables"
+        ]
+      },
+      "post": {
+        "operationId": "TimetablesController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTimetableDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimetableDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "timetables"
+        ]
+      }
+    },
+    "/v1/timetables/{id}": {
+      "put": {
+        "operationId": "TimetablesController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTimetableDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "블록이 바뀌면 새 id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimetableDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "timetables"
+        ]
+      },
+      "delete": {
+        "operationId": "TimetablesController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "timetables"
+        ]
       }
     },
     "/v1/health": {
@@ -112,7 +249,9 @@
             }
           }
         },
-        "tags": ["system"]
+        "tags": [
+          "system"
+        ]
       }
     }
   },
@@ -161,7 +300,14 @@
             "description": "null = 아직 안 고름(온보딩 2번)",
             "items": {
               "type": "string",
-              "enum": ["worker", "student", "shift", "parent", "freelancer", "custom"]
+              "enum": [
+                "worker",
+                "student",
+                "shift",
+                "parent",
+                "freelancer",
+                "custom"
+              ]
             }
           },
           "customType": {
@@ -175,10 +321,19 @@
           },
           "role": {
             "type": "string",
-            "enum": ["user", "admin"]
+            "enum": [
+              "user",
+              "admin"
+            ]
           }
         },
-        "required": ["id", "nickname", "hideFromRanking", "mealsAsGap", "role"]
+        "required": [
+          "id",
+          "nickname",
+          "hideFromRanking",
+          "mealsAsGap",
+          "role"
+        ]
       },
       "UpdateMeDto": {
         "type": "object",
@@ -188,7 +343,14 @@
             "description": "여러 개. 빈 배열 = 건너뛰기(고른 적 있음)",
             "items": {
               "type": "string",
-              "enum": ["worker", "student", "shift", "parent", "freelancer", "custom"]
+              "enum": [
+                "worker",
+                "student",
+                "shift",
+                "parent",
+                "freelancer",
+                "custom"
+              ]
             }
           },
           "customType": {
@@ -219,7 +381,9 @@
             "description": "구글이 준 ID 토큰(JWT)"
           }
         },
-        "required": ["idToken"]
+        "required": [
+          "idToken"
+        ]
       },
       "LoginResponseDto": {
         "type": "object",
@@ -230,11 +394,200 @@
           },
           "next": {
             "type": "string",
-            "enum": ["TYPE", "HOME"],
+            "enum": [
+              "TYPE",
+              "HOME"
+            ],
             "description": "로그인 뒤 갈 화면"
           }
         },
-        "required": ["token", "next"]
+        "required": [
+          "token",
+          "next"
+        ]
+      },
+      "BlockDto": {
+        "type": "object",
+        "properties": {
+          "weekday": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 6,
+            "description": "0=월…6=일"
+          },
+          "startMin": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "KST 분"
+          },
+          "endMin": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2880,
+            "description": "자정을 넘으면 1440 이상(다음 날 분). 길이는 1440 이하"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sleep",
+              "meal",
+              "fixed"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "example": "근무"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekday",
+          "startMin",
+          "endMin",
+          "kind",
+          "label",
+          "id"
+        ]
+      },
+      "TimetableDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "example": "평소"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "isDefault",
+          "createdAt",
+          "blocks"
+        ]
+      },
+      "TimetablesDto": {
+        "type": "object",
+        "properties": {
+          "timetables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimetableDto"
+            }
+          }
+        },
+        "required": [
+          "timetables"
+        ]
+      },
+      "BlockInput": {
+        "type": "object",
+        "properties": {
+          "weekday": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 6,
+            "description": "0=월…6=일"
+          },
+          "startMin": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "KST 분"
+          },
+          "endMin": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2880,
+            "description": "자정을 넘으면 1440 이상(다음 날 분). 길이는 1440 이하"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sleep",
+              "meal",
+              "fixed"
+            ]
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "example": "근무"
+          }
+        },
+        "required": [
+          "weekday",
+          "startMin",
+          "endMin",
+          "kind",
+          "label"
+        ]
+      },
+      "CreateTimetableDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "default": "평소"
+          },
+          "blocks": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockInput"
+            }
+          }
+        },
+        "required": [
+          "blocks"
+        ]
+      },
+      "UpdateTimetableDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "isDefault": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "기본으로 바꾸기만 된다(끄려면 다른 시간표를 기본으로)"
+          },
+          "blocks": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockInput"
+            }
+          }
+        }
       },
       "HealthDto": {
         "type": "object",
@@ -254,7 +607,10 @@
             "description": "?db=1 일 때만"
           }
         },
-        "required": ["ok", "version"]
+        "required": [
+          "ok",
+          "version"
+        ]
       }
     }
   }
