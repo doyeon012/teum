@@ -42,8 +42,10 @@ import { PREVIEW_NOTE, type TimetableChip, USER_TYPE_OPTIONS } from '@/lib/user-
 
 export default function TimetableScreen() {
   const c = usePalette();
+  const { me } = useSession();
   const list = useApi((signal) => getTimetables(signal));
-  if (!list.data) {
+  // 세션(/me)도 기다린다 — 새로고침으로 바로 열면 목록이 먼저 와서, 식사 설정이 false 로 시작해 저장 때 조용히 꺼지던 버그(10-21 ego-lite)
+  if (!list.data || !me) {
     return (
       <SafeAreaView style={[styles.screen, styles.pad, { backgroundColor: c.bg }]}>
         <Loading error={list.error} onRetry={list.reload} />
@@ -274,15 +276,21 @@ function BlockSheet({
       onClose={onClose}
       title={seed.group ? '고정 일정 고치기' : '고정 일정 넣기'}
       footer={
-        <View style={styles.sheetActions}>
-          {seed.group ? (
-            <Button kind="text" onPress={() => (confirmDelete ? onApply([]) : setConfirmDelete(true))}>
-              {confirmDelete ? '한 번 더 누르면 지워요' : '지우기'}
+        <View style={styles.footer}>
+          {/* 경고는 버튼 바로 위 — 내용이 길어 스크롤돼도 왜 버튼이 꺼졌는지 보이게(10-21 ego-lite) */}
+          <View accessibilityLiveRegion="polite" aria-live="polite">
+            {problem && (label.trim() !== '' || clash) ? <Warn>{problem}</Warn> : null}
+          </View>
+          <View style={styles.sheetActions}>
+            {seed.group ? (
+              <Button kind="text" onPress={() => (confirmDelete ? onApply([]) : setConfirmDelete(true))}>
+                {confirmDelete ? '한 번 더 누르면 지워요' : '지우기'}
+              </Button>
+            ) : null}
+            <Button onPress={() => onApply(blocks)} disabled={!!problem} style={styles.grow}>
+              {seed.group ? '고치기' : '넣기'}
             </Button>
-          ) : null}
-          <Button onPress={() => onApply(blocks)} disabled={!!problem} style={styles.grow}>
-            {seed.group ? '고치기' : '넣기'}
-          </Button>
+          </View>
         </View>
       }
     >
@@ -325,9 +333,6 @@ function BlockSheet({
           {seed.hint}
         </Text>
       ) : null}
-      <View accessibilityLiveRegion="polite" aria-live="polite">
-        {problem && (label.trim() !== '' || clash) ? <Warn>{problem}</Warn> : null}
-      </View>
     </Sheet>
   );
 }
@@ -356,9 +361,14 @@ function BasicSheet({
       onClose={onClose}
       title="기본 생활"
       footer={
-        <Button onPress={() => onApply(b)} disabled={!!problem} style={styles.sheetButton}>
-          적용
-        </Button>
+        <View style={styles.footer}>
+          <View accessibilityLiveRegion="polite" aria-live="polite">
+            {problem ? <Warn>{problem}</Warn> : null}
+          </View>
+          <Button onPress={() => onApply(b)} disabled={!!problem} style={styles.sheetButton}>
+            적용
+          </Button>
+        </View>
       }
     >
       <TimeStepper label="잠드는 시각" value={b.sleepStart} onChange={(v) => setB((p) => ({ ...p, sleepStart: v }))} />
@@ -375,9 +385,6 @@ function BasicSheet({
           <TimeStepper label="끝" value={m.end} onChange={(v) => setMeal(i, { end: v })} />
         </View>
       ))}
-      <View accessibilityLiveRegion="polite" aria-live="polite">
-        {problem ? <Warn>{problem}</Warn> : null}
-      </View>
     </Sheet>
   );
 }
@@ -405,6 +412,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   actions: { padding: space.l, paddingBottom: space.xl },
+  footer: { gap: space.s },
   sheetActions: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   sheetButton: { alignSelf: 'stretch' },
 });

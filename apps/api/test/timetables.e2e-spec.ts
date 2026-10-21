@@ -5,7 +5,9 @@ import request from 'supertest';
 import type { DataSource } from 'typeorm';
 import { AppModule } from './../src/app.module.js';
 import { GoogleVerifier, type GoogleProfile } from './../src/auth/google-verifier.js';
+import { nowSec, TokenService } from './../src/auth/token.service.js';
 import { setupApp } from './../src/setup.js';
+import { User } from './../src/users/user.entity.js';
 
 class FakeGoogle {
   async verify(idToken: string): Promise<GoogleProfile> {
@@ -22,13 +24,20 @@ const WORK = { weekday: 0, startMin: 540, endMin: 1080, kind: 'fixed', label: '�
 describe('/v1/timetables (기본 시간표 입력)', () => {
   let app: INestApplication;
   const http = () => request(app.getHttpServer());
-  const tokenOf = async (sub: string) =>
-    (
-      await http()
-        .post('/v1/auth/google')
-        .send({ idToken: `google:${sub}` })
-        .expect(200)
-    ).body.token as string;
+  // 로그인 API 는 IP 당 1분 10회로 막혀 있어서(auth.controller) 사람을 많이 만드는 이 파일은 DB 에 직접 넣고 토큰을 발급한다.
+  // 첫 사람만 실제 로그인으로 만들어 그 흐름이 살아 있는지 같이 본다.
+  const tokenOf = async (sub: string) => {
+    if (sub === 'tt-1')
+      return (
+        await http()
+          .post('/v1/auth/google')
+          .send({ idToken: `google:${sub}` })
+          .expect(200)
+      ).body.token as string;
+    const users = app.get<DataSource>(getDataSourceToken()).getRepository(User);
+    const u = await users.save(users.create({ googleSub: sub, nickname: `틈러${sub}`, types: ['worker'] }));
+    return app.get(TokenService).sign(u.id, u.tokenVersion, nowSec());
+  };
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 
   beforeAll(async () => {
@@ -194,6 +203,89 @@ describe('/v1/timetables (기본 시간표 입력)', () => {
       .send({ blocks: [{ ...WORK, label: 'A|C' }] })
       .expect(200);
     expect(b.body.id).not.toBe(a.body.id);
+  });
+
+  it('입력 경계: 요일 7 · 시작 1440 · 끝 2881 · 블록 201개 · 빈 이름 · 모르는 칸 → 400, 앞뒤 공백은 잘라서 저장', async () => {
+    const t = await tokenOf('tt-11');
+    const post = (body: object) => http().post('/v1/timetables').set(auth(t)).send(body);
+    await post({ blocks: [{ ...WORK, weekday: 7 }] }).expect(400);
+    await post({ blocks: [{ ...WORK, startMin: 1440, endMin: 1500 }] }).expect(400);
+    await post({ blocks: [{ ...SLEEP, startMin: 1439, endMin: 2881 }] }).expect(400);
+    await post({ blocks: Array.from({ length: 201 }, () => WORK) }).expect(400);
+    await post({ blocks: [{ ...WORK, label: '   ' }] }).expect(400);
+    await post({ blocks: [{ ...WORK, color: 'red' }] }).expect(400);
+    await post({ blocks: [] })
+      .set('Content-Type', 'application/json')
+      .expect(201)
+      .then(async (r) => {
+        await http().delete(`/v1/timetables/${r.body.id}`).set(auth(t)); // 기본이라 409, 다음 케이스에 영향 없음
+      });
+    const ok = await http()
+      .post('/v1/timetables')
+      .set(auth(await tokenOf('tt-12')))
+      .send({ name: '  학기  ', blocks: [{ ...WORK, label: '  근무  ' }] })
+      .expect(201);
+    expect(ok.body.name).toBe('학기');
+    expect(ok.body.blocks[0].label).toBe('근무');
+  });
+
+  it('같은 시간표를 두 기기에서 동시에 고치면 하나만 새 행이 되고 다른 하나는 404', async () => {
+    const t = await tokenOf('tt-13');
+    const a = await http()
+      .post('/v1/timetables')
+      .set(auth(t))
+      .send({ blocks: [WORK] })
+      .expect(201);
+    const [r1, r2] = await Promise.all([
+      http()
+        .put(`/v1/timetables/${a.body.id}`)
+        .set(auth(t))
+        .send({ blocks: [{ ...WORK, endMin: 1020 }] }),
+      http()
+        .put(`/v1/timetables/${a.body.id}`)
+        .set(auth(t))
+        .send({ blocks: [{ ...WORK, endMin: 1140 }] }),
+    ]);
+    expect([r1.status, r2.status].sort()).toEqual([200, 404]);
+    const list = await http().get('/v1/timetables').set(auth(t)).expect(200);
+    expect(list.body.timetables).toHaveLength(1);
+    expect(list.body.timetables[0].isDefault).toBe(true);
+  });
+
+  it('보관된 옛 id 로 고치기·지우기는 404 (저장 후 다시 누른 화면), 잘못된 id 형식은 400', async () => {
+    const t = await tokenOf('tt-14');
+    const a = await http()
+      .post('/v1/timetables')
+      .set(auth(t))
+      .send({ blocks: [WORK] })
+      .expect(201);
+    const b = await http()
+      .put(`/v1/timetables/${a.body.id}`)
+      .set(auth(t))
+      .send({ blocks: [WORK, SLEEP] })
+      .expect(200);
+    await http()
+      .put(`/v1/timetables/${a.body.id}`)
+      .set(auth(t))
+      .send({ blocks: [WORK] })
+      .expect(404);
+    await http().delete(`/v1/timetables/${a.body.id}`).set(auth(t)).expect(404);
+    await http()
+      .put(`/v1/timetables/${b.body.id}`)
+      .set(auth(t))
+      .send({ blocks: [WORK] })
+      .expect(200);
+    await http().put('/v1/timetables/not-a-uuid').set(auth(t)).send({ name: 'x' }).expect(400);
+  });
+
+  it('기본 끄기(isDefault=false)는 400 — 다른 시간표를 기본으로 해야 한다', async () => {
+    const t = await tokenOf('tt-15');
+    const a = await http()
+      .post('/v1/timetables')
+      .set(auth(t))
+      .send({ blocks: [WORK] })
+      .expect(201);
+    await http().put(`/v1/timetables/${a.body.id}`).set(auth(t)).send({ isDefault: false }).expect(400);
   });
 
   it('남의 시간표는 404, 토큰 없이는 401', async () => {
