@@ -18,8 +18,14 @@ const Ctx = createContext<Session | null>(null);
 // 시간표가 없는지는 서버가 아니라 앱이 판단한다(API.md 10-21 — auth·users 는 timetables 아래). 유형을 고른 뒤에만 묻는다.
 async function loadSession(): Promise<{ me: Me; hasTimetable: boolean | null }> {
   const me = await getMe();
-  const hasTimetable = me.types === null ? null : (await getTimetables()).length > 0;
-  return { me, hasTimetable };
+  if (me.types === null) return { me, hasTimetable: null };
+  try {
+    return { me, hasTimetable: (await getTimetables()).length > 0 };
+  } catch (e) {
+    // 시간표 목록만 실패하면 로그인은 유지하고 '모름'으로 둔다(다음에 다시 묻는다). 토큰 문제면 위로.
+    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) throw e;
+    return { me, hasTimetable: null };
+  }
 }
 
 // 루트에서 한 번: 토큰 → /me. 화면은 "내가 누구인지" 다시 묻지 않는다 (코드설계 3장 — Context 는 이것 하나만).

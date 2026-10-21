@@ -14,12 +14,15 @@ function checkBlocks(blocks: BlockInput[]): void {
   if (bad >= 0) throw apiError('VALIDATION', '끝 시각은 시작보다 뒤, 길이는 24시간 이하여야 해요', { index: bad });
 }
 
-// 요일·시각 순으로 늘어놓은 비교용 문자열. 순서만 다르면 같은 시간표로 본다.
+// 비교용 문자열. 순서만 다르면 같은 시간표로 본다. 칸마다 JSON 이라 이름에 어떤 글자가 와도 다른 블록과 섞이지 않는다.
 function blocksKey(blocks: Pick<BlockInput, 'weekday' | 'startMin' | 'endMin' | 'kind' | 'label'>[]): string {
-  return blocks
-    .map((b) => [b.weekday, b.startMin, b.endMin, b.kind, b.label].join('|'))
-    .sort()
-    .join('\n');
+  return JSON.stringify(blocks.map((b) => JSON.stringify([b.weekday, b.startMin, b.endMin, b.kind, b.label])).sort());
+}
+
+// 같은 사람의 쓰기(첫 시간표 만들기 · 기본 바꾸기 · 지우기)를 한 줄로 세운다.
+// 첫 시간표는 잠글 행이 아직 없어서 users 행을 잠근다(읽지 않고 잠금만 — 풀러라 advisory lock 은 못 씀, 코드설계 2-1).
+async function lockUser(em: EntityManager, userId: string): Promise<void> {
+  await em.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
 }
 
 @Injectable()
@@ -44,6 +47,7 @@ export class TimetablesService {
   async create(userId: string, dto: CreateTimetableDto): Promise<TimetableDto> {
     checkBlocks(dto.blocks);
     return this.db.transaction(async (em) => {
+      await lockUser(em, userId); // 두 기기·두 번 탭이 동시에 와도 기본은 하나
       const isDefault = !(await em.getRepository(Timetable).exists({ where: { userId, archivedAt: IsNull() } }));
       return this.insert(em, userId, dto.name ?? '평소', isDefault, dto.blocks);
     });
@@ -52,6 +56,7 @@ export class TimetablesService {
   async update(userId: string, id: string, dto: UpdateTimetableDto): Promise<TimetableDto> {
     if (dto.blocks) checkBlocks(dto.blocks);
     return this.db.transaction(async (em) => {
+      await lockUser(em, userId); // 기본 바꾸기가 지우기와 엇갈려 기본이 0개가 되지 않게
       const repo = em.getRepository(Timetable);
       // 행을 먼저 잠근다(두 기기가 동시에 고쳐도 새 행이 둘 생기지 않게). FOR UPDATE 는 LEFT JOIN 과 같이 못 써서 블록은 따로.
       const cur = await repo.findOne({
@@ -80,11 +85,14 @@ export class TimetablesService {
 
   // 기본 시간표는 못 지운다(먼저 다른 것을 기본으로). 이번 주 user_weeks 는 그대로 → 다음 주부터 빠짐.
   async remove(userId: string, id: string): Promise<void> {
-    const repo = this.db.getRepository(Timetable);
-    const cur = await repo.findOneBy({ id, userId, archivedAt: IsNull() });
-    if (!cur) throw apiError('NOT_FOUND');
-    if (cur.isDefault) throw apiError('DEFAULT_TIMETABLE');
-    await repo.update(cur.id, { archivedAt: new Date() });
+    await this.db.transaction(async (em) => {
+      await lockUser(em, userId); // 잠근 뒤에 기본인지 본다 — 그 사이 기본이 된 것을 지우지 않게
+      const repo = em.getRepository(Timetable);
+      const cur = await repo.findOneBy({ id, userId, archivedAt: IsNull() });
+      if (!cur) throw apiError('NOT_FOUND');
+      if (cur.isDefault) throw apiError('DEFAULT_TIMETABLE');
+      await repo.update(cur.id, { archivedAt: new Date() });
+    });
   }
 
   private async insert(

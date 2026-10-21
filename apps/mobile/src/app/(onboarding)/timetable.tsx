@@ -23,11 +23,16 @@ import {
   basicBlocks,
   DAY_NAMES,
   daysText,
+  basicProblem,
+  blockText,
   endAfter,
   findOverlap,
+  firstOverlap,
+  groupKey,
   type Group,
   groupFixed,
   type Meal,
+  RESERVED_LABELS,
   span,
   splitTimetable,
 } from '@/lib/timetable-draft';
@@ -56,6 +61,8 @@ function Editor({ current }: { current: Timetable | undefined }) {
   const c = usePalette();
   const { me, refresh } = useSession();
   const [init] = useState(() => splitTimetable(current));
+  // 저장에 성공하면 새 id 로 바꾼다 — 다시 누르면 POST 를 또 하거나 보관된 옛 id 로 PUT(404) 하지 않게(리뷰 10-21)
+  const [savedId, setSavedId] = useState(current?.id);
   const [basic, setBasic] = useState<BasicLife>(init.basic);
   const [fixed, setFixed] = useState<BlockInput[]>(init.fixed);
   const [mealsAsGap, setMealsAsGap] = useState(me?.mealsAsGap ?? false);
@@ -83,21 +90,26 @@ function Editor({ current }: { current: Timetable | undefined }) {
     );
 
   const applySeed = (blocks: BlockInput[], group?: Group) => {
-    setFixed((prev) => [
-      ...prev.filter((b) => !group || `${b.label}|${b.startMin}|${b.endMin}` !== group.key),
-      ...blocks,
-    ]);
+    setFixed((prev) => [...prev.filter((b) => !group || groupKey(b) !== group.key), ...blocks]);
     setSeed(null);
   };
 
   const save = async () => {
     setBusy(true);
     setError(null);
+    const blocks = [...basicBlocks(basic), ...fixed];
+    // 시트에서 막지만, 저장 직전에 전체를 한 번 더 본다(겹침은 앱에서만 막는다 — 서버는 받아 줌)
+    const pair = firstOverlap(blocks);
+    if (pair) {
+      setError(`겹치는 일정이 있어요: ${blockText(pair[0])} · ${blockText(pair[1])}`);
+      setBusy(false);
+      return;
+    }
     try {
-      const blocks = [...basicBlocks(basic), ...fixed];
-      if (current) await updateTimetable(current.id, { blocks });
-      else await createTimetable({ blocks });
+      // 식사 설정을 먼저 — 여러 번 보내도 결과가 같아서, 중간에 실패해 다시 눌러도 안전하다
       if (me && mealsAsGap !== me.mealsAsGap) await patchMe({ mealsAsGap });
+      const saved = savedId ? await updateTimetable(savedId, { blocks }) : await createTimetable({ blocks });
+      setSavedId(saved.id);
       await refresh(); // 세션의 hasTimetable 을 갱신해야 1번이 다시 여기로 보내지 않는다
       router.replace('/');
     } catch (e) {
@@ -196,10 +208,7 @@ function Editor({ current }: { current: Timetable | undefined }) {
       {seed ? (
         <BlockSheet
           seed={seed}
-          others={[
-            ...basicBlocks(basic),
-            ...fixed.filter((b) => !seed.group || `${b.label}|${b.startMin}|${b.endMin}` !== seed.group.key),
-          ]}
+          others={[...basicBlocks(basic), ...fixed.filter((b) => !seed.group || groupKey(b) !== seed.group.key)]}
           onClose={() => setSeed(null)}
           onApply={(blocks) => applySeed(blocks, seed.group)}
         />
@@ -207,6 +216,7 @@ function Editor({ current }: { current: Timetable | undefined }) {
       {basicOpen ? (
         <BasicSheet
           value={basic}
+          fixed={fixed}
           onClose={() => setBasicOpen(false)}
           onApply={(b) => {
             setBasic(b);
@@ -249,11 +259,13 @@ function BlockSheet({
   const problem =
     label.trim() === ''
       ? '이름을 적어 주세요'
-      : days.length === 0
-        ? '요일을 하나 이상 골라 주세요'
-        : clash
-          ? `겹치는 일정이 있어요: ${DAY_NAMES[clash.weekday]} ${clash.label} ${span(clash.startMin, clash.endMin)}`
-          : null;
+      : RESERVED_LABELS.includes(label.trim())
+        ? `'${label.trim()}'은 기본 생활 이름이에요. 다른 이름을 써 주세요`
+        : days.length === 0
+          ? '요일을 하나 이상 골라 주세요'
+          : clash
+            ? `겹치는 일정이 있어요: ${blockText(clash)}`
+            : null;
   const toggleDay = (d: number) => setDays((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d].sort()));
 
   return (
@@ -323,14 +335,19 @@ function BlockSheet({
 // 잠·식사 시각. 7일 모두 같은 값(요일마다 다르면 다음 단계 그리드에서).
 function BasicSheet({
   value,
+  fixed,
   onClose,
   onApply,
 }: {
   value: BasicLife;
+  fixed: BlockInput[];
   onClose: () => void;
   onApply: (b: BasicLife) => void;
 }) {
   const [b, setB] = useState(value);
+  const pair = basicProblem(b) ? null : firstOverlap([...basicBlocks(b), ...fixed]);
+  const problem =
+    basicProblem(b) ?? (pair ? `겹치는 일정이 있어요: ${blockText(pair[0])} · ${blockText(pair[1])}` : null);
   const setMeal = (i: number, patch: Partial<Meal>) =>
     setB((p) => ({ ...p, meals: p.meals.map((m, j) => (j === i ? { ...m, ...patch } : m)) }));
   return (
@@ -339,7 +356,7 @@ function BasicSheet({
       onClose={onClose}
       title="기본 생활"
       footer={
-        <Button onPress={() => onApply(b)} style={styles.sheetButton}>
+        <Button onPress={() => onApply(b)} disabled={!!problem} style={styles.sheetButton}>
           적용
         </Button>
       }
@@ -358,6 +375,9 @@ function BasicSheet({
           <TimeStepper label="끝" value={m.end} onChange={(v) => setMeal(i, { end: v })} />
         </View>
       ))}
+      <View accessibilityLiveRegion="polite" aria-live="polite">
+        {problem ? <Warn>{problem}</Warn> : null}
+      </View>
     </Sheet>
   );
 }

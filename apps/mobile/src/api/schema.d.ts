@@ -137,7 +137,10 @@ export interface components {
             endMin: number;
             /** @enum {string} */
             kind: "sleep" | "meal" | "fixed";
-            /** @example 근무 */
+            /**
+             * @description 줄바꿈 같은 제어 문자 없이
+             * @example 근무
+             */
             label: string;
             id: string;
         };
@@ -162,7 +165,10 @@ export interface components {
             endMin: number;
             /** @enum {string} */
             kind: "sleep" | "meal" | "fixed";
-            /** @example 근무 */
+            /**
+             * @description 줄바꿈 같은 제어 문자 없이
+             * @example 근무
+             */
             label: string;
         };
         CreateTimetableDto: {

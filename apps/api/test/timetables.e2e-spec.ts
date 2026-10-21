@@ -145,6 +145,57 @@ describe('/v1/timetables (기본 시간표 입력)', () => {
     expect(byId).toEqual({ [a.body.id]: false, [b.body.id]: true });
   });
 
+  it('첫 시간표를 동시에 3번 만들어도 기본은 하나, 500 없음 (두 번 탭 · 두 기기)', async () => {
+    const t = await tokenOf('tt-8');
+    const codes = await Promise.all(
+      [1, 2, 3].map(
+        async () =>
+          (
+            await http()
+              .post('/v1/timetables')
+              .set(auth(t))
+              .send({ blocks: [WORK] })
+          ).status,
+      ),
+    );
+    expect(codes).toEqual([201, 201, 201]);
+    const list = await http().get('/v1/timetables').set(auth(t)).expect(200);
+    expect(list.body.timetables.filter((x: { isDefault: boolean }) => x.isDefault)).toHaveLength(1);
+  });
+
+  it('기본으로 바꾼 시간표는 지울 수 없다 (바꾼 뒤 지우기 → 409)', async () => {
+    const t = await tokenOf('tt-9');
+    await http()
+      .post('/v1/timetables')
+      .set(auth(t))
+      .send({ blocks: [WORK] })
+      .expect(201);
+    const b = await http().post('/v1/timetables').set(auth(t)).send({ name: '방학', blocks: [] }).expect(201);
+    await http().put(`/v1/timetables/${b.body.id}`).set(auth(t)).send({ isDefault: true }).expect(200);
+    const no = await http().delete(`/v1/timetables/${b.body.id}`).set(auth(t)).expect(409);
+    expect(no.body.error.code).toBe('DEFAULT_TIMETABLE');
+  });
+
+  it('이름에 줄바꿈은 400, 이름에 | 가 있어도 바뀐 블록은 새 행', async () => {
+    const t = await tokenOf('tt-10');
+    await http()
+      .post('/v1/timetables')
+      .set(auth(t))
+      .send({ blocks: [{ ...WORK, label: '근\n무' }] })
+      .expect(400);
+    const a = await http()
+      .post('/v1/timetables')
+      .set(auth(t))
+      .send({ blocks: [{ ...WORK, label: 'A|B' }] })
+      .expect(201);
+    const b = await http()
+      .put(`/v1/timetables/${a.body.id}`)
+      .set(auth(t))
+      .send({ blocks: [{ ...WORK, label: 'A|C' }] })
+      .expect(200);
+    expect(b.body.id).not.toBe(a.body.id);
+  });
+
   it('남의 시간표는 404, 토큰 없이는 401', async () => {
     const owner = await tokenOf('tt-6');
     const other = await tokenOf('tt-7');

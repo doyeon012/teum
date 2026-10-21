@@ -29,37 +29,46 @@ export function basicBlocks(b: BasicLife): BlockInput[] {
   return ALL_DAYS.flatMap((weekday) => [
     { weekday, startMin: b.sleepStart, endMin: endAfter(b.sleepStart, b.wake), kind: 'sleep' as const, label: '잠' },
     { weekday, startMin: b.wake, endMin: b.wake + PREP_MIN, kind: 'fixed' as const, label: PREP_LABEL },
-    ...b.meals.map((m) => ({
-      weekday,
-      startMin: m.start,
-      endMin: endAfter(m.start, m.end),
-      kind: 'meal' as const,
-      label: m.label,
-    })),
+    // 식사는 하루 안에서만(끝 > 시작 — basicProblem 이 막는다)
+    ...b.meals.map((m) => ({ weekday, startMin: m.start, endMin: m.end, kind: 'meal' as const, label: m.label })),
   ]);
 }
 
-const isBasic = (b: BlockInput) => b.kind !== 'fixed' || b.label === PREP_LABEL;
+// 기본 생활 값 자체의 문제.
+export function basicProblem(b: BasicLife): string | null {
+  if (b.sleepStart === b.wake) return '잠드는 시각과 일어나는 시각이 같아요';
+  const bad = b.meals.find((m) => m.end <= m.start);
+  if (bad) return `${bad.label} 끝 시각은 시작보다 뒤여야 해요`;
+  return null;
+}
 
 // 저장된 시간표 → 기본 생활 + 나머지 고정 일정. 월요일 것을 기준으로 읽는다.
+// 데이터가 조용히 사라지지 않게(리뷰 10-21): 다시 펼친 기본 생활과 똑같은 블록만 기본 생활로 보고, 나머지는 전부 고정 일정에 남긴다
+// (사용자가 '준비'라고 이름 붙인 10시 일정, 요일마다 다른 식사 같은 것).
 export function splitTimetable(t: Timetable | undefined): { basic: BasicLife; fixed: BlockInput[] } {
   if (!t) return { basic: DEFAULT_BASIC, fixed: [] };
   const mon = t.blocks.filter((b) => b.weekday === 0);
   const sleep = mon.find((b) => b.kind === 'sleep');
-  const meals = mon
-    .filter((b) => b.kind === 'meal')
-    .map((b) => ({ label: b.label, start: b.startMin, end: b.endMin % DAY }));
-  return {
-    basic: {
-      sleepStart: sleep?.startMin ?? DEFAULT_BASIC.sleepStart,
-      wake: sleep ? sleep.endMin % DAY : DEFAULT_BASIC.wake,
-      meals,
-    },
-    fixed: t.blocks
-      .filter((b) => !isBasic(b))
-      .map(({ weekday, startMin, endMin, kind, label }) => ({ weekday, startMin, endMin, kind, label })),
+  const basic: BasicLife = {
+    sleepStart: sleep?.startMin ?? DEFAULT_BASIC.sleepStart,
+    wake: sleep ? sleep.endMin % DAY : DEFAULT_BASIC.wake,
+    meals: mon.filter((b) => b.kind === 'meal').map((b) => ({ label: b.label, start: b.startMin, end: b.endMin })),
   };
+  const key = (b: BlockInput) => JSON.stringify([b.weekday, b.startMin, b.endMin, b.kind, b.label]);
+  const expected = new Map<string, number>();
+  for (const b of basicBlocks(basic)) expected.set(key(b), (expected.get(key(b)) ?? 0) + 1);
+  const fixed: BlockInput[] = [];
+  for (const { weekday, startMin, endMin, kind, label } of t.blocks) {
+    const b = { weekday, startMin, endMin, kind, label };
+    const left = expected.get(key(b)) ?? 0;
+    if (left > 0) expected.set(key(b), left - 1);
+    else fixed.push(b);
+  }
+  return { basic, fixed };
 }
+
+// 고정 일정 이름으로 못 쓰는 것 — 기본 생활 이름과 헷갈리지 않게.
+export const RESERVED_LABELS = [PREP_LABEL, '잠'];
 
 // 한 주를 0~10080분 한 줄로 펴서 비교. 일요일 밤 → 월요일 새벽은 앞으로 감는다.
 function ranges(b: BlockInput): [number, number][] {
@@ -73,14 +82,24 @@ function ranges(b: BlockInput): [number, number][] {
       ];
 }
 
-// 겹침은 앱에서만 막는다(10-21). 식사는 근무 안에 들어가는 게 보통이라 검사에서 뺀다.
+// 겹쳐도 되는 짝: 식사 ↔ 사용자 고정 일정(점심이 근무 안에 들어가는 게 보통). 식사끼리 · 식사와 잠 · 준비는 막는다.
+const userFixed = (b: BlockInput) => b.kind === 'fixed' && b.label !== PREP_LABEL;
+const mayOverlap = (a: BlockInput, b: BlockInput) =>
+  (a.kind === 'meal' && userFixed(b)) || (b.kind === 'meal' && userFixed(a));
+const hits = (a: BlockInput, b: BlockInput) =>
+  ranges(a).some(([s1, e1]) => ranges(b).some(([s2, e2]) => s1 < e2 && s2 < e1));
+
+// 겹침은 앱에서만 막는다(10-21). 넣으려는 블록이 나머지와 겹치면 그 상대를 돌려준다.
 export function findOverlap(candidates: BlockInput[], others: BlockInput[]): BlockInput | null {
-  const pool = others.filter((o) => o.kind !== 'meal');
-  for (const a of candidates) {
-    for (const o of pool) {
-      if (ranges(a).some(([s1, e1]) => ranges(o).some(([s2, e2]) => s1 < e2 && s2 < e1))) return o;
-    }
-  }
+  for (const a of candidates) for (const o of others) if (!mayOverlap(a, o) && hits(a, o)) return o;
+  return null;
+}
+
+// 시간표 전체에서 처음 겹치는 짝 — 기본 생활을 바꿀 때 · 저장 직전.
+export function firstOverlap(blocks: BlockInput[]): [BlockInput, BlockInput] | null {
+  for (let i = 0; i < blocks.length; i++)
+    for (let j = i + 1; j < blocks.length; j++)
+      if (!mayOverlap(blocks[i], blocks[j]) && hits(blocks[i], blocks[j])) return [blocks[i], blocks[j]];
   return null;
 }
 
@@ -89,11 +108,13 @@ export const clock = (min: number) => `${pad(Math.floor((min % DAY) / 60))}:${pa
 export const span = (start: number, end: number) => `${clock(start)}–${end > DAY ? '다음 날 ' : ''}${clock(end)}`;
 
 // 같은 이름·시각을 요일만 다르게 넣은 것들을 한 줄로 (목록 표시용 — 그리드가 생기면 그리드가 주 화면).
+export const groupKey = (b: Pick<BlockInput, 'label' | 'startMin' | 'endMin'>) =>
+  JSON.stringify([b.label, b.startMin, b.endMin]);
 export type Group = { key: string; label: string; startMin: number; endMin: number; days: number[] };
 export function groupFixed(blocks: BlockInput[]): Group[] {
   const map = new Map<string, Group>();
   for (const b of blocks) {
-    const key = `${b.label}|${b.startMin}|${b.endMin}`;
+    const key = groupKey(b);
     const g = map.get(key) ?? { key, label: b.label, startMin: b.startMin, endMin: b.endMin, days: [] };
     g.days.push(b.weekday);
     map.set(key, g);
@@ -105,3 +126,5 @@ export function groupFixed(blocks: BlockInput[]): Group[] {
 
 export const daysText = (days: number[]) =>
   days.length === 7 ? '매일' : days.join() === '0,1,2,3,4' ? '월–금' : days.map((d) => DAY_NAMES[d]).join(' ');
+
+export const blockText = (b: BlockInput) => `${DAY_NAMES[b.weekday]} ${b.label} ${span(b.startMin, b.endMin)}`;

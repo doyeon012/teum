@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsString,
   Length,
+  Matches,
   Max,
   Min,
   ValidateNested,
@@ -41,10 +42,11 @@ export class BlockInput {
   @IsIn(BLOCK_KINDS)
   kind: BlockKind;
 
-  @ApiProperty({ minLength: 1, maxLength: 20, example: '근무' })
+  @ApiProperty({ minLength: 1, maxLength: 20, example: '근무', description: '줄바꿈 같은 제어 문자 없이' })
   @Transform(trim)
   @IsString()
   @Length(1, 20)
+  @Matches(/^\P{Cc}+$/u, { message: '이름에 줄바꿈은 쓸 수 없어요' })
   label: string;
 }
 
