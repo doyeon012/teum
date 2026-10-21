@@ -170,7 +170,7 @@ erDiagram
   }
   notification_prefs {
     uuid user_id PK
-    text kind PK "sunday_review·monday_gap·timer_nag"
+    text kind PK "sunday_review·monday_gap·timer_nag·sunday_group·midweek_nudge (10-21 +2, midweek_nudge 는 기본 enabled=false)"
     bool enabled
     smallint weekday
     smallint hour "정시"
