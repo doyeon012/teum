@@ -4,167 +4,206 @@
  */
 
 export interface paths {
-    "/v1/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["MeController_get_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+  '/v1/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/v1/auth/google": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["AuthController_login_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get: operations['MeController_get_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch: operations['MeController_update_v1'];
+    trace?: never;
+  };
+  '/v1/auth/google': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    "/v1/health": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["HealthController_get_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
+    get?: never;
+    put?: never;
+    post: operations['AuthController_login_v1'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/health': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
+    get: operations['HealthController_get_v1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
-    schemas: {
-        MeDto: {
-            id: string;
-            name?: string | null;
-            email?: string | null;
-            /** @example 틈러1234 */
-            nickname: string;
-            /** @description null = 아직 안 고름 */
-            types?: string[] | null;
-            /** @enum {string} */
-            role: "user" | "admin";
-        };
-        GoogleLoginDto: {
-            /** @description 구글이 준 ID 토큰(JWT) */
-            idToken: string;
-        };
-        LoginResponseDto: {
-            /** @description 우리 JWT. Authorization: Bearer 로 보낸다 */
-            token: string;
-            /**
-             * @description 로그인 뒤 갈 화면
-             * @enum {string}
-             */
-            next: "TYPE" | "HOME";
-        };
-        HealthDto: {
-            /** @example true */
-            ok: boolean;
-            /**
-             * @description 배포된 커밋 SHA (로컬은 dev)
-             * @example a1b2c3d
-             */
-            version: string;
-            /**
-             * @description ?db=1 일 때만
-             * @example ok
-             */
-            db?: string;
-        };
+  schemas: {
+    MeDto: {
+      id: string;
+      name?: string | null;
+      email?: string | null;
+      /** @example 틈러1234 */
+      nickname: string;
+      /** @description 순위에 안 나오기 */
+      hideFromRanking: boolean;
+      /** @description null = 아직 안 고름(온보딩 2번) */
+      types?: ('worker' | 'student' | 'shift' | 'parent' | 'freelancer' | 'custom')[] | null;
+      /** @description 'custom' 일 때 직접 적은 이름 */
+      customType?: string | null;
+      /** @description 식사 시간을 틈으로 칠지 */
+      mealsAsGap: boolean;
+      /** @enum {string} */
+      role: 'user' | 'admin';
     };
-    responses: never;
-    parameters: never;
-    requestBodies: never;
-    headers: never;
-    pathItems: never;
+    UpdateMeDto: {
+      /** @description 여러 개. 빈 배열 = 건너뛰기(고른 적 있음) */
+      types?: ('worker' | 'student' | 'shift' | 'parent' | 'freelancer' | 'custom')[];
+      /** @description types 에 'custom' 이 있을 때만 저장 */
+      customType?: string | null;
+      mealsAsGap?: boolean;
+      /** @description 겹치면 409 NICKNAME_TAKEN */
+      nickname?: string;
+      hideFromRanking?: boolean;
+    };
+    GoogleLoginDto: {
+      /** @description 구글이 준 ID 토큰(JWT) */
+      idToken: string;
+    };
+    LoginResponseDto: {
+      /** @description 우리 JWT. Authorization: Bearer 로 보낸다 */
+      token: string;
+      /**
+       * @description 로그인 뒤 갈 화면
+       * @enum {string}
+       */
+      next: 'TYPE' | 'HOME';
+    };
+    HealthDto: {
+      /** @example true */
+      ok: boolean;
+      /**
+       * @description 배포된 커밋 SHA (로컬은 dev)
+       * @example a1b2c3d
+       */
+      version: string;
+      /**
+       * @description ?db=1 일 때만
+       * @example ok
+       */
+      db?: string;
+    };
+  };
+  responses: never;
+  parameters: never;
+  requestBodies: never;
+  headers: never;
+  pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    MeController_get_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MeDto"];
-                };
-            };
-        };
+  MeController_get_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
-    AuthController_login_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GoogleLoginDto"];
-            };
+        content: {
+          'application/json': components['schemas']['MeDto'];
         };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LoginResponseDto"];
-                };
-            };
-        };
+      };
     };
-    HealthController_get_v1: {
-        parameters: {
-            query?: {
-                /** @description 1이면 DB에 SELECT 1 */
-                db?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HealthDto"];
-                };
-            };
-        };
+  };
+  MeController_update_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
     };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateMeDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MeDto'];
+        };
+      };
+    };
+  };
+  AuthController_login_v1: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['GoogleLoginDto'];
+      };
+    };
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['LoginResponseDto'];
+        };
+      };
+    };
+  };
+  HealthController_get_v1: {
+    parameters: {
+      query?: {
+        /** @description 1이면 DB에 SELECT 1 */
+        db?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['HealthDto'];
+        };
+      };
+    };
+  };
 }

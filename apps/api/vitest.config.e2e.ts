@@ -8,6 +8,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.e2e-spec.ts'],
+    fileParallelism: false, // 파일마다 TRUNCATE 하므로 같은 DB 를 동시에 쓰면 서로 지운다 (10-20 실측)
     env: {
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgresql://teum:teum@localhost:5433/teum_test',
       PORT: '4000',

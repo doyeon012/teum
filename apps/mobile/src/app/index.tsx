@@ -1,3 +1,4 @@
+import { Redirect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,11 +10,13 @@ import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 
-// 1 시작 — 뼈대 확인 + 구글 로그인. 처음이면 2번(/types, #13)으로 보내는 분기는 #13 에서.
+// 1 시작 — 뼈대 확인 + 구글 로그인. 유형을 아직 안 골랐으면(types null) 2번으로. 9번 오늘 화면은 뒤 이슈에서.
 export default function Index() {
   const c = usePalette();
   const { status, me, signIn, signOut } = useSession();
   const health = useApi((signal) => getHealth(signal));
+
+  if (status === 'in' && me && me.types === null) return <Redirect href="/types" />;
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
