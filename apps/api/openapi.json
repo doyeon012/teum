@@ -1,34 +1,29 @@
 {
   "openapi": "3.0.0",
   "paths": {
-    "/v1/health": {
+    "/v1/me": {
       "get": {
-        "operationId": "HealthController_get_v1",
-        "parameters": [
-          {
-            "name": "db",
-            "required": false,
-            "in": "query",
-            "description": "1이면 DB에 SELECT 1",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "operationId": "MeController_get_v1",
+        "parameters": [],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthDto"
+                  "$ref": "#/components/schemas/MeDto"
                 }
               }
             }
           }
         },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
         "tags": [
-          "system"
+          "me"
         ]
       }
     },
@@ -63,29 +58,34 @@
         ]
       }
     },
-    "/v1/me": {
+    "/v1/health": {
       "get": {
-        "operationId": "MeController_get_v1",
-        "parameters": [],
+        "operationId": "HealthController_get_v1",
+        "parameters": [
+          {
+            "name": "db",
+            "required": false,
+            "in": "query",
+            "description": "1이면 DB에 SELECT 1",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MeDto"
+                  "$ref": "#/components/schemas/HealthDto"
                 }
               }
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "tags": [
-          "me"
+          "system"
         ]
       }
     }
@@ -107,62 +107,6 @@
       }
     },
     "schemas": {
-      "HealthDto": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "example": true
-          },
-          "version": {
-            "type": "string",
-            "example": "a1b2c3d",
-            "description": "배포된 커밋 SHA (로컬은 dev)"
-          },
-          "db": {
-            "type": "string",
-            "example": "ok",
-            "description": "?db=1 일 때만"
-          }
-        },
-        "required": [
-          "ok",
-          "version"
-        ]
-      },
-      "GoogleLoginDto": {
-        "type": "object",
-        "properties": {
-          "idToken": {
-            "type": "string",
-            "description": "구글이 준 ID 토큰(JWT)"
-          }
-        },
-        "required": [
-          "idToken"
-        ]
-      },
-      "LoginResponseDto": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string",
-            "description": "우리 JWT. Authorization: Bearer 로 보낸다"
-          },
-          "next": {
-            "type": "string",
-            "enum": [
-              "TYPE",
-              "HOME"
-            ],
-            "description": "로그인 뒤 갈 화면"
-          }
-        },
-        "required": [
-          "token",
-          "next"
-        ]
-      },
       "MeDto": {
         "type": "object",
         "properties": {
@@ -201,6 +145,62 @@
           "id",
           "nickname",
           "role"
+        ]
+      },
+      "GoogleLoginDto": {
+        "type": "object",
+        "properties": {
+          "idToken": {
+            "type": "string",
+            "description": "구글이 준 ID 토큰(JWT)"
+          }
+        },
+        "required": [
+          "idToken"
+        ]
+      },
+      "LoginResponseDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "우리 JWT. Authorization: Bearer 로 보낸다"
+          },
+          "next": {
+            "type": "string",
+            "enum": [
+              "TYPE",
+              "HOME"
+            ],
+            "description": "로그인 뒤 갈 화면"
+          }
+        },
+        "required": [
+          "token",
+          "next"
+        ]
+      },
+      "HealthDto": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": true
+          },
+          "version": {
+            "type": "string",
+            "example": "a1b2c3d",
+            "description": "배포된 커밋 SHA (로컬은 dev)"
+          },
+          "db": {
+            "type": "string",
+            "example": "ok",
+            "description": "?db=1 일 때만"
+          }
+        },
+        "required": [
+          "ok",
+          "version"
         ]
       }
     }

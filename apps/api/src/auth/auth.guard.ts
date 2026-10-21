@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { Request, Response } from 'express';
 import { DataSource } from 'typeorm';
-import { apiError } from '../common/api-error.js';
+import { apiError } from '../common/errors.js';
 import { kstDate } from '../common/kst.js';
 import { User } from '../users/user.entity.js';
 import { IS_PUBLIC } from './public.decorator.js';
@@ -40,7 +40,7 @@ export class AuthGuard implements CanActivate {
     const repo = this.db.getRepository(User);
     const user = await repo.findOneBy({ id: claims.sub });
     if (!user || user.deletedAt || user.tokenVersion !== claims.tv) throw unauthenticated();
-    if (user.disabledAt) throw apiError(403, 'LOGIN_BLOCKED', '로그인이 막힌 계정이에요');
+    if (user.disabledAt) throw apiError('LOGIN_BLOCKED');
 
     const now = new Date();
     if (!user.lastSeenAt || kstDate(user.lastSeenAt) !== kstDate(now)) {
@@ -57,5 +57,5 @@ export class AuthGuard implements CanActivate {
 }
 
 function unauthenticated() {
-  return apiError(401, 'UNAUTHENTICATED', '다시 로그인해 주세요');
+  return apiError('UNAUTHENTICATED');
 }

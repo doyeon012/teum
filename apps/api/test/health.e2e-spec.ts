@@ -18,18 +18,25 @@ describe('GET /v1/health', () => {
     await app.close();
   });
 
-  it('200 + ok·version (DB 안 건드림)', () => {
-    return request(app.getHttpServer()).get('/v1/health').expect(200).expect({ ok: true, version: 'dev' });
+  it('200 + ok·version + server_now (DB 안 건드림)', async () => {
+    const res = await request(app.getHttpServer()).get('/v1/health').expect(200);
+    expect(res.body).toMatchObject({ ok: true, version: 'dev' });
+    expect(res.body.server_now).toMatch(/^\d{4}-\d{2}-\d{2}T/); // 모든 응답에 자동 (API 1-5)
   });
 
-  it('?db=1 은 진짜 Postgres에 SELECT 1', () => {
-    return request(app.getHttpServer())
-      .get('/v1/health?db=1')
-      .expect(200)
-      .expect({ ok: true, version: 'dev', db: 'ok' });
+  it('?db=1 은 진짜 Postgres에 SELECT 1', async () => {
+    const res = await request(app.getHttpServer()).get('/v1/health?db=1').expect(200);
+    expect(res.body).toMatchObject({ ok: true, version: 'dev', db: 'ok' });
   });
 
-  it('버전 없는 경로는 404', () => {
-    return request(app.getHttpServer()).get('/health').expect(404);
+  it('버전 없는 경로는 404 — 에러 형식도 통일', async () => {
+    const res = await request(app.getHttpServer()).get('/health').expect(404);
+    expect(res.body).toEqual({ error: { code: 'NOT_FOUND', message: expect.any(String) } });
+  });
+
+  it('DTO 검증 실패는 VALIDATION + details', async () => {
+    const res = await request(app.getHttpServer()).post('/v1/auth/google').send({ idToken: 1 }).expect(400);
+    expect(res.body.error.code).toBe('VALIDATION');
+    expect(Array.isArray(res.body.error.details)).toBe(true);
   });
 });

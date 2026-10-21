@@ -1,6 +1,6 @@
 // 타입은 apps/api 의 OpenAPI 문서에서 생성한다 (npm run gen:api → src/api/schema.d.ts).
 import type { components } from '@/api/schema';
-import { clearToken, loadToken, saveToken } from '@/lib/session';
+import { clearToken, loadToken, saveToken } from '@/lib/session-store';
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
 
