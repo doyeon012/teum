@@ -305,7 +305,8 @@ W = 지난주 월요일(kstWeekStart(now) − 7일), 조건 now ≥ W+7일 12:00
 ```
 1. 채우기: notification_prefs(enabled)마다 다음 발송 시각 계산(KST 요일·정시)
    INSERT notifications(user, kind, send_at, expires_at) ON CONFLICT (user_id, kind, send_at) DO NOTHING
-   만료: sunday_review → 월 12:00(주 확정), monday_gap → 그날 23:59, timer_nag → 다음 알림 시각
+   만료: sunday_review → 월 12:00(주 확정), monday_gap → 그날 23:59, timer_nag → 다음 알림 시각, sunday_group → 월 12:00, midweek_nudge → 그날 23:59
+   (10-21) sunday_group 은 그룹 멤버인 사람만, 본문은 발송 때 그룹 집계("4명 중 3명"). midweek_nudge 는 prefs.enabled 기본 false
 2. 멈춘 것 복구: status='sending' AND 15분 넘게 그대로 → 'pending'(서버가 보내다 죽은 경우)
 3. 집기(짧은 트랜잭션):
    WITH c AS (SELECT id FROM notifications
