@@ -7,6 +7,7 @@ const BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:4000'
 export type Health = components['schemas']['HealthDto'];
 export type Me = components['schemas']['MeDto'];
 export type LoginResult = components['schemas']['LoginResponseDto'];
+export type UpdateMe = components['schemas']['UpdateMeDto'];
 
 export class ApiError extends Error {
   constructor(
@@ -51,6 +52,10 @@ export async function loginWithGoogle(idToken: string): Promise<LoginResult> {
 
 export function getMe(signal?: AbortSignal): Promise<Me> {
   return call<Me>('/v1/me', { signal });
+}
+
+export function patchMe(body: UpdateMe): Promise<Me> {
+  return call<Me>('/v1/me', { method: 'PATCH', body: JSON.stringify(body) });
 }
 
 export const apiBaseUrl = BASE_URL;

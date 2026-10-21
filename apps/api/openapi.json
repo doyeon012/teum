@@ -22,9 +22,39 @@
             "bearer": []
           }
         ],
-        "tags": [
-          "me"
-        ]
+        "tags": ["me"]
+      },
+      "patch": {
+        "operationId": "MeController_update_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": ["me"]
       }
     },
     "/v1/auth/google": {
@@ -53,9 +83,7 @@
             }
           }
         },
-        "tags": [
-          "auth"
-        ]
+        "tags": ["auth"]
       }
     },
     "/v1/health": {
@@ -84,9 +112,7 @@
             }
           }
         },
-        "tags": [
-          "system"
-        ]
+        "tags": ["system"]
       }
     }
   },
@@ -125,27 +151,65 @@
             "type": "string",
             "example": "틈러1234"
           },
+          "hideFromRanking": {
+            "type": "boolean",
+            "description": "순위에 안 나오기"
+          },
           "types": {
-            "nullable": true,
-            "description": "null = 아직 안 고름",
             "type": "array",
+            "nullable": true,
+            "description": "null = 아직 안 고름(온보딩 2번)",
             "items": {
-              "type": "string"
+              "type": "string",
+              "enum": ["worker", "student", "shift", "parent", "freelancer", "custom"]
             }
+          },
+          "customType": {
+            "type": "string",
+            "nullable": true,
+            "description": "'custom' 일 때 직접 적은 이름"
+          },
+          "mealsAsGap": {
+            "type": "boolean",
+            "description": "식사 시간을 틈으로 칠지"
           },
           "role": {
             "type": "string",
-            "enum": [
-              "user",
-              "admin"
-            ]
+            "enum": ["user", "admin"]
           }
         },
-        "required": [
-          "id",
-          "nickname",
-          "role"
-        ]
+        "required": ["id", "nickname", "hideFromRanking", "mealsAsGap", "role"]
+      },
+      "UpdateMeDto": {
+        "type": "object",
+        "properties": {
+          "types": {
+            "type": "array",
+            "description": "여러 개. 빈 배열 = 건너뛰기(고른 적 있음)",
+            "items": {
+              "type": "string",
+              "enum": ["worker", "student", "shift", "parent", "freelancer", "custom"]
+            }
+          },
+          "customType": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 20,
+            "description": "types 에 'custom' 이 있을 때만 저장"
+          },
+          "mealsAsGap": {
+            "type": "boolean"
+          },
+          "nickname": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 12,
+            "description": "겹치면 409 NICKNAME_TAKEN"
+          },
+          "hideFromRanking": {
+            "type": "boolean"
+          }
+        }
       },
       "GoogleLoginDto": {
         "type": "object",
@@ -155,9 +219,7 @@
             "description": "구글이 준 ID 토큰(JWT)"
           }
         },
-        "required": [
-          "idToken"
-        ]
+        "required": ["idToken"]
       },
       "LoginResponseDto": {
         "type": "object",
@@ -168,17 +230,11 @@
           },
           "next": {
             "type": "string",
-            "enum": [
-              "TYPE",
-              "HOME"
-            ],
+            "enum": ["TYPE", "HOME"],
             "description": "로그인 뒤 갈 화면"
           }
         },
-        "required": [
-          "token",
-          "next"
-        ]
+        "required": ["token", "next"]
       },
       "HealthDto": {
         "type": "object",
@@ -198,10 +254,7 @@
             "description": "?db=1 일 때만"
           }
         },
-        "required": [
-          "ok",
-          "version"
-        ]
+        "required": ["ok", "version"]
       }
     }
   }
