@@ -166,8 +166,8 @@ export interface components {
             label: string;
         };
         CreateTimetableDto: {
-            /** @default 평소 */
-            name: string;
+            /** @description 없으면 '평소' */
+            name?: string;
             blocks: components["schemas"]["BlockInput"][];
         };
         UpdateTimetableDto: {

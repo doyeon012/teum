@@ -29,7 +29,7 @@ export default function TypesScreen() {
   const needsName = picked.includes('custom') && customName.trim() === '';
   const notes = picked.map((k) => PREVIEW_NOTE[k]).filter((n): n is string => !!n);
 
-  // 건너뛰기 = 빈 배열 저장(고른 적 있음). 3번 시간표(#14)가 생기면 그리로, 지금은 1번 자리로.
+  // 건너뛰기 = 빈 배열 저장(고른 적 있음). 1번으로 돌아가면 시간표가 없을 때 3번으로 보낸다(index.tsx).
   const save = async (types: UserType[]) => {
     setBusy(true);
     setError(null);

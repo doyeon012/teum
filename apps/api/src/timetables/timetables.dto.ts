@@ -66,7 +66,7 @@ export class TimetablesDto {
 }
 
 export class CreateTimetableDto {
-  @ApiPropertyOptional({ minLength: 1, maxLength: 20, default: '평소' })
+  @ApiPropertyOptional({ minLength: 1, maxLength: 20, description: "없으면 '평소'" })
   @IsOptional()
   @Transform(trim)
   @IsString()

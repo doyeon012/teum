@@ -551,7 +551,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 20,
-            "default": "평소"
+            "description": "없으면 '평소'"
           },
           "blocks": {
             "maxItems": 200,

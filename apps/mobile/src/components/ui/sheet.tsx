@@ -1,0 +1,54 @@
+import { type ReactNode } from 'react';
+import { Modal, Pressable as RNPressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Text } from './text';
+import { radius, space } from '@/lib/theme';
+import { usePalette } from '@/lib/use-palette';
+
+type Props = { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode };
+
+// 바텀 시트 (UI방향 10-21). 첫 사용은 시간표 블록(#14). 움직임은 플랫폼 Modal 의 slide — 손으로 끌어 닫기는 기록(#20)에서 필요하면.
+// 바깥(어두운 곳)을 누르거나 뒤로 가기 = 닫기. 안의 내용은 저장 버튼을 누를 때만 반영된다.
+export function Sheet({ open, onClose, title, children, footer }: Props) {
+  const c = usePalette();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <View style={styles.wrap}>
+        <RNPressable style={styles.dim} onPress={onClose} accessibilityRole="button" accessibilityLabel="닫기" />
+        <View
+          style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: space.l + insets.bottom }]}
+          accessibilityViewIsModal
+        >
+          <View style={[styles.handle, { backgroundColor: c.track }]} />
+          <Text kind="title2" accessibilityRole="header">
+            {title}
+          </Text>
+          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+          {footer}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { flex: 1, justifyContent: 'flex-end' },
+  dim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheet: {
+    borderTopLeftRadius: radius.l,
+    borderTopRightRadius: radius.l,
+    paddingHorizontal: space.xl - 4,
+    paddingTop: space.s,
+    gap: space.m,
+    maxHeight: '90%',
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+  },
+  handle: { width: 36, height: 4, borderRadius: radius.pill, alignSelf: 'center', marginBottom: space.s },
+  body: { gap: space.l, paddingBottom: space.s },
+});
