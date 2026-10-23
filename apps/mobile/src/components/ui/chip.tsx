@@ -11,21 +11,23 @@ export function Chip({
   on,
   onPress,
   disabled,
+  fixed,
   style,
 }: {
   label: string;
   on?: boolean;
   onPress?: () => void;
   disabled?: boolean; // 켜진 채 잠금(시간표 '이미 있음' 요일) — 흐리게, 눌러도 안 바뀜
+  fixed?: boolean; // 켜진 채 고정(고치는 요일) — 흐리지 않게, 스크린 리더엔 못 바꿈으로
   style?: StyleProp<ViewStyle>; // 줄 맞춤(요일 7칸)만. 색·크기는 바꾸지 않는다
 }) {
   const c = usePalette();
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled}
+      disabled={disabled || fixed}
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: !!on, disabled: !!disabled }}
+      accessibilityState={{ checked: !!on, disabled: !!(disabled || fixed) }}
       style={[
         styles.chip,
         { backgroundColor: on ? c.accent : c.surface, borderColor: on ? c.accent : c.track },

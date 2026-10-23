@@ -36,7 +36,13 @@ const toneOf = (b: BlockInput): Piece['tone'] => (b.kind === 'sleep' ? 'sleep' :
 
 function split(block: BlockInput, ref: PieceRef): Piece[] {
   const base = { ref, block, tone: toneOf(block), side: false };
-  const first: Piece = { ...base, day: block.weekday, start: block.startMin, end: Math.min(block.endMin, DAY), cont: false };
+  const first: Piece = {
+    ...base,
+    day: block.weekday,
+    start: block.startMin,
+    end: Math.min(block.endMin, DAY),
+    cont: false,
+  };
   if (block.endMin <= DAY) return [first];
   return [first, { ...base, day: (block.weekday + 1) % 7, start: 0, end: block.endMin - DAY, cont: true }];
 }

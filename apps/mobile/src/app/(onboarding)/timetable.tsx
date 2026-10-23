@@ -58,7 +58,15 @@ export default function TimetableScreen() {
 
 // 시트에 띄우는 내용. index 가 있으면 그 한 줄(그 요일만) 고치기, 없으면 새로 넣기.
 // locked = 고칠 때 켜진 채 잠그는 요일(그 요일 + 같은 일정이 이미 있는 요일, grill Q13).
-type Seed = { label: string; days: number[]; start: number; end: number; index?: number; locked?: number[]; hint?: string };
+type Seed = {
+  label: string;
+  days: number[];
+  start: number;
+  end: number;
+  index?: number;
+  locked?: number[];
+  hint?: string;
+};
 
 function Editor({ current }: { current: Timetable | undefined }) {
   const c = usePalette();
@@ -77,8 +85,12 @@ function Editor({ current }: { current: Timetable | undefined }) {
   const types = me?.types ?? [];
   const chips = USER_TYPE_OPTIONS.filter((o) => types.includes(o.key)).flatMap((o) => o.timetableChips);
   const notes = types.map((k) => PREVIEW_NOTE[k]).filter((n): n is string => !!n);
-  // 안내 한 줄: 유형 안내가 먼저, 없으면 고정 일정이 0개일 때만(grill Q11)
-  const hint = notes[0] ?? (fixed.length === 0 ? '출퇴근은 넣지 않아요 — 그게 틈이에요' : null);
+  // 안내 한 줄: 처음 넣는데 기본 생활을 안 고쳤으면 그게 먼저(23:30–07:00 을 내 값으로 착각하고 저장하지 않게, 10-21),
+  // 다음은 유형 안내, 없으면 고정 일정이 0개일 때만(grill Q11)
+  const basicUntouched = !current && basic === init.basic;
+  const hint = basicUntouched
+    ? '잠·식사는 기본값이에요. 내 시간으로 고쳐 주세요'
+    : (notes[0] ?? (fixed.length === 0 ? '출퇴근은 넣지 않아요 — 그게 틈이에요' : null));
   const basicList = useMemo(() => basicBlocks(basic), [basic]);
 
   const openChip = (chip: TimetableChip) =>
@@ -141,12 +153,12 @@ function Editor({ current }: { current: Timetable | undefined }) {
         <Pressable
           onPress={() => setBasicOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel={`기본 생활: 잠 ${span(basic.sleepStart, endAfter(basic.sleepStart, basic.wake))}, 식사 ${basic.meals.length}끼, 준비 30분. 고치기`}
+          accessibilityLabel={`기본 생활: 잠 ${span(basic.sleepStart, endAfter(basic.sleepStart, basic.wake))}, 식사, 준비 30분. 고치기`}
           style={[styles.rowBtn, styles.basicRow, { backgroundColor: c.surface }]}
         >
           <Text kind="sub" num style={styles.grow} numberOfLines={1}>
-            {/* 한 줄에 맞추려고 '다음 날'은 뺀다 — 잠은 밤→아침이라 읽힘(320 폭 10-21 ego-lite) */}
-            잠 {clock(basic.sleepStart)}–{clock(basic.wake)} · 식사 {basic.meals.length}끼 · 준비 30분
+            {/* 한 줄에 맞추려고 '다음 날'은 뺀다 — 잠은 밤→아침이라 읽힘(320 폭 10-21 ego-lite) */}잠{' '}
+            {clock(basic.sleepStart)}–{clock(basic.wake)} · 식사 · 준비 30분
           </Text>
           <Text kind="sub" color="accent" style={styles.strong}>
             고치기
@@ -154,8 +166,12 @@ function Editor({ current }: { current: Timetable | undefined }) {
         </Pressable>
       </View>
       {/* 칩은 한 줄, 넘치면 옆으로(grill Q10) — 줄을 바꾸면 그리드가 줄어든다 */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipRow}>
-        <Chip label="식사도 틈으로 치기" on={mealsAsGap} onPress={() => setMealsAsGap((v) => !v)} />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chips}
+        style={styles.chipRow}
+      >
         {chips.map((chip) => (
           <Chip key={chip.label} label={`+ ${chip.label}`} onPress={() => openChip(chip)} />
         ))}
@@ -172,7 +188,7 @@ function Editor({ current }: { current: Timetable | undefined }) {
           basic={basicList}
           fixed={fixed}
           wake={basic.wake}
-          onCreate={(day, start, end) => setSeed({ label: '', days: [day], start, end })}
+          onCreate={(day, start, end) => setSeed({ label: '', days: [day], start, end: end % DAY })} // 24:00 → 00:00(스테퍼는 0–23시)
           onEditFixed={editFixed}
           onEditBasic={() => setBasicOpen(true)}
         />
@@ -198,10 +214,12 @@ function Editor({ current }: { current: Timetable | undefined }) {
       {basicOpen ? (
         <BasicSheet
           value={basic}
+          mealsAsGap={mealsAsGap}
           fixed={fixed}
           onClose={() => setBasicOpen(false)}
-          onApply={(b) => {
+          onApply={(b, gap) => {
             setBasic(b);
+            setMealsAsGap(gap);
             setBasicOpen(false);
           }}
         />
@@ -239,16 +257,16 @@ function BlockSheet({
     label: label.trim(),
   }));
   const clash = findOverlap(blocks, others);
-  const problem =
-    label.trim() === ''
+  // 겹침이 먼저 — 드래그로 열면 이름이 비어 있어서, 순서가 반대면 겹쳐도 "이름을 적어 주세요"만 보였다(리뷰 10-21)
+  const problem = clash
+    ? `겹치는 일정이 있어요: ${blockText(clash)}`
+    : label.trim() === ''
       ? '이름을 적어 주세요'
       : RESERVED_LABELS.includes(label.trim())
         ? `'${label.trim()}'은 기본 생활 이름이에요. 다른 이름을 써 주세요`
         : days.length === 0
           ? '요일을 하나 이상 골라 주세요'
-          : clash
-            ? `겹치는 일정이 있어요: ${blockText(clash)}`
-            : null;
+          : null;
   const locked = seed.locked ?? [];
   const toggleDay = (d: number) => setDays((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d].sort()));
   const editing = seed.index !== undefined;
@@ -307,11 +325,17 @@ function BlockSheet({
           {ALL_DAYS.map((d) =>
             editing && d === seed.days[0] ? (
               // 고치는 요일 — 켜진 채 고정(끄면 지우기와 헷갈림, 지우기는 아래 버튼)
-              <Chip key={d} label={DAY_NAMES[d]} on style={styles.day} />
+              <Chip key={d} label={DAY_NAMES[d]} on fixed style={styles.day} />
             ) : locked.includes(d) ? (
               <Chip key={d} label={DAY_NAMES[d]} on disabled style={styles.day} />
             ) : (
-              <Chip key={d} label={DAY_NAMES[d]} on={days.includes(d)} onPress={() => toggleDay(d)} style={styles.day} />
+              <Chip
+                key={d}
+                label={DAY_NAMES[d]}
+                on={days.includes(d)}
+                onPress={() => toggleDay(d)}
+                style={styles.day}
+              />
             ),
           )}
         </View>
@@ -336,19 +360,22 @@ function BlockSheet({
   );
 }
 
-// 잠·식사 시각. 7일 모두 같은 값(요일마다 다른 건 그리드에 고정 일정으로).
+// 잠·식사 시각 + 식사를 틈으로 칠지. 7일 모두 같은 값(요일마다 다른 건 그리드에 고정 일정으로).
 function BasicSheet({
   value,
+  mealsAsGap,
   fixed,
   onClose,
   onApply,
 }: {
   value: BasicLife;
+  mealsAsGap: boolean;
   fixed: BlockInput[];
   onClose: () => void;
-  onApply: (b: BasicLife) => void;
+  onApply: (b: BasicLife, mealsAsGap: boolean) => void;
 }) {
   const [b, setB] = useState(value);
+  const [gap, setGap] = useState(mealsAsGap);
   const pair = basicProblem(b) ? null : firstOverlap([...basicBlocks(b), ...fixed]);
   const problem =
     basicProblem(b) ?? (pair ? `겹치는 일정이 있어요: ${blockText(pair[0])} · ${blockText(pair[1])}` : null);
@@ -364,7 +391,7 @@ function BasicSheet({
           <View accessibilityLiveRegion="polite" aria-live="polite">
             {problem ? <Warn>{problem}</Warn> : null}
           </View>
-          <Button onPress={() => onApply(b)} disabled={!!problem} style={styles.sheetButton}>
+          <Button onPress={() => onApply(b, gap)} disabled={!!problem} style={styles.sheetButton}>
             적용
           </Button>
         </View>
@@ -384,6 +411,13 @@ function BasicSheet({
           <TimeStepper label="끝" value={m.end} onChange={(v) => setMeal(i, { end: v })} />
         </View>
       ))}
+      {/* 칩 줄에 있을 땐 뜻이 안 통해서(10-21 실폰) 식사 칸 아래로. 기본은 꺼짐 = 식사는 틈에서 뺌 */}
+      <View style={styles.field}>
+        <Chip label="식사 시간도 틈에 넣기" on={gap} onPress={() => setGap((v) => !v)} />
+        <Text kind="xs" color="inkSub">
+          밥 먹으면서 책·강의도 보면 켜요
+        </Text>
+      </View>
     </Sheet>
   );
 }

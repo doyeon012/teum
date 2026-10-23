@@ -125,6 +125,7 @@ export function TimetableGrid({
   });
   const tap = useTapGesture({
     runOnJS: true,
+    maxDistance: 10, // 기본은 무제한 — 옆으로 휙 쓸어도 탭이 돼 시트가 뜨던 것(리뷰 10-21)
     onActivate: (e) => {
       const hit = hitAt(e.x, e.y);
       if (hit.piece) open(hit.piece);
@@ -132,7 +133,6 @@ export function TimetableGrid({
     },
   });
   const gesture = useExclusiveGestures(pan, tap);
-
 
   // 잠 = 채운 회색 띠, 식사·준비 = 회색 테두리만(둘이 다크에서 거의 같은 색이라 채움/테두리로 나눔), 고정 = 강조색
   const tone = (p: Piece) =>
@@ -199,7 +199,8 @@ export function TimetableGrid({
                         onPress={() => open(p)}
                         accessible={fixedHead}
                         importantForAccessibility={fixedHead ? 'yes' : 'no-hide-descendants'}
-                        accessibilityRole="button"
+                        aria-hidden={!fixedHead} // RN 웹은 위 두 개를 버린다 — 잠·식사 조각이 빈 버튼으로 읽히던 것(리뷰 10-21)
+                        accessibilityRole={fixedHead ? 'button' : undefined}
                         accessibilityLabel={fixedHead ? `${blockText(p.block)}, 고치기` : undefined}
                         tabIndex={fixedHead ? 0 : -1}
                         style={[
