@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/weeks/{week}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WeeksController_week_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/weeks/preview": {
         parameters: {
             query?: never;
@@ -201,11 +217,6 @@ export interface components {
             isDefault?: true;
             blocks?: components["schemas"]["BlockInput"][];
         };
-        GapPreviewDto: {
-            blocks: components["schemas"]["BlockInput"][];
-            /** @description 식사 시간도 틈으로 칠지 */
-            mealsAsGap: boolean;
-        };
         GapPieceDto: {
             weekday: number;
             startMin: number;
@@ -213,6 +224,12 @@ export interface components {
             endMin: number;
             /** @enum {string} */
             bundle: "commute" | "evening" | "weekend" | "other";
+        };
+        BundlesDto: {
+            commute: number;
+            evening: number;
+            weekend: number;
+            other: number;
         };
         GapDto: {
             /** @description 이번 주 틈(분) */
@@ -226,12 +243,26 @@ export interface components {
             /** @description 30분 이상 틈만, 요일·시각 순 */
             pieces: components["schemas"]["GapPieceDto"][];
             /** @description 묶음별 합(분). 짧은 틈 포함, 합 = gapMinutes */
-            bundles?: {
-                commute: number;
-                evening: number;
-                weekend: number;
-                other: number;
-            };
+            bundles: components["schemas"]["BundlesDto"];
+        };
+        WeekDto: {
+            /**
+             * @description KST 월요일
+             * @example 2026-10-19
+             */
+            weekStart: string;
+            /** @example 평소 */
+            timetableName: string;
+            /** @description 쉬어가는 주 */
+            isRest: boolean;
+            /** Format: date-time */
+            finalizedAt: string | null;
+            gap: components["schemas"]["GapDto"];
+        };
+        GapPreviewDto: {
+            blocks: components["schemas"]["BlockInput"][];
+            /** @description 식사 시간도 틈으로 칠지 */
+            mealsAsGap: boolean;
         };
         HealthDto: {
             /** @example true */
@@ -405,6 +436,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WeeksController_week_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 없으면 그 주 행을 만든다(기본 시간표로 틈 계산). 시간표 없으면 409 NO_TIMETABLE */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekDto"];
+                };
             };
         };
     };

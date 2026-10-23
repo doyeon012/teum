@@ -5,6 +5,7 @@ import request from 'supertest';
 import type { DataSource } from 'typeorm';
 import { AppModule } from './../src/app.module.js';
 import { nowSec, TokenService } from './../src/auth/token.service.js';
+import { addDays } from './../src/common/kst.js';
 import { setupApp } from './../src/setup.js';
 import { User } from './../src/users/user.entity.js';
 
@@ -78,6 +79,13 @@ describe('/v1/weeks/preview (틈 계산 엔진)', () => {
       .expect(400);
   });
 
+  it('GET /weeks/current: 시간표 없으면 409 NO_TIMETABLE, 범위 밖·월요일 아닌 날짜는 400', async () => {
+    const res = await http().get('/v1/weeks/current').set(auth()).expect(409);
+    expect(res.body.error.code).toBe('NO_TIMETABLE');
+    await http().get('/v1/weeks/2026-10-20').set(auth()).expect(400);
+    await http().get('/v1/weeks/2020-01-06').set(auth()).expect(400);
+  });
+
   it('commute 블록은 시간표에 저장된다', async () => {
     const res = await http()
       .post('/v1/timetables')
@@ -85,5 +93,31 @@ describe('/v1/weeks/preview (틈 계산 엔진)', () => {
       .send({ blocks: [SLEEP, COMMUTE] })
       .expect(201);
     expect(res.body.blocks.map((b: { kind: string }) => b.kind).sort()).toEqual(['commute', 'sleep']);
+  });
+
+  it('GET /weeks/current: 주 행을 만들고 틈을 저장. 시간표를 고쳐도 이번 주는 그대로', async () => {
+    const w1 = await http().get('/v1/weeks/current').set(auth()).expect(200);
+    expect(w1.body.weekStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(w1.body.timetableName).toBe('평소');
+    expect(w1.body.isRest).toBe(false);
+    expect(w1.body.gap.gapMinutes).toBe(7 * 1440 - 450);
+    expect(w1.body.gap.bundles.commute).toBe(60);
+
+    // 시간표 블록을 바꾸면 새 행(옛 행 보관) — 이번 주 행은 옛 시간표를 가리켜 틈이 그대로
+    const list = await http().get('/v1/timetables').set(auth()).expect(200);
+    await http()
+      .put(`/v1/timetables/${list.body.timetables[0].id}`)
+      .set(auth())
+      .send({ blocks: [SLEEP, WORK] })
+      .expect(200);
+    const w2 = await http().get('/v1/weeks/current').set(auth()).expect(200);
+    expect(w2.body.gap.gapMinutes).toBe(w1.body.gap.gapMinutes);
+    expect(w2.body.gap.bundles.commute).toBe(60);
+    // 다음 주는 새 시간표로
+    const next = await http()
+      .get(`/v1/weeks/${addDays(w1.body.weekStart, 7)}`)
+      .set(auth())
+      .expect(200);
+    expect(next.body.gap.gapMinutes).toBe(7 * 1440 - 450 - 540);
   });
 });

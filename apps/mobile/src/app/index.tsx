@@ -10,7 +10,7 @@ import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 
-// 1 시작 — 뼈대 확인 + 구글 로그인. 유형을 아직 안 골랐으면(types null) 2번, 시간표가 없으면 3번으로. 9번 오늘 화면은 뒤 이슈에서.
+// 1 시작 — 뼈대 확인 + 구글 로그인. 유형을 아직 안 골랐으면(types null) 2번, 시간표가 없으면 3번, 있으면 6번 이번 주 틈으로(9번 오늘 화면이 생기면 바꿈).
 export default function Index() {
   const c = usePalette();
   const { status, me, hasTimetable, signIn, signOut } = useSession();
@@ -18,6 +18,7 @@ export default function Index() {
 
   if (status === 'in' && me && me.types === null) return <Redirect href="/types" />;
   if (status === 'in' && hasTimetable === false) return <Redirect href="/timetable" />;
+  if (status === 'in' && hasTimetable) return <Redirect href="/week" />;
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>

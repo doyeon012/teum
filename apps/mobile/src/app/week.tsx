@@ -1,0 +1,177 @@
+// 6 이번 주 틈 — GET /v1/weeks/current (화면별데이터 6번, grill 10-23). 틈이 엔진이라는 게 드러나는 첫 화면.
+// 숫자 + 계산식 · 요일별 막대(누르면 그날 틈 목록이 아래에 펼쳐짐, 화면 하나 더 안 만듦) · 묶음 · 다음 화면 버튼 자리(7·8번은 ④·① 다음 이슈).
+import { Redirect, router } from 'expo-router';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Button, Card, Loading, Pressable, Text } from '@/components/ui';
+import { ApiError, type GapPiece, getWeek } from '@/lib/api';
+import { radius, space } from '@/lib/theme';
+import { clock, DAY_NAMES, gapText } from '@/lib/timetable-draft';
+import { useApi } from '@/lib/use-api';
+import { usePalette } from '@/lib/use-palette';
+
+const BUNDLE_NAMES = { commute: '출퇴근', evening: '저녁', weekend: '주말', other: '그 밖' } as const;
+type Bundle = keyof typeof BUNDLE_NAMES;
+
+// '10월 19일 – 25일'
+function weekText(weekStart: string): string {
+  const s = new Date(`${weekStart}T00:00:00Z`);
+  const e = new Date(s.getTime() + 6 * 86_400_000);
+  const d = (x: Date) => `${x.getUTCMonth() + 1}월 ${x.getUTCDate()}일`;
+  return s.getUTCMonth() === e.getUTCMonth() ? `${d(s)} – ${e.getUTCDate()}일` : `${d(s)} – ${d(e)}`;
+}
+
+export default function WeekScreen() {
+  const c = usePalette();
+  const week = useApi((signal) => getWeek('current', signal));
+  const [openDay, setOpenDay] = useState<number | null>(null);
+
+  // 웹에서 로그아웃 상태로 /week 를 바로 열거나(401), 시간표가 없어졌으면(409) 분기 화면으로(리뷰 10-23)
+  if (week.error instanceof ApiError && week.error.status === 401) return <Redirect href="/" />;
+  if (week.error instanceof ApiError && week.error.code === 'NO_TIMETABLE') return <Redirect href="/timetable" />;
+  if (!week.data) {
+    return (
+      <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
+        <View style={styles.pad}>
+          <Loading error={week.error} onRetry={week.reload} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+  const { gap } = week.data;
+  const max = Math.max(...gap.days, 1);
+  const bundles = (Object.keys(BUNDLE_NAMES) as Bundle[]).filter((k) => gap.bundles[k] > 0);
+
+  return (
+    <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
+      <ScrollView contentContainerStyle={styles.pad}>
+        <Text kind="title">이번 주 틈</Text>
+        <Text kind="sub" color="inkSub">
+          {weekText(week.data.weekStart)} · 시간표: {week.data.timetableName}
+        </Text>
+
+        {/* 1 총량 + 계산식 — 숫자가 이상하면 바로 의심할 수 있게 */}
+        <Card>
+          <Text kind="hero" num>
+            {gapText(gap.gapMinutes)}
+          </Text>
+          <Text kind="sub" color="inkSub" num>
+            깨어 있는 {gapText(gap.awakeMinutes)} − 고정·쉬기 {gapText(gap.fixedMinutes)}
+          </Text>
+        </Card>
+
+        {/* 2 요일별 막대 — 요일마다 다르다 → 주간 단위인 이유. 누르면 그날 틈 목록 */}
+        <Card>
+          {gap.days.map((min, d) => {
+            const open = openDay === d;
+            const pieces = gap.pieces.filter((p) => p.weekday === d);
+            return (
+              <View key={d}>
+                <Pressable
+                  onPress={() => setOpenDay(open ? null : d)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: open }}
+                  accessibilityLabel={`${DAY_NAMES[d]}요일 틈 ${gapText(min)}, ${open ? '닫기' : '그날 틈 보기'}`}
+                  style={styles.dayRow}
+                >
+                  <Text kind="strong" style={styles.dayName}>
+                    {DAY_NAMES[d]}
+                  </Text>
+                  <View style={[styles.track, { backgroundColor: c.track }]}>
+                    <View style={[styles.fill, { width: `${(min / max) * 100}%`, backgroundColor: c.accent }]} />
+                  </View>
+                  <Text kind="sub" num style={styles.dayMin}>
+                    {gapText(min)}
+                  </Text>
+                </Pressable>
+                {open ? <DayPieces pieces={pieces} /> : null}
+              </View>
+            );
+          })}
+        </Card>
+
+        {/* 3 묶음 — 챌린지 "언제"를 고를 때 이 이름에서 고른다 */}
+        {bundles.length ? (
+          <Card>
+            <View style={styles.bundles}>
+              {bundles.map((k) => (
+                <View key={k} style={[styles.bundle, { backgroundColor: c.soft }]}>
+                  <Text kind="sub" color="accent">
+                    {BUNDLE_NAMES[k]}
+                  </Text>
+                  <Text kind="strong" color="accent" num>
+                    {gapText(gap.bundles[k])}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </Card>
+        ) : null}
+
+        {/* 4·5·6 다음 화면 자리 — 7번 예외(④) · 8번 챌린지 · 쉬어가기(④)는 아직 */}
+        <View style={styles.actions}>
+          <Button kind="secondary" disabled accessibilityLabel="이번 주만 다른 일정, 곧 나와요">
+            이번 주만 다른 일정 · 곧
+          </Button>
+          <Button disabled accessibilityLabel="챌린지 정하러 가기, 곧 나와요">
+            챌린지 정하러 가기 · 곧
+          </Button>
+          <Button kind="text" onPress={() => router.push('/timetable')}>
+            시간표 고치기 (다음 주부터)
+          </Button>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+// 그날 틈 목록(30분 이상). "08:00–09:00 출퇴근 · 1시간"
+function DayPieces({ pieces }: { pieces: GapPiece[] }) {
+  const c = usePalette();
+  return (
+    <View style={[styles.pieces, { borderColor: c.line }]}>
+      {pieces.length === 0 ? (
+        <Text kind="sub" color="inkSub">
+          30분 넘는 틈이 없어요
+        </Text>
+      ) : (
+        pieces.map((p, i) => (
+          <View key={i} style={styles.piece}>
+            <Text kind="sub" num>
+              {clock(p.startMin)}–{p.endMin === 1440 ? '24:00' : clock(p.endMin)}
+            </Text>
+            <Text kind="sub" color="inkSub" style={styles.grow}>
+              {BUNDLE_NAMES[p.bundle]}
+            </Text>
+            <Text kind="sub" num color="inkSub">
+              {gapText(p.endMin - p.startMin)}
+            </Text>
+          </View>
+        ))
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.m },
+  dayRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 44 },
+  dayName: { width: 20 },
+  track: { flex: 1, height: 10, borderRadius: radius.pill, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: radius.pill },
+  dayMin: { width: 84, textAlign: 'right' },
+  pieces: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: space.s,
+    paddingLeft: 20 + space.m,
+    gap: space.xs,
+  },
+  piece: { flexDirection: 'row', gap: space.m, alignItems: 'center' },
+  grow: { flex: 1 },
+  bundles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  bundle: { borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.s, gap: 2 },
+  actions: { gap: space.s, marginTop: space.s },
+});

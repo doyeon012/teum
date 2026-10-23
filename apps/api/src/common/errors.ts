@@ -16,6 +16,7 @@ export const ERRORS = {
   NOTIFICATION_EXPIRED: { status: 409, message: '지난 알림이에요' },
   PERIOD_FINALIZED: { status: 409, message: '이미 확정된 기간이에요' },
   DEFAULT_TIMETABLE: { status: 409, message: '기본 시간표는 지울 수 없어요' },
+  NO_TIMETABLE: { status: 409, message: '시간표를 먼저 넣어 주세요' },
   RATE_LIMITED: { status: 429, message: '요청이 너무 많아요. 잠시 뒤 다시 해 주세요' },
   INTERNAL: { status: 500, message: '잠시 문제가 생겼어요. 다시 시도해 주세요' },
 } as const;
@@ -27,6 +28,8 @@ export type ApiErrorBody = { error: { code: ErrorCode; message: string; details?
 // 코드만 넘기면 상태·기본 문구가 따라온다. 문구를 바꾸고 싶을 때만 두 번째 인자.
 export function apiError(code: ErrorCode, message?: string, details?: unknown): HttpException {
   const def = ERRORS[code];
-  const body: ApiErrorBody = { error: { code, message: message ?? def.message, ...(details !== undefined ? { details } : {}) } };
+  const body: ApiErrorBody = {
+    error: { code, message: message ?? def.message, ...(details !== undefined ? { details } : {}) },
+  };
   return new HttpException(body, def.status);
 }

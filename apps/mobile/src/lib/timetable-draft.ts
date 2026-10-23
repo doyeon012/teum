@@ -86,7 +86,7 @@ export function splitTimetable(t: Timetable | undefined): { basic: BasicLife; fi
   return { basic, fixed };
 }
 
-// 틈 총량 표시: "26시간" · "26시간 30분" · "30분"
+// 틈 총량 표시: "26시간" · "26시간 30분" · "30분" (6번 화면도 같은 글자)
 export function gapText(min: number): string {
   const h = Math.floor(min / 60);
   const m = min % 60;

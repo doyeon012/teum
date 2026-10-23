@@ -223,6 +223,41 @@
         ]
       }
     },
+    "/v1/weeks/{week}": {
+      "get": {
+        "operationId": "WeeksController_week_v1",
+        "parameters": [
+          {
+            "name": "week",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "없으면 그 주 행을 만든다(기본 시간표로 틈 계산). 시간표 없으면 409 NO_TIMETABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "weeks"
+        ]
+      }
+    },
     "/v1/weeks/preview": {
       "post": {
         "operationId": "WeeksController_preview_v1",
@@ -631,26 +666,6 @@
           }
         }
       },
-      "GapPreviewDto": {
-        "type": "object",
-        "properties": {
-          "blocks": {
-            "maxItems": 200,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BlockInput"
-            }
-          },
-          "mealsAsGap": {
-            "type": "boolean",
-            "description": "식사 시간도 틈으로 칠지"
-          }
-        },
-        "required": [
-          "blocks",
-          "mealsAsGap"
-        ]
-      },
       "GapPieceDto": {
         "type": "object",
         "properties": {
@@ -683,6 +698,29 @@
           "bundle"
         ]
       },
+      "BundlesDto": {
+        "type": "object",
+        "properties": {
+          "commute": {
+            "type": "number"
+          },
+          "evening": {
+            "type": "number"
+          },
+          "weekend": {
+            "type": "number"
+          },
+          "other": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "commute",
+          "evening",
+          "weekend",
+          "other"
+        ]
+      },
       "GapDto": {
         "type": "object",
         "properties": {
@@ -713,28 +751,12 @@
             }
           },
           "bundles": {
-            "type": "object",
-            "properties": {
-              "commute": {
-                "type": "number"
-              },
-              "evening": {
-                "type": "number"
-              },
-              "weekend": {
-                "type": "number"
-              },
-              "other": {
-                "type": "number"
+            "description": "묶음별 합(분). 짧은 틈 포함, 합 = gapMinutes",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BundlesDto"
               }
-            },
-            "required": [
-              "commute",
-              "evening",
-              "weekend",
-              "other"
-            ],
-            "description": "묶음별 합(분). 짧은 틈 포함, 합 = gapMinutes"
+            ]
           }
         },
         "required": [
@@ -742,7 +764,61 @@
           "awakeMinutes",
           "fixedMinutes",
           "days",
-          "pieces"
+          "pieces",
+          "bundles"
+        ]
+      },
+      "WeekDto": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "string",
+            "example": "2026-10-19",
+            "description": "KST 월요일"
+          },
+          "timetableName": {
+            "type": "string",
+            "example": "평소"
+          },
+          "isRest": {
+            "type": "boolean",
+            "description": "쉬어가는 주"
+          },
+          "finalizedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "gap": {
+            "$ref": "#/components/schemas/GapDto"
+          }
+        },
+        "required": [
+          "weekStart",
+          "timetableName",
+          "isRest",
+          "finalizedAt",
+          "gap"
+        ]
+      },
+      "GapPreviewDto": {
+        "type": "object",
+        "properties": {
+          "blocks": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BlockInput"
+            }
+          },
+          "mealsAsGap": {
+            "type": "boolean",
+            "description": "식사 시간도 틈으로 칠지"
+          }
+        },
+        "required": [
+          "blocks",
+          "mealsAsGap"
         ]
       },
       "HealthDto": {

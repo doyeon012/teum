@@ -150,6 +150,7 @@ erDiagram
     uuid user_id PK
     date week_start PK "KST 월요일"
     uuid timetable_id FK
+    bool meals_as_gap "그 주 틈 계산에 쓴 식사 설정 (10-23)"
     bool is_rest "쉬어가기 — 여기 한 곳만"
     bool adjust_dismissed "조정 제안 '그대로'"
     timestamptz reviewed_at

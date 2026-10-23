@@ -11,6 +11,8 @@ export type UpdateMe = components['schemas']['UpdateMeDto'];
 export type Timetable = components['schemas']['TimetableDto'];
 export type BlockInput = components['schemas']['BlockInput'];
 export type Gap = components['schemas']['GapDto'];
+export type Week = components['schemas']['WeekDto'];
+export type GapPiece = components['schemas']['GapPieceDto'];
 
 export class ApiError extends Error {
   constructor(
@@ -77,6 +79,11 @@ export function updateTimetable(id: string, body: components['schemas']['UpdateT
 // 저장하지 않고 틈만 계산(3번 저장 버튼 숫자, 7번 전·후). 계산은 서버에만(코드설계 2-3).
 export function previewGap(body: components['schemas']['GapPreviewDto'], signal?: AbortSignal): Promise<Gap> {
   return call<Gap>('/v1/weeks/preview', { method: 'POST', body: JSON.stringify(body), signal });
+}
+
+// 이번 주 묶음(6번). 없으면 서버가 그 주 행을 만든다. week = 'current' 또는 월요일 날짜.
+export function getWeek(week: string, signal?: AbortSignal): Promise<Week> {
+  return call<Week>(`/v1/weeks/${week}`, { signal });
 }
 
 export const apiBaseUrl = BASE_URL;
