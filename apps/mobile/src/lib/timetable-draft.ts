@@ -9,8 +9,11 @@ export const PREP_MIN = 30; // 준비 = 일어난 직후 30분 (10-21 설계)
 export const PREP_LABEL = '준비';
 
 export type Meal = { label: string; start: number; end: number };
+export const REST_LABEL = '쉬기';
+// 쉬기 = 이 시각부터 잠들 때까지 틈에서 뺀다(깨어 있는 시간 전부를 틈으로 세면 너무 각박해서, 10-23). null = 안 둠.
+export type Rest = { weekday: number | null; sunday: number | null };
 // 잠 한 값을 7일에 복사. 식사·준비도 7일 같음(요일마다 다른 건 그리드에서 고정 일정으로).
-export type BasicLife = { sleepStart: number; wake: number; meals: Meal[] };
+export type BasicLife = { sleepStart: number; wake: number; meals: Meal[]; rest: Rest };
 
 export const DEFAULT_BASIC: BasicLife = {
   sleepStart: 23 * 60 + 30,
@@ -20,13 +23,22 @@ export const DEFAULT_BASIC: BasicLife = {
     { label: '점심', start: 12 * 60, end: 13 * 60 },
     { label: '저녁', start: 19 * 60, end: 19 * 60 + 30 },
   ],
+  rest: { weekday: 22 * 60, sunday: 18 * 60 },
 };
 
 // 끝 시각이 시작보다 앞(또는 같음)이면 다음 날. 서버는 1행으로 받는다(end ≤ 2880).
 export const endAfter = (start: number, endClock: number) => (endClock > start ? endClock : endClock + DAY);
 
+// 쉬기 끝 = 잠드는 시각. 자정 뒤에 자면(01:00) 다음 날 분으로. 잠드는 시각이 쉬기 시작보다 앞이면(21:00 취침, 22:00 쉬기) 블록 없음 — basicProblem 이 막는다.
+function restBlock(weekday: number, start: number | null, b: BasicLife): BlockInput[] {
+  if (start === null) return [];
+  const end = b.sleepStart <= 12 * 60 ? b.sleepStart + DAY : b.sleepStart;
+  return end > start ? [{ weekday, startMin: start, endMin: end, kind: 'rest', label: REST_LABEL }] : [];
+}
+
 export function basicBlocks(b: BasicLife): BlockInput[] {
   return ALL_DAYS.flatMap((weekday) => [
+    ...restBlock(weekday, weekday < 5 ? b.rest.weekday : weekday === 6 ? b.rest.sunday : null, b),
     { weekday, startMin: b.sleepStart, endMin: endAfter(b.sleepStart, b.wake), kind: 'sleep' as const, label: '잠' },
     { weekday, startMin: b.wake, endMin: b.wake + PREP_MIN, kind: 'fixed' as const, label: PREP_LABEL },
     // 식사는 하루 안에서만(끝 > 시작 — basicProblem 이 막는다)
@@ -39,6 +51,9 @@ export function basicProblem(b: BasicLife): string | null {
   if (b.sleepStart === b.wake) return '잠드는 시각과 일어나는 시각이 같아요';
   const bad = b.meals.find((m) => m.end <= m.start);
   if (bad) return `${bad.label} 끝 시각은 시작보다 뒤여야 해요`;
+  const sleepEnd = b.sleepStart <= 12 * 60 ? b.sleepStart + DAY : b.sleepStart;
+  if ([b.rest.weekday, b.rest.sunday].some((r) => r !== null && r >= sleepEnd))
+    return '쉬기는 잠들기 전에 시작해야 해요';
   return null;
 }
 
@@ -53,6 +68,10 @@ export function splitTimetable(t: Timetable | undefined): { basic: BasicLife; fi
     sleepStart: sleep?.startMin ?? DEFAULT_BASIC.sleepStart,
     wake: sleep ? sleep.endMin % DAY : DEFAULT_BASIC.wake,
     meals: mon.filter((b) => b.kind === 'meal').map((b) => ({ label: b.label, start: b.startMin, end: b.endMin })),
+    rest: {
+      weekday: mon.find((b) => b.kind === 'rest')?.startMin ?? null,
+      sunday: t.blocks.find((b) => b.weekday === 6 && b.kind === 'rest')?.startMin ?? null,
+    },
   };
   const key = (b: BlockInput) => JSON.stringify([b.weekday, b.startMin, b.endMin, b.kind, b.label]);
   const expected = new Map<string, number>();
@@ -67,8 +86,15 @@ export function splitTimetable(t: Timetable | undefined): { basic: BasicLife; fi
   return { basic, fixed };
 }
 
+// 틈 총량 표시: "26시간" · "26시간 30분" · "30분"
+export function gapText(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return [h ? `${h}시간` : '', m ? `${m}분` : ''].filter(Boolean).join(' ') || '0분';
+}
+
 // 고정 일정 이름으로 못 쓰는 것 — 기본 생활 이름과 헷갈리지 않게.
-export const RESERVED_LABELS = [PREP_LABEL, '잠'];
+export const RESERVED_LABELS = [PREP_LABEL, '잠', REST_LABEL];
 
 // 한 주를 0~10080분 한 줄로 펴서 비교. 일요일 밤 → 월요일 새벽은 앞으로 감는다.
 function ranges(b: BlockInput): [number, number][] {
@@ -82,10 +108,12 @@ function ranges(b: BlockInput): [number, number][] {
       ];
 }
 
-// 겹쳐도 되는 짝: 식사 ↔ 사용자 고정 일정(점심이 근무 안에 들어가는 게 보통). 식사끼리 · 식사와 잠 · 준비는 막는다.
+// 겹쳐도 되는 짝: 식사 ↔ 사용자 고정 일정·출퇴근(점심이 근무 안에, 아침을 출근길에 — 리뷰 10-23), 쉬기 ↔ 무엇이든(틈 계산이 한 번만 센다).
+// 식사끼리 · 식사와 잠 · 준비는 막는다.
 export const userFixed = (b: BlockInput) => b.kind === 'fixed' && b.label !== PREP_LABEL;
+const mealMay = (b: BlockInput) => userFixed(b) || b.kind === 'commute';
 const mayOverlap = (a: BlockInput, b: BlockInput) =>
-  (a.kind === 'meal' && userFixed(b)) || (b.kind === 'meal' && userFixed(a));
+  a.kind === 'rest' || b.kind === 'rest' || (a.kind === 'meal' && mealMay(b)) || (b.kind === 'meal' && mealMay(a));
 const hits = (a: BlockInput, b: BlockInput) =>
   ranges(a).some(([s1, e1]) => ranges(b).some(([s2, e2]) => s1 < e2 && s2 < e1));
 

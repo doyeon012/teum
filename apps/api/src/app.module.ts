@@ -12,6 +12,7 @@ import { HealthModule } from './health/health.module.js';
 import { InternalModule } from './internal/internal.module.js';
 import { TimetablesModule } from './timetables/timetables.module.js';
 import { UsersModule } from './users/users.module.js';
+import { WeeksModule } from './weeks/weeks.module.js';
 
 // 모듈 imports 만. 의존 방향은 docs/코드설계.md 2장 표 (위가 아래를 부른다).
 @Module({
@@ -24,6 +25,7 @@ import { UsersModule } from './users/users.module.js';
     UsersModule,
     AuthModule,
     TimetablesModule,
+    WeeksModule,
     HealthModule,
     InternalModule,
   ],

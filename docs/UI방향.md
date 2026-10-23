@@ -106,7 +106,7 @@
 - `prefers-reduced-motion`이면 이동 모션 끄고 opacity만.
 - 아이콘만 있는 버튼(👏 · ›)엔 접근성 라벨. 웹 빌드: `touch-action: manipulation` · 탭 하이라이트 제거 · hover 는 `(hover:hover) and (pointer:fine)`에서만.
   - 웹 전역 설정은 `app/_layout.tsx` 한 곳(output single 이라 `+html.tsx` 안 씀, 10-23): 화면 끝 튕김·당겨 새로고침 막기, 버튼 글자 선택·길게 누르기 메뉴 막기(본문은 선택됨), `viewport-fit=cover`, 상태바 `theme-color` = 라이트·다크 `bg`. 확대 막기는 안 한다.
-- 시간표 그리드: 기본 생활(잠·식사·준비)은 테두리 없는 `bg` 띠, 글자는 "잠"만. 고정 일정만 `accent` 블록 + 이름 (10-23).
+- 시간표 그리드: 기본 생활(잠·식사·준비·쉬기)은 테두리 없는 `bg` 띠, 글자는 "잠"만. 고정 일정만 `accent` 블록 + 이름. 출퇴근은 `soft` 블록 + `accent` 글자(틈이지만 적어 둔 것) (10-23).
 - 파괴 동작(지우기)은 2단계 또는 되돌리기 토스트. 즉시 실행 없음.
 
 ## Expo에서 옮길 때

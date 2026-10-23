@@ -5,13 +5,20 @@ export type UserType = NonNullable<components['schemas']['MeDto']['types']>[numb
 // 스토리보드 2번 "나는?" — 칩·미리보기는 코드 상수(화면별데이터 2번).
 // 시간표 칩은 3번(#14)에서 쓴다. 추천 챌린지는 직장인만 스토리보드에 있고 나머지는 임시(써보고 정할 것).
 // 칩 = 미리 채운 시트 바로가기. block 이 없으면(수업) 그리드에 직접 그리게 안내만.
-// 출퇴근·공강은 틈이라, 점심은 기본 생활에 있어서 칩이 없다.
+// 공강은 틈이라, 점심은 기본 생활에 있어서 칩이 없다. 출퇴근은 틈이지만 '출퇴근 틈'으로 묶으려고 적는다(COMMUTE_CHIP, 유형 무관).
 export type TimetableChip = {
   label: string;
+  kind?: 'fixed' | 'commute';
   block?: { days: number[]; startMin: number; endMin: number }; // days 0=월…6=일, KST 분
 };
 
 const WEEKDAYS = [0, 1, 2, 3, 4];
+
+// 모두에게 보이는 칩. 출근 08–09 · 퇴근 18–19 두 블록(10-23 grill Q9).
+export const COMMUTE_CHIPS: TimetableChip[] = [
+  { label: '출근', kind: 'commute', block: { days: WEEKDAYS, startMin: 480, endMin: 540 } },
+  { label: '퇴근', kind: 'commute', block: { days: WEEKDAYS, startMin: 1080, endMin: 1140 } },
+];
 
 export const USER_TYPE_OPTIONS: {
   key: UserType;

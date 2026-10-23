@@ -31,9 +31,20 @@ const asTimetable = (blocks: BlockInput[]): Timetable => ({
 const WORK = [0, 1, 2, 3, 4].map((d) => fixed(d, 540, 1080));
 
 describe('basicBlocks — 기본 생활 펼치기', () => {
-  it('7일 × (잠 · 준비 · 식사 3) = 35개, 자정 넘는 잠은 1행(end 1860)', () => {
+  it('7일 × (잠 · 준비 · 식사 3) + 쉬기 6개(평일·일) = 41개, 자정 넘는 잠은 1행(end 1860)', () => {
     const b = basicBlocks(DEFAULT_BASIC);
-    assert.equal(b.length, 35);
+    assert.equal(b.length, 41);
+    assert.deepEqual(
+      b.filter((x) => x.kind === 'rest').map((x) => [x.weekday, x.startMin, x.endMin]),
+      [
+        [0, 1320, 1410],
+        [1, 1320, 1410],
+        [2, 1320, 1410],
+        [3, 1320, 1410],
+        [4, 1320, 1410],
+        [6, 1080, 1410],
+      ],
+    );
     const sleep = b.filter((x) => x.kind === 'sleep');
     assert.equal(sleep.length, 7);
     assert.deepEqual([sleep[0].startMin, sleep[0].endMin], [1410, 1860]);

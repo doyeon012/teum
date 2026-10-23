@@ -85,7 +85,7 @@ erDiagram
     smallint weekday "0=월…6=일"
     smallint start_min "0~1439 (KST 분)"
     smallint end_min "start_min+1~2880, 자정 넘으면 다음 날 분 그대로(1행)"
-    text kind "sleep·meal·fixed"
+    text kind "sleep·meal·fixed·commute·rest (commute 는 틈으로 셈, rest 는 쉬기 = 틈에서 뺌, 10-23)"
     text label
   }
   categories {
@@ -371,7 +371,7 @@ erDiagram
 - **초대 띠 '괜찮아요'**: `suggestion_dismissals`에 `invite:<challenge_id>` + 그 주로 저장 → 그 주만 숨김.
 
 **틈 묶음**
-- 묶음 이름(출퇴근·점심 후·저녁·주말)은 그 주 틈 구간에서 **규칙으로 계산**하고 저장하지 않는다. `challenges.when_hint`는 그 코드 목록에서 고른다(9번 "지금 출퇴근 틈" 매칭용).
+- 묶음 이름(출퇴근·저녁·주말·그 밖, 10-23)은 그 주 틈 구간에서 **규칙으로 계산**하고 저장하지 않는다. `challenges.when_hint`는 그 코드 목록에서 고른다(9번 "지금 출퇴근 틈" 매칭용).
 - 월 목표 숫자의 단위 글자("10곳")는 칸 없이 `sentence`에 둔다. `unit`은 minutes·count·null 그대로.
 
 **알림**
