@@ -28,7 +28,7 @@
 { "error": { "code": "TIMER_RUNNING", "message": "이미 켜진 타이머가 있어요", "details": { "record": { } } } }
 ```
 
-- 화면은 `code`로 분기한다(고정 영문 대문자). 주요 code: `UNAUTHENTICATED`(401) · `LOGIN_BLOCKED`(403) · `NOT_FOUND`(404, **볼 수 없는 남의 것은 404** — 있다는 것도 안 알림) · `FORBIDDEN`(403, **화면에 보이는데 권한만 없는 것** — 예: 팀원이 대결 그만두기, 멤버가 남이 만든 그룹 챌린지 끝내기) · `NICKNAME_TAKEN`(409) · `VALIDATION`(400) · `TIMER_RUNNING`(409) · `TIMER_TOO_LONG`(422, 24시간 초과) · `FUTURE_TIME`(422, 서버보다 2분 넘게 미래) · `GROUP_FULL`(409) · `GROUP_TOO_SMALL`(409) · `NOTIFICATION_EXPIRED`(409) · `PERIOD_FINALIZED`(409, 확정된 기간의 목표·쉬어가기 바꾸기). 확정 뒤 올라온 **기록**은 에러 없이 받는다(1-6).
+- 화면은 `code`로 분기한다(고정 영문 대문자). 주요 code: `UNAUTHENTICATED`(401) · `LOGIN_BLOCKED`(403) · `NOT_FOUND`(404, **볼 수 없는 남의 것은 404** — 있다는 것도 안 알림) · `FORBIDDEN`(403, **화면에 보이는데 권한만 없는 것** — 예: 팀원이 대결 그만두기, 멤버가 남이 만든 그룹 챌린지 끝내기) · `NICKNAME_TAKEN`(409) · `VALIDATION`(400) · `TIMER_RUNNING`(409) · `TIMER_TOO_LONG`(422, 24시간 초과) · `FUTURE_TIME`(422, 서버보다 2분 넘게 미래) · `GROUP_FULL`(409) · `GROUP_TOO_SMALL`(409) · `NOTIFICATION_EXPIRED`(409) · `PERIOD_FINALIZED`(409, 확정된 기간의 목표·쉬어가기 바꾸기) · `NO_TIMETABLE`(409, 시간표 없이 주를 열 때 — 3번으로, 10-23). 확정 뒤 올라온 **기록**은 에러 없이 받는다(1-6).
 - 저장은 하고 알려만 줄 것은 에러가 아니라 성공 응답의 `warnings: [{ "code": "OVERLAP", "record_ids": [] }]`. (겹침, 틈보다 큰 목표 `OVER_GAP`, 대결 중 나가기 `IN_BATTLE`)
 
 ### 1-4. 멱등 (`client_event_id`)
@@ -98,7 +98,7 @@
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
 | POST | /v1/weeks/preview | **틈 미리보기**(저장 안 함): `{ blocks, mealsAsGap }` → 틈 총량·깨어 있는 시간·고정 시간, 요일별 틈, 비는 구간(30분 이상), 묶음(출퇴근·저녁·주말·그 밖). 계산은 `weeks/gap.ts` | 3, 7 | 없음(계산만) | ① | 10-23 확정. 블록 검사는 POST /timetables 와 같음. 7번은 ④에서 그 주 블록(시간표+예외)을 넣어 전·후 비교 |
-| GET | /v1/weeks/{week} | **이번 주 묶음**: 틈 총량·계산식, 요일별 막대, 틈 묶음(이름 붙은 구간), 이번 주 예외·근무표, 쉬어가는 주, 쓰는 시간표 이름, 다음 주 시간표 변경 안내, 확정 여부 | 6, 7, 13, 19 | R user_weeks, timetables, timetable_blocks, week_exceptions, week_shifts, shift_codes, users / W user_weeks(get-or-create, 틈 계산해 `gap_minutes`에 저장) | ① | 틈은 시간표·예외로만 정해지므로 주 행을 만들 때 계산해 둔다(순위 분모). 확정 전에는 예외·근무표를 바꿀 때 다시 계산. 7번 미리보기는 `POST /weeks/preview` |
+| GET | /v1/weeks/{week} | **이번 주 묶음**: `weekStart` · `timetableName` · `isRest` · `finalizedAt` · `gap`(미리보기와 같은 모양: 총량·깨어·고정·요일별·구간·묶음). 시간표 없으면 409 `NO_TIMETABLE`. 예외·근무표·다음 주 변경 안내는 ④ (10-23) | 6, 7, 13, 19 | R user_weeks, timetables, timetable_blocks, week_exceptions, week_shifts, shift_codes, users / W user_weeks(get-or-create, 틈 계산해 `gap_minutes`에 저장) | ① | 틈은 시간표·예외로만 정해지므로 주 행을 만들 때 계산해 `gap_minutes`에 둔다(순위 분모, 시간표를 고쳐도 이번 주는 그대로). 응답의 구간·묶음은 저장 안 하고 그 주 `timetable_id`로 다시 계산. 확정 전에는 예외·근무표를 바꿀 때 다시 계산. 7번 미리보기는 `POST /weeks/preview` |
 | PUT | /v1/weeks/{week}/exceptions | 이번 주 예외 + 근무표 전체 교체. 응답: 틈 전·후, 줄었으면 `adjustment` 조정안 | 7 → 6, 11 | W week_exceptions, week_shifts, user_weeks.gap_minutes(다시 계산) / R member_periods | ④ | 여행 범위는 날짜마다 행. 지난 날 수정은 확정 전이면 회고에 반영 |
 | GET | /v1/weeks/{week}/timeline | 요일×시간: 고정(시간표+예외+근무·수면), 빈 틈, 기록 칸(기록 id) | 16 | R user_weeks, timetable_blocks, week_exceptions, week_shifts, shift_codes, records | ④ | 1행 기록을 칸 경계로 잘라 칠함 |
 | PUT | /v1/weeks/{week}/rest | 쉬어가기 켜기/끄기 `{ "on": true }` | 6, 9, 11 | W user_weeks.is_rest | ④ | 확정된 주는 409. 다음 주는 새 행이라 자동 복귀 |

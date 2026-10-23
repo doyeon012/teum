@@ -38,6 +38,19 @@ export class TimetablesService {
     return rows.map(toDto);
   }
 
+  // 다른 모듈(weeks)용 조회. 기본 시간표(블록 포함) — 없으면 null. 주 행을 만들 때 쓴다.
+  async getDefault(userId: string): Promise<Timetable | null> {
+    return this.db.getRepository(Timetable).findOne({
+      where: { userId, isDefault: true, archivedAt: IsNull() },
+      relations: { blocks: true },
+    });
+  }
+
+  // 주 행이 가리키는 시간표(보관됐어도). 블록 포함.
+  async getById(id: string): Promise<Timetable | null> {
+    return this.db.getRepository(Timetable).findOne({ where: { id }, relations: { blocks: true } });
+  }
+
   // 다른 모듈(weeks)용 조회. 보관 안 된 시간표가 하나라도 있는지.
   async hasAny(userId: string): Promise<boolean> {
     return this.db.getRepository(Timetable).exists({ where: { userId, archivedAt: IsNull() } });
