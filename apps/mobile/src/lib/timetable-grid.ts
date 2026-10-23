@@ -27,12 +27,13 @@ export type Piece = {
   day: number;
   start: number;
   end: number;
-  tone: 'sleep' | 'basic' | 'fixed';
+  tone: 'sleep' | 'basic' | 'fixed' | 'commute'; // commute = 틈이지만 적어 둔 것(옅은 파랑)
   side: boolean; // 근무 안에 든 식사 — 블록 오른쪽 좁은 띠
   cont: boolean;
 };
 
-const toneOf = (b: BlockInput): Piece['tone'] => (b.kind === 'sleep' ? 'sleep' : userFixed(b) ? 'fixed' : 'basic');
+const toneOf = (b: BlockInput): Piece['tone'] =>
+  b.kind === 'sleep' ? 'sleep' : b.kind === 'commute' ? 'commute' : userFixed(b) ? 'fixed' : 'basic';
 
 function split(block: BlockInput, ref: PieceRef): Piece[] {
   const base = { ref, block, tone: toneOf(block), side: false };

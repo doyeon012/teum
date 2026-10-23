@@ -88,7 +88,7 @@
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
 | GET | /v1/timetables | 보관 안 된 시간표 + 블록 + 교대 코드 | 3, 7, 18 | R timetables, timetable_blocks, shift_codes | ① | 작아서 상세 GET 없음 |
-| POST | /v1/timetables | 시간표 만들기(이름 — 없으면 '평소', 블록 전체). 첫 시간표면 기본. 같은 사람의 쓰기는 users 행 잠금으로 한 줄로 | 3, 18 | W timetables, timetable_blocks | ① | 여러 개·복사는 ④. 이번 주 `user_weeks.timetable_id` 채우기는 weeks 모듈(주 행을 만들 때 기본 시간표). 자정 넘는 블록은 1행(`end_min` ≤ 2880). 서버는 범위·`kind`·이름(제어 문자 없이)만 검사, 겹침은 앱이 막고 계산이 합침 |
+| POST | /v1/timetables | 시간표 만들기(이름 — 없으면 '평소', 블록 전체. `kind`: sleep·meal·fixed·commute(출퇴근 = 틈)·rest(쉬기 = 틈에서 뺌)). 첫 시간표면 기본. 같은 사람의 쓰기는 users 행 잠금으로 한 줄로 | 3, 18 | W timetables, timetable_blocks | ① | 여러 개·복사는 ④. 이번 주 `user_weeks.timetable_id` 채우기는 weeks 모듈(주 행을 만들 때 기본 시간표). 자정 넘는 블록은 1행(`end_min` ≤ 2880). 서버는 범위·`kind`·이름(제어 문자 없이)만 검사, 겹침은 앱이 막고 계산이 합침 |
 | PUT | /v1/timetables/{id} | 이름·`is_default`·블록 전체 교체. **블록이 바뀌면 새 행을 만들고 옛 행 `archived_at`** → 새 id 반환 | 3, 18 | R timetables / W timetables, timetable_blocks | ① | 이번 주 `user_weeks.timetable_id`는 옛 행 그대로 → "다음 주부터" 반영. 기본 바꾸기도 다음 주부터 |
 | DELETE | /v1/timetables/{id} | 지우기(`archived_at`). 기본 시간표는 못 지움(409 `DEFAULT_TIMETABLE` — 먼저 다른 시간표를 기본으로, 스토리보드 3번) | 3 | W timetables | ① | 이번 주 `user_weeks.timetable_id`는 그대로 → "다음 주부터" |
 | PUT | /v1/shift-codes | 교대 코드 전체 교체(D/E/N/OFF, 근무·수면 시각, `sleep_day_offset`) | 3, 18 | W shift_codes | ④ | 교대근무 유형만. `week_shifts`가 참조 중인 코드는 지우지 않고 남김 |
@@ -97,7 +97,8 @@
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
-| GET | /v1/weeks/{week} | **이번 주 묶음**: 틈 총량·계산식, 요일별 막대, 틈 묶음(이름 붙은 구간), 이번 주 예외·근무표, 쉬어가는 주, 쓰는 시간표 이름, 다음 주 시간표 변경 안내, 확정 여부 | 6, 7, 13, 19 | R user_weeks, timetables, timetable_blocks, week_exceptions, week_shifts, shift_codes, users / W user_weeks(get-or-create, 틈 계산해 `gap_minutes`에 저장) | ① | 틈은 시간표·예외로만 정해지므로 주 행을 만들 때 계산해 둔다(순위 분모). 확정 전에는 예외·근무표를 바꿀 때 다시 계산. 7번 미리보기는 클라이언트가 같은 함수로 |
+| POST | /v1/weeks/preview | **틈 미리보기**(저장 안 함): `{ blocks, mealsAsGap }` → 틈 총량·깨어 있는 시간·고정 시간, 요일별 틈, 비는 구간(30분 이상), 묶음(출퇴근·저녁·주말·그 밖). 계산은 `weeks/gap.ts` | 3, 7 | 없음(계산만) | ① | 10-23 확정. 블록 검사는 POST /timetables 와 같음. 7번은 ④에서 그 주 블록(시간표+예외)을 넣어 전·후 비교 |
+| GET | /v1/weeks/{week} | **이번 주 묶음**: 틈 총량·계산식, 요일별 막대, 틈 묶음(이름 붙은 구간), 이번 주 예외·근무표, 쉬어가는 주, 쓰는 시간표 이름, 다음 주 시간표 변경 안내, 확정 여부 | 6, 7, 13, 19 | R user_weeks, timetables, timetable_blocks, week_exceptions, week_shifts, shift_codes, users / W user_weeks(get-or-create, 틈 계산해 `gap_minutes`에 저장) | ① | 틈은 시간표·예외로만 정해지므로 주 행을 만들 때 계산해 둔다(순위 분모). 확정 전에는 예외·근무표를 바꿀 때 다시 계산. 7번 미리보기는 `POST /weeks/preview` |
 | PUT | /v1/weeks/{week}/exceptions | 이번 주 예외 + 근무표 전체 교체. 응답: 틈 전·후, 줄었으면 `adjustment` 조정안 | 7 → 6, 11 | W week_exceptions, week_shifts, user_weeks.gap_minutes(다시 계산) / R member_periods | ④ | 여행 범위는 날짜마다 행. 지난 날 수정은 확정 전이면 회고에 반영 |
 | GET | /v1/weeks/{week}/timeline | 요일×시간: 고정(시간표+예외+근무·수면), 빈 틈, 기록 칸(기록 id) | 16 | R user_weeks, timetable_blocks, week_exceptions, week_shifts, shift_codes, records | ④ | 1행 기록을 칸 경계로 잘라 칠함 |
 | PUT | /v1/weeks/{week}/rest | 쉬어가기 켜기/끄기 `{ "on": true }` | 6, 9, 11 | W user_weeks.is_rest | ④ | 확정된 주는 409. 다음 주는 새 행이라 자동 복귀 |

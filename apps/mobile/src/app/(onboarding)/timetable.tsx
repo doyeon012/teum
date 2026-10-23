@@ -1,7 +1,7 @@
 // 3 내 시간표 — GET·POST·PUT /v1/timetables + PATCH /me { mealsAsGap } (화면별데이터 3번, 설계 10-21).
 // 위쪽(기본 생활 한 줄 · 칩 한 줄 · 안내 한 줄)은 고정, 그 아래 요일×시간 그리드만 스크롤, 저장은 맨 아래(grill 10-21).
 import { router } from 'expo-router';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,6 +13,7 @@ import {
   createTimetable,
   getTimetables,
   patchMe,
+  previewGap,
   type Timetable,
   updateTimetable,
 } from '@/lib/api';
@@ -31,17 +32,20 @@ import {
   endAfter,
   findOverlap,
   firstOverlap,
+  gapText,
   type Meal,
   PREP_LABEL,
   PREP_MIN,
   RESERVED_LABELS,
+  REST_LABEL,
+  type Rest,
   span,
   splitTimetable,
 } from '@/lib/timetable-draft';
 import { sameDays } from '@/lib/timetable-grid';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
-import { PREVIEW_NOTE, type TimetableChip, USER_TYPE_OPTIONS } from '@/lib/user-types';
+import { COMMUTE_CHIPS, PREVIEW_NOTE, type TimetableChip, USER_TYPE_OPTIONS } from '@/lib/user-types';
 
 export default function TimetableScreen() {
   const c = usePalette();
@@ -63,6 +67,7 @@ export default function TimetableScreen() {
 // locked = 고칠 때 켜진 채 잠그는 요일(그 요일 + 같은 일정이 이미 있는 요일, grill Q13).
 type Seed = {
   label: string;
+  kind?: 'fixed' | 'commute'; // 없으면 fixed
   days: number[];
   start: number;
   end: number;
@@ -86,22 +91,32 @@ function Editor({ current }: { current: Timetable | undefined }) {
   const [error, setError] = useState<string | null>(null);
 
   const types = me?.types ?? [];
-  const chips = USER_TYPE_OPTIONS.filter((o) => types.includes(o.key)).flatMap((o) => o.timetableChips);
+  const chips = [
+    ...USER_TYPE_OPTIONS.filter((o) => types.includes(o.key)).flatMap((o) => o.timetableChips),
+    ...COMMUTE_CHIPS,
+  ];
   const notes = types.map((k) => PREVIEW_NOTE[k]).filter((n): n is string => !!n);
   // 안내 한 줄: 처음 넣는데 기본 생활을 안 고쳤으면 그게 먼저(23:30–07:00 을 내 값으로 착각하고 저장하지 않게, 10-21),
   // 다음은 유형 안내, 없으면 고정 일정이 0개일 때만(grill Q11)
   const basicUntouched = !current && basic === init.basic;
   const hint = basicUntouched
-    ? '잠·식사는 기본값이에요. 내 시간으로 고쳐 주세요'
-    : (notes[0] ?? (fixed.length === 0 ? '출퇴근은 넣지 않아요 — 그게 틈이에요' : null));
+    ? '잠·식사·쉬기는 기본값이에요. 내 시간으로 고쳐 주세요'
+    : (notes[0] ?? (fixed.length === 0 ? '출퇴근은 틈이에요. 적어 두면 "출퇴근 틈"으로 묶여요' : null));
   const basicList = useMemo(() => basicBlocks(basic), [basic]);
 
   const openChip = (chip: TimetableChip) =>
     setSeed(
       chip.block
-        ? { label: chip.label, days: chip.block.days, start: chip.block.startMin, end: chip.block.endMin }
+        ? {
+            label: chip.label,
+            kind: chip.kind,
+            days: chip.block.days,
+            start: chip.block.startMin,
+            end: chip.block.endMin,
+          }
         : {
             label: chip.label,
+            kind: chip.kind,
             days: [],
             start: 9 * 60,
             end: 10 * 60,
@@ -112,6 +127,7 @@ function Editor({ current }: { current: Timetable | undefined }) {
     const b = fixed[index];
     setSeed({
       label: b.label,
+      kind: b.kind === 'commute' ? 'commute' : 'fixed',
       days: [b.weekday],
       start: b.startMin,
       end: b.endMin % DAY,
@@ -124,6 +140,25 @@ function Editor({ current }: { current: Timetable | undefined }) {
     setFixed((prev) => [...prev.filter((_, i) => i !== index), ...blocks]);
     setSeed(null);
   };
+
+  // 저장 버튼의 "틈 26시간" — 고칠 때마다 0.4초 뒤 서버에 미리보기(grill Q13). 실패하면 숫자만 빼고 저장은 그대로.
+  const [gapMin, setGapMin] = useState<number | null>(null);
+  useEffect(() => {
+    const ac = new AbortController();
+    const t = setTimeout(() => {
+      previewGap({ blocks: [...basicList, ...fixed], mealsAsGap }, ac.signal)
+        .then((g) => {
+          if (!ac.signal.aborted) setGapMin(g.gapMinutes);
+        })
+        .catch(() => {
+          if (!ac.signal.aborted) setGapMin(null);
+        });
+    }, 400);
+    return () => {
+      clearTimeout(t);
+      ac.abort();
+    };
+  }, [basicList, fixed, mealsAsGap]);
 
   const save = async () => {
     setBusy(true);
@@ -204,7 +239,7 @@ function Editor({ current }: { current: Timetable | undefined }) {
           {error ? <Warn>{error}</Warn> : null}
         </View>
         <Button onPress={() => void save()} busy={busy}>
-          이 시간표로 저장
+          {gapMin === null ? '이 시간표로 저장' : `이 시간표로 저장 · 틈 ${gapText(gapMin)}`}
         </Button>
       </View>
 
@@ -258,7 +293,7 @@ function BlockSheet({
     weekday,
     startMin: start,
     endMin,
-    kind: 'fixed',
+    kind: seed.kind ?? 'fixed',
     label: label.trim(),
   }));
   const clash = findOverlap(blocks, others);
@@ -280,7 +315,13 @@ function BlockSheet({
     <Sheet
       open
       onClose={onClose}
-      title={editing ? `${DAY_NAMES[seed.days[0]]}요일 일정 고치기` : '고정 일정 넣기'}
+      title={
+        editing
+          ? `${DAY_NAMES[seed.days[0]]}요일 일정 고치기`
+          : seed.kind === 'commute'
+            ? '출퇴근 넣기'
+            : '고정 일정 넣기'
+      }
       footer={
         <View style={styles.footer}>
           {/* 경고는 버튼 바로 위 — 내용이 길어 스크롤돼도 왜 버튼이 꺼졌는지 보이게(10-21 ego-lite) */}
@@ -397,6 +438,7 @@ function BasicSheet({
         : p.meals.filter((m) => m.label !== d.label);
       return { ...p, meals };
     });
+  const setRest = (patch: Partial<Rest>) => setB((p) => ({ ...p, rest: { ...p.rest, ...patch } }));
   const flip = (key: string) => setOpen((k) => (k === key ? null : key));
   return (
     <Sheet
@@ -430,6 +472,35 @@ function BasicSheet({
           <TimeStepper label="일어나는 시각" value={b.wake} onChange={(v) => setB((p) => ({ ...p, wake: v }))} />
         </LifeRow>
         <LifeRow label={PREP_LABEL} value={`일어나고 ${PREP_MIN}분`} />
+        <LifeRow
+          label={REST_LABEL}
+          value={restText(b.rest)}
+          dim={b.rest.weekday === null && b.rest.sunday === null}
+          open={open === REST_LABEL}
+          onPress={() => flip(REST_LABEL)}
+        >
+          <Text kind="xs" color="inkSub">
+            이 시각부터 잠들 때까지는 틈에서 빼요. 안 채워도 되는 시간이에요
+          </Text>
+          {b.rest.weekday !== null ? (
+            <TimeStepper label="평일 시작" value={b.rest.weekday} onChange={(v) => setRest({ weekday: v })} />
+          ) : null}
+          {b.rest.sunday !== null ? (
+            <TimeStepper label="일요일 시작" value={b.rest.sunday} onChange={(v) => setRest({ sunday: v })} />
+          ) : null}
+          <View style={styles.days}>
+            <Chip
+              label="평일은 안 둬요"
+              on={b.rest.weekday === null}
+              onPress={() => setRest({ weekday: b.rest.weekday === null ? DEFAULT_BASIC.rest.weekday : null })}
+            />
+            <Chip
+              label="일요일은 안 둬요"
+              on={b.rest.sunday === null}
+              onPress={() => setRest({ sunday: b.rest.sunday === null ? DEFAULT_BASIC.rest.sunday : null })}
+            />
+          </View>
+        </LifeRow>
         {DEFAULT_BASIC.meals.map((d) => {
           const m = b.meals.find((x) => x.label === d.label);
           return (
@@ -461,6 +532,16 @@ function BasicSheet({
       </View>
     </Sheet>
   );
+}
+
+// "평일 22:00 · 일 18:00부터" / "안 둬요"
+function restText(r: Rest): string {
+  const parts = [
+    r.weekday !== null ? `평일 ${clock(r.weekday)}` : '',
+    r.sunday !== null ? `일 ${clock(r.sunday)}` : '',
+  ];
+  const s = parts.filter(Boolean).join(' · ');
+  return s ? `${s}부터` : '안 둬요';
 }
 
 // 기본 생활 시트의 한 줄. onPress 가 없으면 고칠 수 없는 줄(준비).

@@ -10,6 +10,7 @@ export type LoginResult = components['schemas']['LoginResponseDto'];
 export type UpdateMe = components['schemas']['UpdateMeDto'];
 export type Timetable = components['schemas']['TimetableDto'];
 export type BlockInput = components['schemas']['BlockInput'];
+export type Gap = components['schemas']['GapDto'];
 
 export class ApiError extends Error {
   constructor(
@@ -71,6 +72,11 @@ export function createTimetable(body: components['schemas']['CreateTimetableDto'
 // 블록이 바뀌면 서버가 새 행을 만들어 새 id 를 돌려준다(다음 주부터 반영).
 export function updateTimetable(id: string, body: components['schemas']['UpdateTimetableDto']): Promise<Timetable> {
   return call<Timetable>(`/v1/timetables/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+}
+
+// 저장하지 않고 틈만 계산(3번 저장 버튼 숫자, 7번 전·후). 계산은 서버에만(코드설계 2-3).
+export function previewGap(body: components['schemas']['GapPreviewDto'], signal?: AbortSignal): Promise<Gap> {
+  return call<Gap>('/v1/weeks/preview', { method: 'POST', body: JSON.stringify(body), signal });
 }
 
 export const apiBaseUrl = BASE_URL;

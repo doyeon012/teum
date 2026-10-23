@@ -135,13 +135,15 @@ export function TimetableGrid({
   const gesture = useExclusiveGestures(pan, tap);
 
   // 기본 생활(잠·식사·준비) = 테두리 없는 옅은 띠(배경색), 고정 일정만 진한 블록 — 눈에 들어오는 건 내 일정(이슈 '시간표 다듬기')
-  const band = (p: Piece) => !p.side && p.tone !== 'fixed';
+  const band = (p: Piece) => !p.side && p.tone !== 'fixed' && p.tone !== 'commute';
   const tone = (p: Piece) =>
     p.side
       ? { backgroundColor: c.soft, borderColor: c.surface }
       : p.tone === 'fixed'
         ? { backgroundColor: c.accent, borderColor: c.surface }
-        : { backgroundColor: c.bg, borderWidth: 0, borderRadius: 0 };
+        : p.tone === 'commute'
+          ? { backgroundColor: c.soft, borderColor: c.surface } // 틈이지만 적어 둔 것 — 옅은 파랑(10-23)
+          : { backgroundColor: c.bg, borderWidth: 0, borderRadius: 0 };
   const range = drag ? slotRange(drag.from, drag.to) : null;
 
   return (
@@ -187,7 +189,7 @@ export function TimetableGrid({
                 ? pieces.map((p, i) => {
                     const h = ((p.end - p.start) / SLOT) * ROW;
                     const w = p.side ? colW * SIDE : colW;
-                    const fixedHead = p.tone === 'fixed' && !p.cont;
+                    const fixedHead = (p.tone === 'fixed' || p.tone === 'commute') && !p.cont;
                     const inset = band(p) ? 0 : 1; // 띠는 칸에 꽉 붙여 배경처럼, 블록은 1px 띄워 덩어리로
                     return (
                       // 손은 위의 제스처가 받고(pointerEvents none), 키보드·스크린 리더는 고정 일정 블록만 누른다
@@ -213,10 +215,13 @@ export function TimetableGrid({
                       >
                         {/* 이름은 1시간 이상인 조각에만. 고정 일정은 이어진 조각엔 안 씀(같은 이름 두 번). 기본 생활은 잠만(긴 새벽 조각) —
                             식사·준비가 뭔지는 위 기본 생활 줄에 있다 */}
-                        {h >= ROW * 2 && !p.side && !(p.cont && p.tone === 'fixed') && p.tone !== 'basic' ? (
+                        {h >= ROW * 2 &&
+                        !p.side &&
+                        !(p.cont && (p.tone === 'fixed' || p.tone === 'commute')) &&
+                        p.tone !== 'basic' ? (
                           <Text
                             kind="xs"
-                            color={p.tone === 'fixed' ? 'onAccent' : 'inkSub'}
+                            color={p.tone === 'fixed' ? 'onAccent' : p.tone === 'commute' ? 'accent' : 'inkSub'}
                             numberOfLines={1}
                             style={styles.pieceLabel}
                           >

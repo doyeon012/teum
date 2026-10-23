@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/weeks/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WeeksController_preview_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -136,7 +152,7 @@ export interface components {
             /** @description 자정을 넘으면 1440 이상(다음 날 분). 길이는 1440 이하 */
             endMin: number;
             /** @enum {string} */
-            kind: "sleep" | "meal" | "fixed";
+            kind: "sleep" | "meal" | "fixed" | "commute" | "rest";
             /**
              * @description 줄바꿈 같은 제어 문자 없이
              * @example 근무
@@ -164,7 +180,7 @@ export interface components {
             /** @description 자정을 넘으면 1440 이상(다음 날 분). 길이는 1440 이하 */
             endMin: number;
             /** @enum {string} */
-            kind: "sleep" | "meal" | "fixed";
+            kind: "sleep" | "meal" | "fixed" | "commute" | "rest";
             /**
              * @description 줄바꿈 같은 제어 문자 없이
              * @example 근무
@@ -184,6 +200,38 @@ export interface components {
              */
             isDefault?: true;
             blocks?: components["schemas"]["BlockInput"][];
+        };
+        GapPreviewDto: {
+            blocks: components["schemas"]["BlockInput"][];
+            /** @description 식사 시간도 틈으로 칠지 */
+            mealsAsGap: boolean;
+        };
+        GapPieceDto: {
+            weekday: number;
+            startMin: number;
+            /** @description 그날 안에서 끝(최대 1440) */
+            endMin: number;
+            /** @enum {string} */
+            bundle: "commute" | "evening" | "weekend" | "other";
+        };
+        GapDto: {
+            /** @description 이번 주 틈(분) */
+            gapMinutes: number;
+            /** @description 일주일 − 잠 */
+            awakeMinutes: number;
+            /** @description 깨어 있는 시간 중 바쁜 시간. awake − fixed = gap */
+            fixedMinutes: number;
+            /** @description 월…일 틈(분) */
+            days: number[];
+            /** @description 30분 이상 틈만, 요일·시각 순 */
+            pieces: components["schemas"]["GapPieceDto"][];
+            /** @description 묶음별 합(분). 짧은 틈 포함, 합 = gapMinutes */
+            bundles?: {
+                commute: number;
+                evening: number;
+                weekend: number;
+                other: number;
+            };
         };
         HealthDto: {
             /** @example true */
@@ -357,6 +405,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WeeksController_preview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GapPreviewDto"];
+            };
+        };
+        responses: {
+            /** @description 저장하지 않고 틈만 계산 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GapDto"];
+                };
             };
         };
     };

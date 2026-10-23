@@ -8,8 +8,8 @@ import type { BlockInput, CreateTimetableDto, TimetableDto, UpdateTimetableDto }
 
 const DAY = 1440;
 
-// 칸끼리 봐야 하는 검사. 겹침은 막지 않는다 — 앱이 막고, 틈 계산이 한 번만 센다(10-21).
-function checkBlocks(blocks: BlockInput[]): void {
+// 칸끼리 봐야 하는 검사. 겹침은 막지 않는다 — 앱이 막고, 틈 계산이 한 번만 센다(10-21). weeks 미리보기도 같은 검사.
+export function checkBlocks(blocks: BlockInput[]): void {
   const bad = blocks.findIndex((b) => b.endMin <= b.startMin || b.endMin - b.startMin > DAY);
   if (bad >= 0) throw apiError('VALIDATION', '끝 시각은 시작보다 뒤, 길이는 24시간 이하여야 해요', { index: bad });
 }
