@@ -38,7 +38,7 @@ export class TimetablesService {
     return rows.map(toDto);
   }
 
-  // 다른 모듈(auth·weeks)용 조회. 보관 안 된 시간표가 하나라도 있는지.
+  // 다른 모듈(weeks)용 조회. 보관 안 된 시간표가 하나라도 있는지.
   async hasAny(userId: string): Promise<boolean> {
     return this.db.getRepository(Timetable).exists({ where: { userId, archivedAt: IsNull() } });
   }
