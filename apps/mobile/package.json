@@ -40,6 +40,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
+    "test": "node --test 'src/**/*.test.ts'",
     "build:web": "expo export --platform web",
     "gen:api": "npx --yes openapi-typescript@7.13.0 ../api/openapi.json -o src/api/schema.d.ts"
   },

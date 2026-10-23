@@ -23,13 +23,13 @@ export default function TypesScreen() {
     setPicked((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
 
   const chosen = USER_TYPE_OPTIONS.filter((o) => picked.includes(o.key) && o.key !== 'custom');
-  const chips = [...new Set(chosen.flatMap((o) => o.timetableChips))];
+  const chips = [...new Set(chosen.flatMap((o) => o.timetableChips.map((t) => t.label)))];
   const challenges = [...new Set(chosen.flatMap((o) => o.challenges))].slice(0, 3);
   // '직접'을 골랐는데 이름이 비면 서버가 조용히 null 로 저장한다 → 다음을 막고 이유를 보여준다
   const needsName = picked.includes('custom') && customName.trim() === '';
   const notes = picked.map((k) => PREVIEW_NOTE[k]).filter((n): n is string => !!n);
 
-  // 건너뛰기 = 빈 배열 저장(고른 적 있음). 3번 시간표(#14)가 생기면 그리로, 지금은 1번 자리로.
+  // 건너뛰기 = 빈 배열 저장(고른 적 있음). 1번으로 돌아가면 시간표가 없을 때 3번으로 보낸다(index.tsx).
   const save = async (types: UserType[]) => {
     setBusy(true);
     setError(null);
@@ -79,7 +79,7 @@ export default function TypesScreen() {
             />
             {needsName ? (
               <Text kind="xs" color="inkSub">
-                {"이름을 적거나 \"+ 직접\"을 빼면 다음으로 갈 수 있어요"}
+                {'이름을 적거나 "+ 직접"을 빼면 다음으로 갈 수 있어요'}
               </Text>
             ) : null}
           </View>

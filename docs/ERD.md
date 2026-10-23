@@ -87,7 +87,7 @@ erDiagram
     uuid timetable_id FK
     smallint weekday "0=월…6=일"
     smallint start_min "0~1439 (KST 분)"
-    smallint end_min "1~1440, 자정 넘으면 2행"
+    smallint end_min "start_min+1~2880, 자정 넘으면 다음 날 분 그대로(1행)"
     text kind "sleep·meal·fixed"
     text label
   }
@@ -342,6 +342,7 @@ erDiagram
 **시간**
 - 저장은 UTC `timestamptz`. 주·날짜 계산은 항상 `Asia/Seoul` — 함수 하나(`kstWeekStart`)로만.
 - 시간표·근무 시각은 "KST 분(0~1440)"으로 저장해 24:00/00:00 혼동을 없앤다.
+- 시간표 블록도 자정을 넘으면 **1행**(`end_min` 최대 2880, 길이 1440 이하). 일요일 밤은 다음 주 월요일로 넘어가고, 계산 때 요일 경계로 자른다(기록과 같은 원칙). 겹침은 앱에서만 막고, 계산이 한 번만 센다.
 - 기록 시각이 서버 시각보다 2분 넘게 미래면 거절(시계 틀린 폰).
 
 **기록**

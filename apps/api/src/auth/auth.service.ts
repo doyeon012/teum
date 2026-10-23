@@ -33,7 +33,7 @@ export class AuthService {
     if (user.deletedAt) throw apiError('LOGIN_BLOCKED', '탈퇴한 계정이에요');
 
     const token = await this.tokens.sign(user.id, user.tokenVersion, nowSec());
-    // 'TIMETABLE'(시간표 없음)은 시간표 이슈(#14)에서 더한다.
+    // 시간표가 없는지(3번)는 앱이 GET /v1/timetables 로 판단한다 — auth 는 timetables 아래라 못 읽음(10-21).
     return { token, next: user.types === null ? 'TYPE' : 'HOME' };
   }
 

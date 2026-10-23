@@ -8,6 +8,8 @@ export type Health = components['schemas']['HealthDto'];
 export type Me = components['schemas']['MeDto'];
 export type LoginResult = components['schemas']['LoginResponseDto'];
 export type UpdateMe = components['schemas']['UpdateMeDto'];
+export type Timetable = components['schemas']['TimetableDto'];
+export type BlockInput = components['schemas']['BlockInput'];
 
 export class ApiError extends Error {
   constructor(
@@ -56,6 +58,19 @@ export function getMe(signal?: AbortSignal): Promise<Me> {
 
 export function patchMe(body: UpdateMe): Promise<Me> {
   return call<Me>('/v1/me', { method: 'PATCH', body: JSON.stringify(body) });
+}
+
+export async function getTimetables(signal?: AbortSignal): Promise<Timetable[]> {
+  return (await call<components['schemas']['TimetablesDto']>('/v1/timetables', { signal })).timetables;
+}
+
+export function createTimetable(body: components['schemas']['CreateTimetableDto']): Promise<Timetable> {
+  return call<Timetable>('/v1/timetables', { method: 'POST', body: JSON.stringify(body) });
+}
+
+// 블록이 바뀌면 서버가 새 행을 만들어 새 id 를 돌려준다(다음 주부터 반영).
+export function updateTimetable(id: string, body: components['schemas']['UpdateTimetableDto']): Promise<Timetable> {
+  return call<Timetable>(`/v1/timetables/${id}`, { method: 'PUT', body: JSON.stringify(body) });
 }
 
 export const apiBaseUrl = BASE_URL;
