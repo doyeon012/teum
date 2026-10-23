@@ -183,9 +183,6 @@ export function TimetableGrid({
               {Array.from({ length: 24 }, (_, h) => (
                 <View key={h} style={[styles.hLine, { top: h * 2 * ROW, backgroundColor: c.line }]} />
               ))}
-              {Array.from({ length: 6 }, (_, d) => (
-                <View key={d} style={[styles.vLine, { left: (d + 1) * colW, backgroundColor: c.line }]} />
-              ))}
               {colW
                 ? pieces.map((p, i) => {
                     const h = ((p.end - p.start) / SLOT) * ROW;
@@ -230,6 +227,10 @@ export function TimetableGrid({
                     );
                   })
                 : null}
+              {/* 요일 세로선은 조각 위에 — 7일 같은 잠·준비 띠가 요일 구분 없는 한 줄로 보이던 것(리뷰 10-23). 블록은 1px 띄워 선과 안 겹친다 */}
+              {Array.from({ length: 6 }, (_, d) => (
+                <View key={d} style={[styles.vLine, { left: (d + 1) * colW, backgroundColor: c.line }]} />
+              ))}
               {range && drag ? (
                 <View
                   pointerEvents="none"

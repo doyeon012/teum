@@ -156,12 +156,14 @@ function Editor({ current }: { current: Timetable | undefined }) {
         <Pressable
           onPress={() => setBasicOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel={`기본 생활: 잠 ${span(basic.sleepStart, endAfter(basic.sleepStart, basic.wake))}, 식사, 준비 30분. 고치기`}
+          accessibilityLabel={`기본 생활: 잠 ${span(basic.sleepStart, endAfter(basic.sleepStart, basic.wake))}${basic.meals.length ? ', 식사' : ''}, 준비 30분. 고치기`}
           style={[styles.rowBtn, styles.basicRow, { backgroundColor: c.surface }]}
         >
           <Text kind="sub" num style={styles.grow} numberOfLines={1}>
             {/* 한 줄에 맞추려고 '다음 날'은 뺀다 — 잠은 밤→아침이라 읽힘(320 폭 10-21 ego-lite) */}잠{' '}
-            {clock(basic.sleepStart)}–{clock(basic.wake)} · 식사 · 준비 30분
+            {clock(basic.sleepStart)}–{clock(basic.wake)}
+            {/* 끼니를 다 끄면 '식사'도 뺀다(리뷰 10-23) */}
+            {basic.meals.length ? ' · 식사' : ''} · 준비 30분
           </Text>
           <Text kind="sub" color="accent" style={styles.strong}>
             고치기
