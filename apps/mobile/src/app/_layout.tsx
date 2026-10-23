@@ -4,12 +4,33 @@ import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { SessionProvider } from '@/lib/session';
+import { colors } from '@/lib/theme';
 
-// 웹은 lineBreakStrategyIOS 가 없어 "달라져/요"처럼 단어 중간에서 끊기고, RN 웹은 wordBreak 스타일을 버린다 → 전역 CSS 한 줄 (10-21 ego-lite 확인)
+// 웹 전역 설정. 앱이 output single 이라 +html.tsx 가 안 쓰여서 여기서 붙인다.
+// - 줄바꿈: 웹은 lineBreakStrategyIOS 가 없어 "달라져/요"처럼 단어 중간에서 끊기고, RN 웹은 wordBreak 스타일을 버린다 (10-21 ego-lite)
+// - 폰에서 웹 티 안 나게(이슈 '시간표 다듬기', mobile-native): 탭 번쩍임 끄기 · 화면 끝 튕김/당겨 새로고침 막기 ·
+//   버튼 글자 선택·길게 누르기 메뉴 막기(본문 글자는 그대로 선택됨) · 탭 지연 없애기 · 노치까지 채우기(내용은 SafeAreaView 가 띄움) ·
+//   상태바 색 = 화면 맨 위 배경(theme.ts bg). 확대 막기(user-scalable=no)는 접근성 때문에 안 한다.
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   const style = document.createElement('style');
-  style.textContent = 'body { word-break: keep-all; overflow-wrap: anywhere; }';
+  style.textContent = [
+    'html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }',
+    'html, body { overscroll-behavior: none; }',
+    'body { word-break: keep-all; overflow-wrap: anywhere; }',
+    '[role="button"], button, a { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }',
+  ].join('\n');
   document.head.appendChild(style);
+  const viewport = document.querySelector('meta[name="viewport"]');
+  if (viewport && !viewport.getAttribute('content')?.includes('viewport-fit')) {
+    viewport.setAttribute('content', `${viewport.getAttribute('content')}, viewport-fit=cover`);
+  }
+  for (const scheme of ['light', 'dark'] as const) {
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.media = `(prefers-color-scheme: ${scheme})`;
+    meta.content = colors[scheme].bg;
+    document.head.appendChild(meta);
+  }
 }
 
 // 루트: 제스처 루트(없으면 제스처가 조용히 안 먹는다 — 시간표 그리드 드래그) + 세션 Context.

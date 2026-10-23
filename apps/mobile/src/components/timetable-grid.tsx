@@ -134,15 +134,14 @@ export function TimetableGrid({
   });
   const gesture = useExclusiveGestures(pan, tap);
 
-  // 잠 = 채운 회색 띠, 식사·준비 = 회색 테두리만(둘이 다크에서 거의 같은 색이라 채움/테두리로 나눔), 고정 = 강조색
+  // 기본 생활(잠·식사·준비) = 테두리 없는 옅은 띠(배경색), 고정 일정만 진한 블록 — 눈에 들어오는 건 내 일정(이슈 '시간표 다듬기')
+  const band = (p: Piece) => !p.side && p.tone !== 'fixed';
   const tone = (p: Piece) =>
     p.side
       ? { backgroundColor: c.soft, borderColor: c.surface }
       : p.tone === 'fixed'
         ? { backgroundColor: c.accent, borderColor: c.surface }
-        : p.tone === 'sleep'
-          ? { backgroundColor: c.track, borderColor: c.track }
-          : { backgroundColor: c.surface, borderColor: c.track };
+        : { backgroundColor: c.bg, borderWidth: 0, borderRadius: 0 };
   const range = drag ? slotRange(drag.from, drag.to) : null;
 
   return (
@@ -192,6 +191,7 @@ export function TimetableGrid({
                     const h = ((p.end - p.start) / SLOT) * ROW;
                     const w = p.side ? colW * SIDE : colW;
                     const fixedHead = p.tone === 'fixed' && !p.cont;
+                    const inset = band(p) ? 0 : 1; // 띠는 칸에 꽉 붙여 배경처럼, 블록은 1px 띄워 덩어리로
                     return (
                       // 손은 위의 제스처가 받고(pointerEvents none), 키보드·스크린 리더는 고정 일정 블록만 누른다
                       <RNPressable
@@ -208,14 +208,15 @@ export function TimetableGrid({
                           tone(p),
                           {
                             top: (p.start / SLOT) * ROW,
-                            height: Math.max(h - 1, 2),
-                            left: p.day * colW + (p.side ? colW - w : 0) + 1,
-                            width: w - 2,
+                            height: Math.max(h - inset, 2),
+                            left: p.day * colW + (p.side ? colW - w : 0) + inset,
+                            width: w - inset * 2,
                           },
                         ]}
                       >
-                        {/* 이름은 1시간 이상인 조각에만. 고정 일정은 이어진 조각엔 안 씀(같은 이름 두 번), 잠은 긴 새벽 조각에 */}
-                        {h >= ROW * 2 && !p.side && !(p.cont && p.tone === 'fixed') ? (
+                        {/* 이름은 1시간 이상인 조각에만. 고정 일정은 이어진 조각엔 안 씀(같은 이름 두 번). 기본 생활은 잠만(긴 새벽 조각) —
+                            식사·준비가 뭔지는 위 기본 생활 줄에 있다 */}
+                        {h >= ROW * 2 && !p.side && !(p.cont && p.tone === 'fixed') && p.tone !== 'basic' ? (
                           <Text
                             kind="xs"
                             color={p.tone === 'fixed' ? 'onAccent' : 'inkSub'}

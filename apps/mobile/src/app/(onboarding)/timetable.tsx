@@ -1,7 +1,7 @@
 // 3 내 시간표 — GET·POST·PUT /v1/timetables + PATCH /me { mealsAsGap } (화면별데이터 3번, 설계 10-21).
 // 위쪽(기본 생활 한 줄 · 칩 한 줄 · 안내 한 줄)은 고정, 그 아래 요일×시간 그리드만 스크롤, 저장은 맨 아래(grill 10-21).
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -24,6 +24,7 @@ import {
   basicBlocks,
   DAY,
   DAY_NAMES,
+  DEFAULT_BASIC,
   basicProblem,
   blockText,
   clock,
@@ -31,6 +32,8 @@ import {
   findOverlap,
   firstOverlap,
   type Meal,
+  PREP_LABEL,
+  PREP_MIN,
   RESERVED_LABELS,
   span,
   splitTimetable,
@@ -376,11 +379,23 @@ function BasicSheet({
 }) {
   const [b, setB] = useState(value);
   const [gap, setGap] = useState(mealsAsGap);
+  // 끼니 줄은 늘 세 개. 안 먹는 끼는 b.meals 에서 빠지고, 다시 켜면 기본 시각으로(이슈 '시간표 다듬기')
+  const [open, setOpen] = useState<string | null>(null);
   const pair = basicProblem(b) ? null : firstOverlap([...basicBlocks(b), ...fixed]);
   const problem =
     basicProblem(b) ?? (pair ? `겹치는 일정이 있어요: ${blockText(pair[0])} · ${blockText(pair[1])}` : null);
-  const setMeal = (i: number, patch: Partial<Meal>) =>
-    setB((p) => ({ ...p, meals: p.meals.map((m, j) => (j === i ? { ...m, ...patch } : m)) }));
+  const setMeal = (label: string, patch: Partial<Meal>) =>
+    setB((p) => ({ ...p, meals: p.meals.map((m) => (m.label === label ? { ...m, ...patch } : m)) }));
+  const toggleMeal = (d: Meal) =>
+    setB((p) => {
+      const off = !p.meals.some((m) => m.label === d.label);
+      const order = (m: Meal) => DEFAULT_BASIC.meals.findIndex((x) => x.label === m.label);
+      const meals = off
+        ? [...p.meals, d].sort((x, y) => order(x) - order(y))
+        : p.meals.filter((m) => m.label !== d.label);
+      return { ...p, meals };
+    });
+  const flip = (key: string) => setOpen((k) => (k === key ? null : key));
   return (
     <Sheet
       open
@@ -397,20 +412,44 @@ function BasicSheet({
         </View>
       }
     >
-      <TimeStepper label="잠드는 시각" value={b.sleepStart} onChange={(v) => setB((p) => ({ ...p, sleepStart: v }))} />
-      <TimeStepper
-        label="일어나는 시각"
-        value={b.wake}
-        onChange={(v) => setB((p) => ({ ...p, wake: v }))}
-        hint="준비 30분은 이 뒤로"
-      />
-      {b.meals.map((m, i) => (
-        <View key={m.label} style={styles.field}>
-          <Text kind="strong">{m.label}</Text>
-          <TimeStepper label="시작" value={m.start} onChange={(v) => setMeal(i, { start: v })} />
-          <TimeStepper label="끝" value={m.end} onChange={(v) => setMeal(i, { end: v })} />
-        </View>
-      ))}
+      {/* 시각 버튼 8줄이 한꺼번에 보여 길고 복잡했다 → 한 줄씩, 누른 줄만 펼침 */}
+      <View>
+        <LifeRow
+          label="잠"
+          value={`${clock(b.sleepStart)}–${clock(b.wake)}`}
+          open={open === '잠'}
+          onPress={() => flip('잠')}
+        >
+          <TimeStepper
+            label="잠드는 시각"
+            value={b.sleepStart}
+            onChange={(v) => setB((p) => ({ ...p, sleepStart: v }))}
+          />
+          <TimeStepper label="일어나는 시각" value={b.wake} onChange={(v) => setB((p) => ({ ...p, wake: v }))} />
+        </LifeRow>
+        <LifeRow label={PREP_LABEL} value={`일어나고 ${PREP_MIN}분`} />
+        {DEFAULT_BASIC.meals.map((d) => {
+          const m = b.meals.find((x) => x.label === d.label);
+          return (
+            <LifeRow
+              key={d.label}
+              label={d.label}
+              value={m ? `${clock(m.start)}–${clock(m.end)}` : '안 먹어요'}
+              dim={!m}
+              open={open === d.label}
+              onPress={() => flip(d.label)}
+            >
+              {m ? (
+                <>
+                  <TimeStepper label="시작" value={m.start} onChange={(v) => setMeal(d.label, { start: v })} />
+                  <TimeStepper label="끝" value={m.end} onChange={(v) => setMeal(d.label, { end: v })} />
+                </>
+              ) : null}
+              <Chip label={`${d.label}은 안 먹어요`} on={!m} onPress={() => toggleMeal(m ?? d)} />
+            </LifeRow>
+          );
+        })}
+      </View>
       {/* 칩 줄에 있을 땐 뜻이 안 통해서(10-21 실폰) 식사 칸 아래로. 기본은 꺼짐 = 식사는 틈에서 뺌 */}
       <View style={styles.field}>
         <Chip label="식사 시간도 틈에 넣기" on={gap} onPress={() => setGap((v) => !v)} />
@@ -419,6 +458,50 @@ function BasicSheet({
         </Text>
       </View>
     </Sheet>
+  );
+}
+
+// 기본 생활 시트의 한 줄. onPress 가 없으면 고칠 수 없는 줄(준비).
+function LifeRow({
+  label,
+  value,
+  dim,
+  open,
+  onPress,
+  children,
+}: {
+  label: string;
+  value: string;
+  dim?: boolean;
+  open?: boolean;
+  onPress?: () => void;
+  children?: ReactNode;
+}) {
+  const c = usePalette();
+  return (
+    <View style={[styles.lifeRow, { borderColor: c.line }]}>
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityState={onPress ? { expanded: !!open } : undefined}
+        accessibilityLabel={`${label} ${value}${onPress ? ', 고치기' : ''}`}
+        style={[styles.rowBtn, styles.lifeBtn]}
+      >
+        <Text kind="strong" style={styles.lifeLabel}>
+          {label}
+        </Text>
+        <Text kind="body" num color={dim ? 'inkSub' : 'ink'} style={styles.grow}>
+          {value}
+        </Text>
+        {onPress ? (
+          <Text kind="sub" color="accent" style={styles.strong}>
+            {open ? '닫기' : '고치기'}
+          </Text>
+        ) : null}
+      </Pressable>
+      {open ? <View style={styles.lifeBody}>{children}</View> : null}
+    </View>
   );
 }
 
@@ -451,4 +534,8 @@ const styles = StyleSheet.create({
   footer: { gap: space.s },
   sheetActions: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   sheetButton: { alignSelf: 'stretch' },
+  lifeRow: { borderBottomWidth: StyleSheet.hairlineWidth },
+  lifeLabel: { width: 44 },
+  lifeBtn: { paddingRight: space.s }, // 웹 시트 스크롤 막대가 '고치기'를 덮던 것(320 ego-lite)
+  lifeBody: { gap: space.m, paddingBottom: space.l },
 });
