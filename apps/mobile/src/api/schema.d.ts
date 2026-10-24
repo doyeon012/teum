@@ -132,6 +132,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AdminUsersController_update_v1"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -293,6 +309,39 @@ export interface components {
              * @example ok
              */
             db?: string;
+        };
+        UpdateAdminUserDto: {
+            /** @description true = 로그인 막기, false = 풀기 */
+            disabled?: boolean;
+            /** @enum {string} */
+            role?: "user" | "admin";
+            /** @description 왜 바꾸는지 — admin_actions.detail 에 남김 */
+            reason?: string;
+        };
+        AdminUserDto: {
+            id: string;
+            nickname: string;
+            name?: string | null;
+            email?: string | null;
+            /** @enum {string} */
+            role: "user" | "admin";
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description 하루 1번 갱신
+             */
+            lastSeenAt?: string | null;
+            /**
+             * Format: date-time
+             * @description 로그인 막힘
+             */
+            disabledAt?: string | null;
+            /**
+             * Format: date-time
+             * @description 탈퇴
+             */
+            deletedAt?: string | null;
         };
     };
     responses: never;
@@ -556,6 +605,52 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HealthDto"];
                 };
+            };
+        };
+    };
+    AdminUsersController_update_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAdminUserDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDto"];
+                };
+            };
+            /** @description VALIDATION — 바꿀 칸이 없거나 id 가 uuid 가 아님 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 관리자가 아니거나, 없는·탈퇴한 사용자 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ADMIN_SELF — 내 계정 막기·내리기 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

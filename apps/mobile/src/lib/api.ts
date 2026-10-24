@@ -1,6 +1,6 @@
 // 타입은 apps/api 의 OpenAPI 문서에서 생성한다 (npm run gen:api → src/api/schema.d.ts).
 import type { components } from '@/api/schema';
-import { clearToken, loadToken, saveToken } from '@/lib/session-store';
+import { authLost, loadToken, saveToken } from '@/lib/session-store';
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
 
@@ -37,10 +37,15 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   // 만료가 가까우면 서버가 새 토큰을 실어 보낸다(API 1-1 자동 연장).
   const renewed = res.headers.get('X-New-Token');
   if (renewed) saveToken(renewed);
-  if (res.status === 401) clearToken();
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    throw new ApiError(res.status, body?.error?.code ?? 'UNKNOWN', body?.error?.message ?? `요청 실패 (${res.status})`);
+    const err = new ApiError(res.status, body?.error?.code ?? 'UNKNOWN', body?.error?.message ?? `요청 실패 (${res.status})`);
+    // 토큰이 끝났거나(401) 관리자가 막았으면(403 LOGIN_BLOCKED, 다음 요청부터 바로) 이 기기 로그인을 끝낸다
+    // 토큰을 붙여 보낸 요청만. 그 사이 토큰이 바뀌었으면(모든 기기 로그아웃 → 바로 재로그인) 늦게 온 401 은 무시(리뷰 10-25)
+    if ((res.status === 401 || err.code === 'LOGIN_BLOCKED') && token && loadToken() === token) {
+      authLost(err.code === 'LOGIN_BLOCKED' ? err.message : null);
+    }
+    throw err;
   }
   if (res.status === 204) return undefined as T; // DELETE · logout-all 은 몸통이 없다
   return res.json() as Promise<T>;

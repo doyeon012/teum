@@ -13,7 +13,7 @@ import { usePalette } from '@/lib/use-palette';
 // 1 시작 — 뼈대 확인 + 구글 로그인. 유형을 아직 안 골랐으면(types null) 2번, 시간표가 없으면 3번, 있으면 6번 이번 주 틈으로(9번 오늘 화면이 생기면 바꿈).
 export default function Index() {
   const c = usePalette();
-  const { status, me, hasTimetable, signIn, signOut } = useSession();
+  const { status, me, hasTimetable, signIn, signOut, notice } = useSession();
   const health = useApi((signal) => getHealth(signal));
 
   if (status === 'in' && me && me.types === null) return <Redirect href="/types" />;
@@ -48,7 +48,10 @@ export default function Index() {
         ) : status === 'checking' ? (
           <Text color="inkSub">확인하는 중…</Text>
         ) : (
-          <GoogleSignIn onIdToken={(t) => void signIn(t)} />
+          <>
+            {notice ? <Text color="inkSub">{notice}</Text> : null}
+            <GoogleSignIn onIdToken={(t) => signIn(t).catch(() => undefined)} /> {/* 막힌 계정 등 실패는 notice 로 보인다 */}
+          </>
         )}
       </Card>
 

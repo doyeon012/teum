@@ -7,6 +7,7 @@ export const ERRORS = {
   FORBIDDEN: { status: 403, message: '할 수 없는 동작이에요' },
   NOT_FOUND: { status: 404, message: '찾을 수 없어요' },
   VALIDATION: { status: 400, message: '입력을 확인해 주세요' },
+  ADMIN_SELF: { status: 409, message: '내 계정은 여기서 바꿀 수 없어요' },
   NICKNAME_TAKEN: { status: 409, message: '이미 쓰는 닉네임이에요' },
   TIMER_RUNNING: { status: 409, message: '이미 켜진 타이머가 있어요' },
   TIMER_TOO_LONG: { status: 422, message: '24시간이 넘는 기록이에요' },

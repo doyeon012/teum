@@ -20,3 +20,17 @@ export function saveToken(token: string): void {
 export function clearToken(): void {
   store()?.removeItem(KEY);
 }
+
+// 토큰이 더 못 쓰게 됐을 때(401 · 403 LOGIN_BLOCKED) api.ts 가 알리고 SessionProvider 가 받아 'out' 으로 바꾼다.
+// Context 밖(fetch 함수)에서 상태를 건드릴 수 없어 작은 구독 하나만 둔다.
+type AuthLostHandler = (message: string | null) => void;
+let authLostHandler: AuthLostHandler | null = null;
+
+export function onAuthLost(handler: AuthLostHandler | null): void {
+  authLostHandler = handler;
+}
+
+export function authLost(message: string | null): void {
+  clearToken();
+  authLostHandler?.(message);
+}

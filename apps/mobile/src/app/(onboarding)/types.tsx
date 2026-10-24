@@ -1,5 +1,5 @@
 // 2 나는? — PATCH /me { types, customType } (화면별데이터 2번). 처음 한 번 + 설정에서 수정(#23).
-import { Redirect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,8 +14,7 @@ import { PREVIEW_NOTE, USER_TYPE_OPTIONS, type UserType } from '@/lib/user-types
 // 세션(/me)을 기다린 뒤 폼을 띄운다 — 새로고침으로 바로 열면 me 가 늦게 와서 빈 값으로 시작하고, 그대로 저장하면 유형이 지워진다(리뷰 10-24)
 export default function TypesScreen() {
   const c = usePalette();
-  const { status, me } = useSession();
-  if (status === 'out') return <Redirect href="/" />;
+  const { me } = useSession();
   if (!me) {
     return (
       <SafeAreaView style={[styles.screen, styles.scroll, { backgroundColor: c.bg }]}>

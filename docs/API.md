@@ -16,7 +16,7 @@
 - 로그인: **`POST /v1/auth/google`** body `{ idToken }`(앱은 `expo-auth-session`, 웹 빌드는 구글 JS 로그인) → 서버가 구글 공개키로 검증 → 처음이면 가입(닉네임은 자동 `틈러` + 숫자 4자리, 겹치면 다시 뽑음) + 기본 대분류 11개 복사 → `{ token, next: 'TYPE' | 'HOME' }`. 시간표가 없는지는 앱이 `GET /v1/timetables`로 판단한다(10-21 — auth·users 는 timetables 아래라 못 읽음). 막힌 계정은 403 `LOGIN_BLOCKED`. 성공·실패 모두 `login_events`(실패면 `reason`).
 - 로그아웃: 서버 API 없음. 앱이 토큰을 지우고 `DELETE /push-subscriptions?token=`만 부른다.
 - CORS: `WEB_ORIGIN`(웹 빌드 주소)만 허용. 앱은 출처가 없어 대상이 아니다. 쿠키를 안 쓰니 CSRF·`state` 비교는 해당 없음.
-- **요청마다 users 행 1개 읽기**: 가드가 `users`(PK)를 읽어 `token_version`·`deleted_at`(탈퇴)·`disabled_at`(로그인 막기)·`role`을 함께 본다 → 탈퇴·로그인 막기가 **바로** 반영된다. 같은 자리에서 `last_seen_at`이 오늘(KST) 전이면 갱신(하루 1번 쓰기).
+- **요청마다 users 행 1개 읽기**: 가드가 `users`(PK)를 읽어 `token_version`·`deleted_at`(탈퇴)·`disabled_at`(로그인 막기)·`role`을 함께 본다 → 탈퇴·로그인 막기가 **바로** 반영된다. 앱은 401 또는 403 `LOGIN_BLOCKED`를 받으면 어느 화면에서든 토큰을 지우고 1번으로(막힌 문구는 1번에 보여 줌, 10-25). 같은 자리에서 `last_seen_at`이 오늘(KST) 전이면 갱신(하루 1번 쓰기).
 
 ### 1-2. 버전
 
@@ -28,7 +28,7 @@
 { "error": { "code": "TIMER_RUNNING", "message": "이미 켜진 타이머가 있어요", "details": { "record": { } } } }
 ```
 
-- 화면은 `code`로 분기한다(고정 영문 대문자). 주요 code: `UNAUTHENTICATED`(401) · `LOGIN_BLOCKED`(403) · `NOT_FOUND`(404, **볼 수 없는 남의 것은 404** — 있다는 것도 안 알림) · `FORBIDDEN`(403, **화면에 보이는데 권한만 없는 것** — 예: 팀원이 대결 그만두기, 멤버가 남이 만든 그룹 챌린지 끝내기) · `NICKNAME_TAKEN`(409) · `VALIDATION`(400) · `TIMER_RUNNING`(409) · `TIMER_TOO_LONG`(422, 24시간 초과) · `FUTURE_TIME`(422, 서버보다 2분 넘게 미래) · `GROUP_FULL`(409) · `GROUP_TOO_SMALL`(409) · `NOTIFICATION_EXPIRED`(409) · `PERIOD_FINALIZED`(409, 확정된 기간의 목표·쉬어가기 바꾸기) · `NO_TIMETABLE`(409, 시간표 없이 주를 열 때 — 3번으로, 10-23). 확정 뒤 올라온 **기록**은 에러 없이 받는다(1-6).
+- 화면은 `code`로 분기한다(고정 영문 대문자). 주요 code: `UNAUTHENTICATED`(401) · `LOGIN_BLOCKED`(403) · `NOT_FOUND`(404, **볼 수 없는 남의 것은 404** — 있다는 것도 안 알림) · `FORBIDDEN`(403, **화면에 보이는데 권한만 없는 것** — 예: 팀원이 대결 그만두기, 멤버가 남이 만든 그룹 챌린지 끝내기) · `NICKNAME_TAKEN`(409) · `VALIDATION`(400) · `TIMER_RUNNING`(409) · `TIMER_TOO_LONG`(422, 24시간 초과) · `FUTURE_TIME`(422, 서버보다 2분 넘게 미래) · `GROUP_FULL`(409) · `GROUP_TOO_SMALL`(409) · `NOTIFICATION_EXPIRED`(409) · `PERIOD_FINALIZED`(409, 확정된 기간의 목표·쉬어가기 바꾸기) · `NO_TIMETABLE`(409, 시간표 없이 주를 열 때 — 3번으로, 10-23) · `ADMIN_SELF`(409, 관리자가 자기 계정을 막거나 role 내리기 — 스스로 잠김 방지)(10-25). 확정 뒤 올라온 **기록**은 에러 없이 받는다(1-6).
 - 저장은 하고 알려만 줄 것은 에러가 아니라 성공 응답의 `warnings: [{ "code": "OVERLAP", "record_ids": [] }]`. (겹침, 틈보다 큰 목표 `OVER_GAP`, 대결 중 나가기 `IN_BATTLE`)
 
 ### 1-4. 멱등 (`client_event_id`)
@@ -206,7 +206,7 @@
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
 | GET | /v1/admin/users?q= | 요약 3개(사용자 수·이번 주 기록한 사람·답 안 한 문의) + 사용자 줄(가입·마지막 접속·챌린지 수·그룹 수·role·탈퇴) | 26 | R users, login_events, challenge_members, group_members, records(개수만), inquiries | ① | 커서. 기록 시각·챌린지 이름 안 나감 |
-| PATCH | /v1/admin/users/{id} | 로그인 막기/풀기, `role` 바꾸기 | 26 | W users, admin_actions | ① | 자기 자신 role 내리기 409(관리자 0명 방지) |
+| PATCH | /v1/admin/users/{id} | 로그인 막기/풀기(`disabled`), `role` 바꾸기, `reason`(기록용). 같은 트랜잭션에서 `admin_actions`(전·후·이유). 이미 그 상태면 기록 없이 200 | 26 | W users, admin_actions | ① | 자기 계정은 409 `ADMIN_SELF`(막기·내리기 둘 다, 이미 그 상태면 200). 행위자·대상 두 행을 id 순으로 잠그고 행위자가 아직 관리자인지 다시 봄(아니면 404) — 서로를 동시에 내려 관리자 0명이 되는 일 방지. 탈퇴한 사람은 404(막기와 섞지 않음). 막아도 `token_version`은 그대로 — 가드가 요청마다 보니 다음 요청부터 403, 풀면 같은 토큰이 다시 됨 (10-25) |
 | GET | /v1/admin/inquiries?status= | 상태별 문의(종류·보낸 사람·시각·앱 버전·기기) | 26, 27 | R inquiries, users | ① | 커서 |
 | PATCH | /v1/admin/inquiries/{id} | 답변 보내기(`answer` → `answered`), 닫기(`closed`) | 27 | W inquiries, admin_actions | ① | |
 | GET | /v1/admin/notifications?status= | 크론 상태(마지막 실행·정상/경고) + 최근 24시간 개수 + 상태별 목록(종류·사람·예정 시각·시도·만료) | 28 | R notifications(`last_error` 포함), users, cron_runs | ③ | 커서. 크론 정상/경고 = `cron_runs.last_ok`와 `last_run_at`이 2시간 안인지 |
