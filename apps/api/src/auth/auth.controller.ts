@@ -1,7 +1,9 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, Post, Req } from '@nestjs/common';
 import { ApiOkResponse, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { IsString, MaxLength, MinLength } from 'class-validator';
+import type { Request } from 'express';
+import { clientInfo } from '../common/client.js';
 import { AuthService } from './auth.service.js';
 import { Public } from './public.decorator.js';
 
@@ -31,7 +33,7 @@ export class AuthController {
   @Post('google')
   @HttpCode(200)
   @ApiOkResponse({ type: LoginResponseDto })
-  login(@Body() body: GoogleLoginDto): Promise<LoginResponseDto> {
-    return this.auth.loginWithGoogle(body.idToken);
+  login(@Body() body: GoogleLoginDto, @Req() req: Request): Promise<LoginResponseDto> {
+    return this.auth.loginWithGoogle(body.idToken, clientInfo(req));
   }
 }

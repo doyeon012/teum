@@ -414,6 +414,77 @@
           "admin"
         ]
       }
+    },
+    "/v1/admin/login-events": {
+      "get": {
+        "operationId": "AdminLoginEventsController_list_v1",
+        "parameters": [
+          {
+            "name": "userId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "result",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "success",
+                "fail"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "앞 응답의 nextCursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginEventsPageDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "관리자가 아님"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
     }
   },
   "info": {
@@ -1007,6 +1078,76 @@
           "nickname",
           "role",
           "createdAt"
+        ]
+      },
+      "LoginEventDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "userId": {
+            "type": "string",
+            "nullable": true
+          },
+          "nickname": {
+            "type": "string",
+            "nullable": true,
+            "description": "지금 닉네임(탈퇴면 \"나간 사람 …\")"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "success",
+              "fail"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "google_token",
+              "disabled",
+              "deleted"
+            ]
+          },
+          "client": {
+            "type": "string",
+            "nullable": true,
+            "description": "ios|android|web/<버전>"
+          },
+          "ip": {
+            "type": "string",
+            "nullable": true,
+            "description": "뒷자리 가림 123.45.x.x"
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "result"
+        ]
+      },
+      "LoginEventsPageDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoginEventDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items"
         ]
       }
     }

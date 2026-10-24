@@ -2,9 +2,11 @@ import { randomInt } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, QueryFailedError } from 'typeorm';
+import type { ClientInfo } from '../common/client.js';
 import { apiError } from '../common/errors.js';
 import { User } from '../users/user.entity.js';
 import { GoogleVerifier } from './google-verifier.js';
+import { LoginEventsService } from './login-events.service.js';
 import { nowSec, TokenService } from './token.service.js';
 
 export type LoginResult = { token: string; next: 'TYPE' | 'HOME' };
@@ -17,22 +19,27 @@ export class AuthService {
     @InjectDataSource() private readonly db: DataSource,
     private readonly google: GoogleVerifier,
     private readonly tokens: TokenService,
+    private readonly events: LoginEventsService,
   ) {}
 
-  async loginWithGoogle(idToken: string): Promise<LoginResult> {
+  // 성공·실패 모두 login_events 에 한 줄(관리자 29번). 누군지 아는 실패(막힘·탈퇴)는 user_id 를 넣는다.
+  async loginWithGoogle(idToken: string, client: ClientInfo): Promise<LoginResult> {
     let profile;
     try {
       profile = await this.google.verify(idToken);
     } catch (e) {
       this.log.warn(`google token rejected: ${(e as Error).message}`);
+      await this.events.record({ userId: null, reason: 'google_token', client });
       throw apiError('UNAUTHENTICATED', '구글 로그인을 확인하지 못했어요');
     }
 
     const user = await this.findOrCreate(profile.sub, profile.email, profile.name);
-    if (user.disabledAt) throw apiError('LOGIN_BLOCKED');
-    if (user.deletedAt) throw apiError('LOGIN_BLOCKED', '탈퇴한 계정이에요');
-
+    if (user.disabledAt || user.deletedAt) {
+      await this.events.record({ userId: user.id, reason: user.deletedAt ? 'deleted' : 'disabled', client });
+      throw apiError('LOGIN_BLOCKED', user.deletedAt ? '탈퇴한 계정이에요' : undefined);
+    }
     const token = await this.tokens.sign(user.id, user.tokenVersion, nowSec());
+    await this.events.record({ userId: user.id, reason: null, client }); // 토큰까지 만든 뒤 성공으로
     // 시간표가 없는지(3번)는 앱이 GET /v1/timetables 로 판단한다 — auth 는 timetables 아래라 못 읽음(10-21).
     return { token, next: user.types === null ? 'TYPE' : 'HOME' };
   }

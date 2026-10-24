@@ -148,6 +148,22 @@ export interface paths {
         patch: operations["AdminUsersController_update_v1"];
         trace?: never;
     };
+    "/v1/admin/login-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminLoginEventsController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -342,6 +358,26 @@ export interface components {
              * @description 탈퇴
              */
             deletedAt?: string | null;
+        };
+        LoginEventDto: {
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            userId?: string | null;
+            /** @description 지금 닉네임(탈퇴면 "나간 사람 …") */
+            nickname?: string | null;
+            /** @enum {string} */
+            result: "success" | "fail";
+            /** @enum {string|null} */
+            reason?: "google_token" | "disabled" | "deleted" | null;
+            /** @description ios|android|web/<버전> */
+            client?: string | null;
+            /** @description 뒷자리 가림 123.45.x.x */
+            ip?: string | null;
+        };
+        LoginEventsPageDto: {
+            items: components["schemas"]["LoginEventDto"][];
+            nextCursor?: string | null;
         };
     };
     responses: never;
@@ -647,6 +683,38 @@ export interface operations {
             };
             /** @description ADMIN_SELF — 내 계정 막기·내리기 */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminLoginEventsController_list_v1: {
+        parameters: {
+            query?: {
+                userId?: string;
+                result?: "success" | "fail";
+                limit?: number;
+                /** @description 앞 응답의 nextCursor */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginEventsPageDto"];
+                };
+            };
+            /** @description 관리자가 아님 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
