@@ -1,10 +1,11 @@
 // 아래 탭 4개(스토리보드 18번 바닥줄): 오늘 / 이번 주 / 챌린지 / 설정. 아이콘 라이브러리 없이 글자 탭(가볍게, 10-24).
 // 오늘(9번)·챌린지(12번)는 다음 이슈까지 빈 화면 한 장. 로그인·시간표 분기는 index.tsx 가 한다.
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Pressable, Text } from '@/components/ui';
+import { useSession } from '@/lib/session';
 import { space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 
@@ -19,6 +20,9 @@ const TABS = [
 ] as const;
 
 export default function TabsLayout() {
+  const { status } = useSession();
+  // 로그아웃·만료·관리자가 막음(api.ts → authLost) 이면 어느 탭에 있든 1번으로 — 탭마다 안 두고 여기 한 곳(리뷰 10-25)
+  if (status === 'out') return <Redirect href="/" />;
   return (
     <Tabs screenOptions={{ headerShown: false }} tabBar={(p) => <TabBar {...p} />}>
       {TABS.map((t) => (

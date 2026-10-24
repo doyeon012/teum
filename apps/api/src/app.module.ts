@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
+import { AdminModule } from './admin/admin.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { loggerParams } from './common/logger.js';
 import { RateLimitGuard } from './common/rate-limit.guard.js';
@@ -28,6 +29,7 @@ import { WeeksModule } from './weeks/weeks.module.js';
     WeeksModule,
     HealthModule,
     InternalModule,
+    AdminModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: RateLimitGuard }, // 먼저 횟수 → (AuthModule) 로그인 → 역할

@@ -360,6 +360,60 @@
           "system"
         ]
       }
+    },
+    "/v1/admin/users/{id}": {
+      "patch": {
+        "operationId": "AdminUsersController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAdminUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION — 바꿀 칸이 없거나 id 가 uuid 가 아님"
+          },
+          "404": {
+            "description": "관리자가 아니거나, 없는·탈퇴한 사용자"
+          },
+          "409": {
+            "description": "ADMIN_SELF — 내 계정 막기·내리기"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
     }
   },
   "info": {
@@ -878,6 +932,81 @@
         "required": [
           "ok",
           "version"
+        ]
+      },
+      "UpdateAdminUserDto": {
+        "type": "object",
+        "properties": {
+          "disabled": {
+            "type": "boolean",
+            "description": "true = 로그인 막기, false = 풀기"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "admin"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "왜 바꾸는지 — admin_actions.detail 에 남김"
+          }
+        }
+      },
+      "AdminUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "admin"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "하루 1번 갱신"
+          },
+          "disabledAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "로그인 막힘"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "탈퇴"
+          }
+        },
+        "required": [
+          "id",
+          "nickname",
+          "role",
+          "createdAt"
         ]
       }
     }

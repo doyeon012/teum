@@ -19,7 +19,7 @@ type Confirm = 'timetable' | 'logoutAll' | 'withdraw' | null;
 
 export default function SettingsScreen() {
   const c = usePalette();
-  const { status, me, signOut, refresh } = useSession();
+  const { me, signOut, refresh } = useSession();
   const { pref, setPref } = useTheme();
   const timetables = useApi((signal) => getTimetables(signal));
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -37,7 +37,7 @@ export default function SettingsScreen() {
   );
 
   // 웹에서 로그아웃 상태로 /settings 를 바로 열면(401) 1번으로(week.tsx 와 같은 규칙)
-  if (status === 'out' || (timetables.error instanceof ApiError && timetables.error.status === 401)) {
+  if (timetables.error instanceof ApiError && timetables.error.status === 401) {
     return <Redirect href="/" />;
   }
   if (!me || (!timetables.data && !timetables.error)) {

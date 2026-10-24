@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import { ApiError, getMe, getTimetables, loginWithGoogle, type Me } from '@/lib/api';
-import { clearToken, loadToken } from '@/lib/session-store';
+import { clearToken, loadToken, onAuthLost } from '@/lib/session-store';
 
 type Status = 'checking' | 'out' | 'in';
 type Session = {
@@ -11,6 +11,7 @@ type Session = {
   signIn: (idToken: string) => Promise<Me>;
   signOut: () => void;
   refresh: () => Promise<void>;
+  notice: string | null; // 로그아웃된 이유(관리자가 막음). 1번 화면이 보여 주고 다음 로그인 때 지움
 };
 
 const Ctx = createContext<Session | null>(null);
@@ -33,6 +34,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>(loadToken() ? 'checking' : 'out');
   const [me, setMe] = useState<Me | null>(null);
   const [hasTimetable, setHasTimetable] = useState<boolean | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // api.ts 가 401 · LOGIN_BLOCKED 를 만나면 여기로 — 어느 화면에서든 바로 'out'(가드가 요청마다 보니 막힘도 바로 반영)
+  useEffect(() => {
+    onAuthLost((message) => {
+      setMe(null);
+      setHasTimetable(null);
+      setStatus('out');
+      setNotice(message); // 막힌 게 아니면(그냥 만료) 이전 안내도 지운다
+    });
+    return () => onAuthLost(null);
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -55,6 +68,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(async (idToken: string) => {
     await loginWithGoogle(idToken);
+    setNotice(null);
     const s = await loadSession();
     setMe(s.me);
     setHasTimetable(s.hasTimetable);
@@ -70,8 +84,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, me, hasTimetable, signIn, signOut, refresh }),
-    [status, me, hasTimetable, signIn, signOut, refresh],
+    () => ({ status, me, hasTimetable, signIn, signOut, refresh, notice }),
+    [status, me, hasTimetable, signIn, signOut, refresh, notice],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
