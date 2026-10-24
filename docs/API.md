@@ -59,7 +59,7 @@
 ### 1-7. 페이지네이션
 
 - 사용자 화면 목록은 작아서(한 주 기록, 내 그룹 등) **기간으로 자르고** 페이지를 두지 않는다.
-- 쌓이는 목록(관리자 4개, 내 문의)만 **커서 방식**: `?limit=50&cursor=<불투명 문자열>` → `{ "items": [], "next_cursor": "..." | null }`. 정렬은 `(created_at DESC, id DESC)`. OFFSET은 안 쓴다.
+- 쌓이는 목록(관리자 4개, 내 문의)만 **커서 방식**: `?limit=50&cursor=<불투명 문자열>` → `{ "items": [], "nextCursor": "..." | null }`(응답 칸은 다른 API 처럼 camelCase, 10-25). 정렬은 `(created_at DESC, id DESC)`, 커서는 마지막 줄의 둘을 base64url 로(`common/cursor.ts`). OFFSET은 안 쓴다.
 
 ---
 
@@ -211,7 +211,7 @@
 | PATCH | /v1/admin/inquiries/{id} | 답변 보내기(`answer` → `answered`), 닫기(`closed`) | 27 | W inquiries, admin_actions | ① | |
 | GET | /v1/admin/notifications?status= | 크론 상태(마지막 실행·정상/경고) + 최근 24시간 개수 + 상태별 목록(종류·사람·예정 시각·시도·만료) | 28 | R notifications(`last_error` 포함), users, cron_runs | ③ | 커서. 크론 정상/경고 = `cron_runs.last_ok`와 `last_run_at`이 2시간 안인지 |
 | PATCH | /v1/admin/notifications/{id} | `{ "action": "resend" \| "cancel" }` — 다시 보내기는 `failed`→`pending`·`attempts=0` | 28 | W notifications, admin_actions | ③ | 만료(`expires_at <= now()`)면 409 `NOTIFICATION_EXPIRED` |
-| GET | /v1/admin/login-events?user_id=&result= | 로그인 기록(시각·기기·IP 뒷자리 가림·결과) | 26, 29 | R login_events, users | ① | 커서. 90일만 있음 |
+| GET | /v1/admin/login-events?userId=&result=&limit=&cursor= | 로그인 기록(시각·닉네임·기기 `X-Client`·IP 뒷자리 가림 `203.0.x.x`·결과·이유). 이유 `google_token`(구글 토큰 불량, user_id null) · `disabled` · `deleted`(아는 사람이라 user_id 있음, 10-25) | 26, 29 | R login_events, users | ① | 커서(`nextCursor`). 90일만 있음 |
 
 ### internal — 크론 (3)
 
@@ -219,7 +219,7 @@
 |---|---|---|---|---|---|---|
 | POST | /v1/internal/notifications/dispatch | **알림 발송**: 다가올 알림 채우기 → 보낼 것 `SKIP LOCKED`로 집어 보내기 → 만료·멈춘 것 정리 | — | R notification_prefs, push_subscriptions, records / W notifications, push_subscriptions(DeviceNotRegistered 삭제) | ③ | `X-Cron-Secret`. GitHub Actions 1시간. 겹쳐 불려도 두 번 안 감(아래 3-4). 끝나면 `cron_runs` 갱신 |
 | POST | /v1/internal/periods/finalize | **기간 확정**: 끝난 지 12시간 지난 기간(주 = 월 12:00, 달 = 다음 달 1일 12:00) 중 아직 안 된 것을 전부 한 번만 확정 → 대결 점수 → 다음 주 대결 행 | — | R records, timetable_blocks, week_exceptions, week_shifts / W user_weeks, member_periods, users.best_streak, battles, cron_runs | ① | `X-Cron-Secret`. `finalize.yml`: 월 12:00·14:00(예비) + 매달 1일 12:00 KST. 놓쳐도 다음 실행이 따라잡음 — 마감 시각 이후 올라온 기록(`created_at`)은 안 셈. 할 게 없으면 바로 끝(멱등) |
-| POST | /v1/internal/cleanup | 보존 기한 지난 행 삭제(login_events 90일, 보낸 알림·지운 기록 30일), LIMIT로 나눠서 | — | W login_events, notifications, records, cron_runs | ① | `X-Cron-Secret`. `finalize.yml` 두 번째 단계 |
+| POST | /v1/internal/cleanup | 보존 기한 지난 행 삭제(login_events 90일 — 10-25 구현, 1000줄씩 최대 20번. 보낸 알림·지운 기록 30일은 그 테이블 때), LIMIT로 나눠서 | — | W login_events, notifications, records, cron_runs | ① | `X-Cron-Secret`. `finalize.yml` 두 번째 단계 |
 
 **합계: 2 + 4 + 5 + 5 + 3 + 7 + 1 + 8 + 3 + 4 + 7 + 3 + 1 + 3 + 2 + 7 + 3 = 68개**
 

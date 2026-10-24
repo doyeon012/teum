@@ -1,8 +1,12 @@
 // 타입은 apps/api 의 OpenAPI 문서에서 생성한다 (npm run gen:api → src/api/schema.d.ts).
+import Constants from 'expo-constants';
+
 import type { components } from '@/api/schema';
 import { authLost, loadToken, saveToken } from '@/lib/session-store';
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
+// 요청마다 X-Client: web/<버전>(API 1장 — 로그인 기록·문의의 기기 표시). 앱 빌드는 ios|android 로(앱 빌드 이슈 때).
+const CLIENT = `web/${Constants.expoConfig?.version ?? '0'}`;
 
 export type Health = components['schemas']['HealthDto'];
 export type Me = components['schemas']['MeDto'];
@@ -13,6 +17,8 @@ export type BlockInput = components['schemas']['BlockInput'];
 export type Gap = components['schemas']['GapDto'];
 export type Week = components['schemas']['WeekDto'];
 export type GapPiece = components['schemas']['GapPieceDto'];
+export type LoginEvent = components['schemas']['LoginEventDto'];
+export type LoginEventsPage = components['schemas']['LoginEventsPageDto'];
 
 export class ApiError extends Error {
   constructor(
@@ -30,6 +36,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
     headers: {
       'Content-Type': 'application/json',
+      'X-Client': CLIENT,
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...init.headers,
     },
@@ -107,3 +114,17 @@ export function getWeek(week: string, signal?: AbortSignal): Promise<Week> {
 }
 
 export const apiBaseUrl = BASE_URL;
+
+// 관리자 29번. 커서 방식(API 1장): 앞 응답의 nextCursor 를 넘기면 다음 장.
+export function getLoginEvents(
+  q: { result?: 'success' | 'fail'; userId?: string; cursor?: string | null; limit?: number },
+  signal?: AbortSignal,
+): Promise<LoginEventsPage> {
+  const qs = new URLSearchParams();
+  if (q.result) qs.set('result', q.result);
+  if (q.userId) qs.set('userId', q.userId);
+  if (q.cursor) qs.set('cursor', q.cursor);
+  if (q.limit) qs.set('limit', String(q.limit));
+  const tail = qs.toString();
+  return call<LoginEventsPage>(`/v1/admin/login-events${tail ? `?${tail}` : ''}`, { signal });
+}
