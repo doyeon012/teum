@@ -59,6 +59,42 @@
         "tags": [
           "me"
         ]
+      },
+      "delete": {
+        "operationId": "MeController_withdraw_v1",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "탈퇴. 이름·이메일 삭제, 토큰 전부 무효"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/v1/me/logout-all": {
+      "post": {
+        "operationId": "MeController_logoutAll_v1",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "모든 기기에서 로그아웃. 이 기기도 다시 로그인"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "me"
+        ]
       }
     },
     "/v1/auth/google": {

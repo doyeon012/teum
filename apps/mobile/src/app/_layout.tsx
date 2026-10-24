@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { SessionProvider } from '@/lib/session';
 import { colors } from '@/lib/theme';
+import { ThemeProvider, useTheme } from '@/lib/theme-context';
 
 // 웹 전역 설정. 앱이 output single 이라 +html.tsx 가 안 쓰여서 여기서 붙인다.
 // - 줄바꿈: 웹은 lineBreakStrategyIOS 가 없어 "달라져/요"처럼 단어 중간에서 끊기고, RN 웹은 wordBreak 스타일을 버린다 (10-21 ego-lite)
@@ -33,17 +34,24 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   }
 }
 
-// 루트: 제스처 루트(없으면 제스처가 조용히 안 먹는다 — 시간표 그리드 드래그) + 세션 Context.
+// 루트: 제스처 루트(없으면 제스처가 조용히 안 먹는다 — 시간표 그리드 드래그) + 테마 Context + 세션 Context.
 // 분기(로그인 / 나는? / 시간표 / 탭)는 index.tsx 가 세션 상태를 보고 한다.
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
-      <SessionProvider>
-        <Stack screenOptions={{ headerShown: false }} />
-        <StatusBar style="auto" />
-      </SessionProvider>
+      <ThemeProvider>
+        <SessionProvider>
+          <Stack screenOptions={{ headerShown: false }} />
+          <ThemedStatusBar />
+        </SessionProvider>
+      </ThemeProvider>
     </GestureHandlerRootView>
   );
+}
+
+// 상태바 글자색은 기기 설정이 아니라 고른 테마를 따른다(설정 18번)
+function ThemedStatusBar() {
+  return <StatusBar style={useTheme().scheme === 'dark' ? 'light' : 'dark'} />;
 }
 
 const styles = StyleSheet.create({ root: { flex: 1 } });

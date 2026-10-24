@@ -96,14 +96,17 @@ export class TimetablesService {
     });
   }
 
-  // 기본 시간표는 못 지운다(먼저 다른 것을 기본으로). 이번 주 user_weeks 는 그대로 → 다음 주부터 빠짐.
+  // 기본 시간표는 다른 시간표가 있으면 못 지운다(먼저 다른 것을 기본으로). 하나뿐이면 지울 수 있다 → 시간표 없음 →
+  // 앱이 3번으로 보내 새로 만들게 한다(설정 18번 '지우기', 10-24). 이번 주 user_weeks 는 그대로 → 다음 주부터 빠짐.
   async remove(userId: string, id: string): Promise<void> {
     await this.db.transaction(async (em) => {
       await lockUser(em, userId); // 잠근 뒤에 기본인지 본다 — 그 사이 기본이 된 것을 지우지 않게
       const repo = em.getRepository(Timetable);
       const cur = await repo.findOneBy({ id, userId, archivedAt: IsNull() });
       if (!cur) throw apiError('NOT_FOUND');
-      if (cur.isDefault) throw apiError('DEFAULT_TIMETABLE');
+      if (cur.isDefault && (await repo.count({ where: { userId, archivedAt: IsNull() } })) > 1) {
+        throw apiError('DEFAULT_TIMETABLE');
+      }
       await repo.update(cur.id, { archivedAt: new Date() });
     });
   }

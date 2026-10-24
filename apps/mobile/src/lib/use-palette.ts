@@ -1,8 +1,7 @@
-import { useColorScheme } from 'react-native';
-
 import { colors, type Palette } from './theme';
+import { useTheme } from './theme-context';
 
-// 설정(18번)의 자동/라이트/다크 저장은 #23에서. 지금은 기기 설정만 따른다.
+// 설정(18번)의 자동/라이트/다크 + 기기 설정 → 색 토큰 한 벌 (theme-context).
 export function usePalette(): Palette {
-  return useColorScheme() === 'dark' ? colors.dark : colors.light;
+  return colors[useTheme().scheme];
 }

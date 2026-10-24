@@ -14,10 +14,26 @@ export interface paths {
         get: operations["MeController_get_v1"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["MeController_withdraw_v1"];
         options?: never;
         head?: never;
         patch: operations["MeController_update_v1"];
+        trace?: never;
+    };
+    "/v1/me/logout-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MeController_logoutAll_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/auth/google": {
@@ -306,6 +322,24 @@ export interface operations {
             };
         };
     };
+    MeController_withdraw_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 탈퇴. 이름·이메일 삭제, 토큰 전부 무효 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     MeController_update_v1: {
         parameters: {
             query?: never;
@@ -326,6 +360,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MeDto"];
                 };
+            };
+        };
+    };
+    MeController_logoutAll_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 모든 기기에서 로그아웃. 이 기기도 다시 로그인 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

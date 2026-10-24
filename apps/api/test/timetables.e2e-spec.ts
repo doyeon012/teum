@@ -138,6 +138,24 @@ describe('/v1/timetables (기본 시간표 입력)', () => {
     await http().delete(`/v1/timetables/${b.body.id}`).set(auth(t)).expect(204);
   });
 
+  it('DELETE: 하나뿐인 기본 시간표는 지울 수 있다 → 목록 비고, 다음 POST 가 다시 기본 (설정 18번 지우기)', async () => {
+    const t = await tokenOf('tt-4b');
+    const a = await http()
+      .post('/v1/timetables')
+      .set(auth(t))
+      .send({ blocks: [WORK] })
+      .expect(201);
+    await http().delete(`/v1/timetables/${a.body.id}`).set(auth(t)).expect(204);
+    const list = await http().get('/v1/timetables').set(auth(t)).expect(200);
+    expect(list.body.timetables).toEqual([]);
+    const b = await http()
+      .post('/v1/timetables')
+      .set(auth(t))
+      .send({ blocks: [WORK] })
+      .expect(201);
+    expect(b.body.isDefault).toBe(true);
+  });
+
   it('기본 바꾸기: 다른 것을 기본으로 하면 원래 기본이 풀린다', async () => {
     const t = await tokenOf('tt-5');
     const a = await http()
@@ -218,7 +236,7 @@ describe('/v1/timetables (기본 시간표 입력)', () => {
       .set('Content-Type', 'application/json')
       .expect(201)
       .then(async (r) => {
-        await http().delete(`/v1/timetables/${r.body.id}`).set(auth(t)); // 기본이라 409, 다음 케이스에 영향 없음
+        await http().delete(`/v1/timetables/${r.body.id}`).set(auth(t)).expect(204); // 하나뿐이라 지워짐, 다음 케이스는 다른 사람
       });
     const ok = await http()
       .post('/v1/timetables')

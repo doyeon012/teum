@@ -19,8 +19,14 @@ describe('PATCH /v1/me (유형·닉네임·식사·순위)', () => {
   let app: INestApplication;
   const http = () => request(app.getHttpServer());
   const tokenOf = async (sub: string) =>
-    (await http().post('/v1/auth/google').send({ idToken: `google:${sub}` }).expect(200)).body.token as string;
-  const patch = (token: string, body: object) => http().patch('/v1/me').set('Authorization', `Bearer ${token}`).send(body);
+    (
+      await http()
+        .post('/v1/auth/google')
+        .send({ idToken: `google:${sub}` })
+        .expect(200)
+    ).body.token as string;
+  const patch = (token: string, body: object) =>
+    http().patch('/v1/me').set('Authorization', `Bearer ${token}`).send(body);
 
   beforeAll(async () => {
     const moduleFixture = await Test.createTestingModule({ imports: [AppModule] })
@@ -53,7 +59,7 @@ describe('PATCH /v1/me (유형·닉네임·식사·순위)', () => {
     expect(res.body.types).toEqual([]);
   });
 
-  it("custom 이면 이름 저장, custom 을 빼면 이름도 지움", async () => {
+  it('custom 이면 이름 저장, custom 을 빼면 이름도 지움', async () => {
     const t = await tokenOf('user-3');
     const a = await patch(t, { types: ['custom'], customType: ' 혼자 사는 사람 ' }).expect(200);
     expect(a.body.customType).toBe('혼자 사는 사람');

@@ -1,21 +1,38 @@
 // 2 나는? — PATCH /me { types, customType } (화면별데이터 2번). 처음 한 번 + 설정에서 수정(#23).
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, Text, Warn } from '@/components/ui';
-import { ApiError, patchMe } from '@/lib/api';
+import { Button, Card, Chip, Loading, Text, Warn } from '@/components/ui';
+import { ApiError, type Me, patchMe } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { radius, space, text } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 import { PREVIEW_NOTE, USER_TYPE_OPTIONS, type UserType } from '@/lib/user-types';
 
+// 세션(/me)을 기다린 뒤 폼을 띄운다 — 새로고침으로 바로 열면 me 가 늦게 와서 빈 값으로 시작하고, 그대로 저장하면 유형이 지워진다(리뷰 10-24)
 export default function TypesScreen() {
   const c = usePalette();
+  const { status, me } = useSession();
+  if (status === 'out') return <Redirect href="/" />;
+  if (!me) {
+    return (
+      <SafeAreaView style={[styles.screen, styles.scroll, { backgroundColor: c.bg }]}>
+        <Loading />
+      </SafeAreaView>
+    );
+  }
+  return <TypesForm me={me} />;
+}
+
+function TypesForm({ me }: { me: Me }) {
+  const c = usePalette();
   const { refresh } = useSession();
-  const [picked, setPicked] = useState<UserType[]>([]);
-  const [customName, setCustomName] = useState('');
+  // 설정(18번)에서 열면 고른 적이 있다(types 가 배열) → 지금 값을 미리 채우고, 저장 뒤 설정으로 돌아간다
+  const editing = me.types !== null;
+  const [picked, setPicked] = useState<UserType[]>(() => (me.types ?? []) as UserType[]);
+  const [customName, setCustomName] = useState(me.customType ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,7 +53,8 @@ export default function TypesScreen() {
     try {
       await patchMe({ types, customType: types.includes('custom') ? customName : null });
       await refresh(); // 세션의 me.types 를 갱신해야 1번이 다시 여기로 보내지 않는다
-      router.replace('/');
+      if (editing && router.canGoBack()) router.back();
+      else router.replace('/');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '저장하지 못했어요. 다시 시도해 주세요');
       setBusy(false);
@@ -47,7 +65,11 @@ export default function TypesScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <Text kind="hero">나는?</Text>
-        <Text color="inkSub">여러 개 골라도 돼요. 고른 대로 시간표 칩과 추천이 달라져요.</Text>
+        <Text color="inkSub">
+          {editing
+            ? '유형은 시간표 칩과 추천에만 쓰여요. 바꿔도 시간표와 챌린지는 그대로예요.'
+            : '여러 개 골라도 돼요. 고른 대로 시간표 칩과 추천이 달라져요.'}
+        </Text>
 
         <View style={styles.chips}>
           {USER_TYPE_OPTIONS.map((o) => (
@@ -109,8 +131,13 @@ export default function TypesScreen() {
       </ScrollView>
 
       <View style={styles.actions}>
-        <Button kind="text" onPress={() => void save([])} disabled={busy}>
-          건너뛰기
+        {/* 취소는 절대 저장하지 않는다(뒤가 없으면 1번으로). 건너뛰기 = 빈 배열 저장 */}
+        <Button
+          kind="text"
+          onPress={() => (editing ? (router.canGoBack() ? router.back() : router.replace('/')) : void save([]))}
+          disabled={busy}
+        >
+          {editing ? '취소' : '건너뛰기'}
         </Button>
         <Button
           onPress={() => void save(picked)}
@@ -118,7 +145,7 @@ export default function TypesScreen() {
           busy={busy}
           style={styles.next}
         >
-          다음
+          {editing ? '저장' : '다음'}
         </Button>
       </View>
     </SafeAreaView>

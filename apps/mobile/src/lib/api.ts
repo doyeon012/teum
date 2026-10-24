@@ -42,6 +42,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     const body = await res.json().catch(() => null);
     throw new ApiError(res.status, body?.error?.code ?? 'UNKNOWN', body?.error?.message ?? `요청 실패 (${res.status})`);
   }
+  if (res.status === 204) return undefined as T; // DELETE · logout-all 은 몸통이 없다
   return res.json() as Promise<T>;
 }
 
@@ -72,6 +73,20 @@ export function createTimetable(body: components['schemas']['CreateTimetableDto'
 }
 
 // 블록이 바뀌면 서버가 새 행을 만들어 새 id 를 돌려준다(다음 주부터 반영).
+// 설정 18번: 하나뿐인 시간표도 지울 수 있다(다른 게 있으면 기본은 409 DEFAULT_TIMETABLE) → 3번에서 새로 만든다
+export function deleteTimetable(id: string): Promise<void> {
+  return call<void>(`/v1/timetables/${id}`, { method: 'DELETE' });
+}
+
+// 설정 18번. 둘 다 끝나면 이 기기 토큰도 지워야 한다(세션 signOut)
+export function logoutAll(): Promise<void> {
+  return call<void>('/v1/me/logout-all', { method: 'POST' });
+}
+
+export function deleteMe(): Promise<void> {
+  return call<void>('/v1/me', { method: 'DELETE' });
+}
+
 export function updateTimetable(id: string, body: components['schemas']['UpdateTimetableDto']): Promise<Timetable> {
   return call<Timetable>(`/v1/timetables/${id}`, { method: 'PUT', body: JSON.stringify(body) });
 }

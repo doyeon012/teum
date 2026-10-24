@@ -1,0 +1,276 @@
+// 18 설정 — 처음 한 번 정한 것(유형·시간표)을 나중에 고치는 곳. 자주 오지 않아 목록 하나로 끝낸다(스토리보드 18번).
+// GET /me(세션) + GET /timetables. 알림·카테고리·그룹 칸은 그 이슈(③·⑤·'카테고리')에서 채운다.
+import { Redirect, router, useFocusEffect } from 'expo-router';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Button, Card, Chip, Loading, Pressable, Text, Warn } from '@/components/ui';
+import { ApiError, deleteMe, deleteTimetable, getTimetables, logoutAll } from '@/lib/api';
+import { useSession } from '@/lib/session';
+import { radius, space } from '@/lib/theme';
+import { useTheme } from '@/lib/theme-context';
+import { THEME_PREFS } from '@/lib/theme-store';
+import { useApi } from '@/lib/use-api';
+import { usePalette } from '@/lib/use-palette';
+import { USER_TYPE_OPTIONS } from '@/lib/user-types';
+
+type Confirm = 'timetable' | 'logoutAll' | 'withdraw' | null;
+
+export default function SettingsScreen() {
+  const c = usePalette();
+  const { status, me, signOut, refresh } = useSession();
+  const { pref, setPref } = useTheme();
+  const timetables = useApi((signal) => getTimetables(signal));
+  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // 3번에서 고치고 돌아오면 다시 불러온다 — 블록이 바뀌면 새 id 라, 옛 목록으로 '지우기'를 누르면 404(리뷰 10-24). 처음 포커스는 useApi 가 이미 불렀다
+  const focused = useRef(false);
+  const { reload } = timetables;
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) reload();
+      focused.current = true;
+    }, [reload]),
+  );
+
+  // 웹에서 로그아웃 상태로 /settings 를 바로 열면(401) 1번으로(week.tsx 와 같은 규칙)
+  if (status === 'out' || (timetables.error instanceof ApiError && timetables.error.status === 401)) {
+    return <Redirect href="/" />;
+  }
+  if (!me || (!timetables.data && !timetables.error)) {
+    return (
+      <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
+        <View style={styles.pad}>
+          <Loading error={timetables.error} onRetry={timetables.reload} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const typeText =
+    me.types && me.types.length > 0
+      ? me.types
+          .map((k) => (k === 'custom' ? me.customType : USER_TYPE_OPTIONS.find((o) => o.key === k)?.label))
+          .filter(Boolean)
+          .join(' · ')
+      : '유형을 안 골랐어요';
+  const current = timetables.data?.find((t) => t.isDefault) ?? timetables.data?.[0];
+
+  const leave = () => {
+    signOut();
+    router.replace('/');
+  };
+
+  // 확인이 필요한 세 가지는 화면 안에서 한 번 더 묻고 실행한다(브라우저 confirm 창 X)
+  const run = async (what: Exclude<Confirm, null>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (what === 'timetable') {
+        if (current) await deleteTimetable(current.id);
+        await refresh(); // hasTimetable=false → 1번이 3번으로 보낸다
+        router.replace('/');
+        return;
+      }
+      if (what === 'logoutAll') await logoutAll();
+      if (what === 'withdraw') await deleteMe();
+      leave();
+    } catch (e) {
+      // 토큰이 이미 끊긴 뒤의 401 은 그냥 나간 것으로
+      if (e instanceof ApiError && e.status === 401) return leave();
+      setError(e instanceof ApiError ? e.message : '잠시 문제가 생겼어요. 다시 시도해 주세요');
+      setBusy(false);
+      setConfirm(null);
+    }
+  };
+
+  return (
+    <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
+      <ScrollView contentContainerStyle={styles.pad}>
+        <Text kind="title">설정</Text>
+
+        {/* 1 내 정보 + 유형. 이름·이메일은 구글 것 그대로(수정 없음). 닉네임·순위는 보기만 — 고치기는 순위 화면(30번) 때 */}
+        <Section title="내 정보">
+          <Text kind="strong">{me.name ?? '이름 없음'}</Text>
+          <Text kind="sub" color="inkSub">
+            구글 · {me.email ?? ''}
+          </Text>
+          <Text kind="sub" color="inkSub" style={styles.gapTop}>
+            닉네임 {me.nickname} · 순위에 {me.hideFromRanking ? '안 나와요' : '나와요'}
+          </Text>
+          <Row label="유형" value={typeText} onPress={() => router.push('/types')} hint="유형 바꾸기" />
+        </Section>
+
+        {/* 2 내 시간표 → 3번. 바꾸면 다음 주부터 */}
+        <Section title="내 시간표">
+          <Row
+            label="지금"
+            value={current ? current.name : '없음'}
+            onPress={() => router.push('/timetable')}
+            hint="시간표 고치기"
+          />
+          <Text kind="xs" color="inkSub">
+            바꾸면 다음 주부터 반영돼요. 이번 주 틈은 그대로예요.
+          </Text>
+          {current ? (
+            confirm === 'timetable' ? (
+              <ConfirmBox
+                text="시간표를 지우면 이번 주 틈만 남고, 바로 새 시간표를 넣는 화면으로 가요"
+                yes="지우고 새로 넣기"
+                busy={busy}
+                onYes={() => void run('timetable')}
+                onNo={() => setConfirm(null)}
+              />
+            ) : (
+              <Button kind="text" onPress={() => setConfirm('timetable')} disabled={busy}>
+                시간표 지우기
+              </Button>
+            )
+          ) : null}
+        </Section>
+
+        {/* 3 화면 테마 — 이 기기에만 */}
+        <Section title="화면">
+          <View style={styles.chips} accessibilityRole="radiogroup">
+            {THEME_PREFS.map((t) => (
+              <Chip key={t.key} label={t.label} on={pref === t.key} onPress={() => setPref(t.key)} />
+            ))}
+          </View>
+          <Text kind="xs" color="inkSub">
+            자동은 기기 설정을 따라요. 이 기기에만 저장돼요.
+          </Text>
+        </Section>
+
+        {/* 4·7 자리만: 카테고리(이슈 '카테고리 대·소분류') · 문의하기(이슈 '문의하기 + 관리자 답변') */}
+        <Section title="더">
+          <Row label="카테고리" value="곧" hint="카테고리, 곧 나와요" />
+          <Row label="문의하기" value="곧" hint="문의하기, 곧 나와요" />
+        </Section>
+
+        {/* 7 로그아웃 · 모든 기기 · 탈퇴 */}
+        <Section title="계정">
+          <Button kind="secondary" onPress={leave} disabled={busy}>
+            로그아웃
+          </Button>
+          {confirm === 'logoutAll' ? (
+            <ConfirmBox
+              text="다른 기기의 로그인도 전부 풀려요. 이 기기도 다시 로그인해요"
+              yes="모든 기기에서 로그아웃"
+              busy={busy}
+              onYes={() => void run('logoutAll')}
+              onNo={() => setConfirm(null)}
+            />
+          ) : (
+            <Button kind="text" onPress={() => setConfirm('logoutAll')} disabled={busy}>
+              모든 기기에서 로그아웃
+            </Button>
+          )}
+          {confirm === 'withdraw' ? (
+            <ConfirmBox
+              text="이름·이메일과 개인 기록이 지워지고, 같은 구글 계정으로는 다시 못 들어와요. 확정된 집계 숫자만 남아요"
+              yes="탈퇴하기"
+              busy={busy}
+              onYes={() => void run('withdraw')}
+              onNo={() => setConfirm(null)}
+            />
+          ) : (
+            <Button kind="text" onPress={() => setConfirm('withdraw')} disabled={busy}>
+              탈퇴
+            </Button>
+          )}
+        </Section>
+
+        <View accessibilityLiveRegion="polite" aria-live="polite">
+          {error ? <Warn>{error}</Warn> : null}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card>
+      <Text kind="xs" color="inkSub">
+        {title}
+      </Text>
+      {children}
+    </Card>
+  );
+}
+
+// 한 줄: 이름 · 값 · ›. onPress 가 없으면 자리만(눌리지 않음, 흐리게)
+function Row({ label, value, onPress, hint }: { label: string; value: string; onPress?: () => void; hint: string }) {
+  const c = usePalette();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label} ${value}, ${hint}`}
+      accessibilityState={{ disabled: !onPress }}
+      style={[styles.row, { borderTopColor: c.line }]}
+    >
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text color="inkSub" style={styles.rowValue} numberOfLines={1}>
+        {value}
+      </Text>
+      <Text color={onPress ? 'accent' : 'inkSub'} aria-hidden>
+        ›
+      </Text>
+    </Pressable>
+  );
+}
+
+function ConfirmBox({
+  text,
+  yes,
+  busy,
+  onYes,
+  onNo,
+}: {
+  text: string;
+  yes: string;
+  busy: boolean;
+  onYes: () => void;
+  onNo: () => void;
+}) {
+  const c = usePalette();
+  return (
+    <View style={[styles.confirm, { backgroundColor: c.soft }]} accessibilityLiveRegion="polite" aria-live="polite">
+      <Text kind="sub">{text}</Text>
+      <View style={styles.confirmRow}>
+        <Button kind="text" onPress={onNo} disabled={busy} style={styles.grow}>
+          취소
+        </Button>
+        <Button kind="secondary" onPress={onYes} busy={busy} style={styles.grow}>
+          {yes}
+        </Button>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.m },
+  gapTop: { marginTop: space.xs },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    minHeight: 48,
+    marginTop: space.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: space.s,
+  },
+  rowLabel: { width: 64 },
+  rowValue: { flex: 1, textAlign: 'right' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  confirm: { borderRadius: radius.m, padding: space.m, gap: space.s },
+  confirmRow: { flexDirection: 'row', gap: space.s },
+  grow: { flex: 1 },
+});
