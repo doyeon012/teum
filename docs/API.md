@@ -80,8 +80,8 @@
 |---|---|---|---|---|---|---|
 | GET | /v1/me | 이름·이메일·**닉네임·순위에 나오기**·유형·`meals_as_gap`·role, 알림 설정 3개, 카테고리 수 | 2, 5, 18, 22 | R users, notification_prefs, categories | ① | 알림 설정 GET을 따로 두지 않음. 기기 허용 상태는 기기 값(expo-notifications) |
 | PATCH | /v1/me | 유형(여러 개, `custom`이면 `custom_type` 이름), 식사를 틈으로 칠지, **닉네임, 순위에 나오기(`hide_from_ranking`)** | 2, 3, 18 | W users | ① | `meals_as_gap` 바꾸면 틈은 다음 계산부터. 닉네임 겹치면 409 `NICKNAME_TAKEN`, 2~12자 |
-| DELETE | /v1/me | 탈퇴: 한 트랜잭션 — 막기 → 푸시 구독 삭제·대기 알림 취소 → 그룹 주인 넘김/닫기 → 이름·이메일 null, 닉네임은 "나간 사람"으로, `deleted_at` | 18 | W users, push_subscriptions, notifications, groups, group_members, challenge_members | ① | 확정 숫자(`member_periods`·`user_weeks`)는 남김. 개인 기록 삭제는 `records.deleted_at` 후 30일 정리. 순위에서는 빠짐 |
-| POST | /v1/me/logout-all | 모든 기기에서 로그아웃: `token_version` +1, 내 푸시 구독 전부 삭제 | 18 | W users, push_subscriptions | ① | 폰을 잃어버렸을 때. 이 기기도 다시 로그인 |
+| DELETE | /v1/me | 탈퇴: 한 트랜잭션 — 막기 → 푸시 구독 삭제·대기 알림 취소 → 그룹 주인 넘김/닫기 → 이름·이메일 null, 닉네임은 "나간 사람"으로(unique 라 id 조각 붙임), `deleted_at`, `token_version` +1. (10-24) ①에서는 users 만 — 푸시·그룹 정리는 그 테이블이 생길 때 같은 트랜잭션에 더함. 같은 구글 계정 재로그인은 403 `LOGIN_BLOCKED` | 18 | W users, push_subscriptions, notifications, groups, group_members, challenge_members | ① | 확정 숫자(`member_periods`·`user_weeks`)는 남김. 개인 기록 삭제는 `records.deleted_at` 후 30일 정리. 순위에서는 빠짐 |
+| POST | /v1/me/logout-all | 모든 기기에서 로그아웃: `token_version` +1, 내 푸시 구독 전부 삭제(③). 이 기기 로그아웃은 서버 호출 없이 앱이 토큰을 지움(Bearer, 10-24) | 18 | W users, push_subscriptions | ① | 폰을 잃어버렸을 때. 이 기기도 다시 로그인 |
 
 ### schedule — 시간표·교대 코드 (5)
 
@@ -90,7 +90,7 @@
 | GET | /v1/timetables | 보관 안 된 시간표 + 블록 + 교대 코드 | 3, 7, 18 | R timetables, timetable_blocks, shift_codes | ① | 작아서 상세 GET 없음 |
 | POST | /v1/timetables | 시간표 만들기(이름 — 없으면 '평소', 블록 전체. `kind`: sleep·meal·fixed·commute(출퇴근 = 틈)·rest(쉬기 = 틈에서 뺌)). 첫 시간표면 기본. 같은 사람의 쓰기는 users 행 잠금으로 한 줄로 | 3, 18 | W timetables, timetable_blocks | ① | 여러 개·복사는 ④. 이번 주 `user_weeks.timetable_id` 채우기는 weeks 모듈(주 행을 만들 때 기본 시간표). 자정 넘는 블록은 1행(`end_min` ≤ 2880). 서버는 범위·`kind`·이름(제어 문자 없이)만 검사, 겹침은 앱이 막고 계산이 합침 |
 | PUT | /v1/timetables/{id} | 이름·`is_default`·블록 전체 교체. **블록이 바뀌면 새 행을 만들고 옛 행 `archived_at`** → 새 id 반환 | 3, 18 | R timetables / W timetables, timetable_blocks | ① | 이번 주 `user_weeks.timetable_id`는 옛 행 그대로 → "다음 주부터" 반영. 기본 바꾸기도 다음 주부터 |
-| DELETE | /v1/timetables/{id} | 지우기(`archived_at`). 기본 시간표는 못 지움(409 `DEFAULT_TIMETABLE` — 먼저 다른 시간표를 기본으로, 스토리보드 3번) | 3 | W timetables | ① | 이번 주 `user_weeks.timetable_id`는 그대로 → "다음 주부터" |
+| DELETE | /v1/timetables/{id} | 지우기(`archived_at`). 기본 시간표는 다른 시간표가 있으면 못 지움(409 `DEFAULT_TIMETABLE` — 먼저 다른 시간표를 기본으로, 스토리보드 3번). 하나뿐이면 지울 수 있음 → 시간표 없음 → 앱이 3번으로(설정 18번 '지우기', 10-24) | 3, 18 | W timetables | ① | 이번 주 `user_weeks.timetable_id`는 그대로 → "다음 주부터" |
 | PUT | /v1/shift-codes | 교대 코드 전체 교체(D/E/N/OFF, 근무·수면 시각, `sleep_day_offset`) | 3, 18 | W shift_codes | ④ | 교대근무 유형만. `week_shifts`가 참조 중인 코드는 지우지 않고 남김 |
 
 ### weeks — 이번 주 틈·예외·쉬어가기·조정 (5)

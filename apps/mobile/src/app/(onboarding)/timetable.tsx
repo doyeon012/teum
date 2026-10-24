@@ -177,7 +177,9 @@ function Editor({ current }: { current: Timetable | undefined }) {
       const saved = savedId ? await updateTimetable(savedId, { blocks }) : await createTimetable({ blocks });
       setSavedId(saved.id);
       await refresh(); // 세션의 hasTimetable 을 갱신해야 1번이 다시 여기로 보내지 않는다
-      router.replace('/week');
+      // 설정(18번)·6번에서 열었으면 그 화면으로, 처음 넣는 거면(1번이 Redirect 로 보냄 → 뒤가 없음) 이번 주 틈으로
+      if (router.canGoBack()) router.back();
+      else router.replace('/week');
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '저장하지 못했어요. 다시 시도해 주세요');
       setBusy(false);
