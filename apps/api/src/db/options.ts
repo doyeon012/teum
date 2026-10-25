@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import type { DataSourceOptions } from 'typeorm';
 import { AdminAction } from '../admin/admin-action.entity.js';
+import { Category } from '../categories/category.entity.js';
 import { LoginEvent } from '../auth/login-event.entity.js';
 import { TimetableBlock } from '../timetables/timetable-block.entity.js';
 import { Timetable } from '../timetables/timetable.entity.js';
@@ -19,7 +20,7 @@ export function dbOptions(url: string): DataSourceOptions {
     url,
     namingStrategy: new TeumNamingStrategy(),
     // 경로 패턴(dist/**/*.entity.js)으로 찾으면 테스트(src)와 빌드(dist)의 클래스가 달라 메타데이터를 못 찾는다 → 직접 나열
-    entities: [User, Timetable, TimetableBlock, UserWeek, AdminAction, LoginEvent],
+    entities: [User, Timetable, TimetableBlock, UserWeek, AdminAction, LoginEvent, Category],
     migrations: [`${here}../migrations/*.js`],
     migrationsTableName: 'typeorm_migrations',
     synchronize: false, // 어디서든 끈다. 변경은 마이그레이션 파일로만 (ERD 이름 규칙)

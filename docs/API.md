@@ -13,7 +13,7 @@
 - **끊기:** JWT에 `users.token_version`을 넣고 가드가 비교한다(어차피 요청마다 users 행을 읽으므로 추가 비용 없음). "모든 기기에서 로그아웃"(`POST /me/logout-all`)이 +1 하면 기존 토큰이 전부 무효.
 - 앱·웹은 요청마다 `X-Client: ios|android|web/<버전>`을 보낸다(로그인 기록·문의의 기기 표시. UA 파싱 대신).
 - 구글 ID 토큰의 `aud`는 iOS·안드로이드·웹 클라이언트 ID 3개 중 하나면 통과(`GOOGLE_CLIENT_IDS`, 쉼표 구분).
-- 로그인: **`POST /v1/auth/google`** body `{ idToken }`(앱은 `expo-auth-session`, 웹 빌드는 구글 JS 로그인) → 서버가 구글 공개키로 검증 → 처음이면 가입(닉네임은 자동 `틈러` + 숫자 4자리, 겹치면 다시 뽑음. 기본 대분류 11개 복사는 categories 이슈에서) → `{ token, next: 'TYPE' | 'HOME' }`. 시간표가 없는지는 앱이 `GET /v1/timetables`로 판단한다(10-21 — auth·users 는 timetables 아래라 못 읽음). 막힌 계정은 403 `LOGIN_BLOCKED`. 성공·실패 모두 `login_events`(실패면 `reason`).
+- 로그인: **`POST /v1/auth/google`** body `{ idToken }`(앱은 `expo-auth-session`, 웹 빌드는 구글 JS 로그인) → 서버가 구글 공개키로 검증 → 처음이면 가입(닉네임은 자동 `틈러` + 숫자 4자리, 겹치면 다시 뽑음. 기본 대분류 11개 복사(10-25)) → `{ token, next: 'TYPE' | 'HOME' }`. 시간표가 없는지는 앱이 `GET /v1/timetables`로 판단한다(10-21 — auth·users 는 timetables 아래라 못 읽음). 막힌 계정은 403 `LOGIN_BLOCKED`. 성공·실패 모두 `login_events`(실패면 `reason`).
 - 로그아웃: 서버 API 없음. 앱이 토큰을 지우고 `DELETE /push-subscriptions?token=`만 부른다.
 - CORS: `WEB_ORIGIN`(웹 빌드 주소)만 허용. 앱은 출처가 없어 대상이 아니다. 쿠키를 안 쓰니 CSRF·`state` 비교는 해당 없음.
 - **요청마다 users 행 1개 읽기**: 가드가 `users`(PK)를 읽어 `token_version`·`deleted_at`(탈퇴)·`disabled_at`(로그인 막기)·`role`을 함께 본다 → 탈퇴·로그인 막기가 **바로** 반영된다. 앱은 401 또는 403 `LOGIN_BLOCKED`를 받으면 어느 화면에서든 토큰을 지우고 1번으로(막힌 문구는 1번에 보여 줌, 10-25). 같은 자리에서 `last_seen_at`이 오늘(KST) 전이면 갱신(하루 1번 쓰기).
@@ -28,7 +28,7 @@
 { "error": { "code": "TIMER_RUNNING", "message": "이미 켜진 타이머가 있어요", "details": { "record": { } } } }
 ```
 
-- 화면은 `code`로 분기한다(고정 영문 대문자). 주요 code: `UNAUTHENTICATED`(401) · `LOGIN_BLOCKED`(403) · `NOT_FOUND`(404, **볼 수 없는 남의 것은 404** — 있다는 것도 안 알림) · `FORBIDDEN`(403, **화면에 보이는데 권한만 없는 것** — 예: 팀원이 대결 그만두기, 멤버가 남이 만든 그룹 챌린지 끝내기) · `NICKNAME_TAKEN`(409) · `VALIDATION`(400) · `TIMER_RUNNING`(409) · `TIMER_TOO_LONG`(422, 24시간 초과) · `FUTURE_TIME`(422, 서버보다 2분 넘게 미래) · `GROUP_FULL`(409) · `GROUP_TOO_SMALL`(409) · `NOTIFICATION_EXPIRED`(409) · `PERIOD_FINALIZED`(409, 확정된 기간의 목표·쉬어가기 바꾸기) · `NO_TIMETABLE`(409, 시간표 없이 주를 열 때 — 3번으로, 10-23) · `ADMIN_SELF`(409, 관리자가 자기 계정을 막거나 role 내리기 — 스스로 잠김 방지) · `DEFAULT_TIMETABLE`(409, 다른 시간표가 있을 때 기본 지우기) · `RATE_LIMITED`(429, IP당 1분 60회·로그인 10회) · `INTERNAL`(500, 문구 숨기고 로그만) · `DB_UNAVAILABLE`(503, `/health?db=1`만)(10-25). 코드는 `common/errors.ts` 표와 같이 간다. 확정 뒤 올라온 **기록**은 에러 없이 받는다(1-6).
+- 화면은 `code`로 분기한다(고정 영문 대문자). 주요 code: `UNAUTHENTICATED`(401) · `LOGIN_BLOCKED`(403) · `NOT_FOUND`(404, **볼 수 없는 남의 것은 404** — 있다는 것도 안 알림) · `FORBIDDEN`(403, **화면에 보이는데 권한만 없는 것** — 예: 팀원이 대결 그만두기, 멤버가 남이 만든 그룹 챌린지 끝내기) · `NICKNAME_TAKEN`(409) · `VALIDATION`(400) · `TIMER_RUNNING`(409) · `TIMER_TOO_LONG`(422, 24시간 초과) · `FUTURE_TIME`(422, 서버보다 2분 넘게 미래) · `GROUP_FULL`(409) · `GROUP_TOO_SMALL`(409) · `NOTIFICATION_EXPIRED`(409) · `PERIOD_FINALIZED`(409, 확정된 기간의 목표·쉬어가기 바꾸기) · `NO_TIMETABLE`(409, 시간표 없이 주를 열 때 — 3번으로, 10-23) · `CATEGORY_TAKEN`(409, 같은 대분류 안 같은 이름) · `ADMIN_SELF`(409, 관리자가 자기 계정을 막거나 role 내리기 — 스스로 잠김 방지) · `DEFAULT_TIMETABLE`(409, 다른 시간표가 있을 때 기본 지우기) · `RATE_LIMITED`(429, IP당 1분 60회·로그인 10회) · `INTERNAL`(500, 문구 숨기고 로그만) · `DB_UNAVAILABLE`(503, `/health?db=1`만)(10-25). 코드는 `common/errors.ts` 표와 같이 간다. 확정 뒤 올라온 **기록**은 에러 없이 받는다(1-6).
 - 저장은 하고 알려만 줄 것은 에러가 아니라 성공 응답의 `warnings: [{ "code": "OVERLAP", "record_ids": [] }]`. (겹침, 틈보다 큰 목표 `OVER_GAP`, 대결 중 나가기 `IN_BATTLE`)
 
 ### 1-4. 멱등 (`client_event_id`)
@@ -72,7 +72,7 @@
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
 | GET | /v1/health | 서버 깨우기·상태 | 1, 9 | — | ① | 공개. 앱 열 때 먼저 던지고 기다리지 않음(Render 깨우기) |
-| POST | /v1/auth/google | 구글 ID 토큰 검증 → JWT 발급. 처음이면 가입(닉네임 자동). 기본 대분류 11개 복사는 categories 이슈에서. 응답 `next`로 2번(유형)·9번(홈) 중 어디로 갈지(3번은 앱이 판단) | 1 | R users / W users, login_events (categories 는 그 이슈에서) | ① | 공개. 200. 구글 토큰 불량은 401 `UNAUTHENTICATED`(기록 `google_token`, user_id null), 막힘·탈퇴는 403 `LOGIN_BLOCKED`(기록 `disabled`·`deleted`)(10-25) |
+| POST | /v1/auth/google | 구글 ID 토큰 검증 → JWT 발급. 처음이면 가입(닉네임 자동 + 기본 대분류 11개 복사, 한 트랜잭션 — 10-25). 응답 `next`로 2번(유형)·9번(홈) 중 어디로 갈지(3번은 앱이 판단) | 1 | R users / W users, categories, login_events | ① | 공개. 200. 구글 토큰 불량은 401 `UNAUTHENTICATED`(기록 `google_token`, user_id null), 막힘·탈퇴는 403 `LOGIN_BLOCKED`(기록 `disabled`·`deleted`)(10-25) |
 
 ### me (4)
 
@@ -108,9 +108,9 @@
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
-| GET | /v1/categories | 대분류 + 소분류(`?include_hidden=true`) | 13, 18 | R categories | ① | |
-| POST | /v1/categories | 소분류 추가(`parent_id`) | 13, 18 | W categories | ① | 복합 FK로 남의 대분류 밑 불가, 같은 이름 409 |
-| PATCH | /v1/categories/{id} | 이름·숨기기·순서 | 18 | W categories | ① | 삭제 없음. 대분류는 숨기기만 |
+| GET | /v1/categories | 대분류(기본 순서) + 소분류(만든 순서). `?includeHidden=true` 면 숨긴 것도. 숨긴 대분류의 소분류는 같이 숨음 | 13, 18 | R categories | ① | 응답 `{ categories: [{ id, name, hidden, children: [] }] }` (10-25) |
+| POST | /v1/categories | 소분류 추가 `{ parentId, name }`(1~20자). 201 | 13, 18 | W categories | ① | 없는·남의 대분류는 404, 소분류 밑은 400, 같은 대분류 안 같은 이름 409 `CATEGORY_TAKEN`. 복합 FK가 DB 에서도 막음 |
+| PATCH | /v1/categories/{id} | `{ name?, hidden? }` 보낸 칸만 | 18 | W categories | ① | 삭제 없음. 대분류는 숨기기만(이름 바꾸면 400 — 회고 문구가 흔들려서). 순서 바꾸기는 MVP 밖(기획노트) |
 
 ### challenges — 만들기·기간 목표·이어하기·참여 (7)
 

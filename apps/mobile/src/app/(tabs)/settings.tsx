@@ -146,7 +146,7 @@ export default function SettingsScreen() {
 
         {/* 4·7 자리만: 카테고리(이슈 '카테고리 대·소분류') · 문의하기(이슈 '문의하기 + 관리자 답변') */}
         <Section title="더">
-          <Row label="카테고리" value="곧" hint="카테고리, 곧 나와요" />
+          <Row label="카테고리" value="대분류 › 소분류" onPress={() => router.push('/categories')} hint="카테고리 고치기" />
           <Row label="문의하기" value="곧" hint="문의하기, 곧 나와요" />
           {me.role === 'admin' ? (
             <Row label="관리자" value="로그인 기록" onPress={() => router.push('/admin/login-events')} hint="관리자 화면 열기" />

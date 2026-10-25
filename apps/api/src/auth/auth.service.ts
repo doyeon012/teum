@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, QueryFailedError } from 'typeorm';
+import { seedDefaultCategories } from '../categories/categories.service.js';
 import type { ClientInfo } from '../common/client.js';
 import { apiError } from '../common/errors.js';
 import { User } from '../users/user.entity.js';
@@ -53,13 +54,21 @@ export class AuthService {
         await repo.update(found.id, { email, name });
         Object.assign(found, { email, name });
       }
+      // 기본 대분류가 없으면 채운다(멱등, INSERT … ON CONFLICT DO NOTHING) — 배포가 겹치는 순간 옛 서버로 가입한 사람(리뷰 10-25)
+      if (!found.deletedAt) await seedDefaultCategories(this.db.manager, found.id);
       return found;
     }
 
     // 닉네임 '틈러' + 4자리. 겹치면 다시 뽑는다. 같은 구글 계정이 동시에 가입하면 먼저 된 행을 쓴다.
+    // 가입 = users 행 + 기본 대분류 11개, 한 트랜잭션(categories 이슈 10-25).
     for (let attempt = 0; attempt < 10; attempt++) {
       try {
-        return await repo.save(repo.create({ googleSub, email, name, nickname: `틈러${randomInt(1000, 10000)}` }));
+        return await this.db.transaction(async (em) => {
+          const users = em.getRepository(User);
+          const user = await users.save(users.create({ googleSub, email, name, nickname: `틈러${randomInt(1000, 10000)}` }));
+          await seedDefaultCategories(em, user.id);
+          return user;
+        });
       } catch (e) {
         const constraint = (e as QueryFailedError & { driverError?: { constraint?: string } }).driverError?.constraint;
         if (constraint === 'uq_users_nickname') continue;
