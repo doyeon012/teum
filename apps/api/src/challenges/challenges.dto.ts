@@ -1,0 +1,126 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, ValidateIf } from 'class-validator';
+import { MEASURES, type Measure, PERIODS, type Period, WHEN_HINTS, type WhenHint } from './challenge.entity.js';
+
+const NAME = { min: 1, max: 30 };
+export const TARGET_MAX = { time: 44_640, count: 1000 }; // 분(31일), 회
+const normalize = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.normalize('NFC').trim() : value);
+
+export class PeriodTargetDto {
+  @ApiProperty({ example: '2026-10-19', description: '주 = KST 월요일, 달 = 1일' }) periodStart: string;
+  @ApiProperty({ example: '2026-10-25' }) periodEnd: string;
+  @ApiProperty({ description: '분(time) 또는 회(count·count_min)' }) target: number;
+  @ApiProperty({ nullable: true, type: Number, description: 'count_min 일 때 1회 최소 분' }) minSessionMinutes: number | null;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time', description: '있으면 확정된 기간 — 목표 못 바꿈' })
+  finalizedAt: Date | null;
+}
+
+export class ChallengeDto {
+  @ApiProperty() id: string;
+  @ApiProperty() name: string;
+  @ApiProperty({ nullable: true, type: String }) categoryId: string | null;
+  @ApiProperty({ enum: MEASURES }) measure: Measure;
+  @ApiProperty({ enum: PERIODS }) period: Period;
+  @ApiProperty({ description: '다음에도 이어하기' }) repeats: boolean;
+  @ApiProperty({ description: '습관 = 틈 0분' }) isHabit: boolean;
+  @ApiProperty({ nullable: true, enum: WHEN_HINTS }) whenHint: WhenHint | null;
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt: Date;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time', description: '끝낸 때' }) archivedAt: Date | null;
+  @ApiProperty({ type: PeriodTargetDto, nullable: true, description: '이번 기간 내 목표(만들기·목표 고치기 응답에서는 그 기간)' })
+  myPeriod: PeriodTargetDto | null;
+}
+
+export const WARNINGS = ['OVER_GAP'] as const;
+export class WarningDto {
+  @ApiProperty({ enum: WARNINGS, description: 'OVER_GAP = 목표가 그 기간 틈보다 큼(저장은 됨)' }) code: (typeof WARNINGS)[number];
+}
+
+// 만들기·목표 고치기 응답. 저장하고 알려만 줄 것은 warnings(API 1장).
+export class ChallengeResultDto {
+  @ApiProperty({ type: ChallengeDto }) challenge: ChallengeDto;
+  @ApiProperty({ type: [WarningDto] }) warnings: WarningDto[];
+  @ApiProperty({ nullable: true, type: Number, description: '그 기간 틈(분). 달은 이번 주 틈 × 날수/7 어림. 시간표가 없으면 null' })
+  gapMinutes: number | null;
+}
+
+class TargetFields {
+  @ApiProperty({ minimum: 0, description: '분(time, ≤44640) 또는 회(count·count_min, ≤1000)' })
+  @IsInt()
+  @Min(0)
+  @Max(TARGET_MAX.time)
+  target: number;
+
+  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 1440, nullable: true, description: 'count_min 일 때만, 필수' })
+  @ValidateIf((o: TargetFields) => o.minSessionMinutes !== undefined && o.minSessionMinutes !== null)
+  @IsInt()
+  @Min(1)
+  @Max(1440)
+  minSessionMinutes?: number | null;
+}
+
+// POST /v1/challenges — 만들기 + 내 참여 + 이번 기간 목표. 혼자만(scope·group_id 는 ⑤).
+export class CreateChallengeDto extends TargetFields {
+  @ApiProperty({ minLength: NAME.min, maxLength: NAME.max })
+  @Transform(normalize)
+  @IsString()
+  @Length(NAME.min, NAME.max)
+  @Matches(/^[^\p{C}]+$/u, { message: '보이지 않는 문자는 안 돼요' })
+  name: string;
+
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true, description: '내 카테고리(대·소분류)' })
+  @IsOptional()
+  @IsUUID()
+  categoryId?: string | null;
+
+  @ApiProperty({ enum: MEASURES })
+  @IsIn(MEASURES)
+  measure: Measure;
+
+  @ApiProperty({ enum: PERIODS })
+  @IsIn(PERIODS)
+  period: Period;
+
+  @ApiProperty({ description: '다음에도 이어하기' })
+  @IsBoolean()
+  repeats: boolean;
+
+  @ApiPropertyOptional({ description: '습관 = 틈 0분. 기본 false' })
+  @IsOptional()
+  @IsBoolean()
+  isHabit?: boolean;
+
+  @ApiPropertyOptional({ type: String, enum: WHEN_HINTS, nullable: true })
+  @IsOptional()
+  @IsIn(WHEN_HINTS)
+  whenHint?: WhenHint | null;
+}
+
+// PATCH /v1/challenges/{id} — 이름·카테고리·언제·반복만. 측정·기간은 못 바꿈(새로 만든다).
+export class UpdateChallengeDto {
+  @ApiPropertyOptional({ minLength: NAME.min, maxLength: NAME.max })
+  @IsOptional()
+  @Transform(normalize)
+  @IsString()
+  @Length(NAME.min, NAME.max)
+  @Matches(/^[^\p{C}]+$/u, { message: '보이지 않는 문자는 안 돼요' })
+  name?: string;
+
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true, description: 'null 이면 카테고리 없음' })
+  @ValidateIf((o: UpdateChallengeDto) => o.categoryId !== undefined && o.categoryId !== null)
+  @IsUUID()
+  categoryId?: string | null;
+
+  @ApiPropertyOptional({ type: String, enum: WHEN_HINTS, nullable: true })
+  @ValidateIf((o: UpdateChallengeDto) => o.whenHint !== undefined && o.whenHint !== null)
+  @IsIn(WHEN_HINTS)
+  whenHint?: WhenHint | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  repeats?: boolean;
+}
+
+// PUT /v1/challenges/{id}/periods/{start}/target
+export class SetTargetDto extends TargetFields {}

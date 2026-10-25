@@ -148,6 +148,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/challenges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ChallengesController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/challenges/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["ChallengesController_archive_v1"];
+        options?: never;
+        head?: never;
+        patch: operations["ChallengesController_update_v1"];
+        trace?: never;
+    };
+    "/v1/challenges/{id}/periods/{start}/target": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ChallengesController_setTarget_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -374,6 +422,100 @@ export interface components {
             blocks: components["schemas"]["BlockInput"][];
             /** @description 식사 시간도 틈으로 칠지 */
             mealsAsGap: boolean;
+        };
+        CreateChallengeDto: {
+            /** @description 분(time, ≤44640) 또는 회(count·count_min, ≤1000) */
+            target: number;
+            /** @description count_min 일 때만, 필수 */
+            minSessionMinutes?: number | null;
+            name: string;
+            /**
+             * Format: uuid
+             * @description 내 카테고리(대·소분류)
+             */
+            categoryId?: string | null;
+            /** @enum {string} */
+            measure: "time" | "count" | "count_min";
+            /** @enum {string} */
+            period: "week" | "month";
+            /** @description 다음에도 이어하기 */
+            repeats: boolean;
+            /** @description 습관 = 틈 0분. 기본 false */
+            isHabit?: boolean;
+            /** @enum {string|null} */
+            whenHint?: "commute" | "lunch" | "evening" | "weekend" | null;
+        };
+        PeriodTargetDto: {
+            /**
+             * @description 주 = KST 월요일, 달 = 1일
+             * @example 2026-10-19
+             */
+            periodStart: string;
+            /** @example 2026-10-25 */
+            periodEnd: string;
+            /** @description 분(time) 또는 회(count·count_min) */
+            target: number;
+            /** @description count_min 일 때 1회 최소 분 */
+            minSessionMinutes: number | null;
+            /**
+             * Format: date-time
+             * @description 있으면 확정된 기간 — 목표 못 바꿈
+             */
+            finalizedAt: string | null;
+        };
+        ChallengeDto: {
+            id: string;
+            name: string;
+            categoryId: string | null;
+            /** @enum {string} */
+            measure: "time" | "count" | "count_min";
+            /** @enum {string} */
+            period: "week" | "month";
+            /** @description 다음에도 이어하기 */
+            repeats: boolean;
+            /** @description 습관 = 틈 0분 */
+            isHabit: boolean;
+            /** @enum {string|null} */
+            whenHint: "commute" | "lunch" | "evening" | "weekend" | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description 끝낸 때
+             */
+            archivedAt: string | null;
+            /** @description 이번 기간 내 목표(만들기·목표 고치기 응답에서는 그 기간) */
+            myPeriod: components["schemas"]["PeriodTargetDto"] | null;
+        };
+        WarningDto: {
+            /**
+             * @description OVER_GAP = 목표가 그 기간 틈보다 큼(저장은 됨)
+             * @enum {string}
+             */
+            code: "OVER_GAP";
+        };
+        ChallengeResultDto: {
+            challenge: components["schemas"]["ChallengeDto"];
+            warnings: components["schemas"]["WarningDto"][];
+            /** @description 그 기간 틈(분). 달은 이번 주 틈 × 날수/7 어림. 시간표가 없으면 null */
+            gapMinutes: number | null;
+        };
+        UpdateChallengeDto: {
+            name?: string;
+            /**
+             * Format: uuid
+             * @description null 이면 카테고리 없음
+             */
+            categoryId?: string | null;
+            /** @enum {string|null} */
+            whenHint?: "commute" | "lunch" | "evening" | "weekend" | null;
+            repeats?: boolean;
+        };
+        SetTargetDto: {
+            /** @description 분(time, ≤44640) 또는 회(count·count_min, ≤1000) */
+            target: number;
+            /** @description count_min 일 때만, 필수 */
+            minSessionMinutes?: number | null;
         };
         HealthDto: {
             /** @example true */
@@ -765,6 +907,117 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GapDto"];
                 };
+            };
+        };
+    };
+    ChallengesController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateChallengeDto"];
+            };
+        };
+        responses: {
+            /** @description 만들기 + 내 참여 + 이번 기간 목표. 틈보다 크면 warnings OVER_GAP(저장은 됨) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeResultDto"];
+                };
+            };
+            /** @description 내 카테고리가 아님 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ChallengesController_archive_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 끝내기(archived_at). 기록은 남음. 멱등 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ChallengesController_update_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateChallengeDto"];
+            };
+        };
+        responses: {
+            /** @description 이름·카테고리·whenHint·반복만. 측정·기간은 못 바꿈(새로 만든다) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeDto"];
+                };
+            };
+        };
+    };
+    ChallengesController_setTarget_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                start: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTargetDto"];
+            };
+        };
+        responses: {
+            /** @description 내 기간 목표 설정·수정(upsert). {start} = 월요일(주) 또는 1일(달) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeResultDto"];
+                };
+            };
+            /** @description PERIOD_FINALIZED — 확정된 기간 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

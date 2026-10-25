@@ -21,6 +21,9 @@ export type Category = components['schemas']['CategoryDto'];
 export type TopCategory = components['schemas']['TopCategoryDto'];
 export type LoginEvent = components['schemas']['LoginEventDto'];
 export type LoginEventsPage = components['schemas']['LoginEventsPageDto'];
+export type Challenge = components['schemas']['ChallengeDto'];
+export type ChallengeResult = components['schemas']['ChallengeResultDto'];
+export type CreateChallenge = components['schemas']['CreateChallengeDto'];
 
 export class ApiError extends Error {
   constructor(
@@ -142,4 +145,9 @@ export function createCategory(body: { parentId: string; name: string }): Promis
 
 export function patchCategory(id: string, body: { name?: string; hidden?: boolean }): Promise<Category> {
   return call<Category>(`/v1/categories/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
+}
+
+// 챌린지 만들기(13번). 만들기 + 내 참여 + 이번 기간 목표 한 번에. 틈보다 크면 warnings 에 OVER_GAP(저장은 됨).
+export function createChallenge(body: CreateChallenge): Promise<ChallengeResult> {
+  return call<ChallengeResult>('/v1/challenges', { method: 'POST', body: JSON.stringify(body) });
 }

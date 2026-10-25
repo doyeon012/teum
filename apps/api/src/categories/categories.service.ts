@@ -37,6 +37,11 @@ export class CategoriesService {
     return { categories: [...tops.values()] };
   }
 
+  // 다른 모듈(challenges)용 — 내 카테고리인지(숨긴 것도 포함: 숨겨도 지난 챌린지 연결은 살아 있어야 해서).
+  async isMine(userId: string, id: string): Promise<boolean> {
+    return this.db.getRepository(Category).exists({ where: { id, userId } });
+  }
+
   async create(userId: string, body: CreateCategoryDto): Promise<CategoryDto> {
     const repo = this.db.getRepository(Category);
     // 2단계까지만: 부모가 내 대분류여야 한다. 없거나 남의 것이면 404(있다는 것도 안 알림), 소분류면 400
