@@ -1,5 +1,6 @@
-import { Controller, Get, Query, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiProperty, ApiPropertyOptional, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { apiError } from '../common/errors.js';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { SkipThrottle } from '@nestjs/throttler';
@@ -34,7 +35,7 @@ export class HealthController {
       await this.dataSource.query('SELECT 1');
       return { ...base, db: 'ok' };
     } catch {
-      throw new ServiceUnavailableException({ error: { code: 'DB_UNAVAILABLE', message: 'DB에 연결할 수 없어요' } });
+      throw apiError('DB_UNAVAILABLE');
     }
   }
 }
