@@ -94,7 +94,8 @@ erDiagram
     uuid parent_id FK "null=대분류, 같은 사람 것만"
     text name
     bool hidden "지우지 않고 숨김"
-    smallint sort
+    smallint sort "기본 11개 순서, 소분류는 created_at 순"
+    timestamptz created_at
   }
   challenges {
     uuid id PK

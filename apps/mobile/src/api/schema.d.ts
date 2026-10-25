@@ -84,6 +84,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CategoriesController_list_v1"];
+        put?: never;
+        post: operations["CategoriesController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["CategoriesController_update_v1"];
+        trace?: never;
+    };
     "/v1/weeks/{week}": {
         parameters: {
             query?: never;
@@ -264,6 +296,37 @@ export interface components {
              */
             isDefault?: true;
             blocks?: components["schemas"]["BlockInput"][];
+        };
+        CategoryDto: {
+            id: string;
+            name: string;
+            /** @description 지우지 않고 숨김 */
+            hidden: boolean;
+        };
+        TopCategoryDto: {
+            id: string;
+            name: string;
+            /** @description 지우지 않고 숨김 */
+            hidden: boolean;
+            /** @description 소분류(만든 순서) */
+            children: components["schemas"]["CategoryDto"][];
+        };
+        CategoriesDto: {
+            /** @description 대분류 11개(기본 순서) + 사용자가 만든 소분류 */
+            categories: components["schemas"]["TopCategoryDto"][];
+        };
+        CreateCategoryDto: {
+            /**
+             * Format: uuid
+             * @description 대분류 id
+             */
+            parentId: string;
+            name: string;
+        };
+        UpdateCategoryDto: {
+            /** @description 소분류만 */
+            name?: string;
+            hidden?: boolean;
         };
         GapPieceDto: {
             weekday: number;
@@ -569,6 +632,89 @@ export interface operations {
         requestBody?: never;
         responses: {
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CategoriesController_list_v1: {
+        parameters: {
+            query?: {
+                includeHidden?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoriesDto"];
+                };
+            };
+        };
+    };
+    CategoriesController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCategoryDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryDto"];
+                };
+            };
+            /** @description CATEGORY_TAKEN — 같은 대분류 안에 같은 이름 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CategoriesController_update_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCategoryDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryDto"];
+                };
+            };
+            /** @description CATEGORY_TAKEN */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

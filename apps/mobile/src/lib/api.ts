@@ -17,6 +17,8 @@ export type BlockInput = components['schemas']['BlockInput'];
 export type Gap = components['schemas']['GapDto'];
 export type Week = components['schemas']['WeekDto'];
 export type GapPiece = components['schemas']['GapPieceDto'];
+export type Category = components['schemas']['CategoryDto'];
+export type TopCategory = components['schemas']['TopCategoryDto'];
 export type LoginEvent = components['schemas']['LoginEventDto'];
 export type LoginEventsPage = components['schemas']['LoginEventsPageDto'];
 
@@ -127,4 +129,17 @@ export function getLoginEvents(
   if (q.limit) qs.set('limit', String(q.limit));
   const tail = qs.toString();
   return call<LoginEventsPage>(`/v1/admin/login-events${tail ? `?${tail}` : ''}`, { signal });
+}
+
+// 카테고리(설정 18번 · 챌린지 만들기 13번). 대분류는 기본 11개, 소분류는 내가 만든 것.
+export async function getCategories(includeHidden: boolean, signal?: AbortSignal): Promise<TopCategory[]> {
+  return (await call<components['schemas']['CategoriesDto']>(`/v1/categories${includeHidden ? '?includeHidden=true' : ''}`, { signal })).categories;
+}
+
+export function createCategory(body: { parentId: string; name: string }): Promise<Category> {
+  return call<Category>('/v1/categories', { method: 'POST', body: JSON.stringify(body) });
+}
+
+export function patchCategory(id: string, body: { name?: string; hidden?: boolean }): Promise<Category> {
+  return call<Category>(`/v1/categories/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
 }
