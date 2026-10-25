@@ -106,7 +106,7 @@ erDiagram
     text period "week·month"
     bool repeats "다음에도 이어하기"
     text scope "solo·group (바꾸기 없음)"
-    uuid group_id FK "scope=group일 때만"
+    uuid group_id FK "scope=group일 때만. FK 는 ⑤(groups 생길 때)"
     bool is_habit "틈 0분"
     text when_hint "틈 묶음 코드: commute·lunch·evening·weekend·null"
     timestamptz created_at
@@ -126,10 +126,10 @@ erDiagram
     date period_end
     int target "분 또는 회"
     smallint min_session_minutes "횟수+최소일 때 1회 최소, 그 기간 스냅샷"
-    int original_target "조정 전"
+    int original_target "조정 전 (④에서 칼럼 추가)"
     timestamptz adjusted_at
     int gap_at_adjust "조정할 때 틈(분)"
-    uuid monthly_goal_id FK "월 목표 연결(개인)"
+    uuid monthly_goal_id FK "월 목표 연결(개인). ④에서 칼럼 추가"
     text outcome "carry·stop·null"
     numeric achieved_rate "확정 달성률(0~1)"
     timestamptz finalized_at
@@ -322,7 +322,9 @@ erDiagram
 | `admin_actions`: `idx_admin_actions_target_type_target_id` | 대상별 조회 (10-25) |
 | `battles`: `CHECK (group_a <> group_b)`, `UNIQUE (LEAST(group_a,group_b), GREATEST(group_a,group_b), week_start)`, `CHECK (status='invited' OR (group_b IS NOT NULL AND week_start IS NOT NULL))`, `CHECK (mode='avg' OR status='invited' OR (challenge_a IS NOT NULL AND challenge_b IS NOT NULL))` | 자기 팀과 대결 없음, 같은 대결 중복 없음, 초대 중에만 상대 칸 비움 |
 | `inquiries`: `CHECK (kind IN ('bug','idea','other'))` | 문의 종류 3개 |
-| `challenges`: `CHECK (when_hint IN ('commute','lunch','evening','weekend'))` (null 허용) | 언제 = 틈 묶음 이름과 맞춤 |
+| `challenges`: `CHECK (when_hint IN ('commute','lunch','evening','weekend'))` (null 허용) · `ck_challenges_measure`(3종) · `ck_challenges_period`(week·month) · `ck_challenges_scope`(solo·group) · `idx_challenges_owner_id` | 언제 = 틈 묶음 이름과 맞춤. 측정·기간은 코드 목록 밖 값 못 들어옴 (10-25) |
+| `challenge_members`: `UNIQUE (id, user_id)` · `idx_challenge_members_user_id` | records 복합 FK 의 대상 (10-25) |
+| `member_periods`: `CHECK (min_session_minutes BETWEEN 1 AND 1440)`(null 허용) · `CHECK (outcome IN ('carry','stop'))`(null 허용) | 1회 최소는 하루 안, 회고 결과는 둘 중 하나 (10-25) |
 
 나머지 조회용 인덱스는 3단계 DDL 때 (records(member_id, started_at), notifications(send_at) WHERE status='pending' 등).
 

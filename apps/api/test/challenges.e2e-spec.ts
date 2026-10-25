@@ -1,0 +1,187 @@
+import { Test } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import { getDataSourceToken } from '@nestjs/typeorm';
+import request from 'supertest';
+import type { DataSource } from 'typeorm';
+import { AppModule } from './../src/app.module.js';
+import { GoogleVerifier, type GoogleProfile } from './../src/auth/google-verifier.js';
+import { kstWeekStart, addDays, kstDate } from './../src/common/kst.js';
+import { setupApp } from './../src/setup.js';
+
+class FakeGoogle {
+  async verify(idToken: string): Promise<GoogleProfile> {
+    const m = /^google:(.+)$/.exec(idToken);
+    if (!m) throw new Error('bad token');
+    return { sub: m[1], email: `${m[1]}@example.com`, name: m[1] };
+  }
+}
+
+const SLEEP = { weekday: 6, startMin: 1410, endMin: 1860, kind: 'sleep', label: '잠' };
+const WORK = { weekday: 0, startMin: 540, endMin: 1080, kind: 'fixed', label: '근무' };
+const BASE = { name: '독서', measure: 'time', period: 'week', repeats: true, target: 180 };
+
+// 챌린지 만들기 — 혼자(#18). 로그인은 파일당 10회 아래로.
+describe('/v1/challenges', () => {
+  let app: INestApplication;
+  let db: DataSource;
+  const http = () => request(app.getHttpServer());
+  const tokenOf = async (sub: string) =>
+    (
+      await http()
+        .post('/v1/auth/google')
+        .send({ idToken: `google:${sub}` })
+        .expect(200)
+    ).body.token as string;
+  let alice: string; // 시간표 있음
+  let bob: string; // 시간표 없음
+  let weekGap: number;
+  const monday = kstWeekStart(new Date());
+  const create = (t: string, body: object) => http().post('/v1/challenges').set('Authorization', `Bearer ${t}`).send(body);
+  const patch = (t: string, id: string, body: object) => http().patch(`/v1/challenges/${id}`).set('Authorization', `Bearer ${t}`).send(body);
+  const archive = (t: string, id: string) => http().delete(`/v1/challenges/${id}`).set('Authorization', `Bearer ${t}`);
+  const setTarget = (t: string, id: string, start: string, body: object) =>
+    http().put(`/v1/challenges/${id}/periods/${start}/target`).set('Authorization', `Bearer ${t}`).send(body);
+
+  beforeAll(async () => {
+    const moduleFixture = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(GoogleVerifier)
+      .useClass(FakeGoogle)
+      .compile();
+    app = moduleFixture.createNestApplication();
+    setupApp(app);
+    await app.init();
+    db = app.get<DataSource>(getDataSourceToken());
+    await db.query('TRUNCATE users CASCADE');
+    alice = await tokenOf('alice');
+    bob = await tokenOf('bob');
+    await http().post('/v1/timetables').set('Authorization', `Bearer ${alice}`).send({ blocks: [SLEEP, WORK] }).expect(201);
+    weekGap = (await http().get('/v1/weeks/current').set('Authorization', `Bearer ${alice}`).expect(200)).body.gap.gapMinutes;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('만들면 참여 + 이번 주 목표가 생기고 틈을 함께 돌려준다. 틈보다 크면 OVER_GAP(저장은 됨)', async () => {
+    const res = await create(alice, BASE).expect(201);
+    expect(res.body.challenge).toMatchObject({ name: '독서', measure: 'time', period: 'week', repeats: true, isHabit: false, categoryId: null, archivedAt: null });
+    expect(res.body.challenge.myPeriod).toMatchObject({ periodStart: monday, periodEnd: addDays(monday, 6), target: 180, minSessionMinutes: null });
+    expect(res.body.warnings).toEqual([]);
+    expect(res.body.gapMinutes).toBe(weekGap);
+    const members = await db.query('SELECT count(*)::int AS n FROM challenge_members WHERE challenge_id = $1', [res.body.challenge.id]);
+    expect(members[0].n).toBe(1);
+
+    const over = await create(alice, { ...BASE, name: '너무 큼', target: weekGap + 30 }).expect(201);
+    expect(over.body.warnings).toEqual([{ code: 'OVER_GAP' }]);
+    // 습관은 틈 0분 — 같은 숫자여도 경고 없음
+    const habit = await create(alice, { ...BASE, name: '물 마시기', isHabit: true, target: weekGap + 30 }).expect(201);
+    expect(habit.body.warnings).toEqual([]);
+  });
+
+  it('측정 방식에 맞는 목표만: 횟수+최소는 1회 최소 필수, 나머지는 못 보냄. 횟수+최소는 횟수×최소로 틈과 비교', async () => {
+    await create(alice, { ...BASE, measure: 'count_min', target: 3 }).expect(400);
+    await create(alice, { ...BASE, measure: 'count', target: 3, minSessionMinutes: 30 }).expect(400);
+    await create(alice, { ...BASE, measure: 'count', target: 1001 }).expect(400);
+    await create(alice, { ...BASE, measure: 'time', target: 44_641 }).expect(400);
+    const ok = await create(alice, { ...BASE, name: '운동', measure: 'count_min', target: 3, minSessionMinutes: 30 }).expect(201);
+    expect(ok.body.challenge.myPeriod.minSessionMinutes).toBe(30);
+    expect(ok.body.warnings).toEqual([]);
+    const over = await create(alice, { ...BASE, name: '운동 많이', measure: 'count_min', target: Math.ceil(weekGap / 1440) + 1, minSessionMinutes: 1440 }).expect(201);
+    expect(over.body.warnings).toEqual([{ code: 'OVER_GAP' }]);
+  });
+
+  it('달 챌린지: 1일~말일, 틈은 이번 주 틈 × 날수/7 어림', async () => {
+    const res = await create(alice, { ...BASE, name: '한 달 독서', period: 'month', target: 600 }).expect(201);
+    const today = kstDate(new Date());
+    const start = `${today.slice(0, 7)}-01`;
+    expect(res.body.challenge.myPeriod.periodStart).toBe(start);
+    const end: string = res.body.challenge.myPeriod.periodEnd;
+    expect(end.slice(0, 7)).toBe(today.slice(0, 7));
+    expect(addDays(end, 1).slice(8)).toBe('01');
+    const days = Number(end.slice(8));
+    expect(res.body.gapMinutes).toBe(Math.round((weekGap * days) / 7));
+  });
+
+  it('카테고리는 내 것만(남의 것·없는 것 404). PATCH 는 이름·카테고리·언제·반복만, 측정은 400. 끝내기 뒤엔 404', async () => {
+    const mine = (await http().get('/v1/categories').set('Authorization', `Bearer ${alice}`).expect(200)).body.categories[0].id as string;
+    const bobs = (await http().get('/v1/categories').set('Authorization', `Bearer ${bob}`).expect(200)).body.categories[0].id as string;
+    await create(alice, { ...BASE, categoryId: bobs }).expect(404);
+    const res = await create(alice, { ...BASE, name: '코테', categoryId: mine }).expect(201);
+    const id: string = res.body.challenge.id;
+    expect(res.body.challenge.categoryId).toBe(mine);
+
+    await patch(alice, id, {}).expect(400);
+    await patch(alice, id, { measure: 'count' }).expect(400);
+    await patch(alice, id, { categoryId: bobs }).expect(404);
+    await patch(bob, id, { name: '남의 것' }).expect(404);
+    const upd = await patch(alice, id, { name: '코딩 테스트', categoryId: null, repeats: false, whenHint: 'commute' }).expect(200);
+    expect(upd.body).toMatchObject({ name: '코딩 테스트', categoryId: null, repeats: false, whenHint: 'commute' });
+    expect(upd.body.myPeriod.target).toBe(180);
+
+    await archive(bob, id).expect(204); // 남의 것은 조용히 아무 일 없음
+    expect((await db.query('SELECT archived_at FROM challenges WHERE id = $1', [id]))[0].archived_at).toBeNull();
+    await archive(alice, id).expect(204);
+    await archive(alice, id).expect(204); // 멱등
+    await patch(alice, id, { name: '다시' }).expect(404);
+    await setTarget(alice, id, monday, { target: 60 }).expect(404);
+  });
+
+  it('기간 목표: 시작일이 월요일이 아니면 400, 이번 주는 고치고 다음 주는 새 행, 확정된 기간은 409', async () => {
+    const id: string = (await create(alice, { ...BASE, name: '영어' }).expect(201)).body.challenge.id;
+    await setTarget(alice, id, addDays(monday, 1), { target: 60 }).expect(400);
+    await setTarget(alice, id, 'abcd', { target: 60 }).expect(400);
+    await setTarget(alice, id, addDays(monday, -7), { target: 60 }).expect(400); // 지난 주·먼 주는 못 고침(주 행이 끝없이 생기지 않게)
+    await setTarget(alice, id, addDays(monday, 14), { target: 60 }).expect(400);
+    await setTarget(bob, id, monday, { target: 60 }).expect(404); // 남의 챌린지
+    await setTarget(alice, id, monday, { target: 0 }).expect(400); // 0 은 습관만
+    await setTarget(alice, id, monday, { target: 60, minSessionMinutes: 10 }).expect(400); // time 에는 최소 없음
+
+    const cur = await setTarget(alice, id, monday, { target: 60 }).expect(200);
+    expect(cur.body.challenge.myPeriod).toMatchObject({ periodStart: monday, target: 60 });
+    expect(cur.body.gapMinutes).toBe(weekGap);
+    const next = addDays(monday, 7);
+    const nxt = await setTarget(alice, id, next, { target: weekGap + 1 }).expect(200);
+    expect(nxt.body.challenge.myPeriod).toMatchObject({ periodStart: next, periodEnd: addDays(next, 6), target: weekGap + 1 });
+    expect(nxt.body.warnings).toEqual([{ code: 'OVER_GAP' }]);
+    const rows = await db.query(
+      'SELECT count(*)::int AS n FROM member_periods p JOIN challenge_members m ON m.id = p.member_id WHERE m.challenge_id = $1',
+      [id],
+    );
+    expect(rows[0].n).toBe(2);
+
+    await db.query(
+      'UPDATE member_periods p SET finalized_at = now() FROM challenge_members m WHERE m.id = p.member_id AND m.challenge_id = $1 AND p.period_start = $2',
+      [id, monday],
+    );
+    const fin = await setTarget(alice, id, monday, { target: 90 }).expect(409);
+    expect(fin.body.error.code).toBe('PERIOD_FINALIZED');
+  });
+
+  it('달 목표: 1일이 아니면 400, 이번 달·다음 달만', async () => {
+    const id: string = (await create(alice, { ...BASE, name: '달리기', period: 'month', target: 600 }).expect(201)).body.challenge.id;
+    const today = kstDate(new Date());
+    const start = `${today.slice(0, 7)}-01`;
+    await setTarget(alice, id, `${today.slice(0, 7)}-02`, { target: 60 }).expect(400);
+    const cur = await setTarget(alice, id, start, { target: 60 }).expect(200);
+    expect(cur.body.challenge.myPeriod.periodStart).toBe(start);
+    const next = addDays(cur.body.challenge.myPeriod.periodEnd, 1);
+    await setTarget(alice, id, next, { target: 60 }).expect(200);
+    await setTarget(alice, id, addDays(next, 40).slice(0, 7) + '-01', { target: 60 }).expect(400);
+  });
+
+  it('폰이 보내는 모양 그대로: categoryId·whenHint null, 숨긴 카테고리도 OK, 횟수 0 은 습관만', async () => {
+    const res = await create(alice, { ...BASE, name: '물', measure: 'count', target: 0, isHabit: true, categoryId: null, whenHint: null }).expect(201);
+    expect(res.body.challenge).toMatchObject({ categoryId: null, whenHint: null, isHabit: true });
+    await create(alice, { ...BASE, name: '물', measure: 'count', target: 0 }).expect(400);
+    const cats = (await http().get('/v1/categories').set('Authorization', `Bearer ${alice}`).expect(200)).body.categories;
+    const hid: string = cats[1].id;
+    await http().patch(`/v1/categories/${hid}`).set('Authorization', `Bearer ${alice}`).send({ hidden: true }).expect(200);
+    await create(alice, { ...BASE, name: '숨긴 카테고리', categoryId: hid }).expect(201);
+  });
+
+  it('시간표가 없는 사람도 만들 수 있다 — 틈 null, 경고 없음', async () => {
+    const res = await create(bob, { ...BASE, target: 99_999 - 55_359 }).expect(201); // 44640 = 최대
+    expect(res.body.gapMinutes).toBeNull();
+    expect(res.body.warnings).toEqual([]);
+  });
+});

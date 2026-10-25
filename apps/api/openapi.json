@@ -450,6 +450,172 @@
         ]
       }
     },
+    "/v1/challenges": {
+      "post": {
+        "operationId": "ChallengesController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChallengeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "만들기 + 내 참여 + 이번 기간 목표. 틈보다 크면 warnings OVER_GAP(저장은 됨)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResultDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "내 카테고리가 아님"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "challenges"
+        ]
+      }
+    },
+    "/v1/challenges/{id}": {
+      "patch": {
+        "operationId": "ChallengesController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateChallengeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "이름·카테고리·whenHint·반복만. 측정·기간은 못 바꿈(새로 만든다)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "challenges"
+        ]
+      },
+      "delete": {
+        "operationId": "ChallengesController_archive_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "끝내기(archived_at). 기록은 남음. 멱등"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "challenges"
+        ]
+      }
+    },
+    "/v1/challenges/{id}/periods/{start}/target": {
+      "put": {
+        "operationId": "ChallengesController_setTarget_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "start",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTargetDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "내 기간 목표 설정·수정(upsert). {start} = 월요일(주) 또는 1일(달)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResultDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PERIOD_FINALIZED — 확정된 기간"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "challenges"
+        ]
+      }
+    },
     "/v1/health": {
       "get": {
         "operationId": "HealthController_get_v1",
@@ -1196,6 +1362,279 @@
         "required": [
           "blocks",
           "mealsAsGap"
+        ]
+      },
+      "CreateChallengeDto": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "number",
+            "minimum": 0,
+            "description": "분(time, ≤44640) 또는 회(count·count_min, ≤1000)"
+          },
+          "minSessionMinutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1440,
+            "nullable": true,
+            "description": "count_min 일 때만, 필수"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "categoryId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "내 카테고리(대·소분류)"
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "time",
+              "count",
+              "count_min"
+            ]
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month"
+            ]
+          },
+          "repeats": {
+            "type": "boolean",
+            "description": "다음에도 이어하기"
+          },
+          "isHabit": {
+            "type": "boolean",
+            "description": "습관 = 틈 0분. 기본 false"
+          },
+          "whenHint": {
+            "type": "string",
+            "enum": [
+              "commute",
+              "lunch",
+              "evening",
+              "weekend"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "target",
+          "name",
+          "measure",
+          "period",
+          "repeats"
+        ]
+      },
+      "PeriodTargetDto": {
+        "type": "object",
+        "properties": {
+          "periodStart": {
+            "type": "string",
+            "example": "2026-10-19",
+            "description": "주 = KST 월요일, 달 = 1일"
+          },
+          "periodEnd": {
+            "type": "string",
+            "example": "2026-10-25"
+          },
+          "target": {
+            "type": "number",
+            "description": "분(time) 또는 회(count·count_min)"
+          },
+          "minSessionMinutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "count_min 일 때 1회 최소 분"
+          },
+          "finalizedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "있으면 확정된 기간 — 목표 못 바꿈"
+          }
+        },
+        "required": [
+          "periodStart",
+          "periodEnd",
+          "target",
+          "minSessionMinutes",
+          "finalizedAt"
+        ]
+      },
+      "ChallengeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "string",
+            "nullable": true
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "time",
+              "count",
+              "count_min"
+            ]
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month"
+            ]
+          },
+          "repeats": {
+            "type": "boolean",
+            "description": "다음에도 이어하기"
+          },
+          "isHabit": {
+            "type": "boolean",
+            "description": "습관 = 틈 0분"
+          },
+          "whenHint": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "commute",
+              "lunch",
+              "evening",
+              "weekend"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "archivedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "끝낸 때"
+          },
+          "myPeriod": {
+            "nullable": true,
+            "description": "이번 기간 내 목표(만들기·목표 고치기 응답에서는 그 기간)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodTargetDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "categoryId",
+          "measure",
+          "period",
+          "repeats",
+          "isHabit",
+          "whenHint",
+          "createdAt",
+          "archivedAt",
+          "myPeriod"
+        ]
+      },
+      "WarningDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OVER_GAP"
+            ],
+            "description": "OVER_GAP = 목표가 그 기간 틈보다 큼(저장은 됨)"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "ChallengeResultDto": {
+        "type": "object",
+        "properties": {
+          "challenge": {
+            "$ref": "#/components/schemas/ChallengeDto"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarningDto"
+            }
+          },
+          "gapMinutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "그 기간 틈(분). 달은 이번 주 틈 × 날수/7 어림. 시간표가 없으면 null"
+          }
+        },
+        "required": [
+          "challenge",
+          "warnings",
+          "gapMinutes"
+        ]
+      },
+      "UpdateChallengeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "categoryId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "null 이면 카테고리 없음"
+          },
+          "whenHint": {
+            "type": "string",
+            "enum": [
+              "commute",
+              "lunch",
+              "evening",
+              "weekend"
+            ],
+            "nullable": true
+          },
+          "repeats": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SetTargetDto": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "number",
+            "minimum": 0,
+            "description": "분(time, ≤44640) 또는 회(count·count_min, ≤1000)"
+          },
+          "minSessionMinutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1440,
+            "nullable": true,
+            "description": "count_min 일 때만, 필수"
+          }
+        },
+        "required": [
+          "target"
         ]
       },
       "HealthDto": {

@@ -5,6 +5,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { AdminModule } from './admin/admin.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
+import { ChallengesModule } from './challenges/challenges.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { loggerParams } from './common/logger.js';
 import { RateLimitGuard } from './common/rate-limit.guard.js';
@@ -29,6 +30,7 @@ import { WeeksModule } from './weeks/weeks.module.js';
     TimetablesModule,
     CategoriesModule,
     WeeksModule,
+    ChallengesModule,
     HealthModule,
     InternalModule,
     AdminModule,
