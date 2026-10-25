@@ -13,7 +13,7 @@
 - **끊기:** JWT에 `users.token_version`을 넣고 가드가 비교한다(어차피 요청마다 users 행을 읽으므로 추가 비용 없음). "모든 기기에서 로그아웃"(`POST /me/logout-all`)이 +1 하면 기존 토큰이 전부 무효.
 - 앱·웹은 요청마다 `X-Client: ios|android|web/<버전>`을 보낸다(로그인 기록·문의의 기기 표시. UA 파싱 대신).
 - 구글 ID 토큰의 `aud`는 iOS·안드로이드·웹 클라이언트 ID 3개 중 하나면 통과(`GOOGLE_CLIENT_IDS`, 쉼표 구분).
-- 로그인: **`POST /v1/auth/google`** body `{ idToken }`(앱은 `expo-auth-session`, 웹 빌드는 구글 JS 로그인) → 서버가 구글 공개키로 검증 → 처음이면 가입(닉네임은 자동 `틈러` + 숫자 4자리, 겹치면 다시 뽑음) + 기본 대분류 11개 복사 → `{ token, next: 'TYPE' | 'HOME' }`. 시간표가 없는지는 앱이 `GET /v1/timetables`로 판단한다(10-21 — auth·users 는 timetables 아래라 못 읽음). 막힌 계정은 403 `LOGIN_BLOCKED`. 성공·실패 모두 `login_events`(실패면 `reason`).
+- 로그인: **`POST /v1/auth/google`** body `{ idToken }`(앱은 `expo-auth-session`, 웹 빌드는 구글 JS 로그인) → 서버가 구글 공개키로 검증 → 처음이면 가입(닉네임은 자동 `틈러` + 숫자 4자리, 겹치면 다시 뽑음. 기본 대분류 11개 복사는 categories 이슈에서) → `{ token, next: 'TYPE' | 'HOME' }`. 시간표가 없는지는 앱이 `GET /v1/timetables`로 판단한다(10-21 — auth·users 는 timetables 아래라 못 읽음). 막힌 계정은 403 `LOGIN_BLOCKED`. 성공·실패 모두 `login_events`(실패면 `reason`).
 - 로그아웃: 서버 API 없음. 앱이 토큰을 지우고 `DELETE /push-subscriptions?token=`만 부른다.
 - CORS: `WEB_ORIGIN`(웹 빌드 주소)만 허용. 앱은 출처가 없어 대상이 아니다. 쿠키를 안 쓰니 CSRF·`state` 비교는 해당 없음.
 - **요청마다 users 행 1개 읽기**: 가드가 `users`(PK)를 읽어 `token_version`·`deleted_at`(탈퇴)·`disabled_at`(로그인 막기)·`role`을 함께 본다 → 탈퇴·로그인 막기가 **바로** 반영된다. 앱은 401 또는 403 `LOGIN_BLOCKED`를 받으면 어느 화면에서든 토큰을 지우고 1번으로(막힌 문구는 1번에 보여 줌, 10-25). 같은 자리에서 `last_seen_at`이 오늘(KST) 전이면 갱신(하루 1번 쓰기).
@@ -28,7 +28,7 @@
 { "error": { "code": "TIMER_RUNNING", "message": "이미 켜진 타이머가 있어요", "details": { "record": { } } } }
 ```
 
-- 화면은 `code`로 분기한다(고정 영문 대문자). 주요 code: `UNAUTHENTICATED`(401) · `LOGIN_BLOCKED`(403) · `NOT_FOUND`(404, **볼 수 없는 남의 것은 404** — 있다는 것도 안 알림) · `FORBIDDEN`(403, **화면에 보이는데 권한만 없는 것** — 예: 팀원이 대결 그만두기, 멤버가 남이 만든 그룹 챌린지 끝내기) · `NICKNAME_TAKEN`(409) · `VALIDATION`(400) · `TIMER_RUNNING`(409) · `TIMER_TOO_LONG`(422, 24시간 초과) · `FUTURE_TIME`(422, 서버보다 2분 넘게 미래) · `GROUP_FULL`(409) · `GROUP_TOO_SMALL`(409) · `NOTIFICATION_EXPIRED`(409) · `PERIOD_FINALIZED`(409, 확정된 기간의 목표·쉬어가기 바꾸기) · `NO_TIMETABLE`(409, 시간표 없이 주를 열 때 — 3번으로, 10-23) · `ADMIN_SELF`(409, 관리자가 자기 계정을 막거나 role 내리기 — 스스로 잠김 방지)(10-25). 확정 뒤 올라온 **기록**은 에러 없이 받는다(1-6).
+- 화면은 `code`로 분기한다(고정 영문 대문자). 주요 code: `UNAUTHENTICATED`(401) · `LOGIN_BLOCKED`(403) · `NOT_FOUND`(404, **볼 수 없는 남의 것은 404** — 있다는 것도 안 알림) · `FORBIDDEN`(403, **화면에 보이는데 권한만 없는 것** — 예: 팀원이 대결 그만두기, 멤버가 남이 만든 그룹 챌린지 끝내기) · `NICKNAME_TAKEN`(409) · `VALIDATION`(400) · `TIMER_RUNNING`(409) · `TIMER_TOO_LONG`(422, 24시간 초과) · `FUTURE_TIME`(422, 서버보다 2분 넘게 미래) · `GROUP_FULL`(409) · `GROUP_TOO_SMALL`(409) · `NOTIFICATION_EXPIRED`(409) · `PERIOD_FINALIZED`(409, 확정된 기간의 목표·쉬어가기 바꾸기) · `NO_TIMETABLE`(409, 시간표 없이 주를 열 때 — 3번으로, 10-23) · `ADMIN_SELF`(409, 관리자가 자기 계정을 막거나 role 내리기 — 스스로 잠김 방지) · `DEFAULT_TIMETABLE`(409, 다른 시간표가 있을 때 기본 지우기) · `RATE_LIMITED`(429, IP당 1분 60회·로그인 10회) · `INTERNAL`(500, 문구 숨기고 로그만) · `DB_UNAVAILABLE`(503, `/health?db=1`만)(10-25). 코드는 `common/errors.ts` 표와 같이 간다. 확정 뒤 올라온 **기록**은 에러 없이 받는다(1-6).
 - 저장은 하고 알려만 줄 것은 에러가 아니라 성공 응답의 `warnings: [{ "code": "OVERLAP", "record_ids": [] }]`. (겹침, 틈보다 큰 목표 `OVER_GAP`, 대결 중 나가기 `IN_BATTLE`)
 
 ### 1-4. 멱등 (`client_event_id`)
@@ -52,7 +52,7 @@
 - **`member_id`는 받지 않는다.** 기록·목표 API는 `challenge_id`만 받고 서버가 (`challenge_id`, 로그인한 사람)으로 `challenge_members`를 찾는다. DB 복합 FK `records (member_id, user_id) → challenge_members (id, user_id)`가 한 번 더 막는다.
 - 그룹: 그룹 멤버(`group_members.left_at IS NULL`)만 읽는다. 응답은 **합계 쿼리 하나**에서만 — 기록 시각·다른 챌린지·시간표는 절대 안 나간다.
 - 관리자: `/v1/admin/*` 전부 `users.role='admin'` 가드. 아니면 **404**(스토리보드 26 상태). 바꾸는 API는 **같은 트랜잭션에서 `admin_actions`에 기록**(`detail` = 바꾸기 전·후, 이유).
-- 크론: `/v1/internal/*`는 Bearer 대신 `X-Cron-Secret`(GitHub Actions secret `CRON_SECRET`, 상수 시간 비교, 틀리면 404). Render로 직접 부른다. 공개 = 로그인 없이.
+- 크론: `/v1/internal/*`는 Bearer 대신 `X-Cron-Secret`(env `CRON_SECRET`, 상수 시간 비교, 틀리면 404). Render로 직접 부른다. 공개 = 로그인 없이.
 - 확정 뒤에 올라온 기록: 거절하지 않는다. 저장되고 개인 통계(`/records`, 타임라인)에만 들어간다. 확정 숫자(`finalized_at` 있는 행)는 안 바뀐다. 응답 `warnings: LATE_FOR_FINALIZED` → 폰 "지난주 점수에는 안 들어가요".
 - **마감은 크론 실행 시각이 아니라 정해진 시각:** 확정은 `records.created_at <= 마감(월 12:00 KST)`인 기록만 센다. 14:00 예비 실행이나 며칠 뒤 따라잡기여도 결과가 같다.
 
@@ -72,24 +72,24 @@
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
 | GET | /v1/health | 서버 깨우기·상태 | 1, 9 | — | ① | 공개. 앱 열 때 먼저 던지고 기다리지 않음(Render 깨우기) |
-| POST | /v1/auth/google | 구글 ID 토큰 검증 → JWT 발급. 처음이면 가입 + 기본 대분류 11개 복사. 응답 `next`로 2번(유형)·9번(홈) 중 어디로 갈지(3번은 앱이 판단) | 1 | R users / W users, categories, login_events | ① | 공개. 막힌 계정(`disabled_at`)·테스트 미등록은 403 `LOGIN_BLOCKED` + 실패 기록(`reason`) |
+| POST | /v1/auth/google | 구글 ID 토큰 검증 → JWT 발급. 처음이면 가입(닉네임 자동). 기본 대분류 11개 복사는 categories 이슈에서. 응답 `next`로 2번(유형)·9번(홈) 중 어디로 갈지(3번은 앱이 판단) | 1 | R users / W users, login_events (categories 는 그 이슈에서) | ① | 공개. 200. 구글 토큰 불량은 401 `UNAUTHENTICATED`(기록 `google_token`, user_id null), 막힘·탈퇴는 403 `LOGIN_BLOCKED`(기록 `disabled`·`deleted`)(10-25) |
 
 ### me (4)
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
-| GET | /v1/me | 이름·이메일·**닉네임·순위에 나오기**·유형·`meals_as_gap`·role, 알림 설정 3개, 카테고리 수 | 2, 5, 18, 22 | R users, notification_prefs, categories | ① | 알림 설정 GET을 따로 두지 않음. 기기 허용 상태는 기기 값(expo-notifications) |
+| GET | /v1/me | id·이름·이메일·**닉네임·순위에 나오기**·유형(`types`, null = 아직 안 고름)·`customType`·`meals_as_gap`·role. 알림 설정 3개·카테고리 수는 그 테이블이 생길 때 | 2, 5, 18, 22 | R users, notification_prefs, categories | ① | 알림 설정 GET을 따로 두지 않음. 기기 허용 상태는 기기 값(expo-notifications) |
 | PATCH | /v1/me | 유형(여러 개, `custom`이면 `custom_type` 이름), 식사를 틈으로 칠지, **닉네임, 순위에 나오기(`hide_from_ranking`)** | 2, 3, 18 | W users | ① | `meals_as_gap` 바꾸면 틈은 다음 계산부터. 닉네임 겹치면 409 `NICKNAME_TAKEN`, 2~12자 |
-| DELETE | /v1/me | 탈퇴: 한 트랜잭션 — 막기 → 푸시 구독 삭제·대기 알림 취소 → 그룹 주인 넘김/닫기 → 이름·이메일 null, 닉네임은 "나간 사람"으로(unique 라 id 조각 붙임), `deleted_at`, `token_version` +1. (10-24) ①에서는 users 만 — 푸시·그룹 정리는 그 테이블이 생길 때 같은 트랜잭션에 더함. 같은 구글 계정 재로그인은 403 `LOGIN_BLOCKED` | 18 | W users, push_subscriptions, notifications, groups, group_members, challenge_members | ① | 확정 숫자(`member_periods`·`user_weeks`)는 남김. 개인 기록 삭제는 `records.deleted_at` 후 30일 정리. 순위에서는 빠짐 |
-| POST | /v1/me/logout-all | 모든 기기에서 로그아웃: `token_version` +1, 내 푸시 구독 전부 삭제(③). 이 기기 로그아웃은 서버 호출 없이 앱이 토큰을 지움(Bearer, 10-24) | 18 | W users, push_subscriptions | ① | 폰을 잃어버렸을 때. 이 기기도 다시 로그인 |
+| DELETE | /v1/me | 탈퇴: 한 트랜잭션 — 막기 → 푸시 구독 삭제·대기 알림 취소 → 그룹 주인 넘김/닫기 → 이름·이메일 null, 닉네임은 `나간 사람 <id>`로(unique 라 id 전체를 붙임, 화면엔 '나간 사람'만), `deleted_at`, `token_version` +1. (10-24) ①에서는 users 만 — 푸시·그룹 정리는 그 테이블이 생길 때 같은 트랜잭션에 더함. 같은 구글 계정 재로그인은 403 `LOGIN_BLOCKED` | 18 | W users, push_subscriptions, notifications, groups, group_members, challenge_members | ① | 204. 확정 숫자(`member_periods`·`user_weeks`)는 남김. 개인 기록 삭제는 `records.deleted_at` 후 30일 정리. 순위에서는 빠짐 |
+| POST | /v1/me/logout-all | 모든 기기에서 로그아웃: `token_version` +1, 내 푸시 구독 전부 삭제(③). 이 기기 로그아웃은 서버 호출 없이 앱이 토큰을 지움(Bearer, 10-24) | 18 | W users, push_subscriptions | ① | 204. 폰을 잃어버렸을 때. 이 기기도 다시 로그인 |
 
 ### schedule — 시간표·교대 코드 (5)
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
 | GET | /v1/timetables | 보관 안 된 시간표 + 블록 + 교대 코드 | 3, 7, 18 | R timetables, timetable_blocks, shift_codes | ① | 작아서 상세 GET 없음 |
-| POST | /v1/timetables | 시간표 만들기(이름 — 없으면 '평소', 블록 전체. `kind`: sleep·meal·fixed·commute(출퇴근 = 틈)·rest(쉬기 = 틈에서 뺌)). 첫 시간표면 기본. 같은 사람의 쓰기는 users 행 잠금으로 한 줄로 | 3, 18 | W timetables, timetable_blocks | ① | 여러 개·복사는 ④. 이번 주 `user_weeks.timetable_id` 채우기는 weeks 모듈(주 행을 만들 때 기본 시간표). 자정 넘는 블록은 1행(`end_min` ≤ 2880). 서버는 범위·`kind`·이름(제어 문자 없이)만 검사, 겹침은 앱이 막고 계산이 합침 |
-| PUT | /v1/timetables/{id} | 이름·`is_default`·블록 전체 교체. **블록이 바뀌면 새 행을 만들고 옛 행 `archived_at`** → 새 id 반환 | 3, 18 | R timetables / W timetables, timetable_blocks | ① | 이번 주 `user_weeks.timetable_id`는 옛 행 그대로 → "다음 주부터" 반영. 기본 바꾸기도 다음 주부터 |
+| POST | /v1/timetables | 시간표 만들기(이름 — 없으면 '평소', 블록 전체. `kind`: sleep·meal·fixed·commute(출퇴근 = 틈)·rest(쉬기 = 틈에서 뺌)). 첫 시간표면 기본. 같은 사람의 쓰기는 users 행 잠금으로 한 줄로 | 3, 18 | W timetables, timetable_blocks | ① | 여러 개·복사는 ④. 이번 주 `user_weeks.timetable_id` 채우기는 weeks 모듈(주 행을 만들 때 기본 시간표). 자정 넘는 블록은 1행(`end_min` ≤ 2880). 서버는 범위·`kind`·이름(제어 문자 없이)만 검사, 겹침은 앱이 막고 계산이 합침. 이름·label 1~20자, 블록 최대 200개. 201 |
+| PUT | /v1/timetables/{id} | 보낸 칸만 — 이름·`is_default`(true 만, 끄기 없음: 다른 시간표를 기본으로 하면 자동으로 꺼짐)·블록 전체 교체. **블록이 바뀌면 새 행을 만들고 옛 행 `archived_at`·`is_default=false`** → 새 id 반환 | 3, 18 | R timetables / W timetables, timetable_blocks | ① | 이번 주 `user_weeks.timetable_id`는 옛 행 그대로 → "다음 주부터" 반영. 기본 바꾸기도 다음 주부터 |
 | DELETE | /v1/timetables/{id} | 지우기(`archived_at`). 기본 시간표는 다른 시간표가 있으면 못 지움(409 `DEFAULT_TIMETABLE` — 먼저 다른 시간표를 기본으로, 스토리보드 3번). 하나뿐이면 지울 수 있음 → 시간표 없음 → 앱이 3번으로(설정 18번 '지우기', 10-24) | 3, 18 | W timetables | ① | 이번 주 `user_weeks.timetable_id`는 그대로 → "다음 주부터" |
 | PUT | /v1/shift-codes | 교대 코드 전체 교체(D/E/N/OFF, 근무·수면 시각, `sleep_day_offset`) | 3, 18 | W shift_codes | ④ | 교대근무 유형만. `week_shifts`가 참조 중인 코드는 지우지 않고 남김 |
 
@@ -206,20 +206,20 @@
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
 | GET | /v1/admin/users?q= | 요약 3개(사용자 수·이번 주 기록한 사람·답 안 한 문의) + 사용자 줄(가입·마지막 접속·챌린지 수·그룹 수·role·탈퇴) | 26 | R users, login_events, challenge_members, group_members, records(개수만), inquiries | ① | 커서. 기록 시각·챌린지 이름 안 나감 |
-| PATCH | /v1/admin/users/{id} | 로그인 막기/풀기(`disabled`), `role` 바꾸기, `reason`(기록용). 같은 트랜잭션에서 `admin_actions`(전·후·이유). 이미 그 상태면 기록 없이 200 | 26 | W users, admin_actions | ① | 자기 계정은 409 `ADMIN_SELF`(막기·내리기 둘 다, 이미 그 상태면 200). 행위자·대상 두 행을 id 순으로 잠그고 행위자가 아직 관리자인지 다시 봄(아니면 404) — 서로를 동시에 내려 관리자 0명이 되는 일 방지. 탈퇴한 사람은 404(막기와 섞지 않음). 막아도 `token_version`은 그대로 — 가드가 요청마다 보니 다음 요청부터 403, 풀면 같은 토큰이 다시 됨 (10-25) |
+| PATCH | /v1/admin/users/{id} | 로그인 막기/풀기(`disabled`), `role` 바꾸기, `reason`(기록용). 같은 트랜잭션에서 `admin_actions`(전·후·이유). 이미 그 상태면 기록 없이 200 | 26 | W users, admin_actions | ① | 바꿀 칸이 없으면 400 `VALIDATION`. 응답은 그 사용자 한 줄(닉네임·role·막힘·탈퇴·마지막 접속). 자기 계정은 409 `ADMIN_SELF`(막기·내리기 둘 다, 이미 그 상태면 200). 행위자·대상 두 행을 id 순으로 잠그고 행위자가 아직 관리자인지 다시 봄(아니면 404) — 서로를 동시에 내려 관리자 0명이 되는 일 방지. 탈퇴한 사람은 404(막기와 섞지 않음). 막아도 `token_version`은 그대로 — 가드가 요청마다 보니 다음 요청부터 403, 풀면 같은 토큰이 다시 됨 (10-25) |
 | GET | /v1/admin/inquiries?status= | 상태별 문의(종류·보낸 사람·시각·앱 버전·기기) | 26, 27 | R inquiries, users | ① | 커서 |
 | PATCH | /v1/admin/inquiries/{id} | 답변 보내기(`answer` → `answered`), 닫기(`closed`) | 27 | W inquiries, admin_actions | ① | |
 | GET | /v1/admin/notifications?status= | 크론 상태(마지막 실행·정상/경고) + 최근 24시간 개수 + 상태별 목록(종류·사람·예정 시각·시도·만료) | 28 | R notifications(`last_error` 포함), users, cron_runs | ③ | 커서. 크론 정상/경고 = `cron_runs.last_ok`와 `last_run_at`이 2시간 안인지 |
 | PATCH | /v1/admin/notifications/{id} | `{ "action": "resend" \| "cancel" }` — 다시 보내기는 `failed`→`pending`·`attempts=0` | 28 | W notifications, admin_actions | ③ | 만료(`expires_at <= now()`)면 409 `NOTIFICATION_EXPIRED` |
-| GET | /v1/admin/login-events?userId=&result=&limit=&cursor= | 로그인 기록(시각·닉네임·기기 `X-Client`·IP 뒷자리 가림 `203.0.x.x`·결과·이유). 이유 `google_token`(구글 토큰 불량, user_id null) · `disabled` · `deleted`(아는 사람이라 user_id 있음, 10-25) | 26, 29 | R login_events, users | ① | 커서(`nextCursor`). 90일만 있음 |
+| GET | /v1/admin/login-events?userId=&result=&limit=&cursor= | 로그인 기록(시각·닉네임·기기 `X-Client`·IP 뒷자리 가림 `203.0.x.x`·결과·이유). 이유 `google_token`(구글 토큰 불량, user_id null) · `disabled` · `deleted`(아는 사람이라 user_id 있음, 10-25) | 26, 29 | R login_events, users | ① | 커서(`nextCursor`). `limit` 기본 50·최대 100. IPv6 는 앞 두 묶음만. 90일만 있음 |
 
 ### internal — 크론 (3)
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
-| POST | /v1/internal/notifications/dispatch | **알림 발송**: 다가올 알림 채우기 → 보낼 것 `SKIP LOCKED`로 집어 보내기 → 만료·멈춘 것 정리 | — | R notification_prefs, push_subscriptions, records / W notifications, push_subscriptions(DeviceNotRegistered 삭제) | ③ | `X-Cron-Secret`. GitHub Actions 1시간. 겹쳐 불려도 두 번 안 감(아래 3-4). 끝나면 `cron_runs` 갱신 |
-| POST | /v1/internal/periods/finalize | **기간 확정**: 끝난 지 12시간 지난 기간(주 = 월 12:00, 달 = 다음 달 1일 12:00) 중 아직 안 된 것을 전부 한 번만 확정 → 대결 점수 → 다음 주 대결 행 | — | R records, timetable_blocks, week_exceptions, week_shifts / W user_weeks, member_periods, users.best_streak, battles, cron_runs | ① | `X-Cron-Secret`. `finalize.yml`: 월 12:00·14:00(예비) + 매달 1일 12:00 KST. 놓쳐도 다음 실행이 따라잡음 — 마감 시각 이후 올라온 기록(`created_at`)은 안 셈. 할 게 없으면 바로 끝(멱등) |
-| POST | /v1/internal/cleanup | 보존 기한 지난 행 삭제(login_events 90일 — 10-25 구현, 1000줄씩 최대 20번. 보낸 알림·지운 기록 30일은 그 테이블 때), LIMIT로 나눠서 | — | W login_events, notifications, records, cron_runs | ① | `X-Cron-Secret`. `finalize.yml` 두 번째 단계 |
+| POST | /v1/internal/notifications/dispatch | **알림 발송**: 다가올 알림 채우기 → 보낼 것 `SKIP LOCKED`로 집어 보내기 → 만료·멈춘 것 정리 | — | R notification_prefs, push_subscriptions, records / W notifications, push_subscriptions(DeviceNotRegistered 삭제) | ③ | 지금은 껍데기(`not implemented yet` 응답, ③에서 채움). `X-Cron-Secret`. cron-job.org 매시 5분. 겹쳐 불려도 두 번 안 감(아래 3-4). 끝나면 `cron_runs` 갱신 |
+| POST | /v1/internal/periods/finalize | **기간 확정**: 끝난 지 12시간 지난 기간(주 = 월 12:00, 달 = 다음 달 1일 12:00) 중 아직 안 된 것을 전부 한 번만 확정 → 대결 점수 → 다음 주 대결 행 | — | R records, timetable_blocks, week_exceptions, week_shifts / W user_weeks, member_periods, users.best_streak, battles, cron_runs | ① | 지금은 껍데기(확정 이슈에서 채움). `X-Cron-Secret`. 어디서 부를지는 확정 이슈에서 정함(월 12:00·14:00 예비 + 매달 1일 12:00 KST). 놓쳐도 다음 실행이 따라잡음 — 마감 시각 이후 올라온 기록(`created_at`)은 안 셈. 할 게 없으면 바로 끝(멱등) |
+| POST | /v1/internal/cleanup | 보존 기한 지난 행 삭제(login_events 90일 — 10-25 구현, 1000줄씩 최대 20번. 보낸 알림·지운 기록 30일은 그 테이블 때), LIMIT로 나눠서 | — | W login_events(지금). notifications·records·cron_runs 는 그 테이블 때 | ① | `X-Cron-Secret`. 응답 `{ ok, job, tookMs, note }`. 누가 부를지는 확정 크론과 같이 정함 |
 
 **합계: 2 + 4 + 5 + 5 + 3 + 7 + 1 + 8 + 3 + 4 + 7 + 3 + 1 + 3 + 2 + 7 + 3 = 68개**
 

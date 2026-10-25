@@ -15,5 +15,4 @@ npm run openapi                  # openapi.json → apps/mobile 에서 npm run g
 
 - ORM은 TypeORM 1.1. `synchronize` 는 어디서든 끔. 이름 규칙은 `src/db/naming-strategy.ts` (원본 `docs/ERD.md`).
 - 엔티티·마이그레이션 경로는 `fileURLToPath` 로 만든다 — `URL.pathname` 은 한글 경로를 %EC… 로 남겨 glob이 조용히 0개를 찾는다.
-```bash
-```
+- e2e 는 `test/*.e2e-spec.ts` 10개(account · admin · auth · health · internal · login-events · me · rate-limit · timetables · weeks). 엔드포인트마다 최소 1개.

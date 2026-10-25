@@ -19,6 +19,7 @@ export const ERRORS = {
   DEFAULT_TIMETABLE: { status: 409, message: '기본 시간표는 지울 수 없어요' },
   NO_TIMETABLE: { status: 409, message: '시간표를 먼저 넣어 주세요' },
   RATE_LIMITED: { status: 429, message: '요청이 너무 많아요. 잠시 뒤 다시 해 주세요' },
+  DB_UNAVAILABLE: { status: 503, message: 'DB에 연결할 수 없어요' },
   INTERNAL: { status: 500, message: '잠시 문제가 생겼어요. 다시 시도해 주세요' },
 } as const;
 

@@ -14,7 +14,7 @@
 | ⑤ 그룹 | groups, group_members, cheers | 3 |
 | ⑥ 팀 대결 | battles | 1 |
 
-뒤 단계 테이블은 그 단계에서 빈 테이블로 추가한다. ①의 13개는 나중에 넣으면 과거 데이터(목표·확정 숫자·로그인 기록)를 되살릴 수 없어서 처음부터 넣는다.
+뒤 단계 테이블은 그 단계에서 빈 테이블로 추가한다. ①의 13개는 나중에 넣으면 과거 데이터(목표·확정 숫자·로그인 기록)를 되살릴 수 없어서 ① 안에서 전부 넣는다(지금은 users·timetables·timetable_blocks·user_weeks·admin_actions·login_events 6개, 나머지는 그 이슈에서).
 
 > 어드민은 ① 기본부터(2026-10-16 도연 결정). 시스템 로그(에러·요청)는 DB가 아니라 로그 서비스(Render 기본 로그)로, DB에는 업무 기록(로그인·관리자 행동·문의)만.
 
@@ -61,7 +61,7 @@ erDiagram
     text nickname UK "순위에 보이는 이름 — 가입 때 자동 '틈러1234', 수정 가능"
     int token_version "모든 기기 로그아웃 때 +1, JWT와 비교"
     bool hide_from_ranking "순위에 안 나오기"
-    text_arr types "worker·student·shift·parent·freelancer·custom"
+    text_arr types "null=아직 안 고름, []=건너뜀. worker·student·shift·parent·freelancer·custom"
     text custom_type "'+ 직접' 유형 이름, custom일 때만"
     bool meals_as_gap
     text role "user·admin"
@@ -258,10 +258,10 @@ erDiagram
   admin_actions {
     uuid id PK
     uuid admin_id FK
-    text action "answer_inquiry·resend_notification·disable_user…"
-    text target_type
+    text action "disable_user·enable_user·change_role·answer_inquiry·resend_notification…"
+    text target_type "user·inquiry·notification"
     uuid target_id
-    jsonb detail "바꾸기 전·후"
+    jsonb detail "바꾸기 전·후 + 이유"
     timestamptz created_at "지우지 않음"
   }
   inquiries {
@@ -314,6 +314,11 @@ erDiagram
 | `cheers`: 부분 유니크 2개 — `uq_cheers_member_daily (from_user, to_member, emoji, on_date) WHERE to_member IS NOT NULL`, `uq_cheers_person_daily (from_user, to_user, emoji, on_date) WHERE to_member IS NULL` | 같은 대상에게 같은 이모지 하루 한 번 (챌린지 응원과 사람 응원은 따로). 10-20: NULLS NOT DISTINCT 대신 |
 | `notifications`: `UNIQUE (user_id, kind, send_at)` | 같은 알림 두 번 안 쌓임 |
 | `users`: `CHECK (role IN ('user','admin'))` | 관리자 구분 |
+| `timetables`: `uq_timetables_default_user (user_id) WHERE is_default AND archived_at IS NULL` | 보관 안 된 기본 시간표는 늘 하나 (10-21) |
+| `timetable_blocks`: `ck_timetable_blocks_weekday`(0~6) · `ck_timetable_blocks_range`(start 0~1439, end>start, end≤2880, 길이≤1440) · `ck_timetable_blocks_kind`(5종) | 분 범위·요일·종류 |
+| `user_weeks`: `fk_user_weeks_timetable_id` ON DELETE NO ACTION | 시간표가 보관돼도 그 주 행은 그대로 |
+| `login_events`: `idx_login_events_created_at_id (created_at, id)` · `idx_login_events_user_id` | 커서 정렬 · 사람별 조회 (10-25) |
+| `admin_actions`: `idx_admin_actions_target_type_target_id` | 대상별 조회 (10-25) |
 | `battles`: `CHECK (group_a <> group_b)`, `UNIQUE (LEAST(group_a,group_b), GREATEST(group_a,group_b), week_start)`, `CHECK (status='invited' OR (group_b IS NOT NULL AND week_start IS NOT NULL))`, `CHECK (mode='avg' OR status='invited' OR (challenge_a IS NOT NULL AND challenge_b IS NOT NULL))` | 자기 팀과 대결 없음, 같은 대결 중복 없음, 초대 중에만 상대 칸 비움 |
 | `inquiries`: `CHECK (kind IN ('bug','idea','other'))` | 문의 종류 3개 |
 | `challenges`: `CHECK (when_hint IN ('commute','lunch','evening','weekend'))` (null 허용) | 언제 = 틈 묶음 이름과 맞춤 |
