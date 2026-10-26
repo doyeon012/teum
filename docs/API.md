@@ -198,8 +198,8 @@
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
-| GET | /v1/inquiries | 내 문의 목록(받았어요/답변 왔어요, 답변 펼침) | 25 | R inquiries | ① | 커서 |
-| POST | /v1/inquiries | 문의 보내기: `kind`(bug·idea·other)·내용 + `app_version`(앱이 보냄), `user_agent`(서버가 헤더로 채움) | 25 | W inquiries | ① | |
+| GET | /v1/inquiries | 내 문의 목록(받았어요/답변 왔어요/확인했어요, 답변 펼침) | 25 | R inquiries | ① | 커서. 내 것만. 답 없이 닫힌 건 폰이 '확인했어요'(10-26) |
+| POST | /v1/inquiries | 문의 보내기: `kind`(bug·idea·other)·`body`(앞뒤 공백 자름, 1~2000자). 기기는 `X-Client` 헤더(→ `client`), 브라우저는 `User-Agent`(→ `user_agent`, 300자까지) — 둘 다 서버가 채움 | 25 | W inquiries | ① | 201 문의 한 줄. **1분 5회**(IP, 6번째 429). (10-26) `app_version` 칸 대신 `client` — X-Client 에 버전이 이미 있음 |
 
 ### admin — 관리자 (7)
 
@@ -207,8 +207,8 @@
 |---|---|---|---|---|---|---|
 | GET | /v1/admin/users?q= | 요약 3개(사용자 수·이번 주 기록한 사람·답 안 한 문의) + 사용자 줄(가입·마지막 접속·챌린지 수·그룹 수·role·탈퇴) | 26 | R users, login_events, challenge_members, group_members, records(개수만), inquiries | ① | 커서. 기록 시각·챌린지 이름 안 나감 |
 | PATCH | /v1/admin/users/{id} | 로그인 막기/풀기(`disabled`), `role` 바꾸기, `reason`(기록용). 같은 트랜잭션에서 `admin_actions`(전·후·이유). 이미 그 상태면 기록 없이 200 | 26 | W users, admin_actions | ① | 바꿀 칸이 없으면 400 `VALIDATION`. 응답은 그 사용자 한 줄(닉네임·role·막힘·탈퇴·마지막 접속). 자기 계정은 409 `ADMIN_SELF`(막기·내리기 둘 다, 이미 그 상태면 200). 행위자·대상 두 행을 id 순으로 잠그고 행위자가 아직 관리자인지 다시 봄(아니면 404) — 서로를 동시에 내려 관리자 0명이 되는 일 방지. 탈퇴한 사람은 404(막기와 섞지 않음). 막아도 `token_version`은 그대로 — 가드가 요청마다 보니 다음 요청부터 403, 풀면 같은 토큰이 다시 됨 (10-25) |
-| GET | /v1/admin/inquiries?status= | 상태별 문의(종류·보낸 사람·시각·앱 버전·기기) | 26, 27 | R inquiries, users | ① | 커서 |
-| PATCH | /v1/admin/inquiries/{id} | 답변 보내기(`answer` → `answered`), 닫기(`closed`) | 27 | W inquiries, admin_actions | ① | |
+| GET | /v1/admin/inquiries?status= | 상태별 문의(종류·보낸 사람·시각·`client`·`userAgent`·답변). `status` 기본 `open` | 26, 27 | R inquiries, users | ① | 커서. 탈퇴자는 "나간 사람"(문의는 남음) |
+| PATCH | /v1/admin/inquiries/{id} | `{ answer }` 답변 보내기(→ `answered`, 이미 답했으면 덮어씀, 닫힌 문의에 새 답이면 다시 `answered`, `null` 은 400) 또는 `{ close: true }` 닫기(→ `closed`, 답변은 그대로) — 한 번에 하나 | 27 | W inquiries, admin_actions | ① | 둘 다·둘 다 없음 400 `VALIDATION`, 없는 문의 404. 행 잠금 + 같은 트랜잭션에서 `admin_actions`(`answer_inquiry`·`close_inquiry`, 전·후). 같은 답·이미 닫힘이면 기록 없이 200. 응답은 관리자 목록 한 줄 (10-26) |
 | GET | /v1/admin/notifications?status= | 크론 상태(마지막 실행·정상/경고) + 최근 24시간 개수 + 상태별 목록(종류·사람·예정 시각·시도·만료) | 28 | R notifications(`last_error` 포함), users, cron_runs | ③ | 커서. 크론 정상/경고 = `cron_runs.last_ok`와 `last_run_at`이 2시간 안인지 |
 | PATCH | /v1/admin/notifications/{id} | `{ "action": "resend" \| "cancel" }` — 다시 보내기는 `failed`→`pending`·`attempts=0` | 28 | W notifications, admin_actions | ③ | 만료(`expires_at <= now()`)면 409 `NOTIFICATION_EXPIRED` |
 | GET | /v1/admin/login-events?userId=&result=&limit=&cursor= | 로그인 기록(시각·닉네임·기기 `X-Client`·IP 뒷자리 가림 `203.0.x.x`·결과·이유). 이유 `google_token`(구글 토큰 불량, user_id null) · `disabled` · `deleted`(아는 사람이라 user_id 있음, 10-25) | 26, 29 | R login_events, users | ① | 커서(`nextCursor`). `limit` 기본 50·최대 100. IPv6 는 앞 두 묶음만. 90일만 있음 |
