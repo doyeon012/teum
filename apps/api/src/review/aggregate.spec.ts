@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clippedMinutes, estimateMinutes, mergedMinutes, msRange, progressOf, streakWeeks } from './aggregate.js';
+import { achievedRate, clippedMinutes, deadlineOf, estimateMinutes, finalStreak, mergedMinutes, msRange, progressOf, streakWeeks } from './aggregate.js';
 
 const at = (s: string) => new Date(s);
 const rec = (s: string, e: string, qty = 1) => ({ startedAt: at(s), endedAt: at(e), qty });
@@ -45,5 +45,29 @@ describe('aggregate', () => {
     expect(streakWeeks('2026-10-19', new Set([...has, '2026-10-19']))).toBe(3);
     expect(streakWeeks('2026-10-19', has, new Set(['2026-09-28']))).toBe(3);
     expect(streakWeeks('2026-10-19', new Set())).toBe(0);
+  });
+
+  it('확정된 주를 만나면 저장값에 더하고 멈춘다(늦은 기록에 안 흔들림)', () => {
+    const has = new Set(['2026-10-19', '2026-10-12', '2026-10-05']);
+    // 10-12 가 확정 때 연속 5였다면 그 앞 기록은 다시 안 본다
+    expect(streakWeeks('2026-10-26', has, new Set(), new Map([['2026-10-12', 5]]))).toBe(6);
+    // 확정 때 0이었으면(그 주 기록이 마감 뒤에 올라옴) 늦은 기록이 있어도 0에서 시작
+    expect(streakWeeks('2026-10-26', has, new Set(), new Map([['2026-10-12', 0]]))).toBe(1);
+  });
+
+  it('확정 연속: 기록 있으면 +1, 없으면 0, 쉬어간 주는 그대로', () => {
+    const stored = new Map([['2026-10-12', 3]]);
+    expect(finalStreak('2026-10-19', new Set(['2026-10-19']), new Set(), stored)).toBe(4);
+    expect(finalStreak('2026-10-19', new Set(), new Set(), stored)).toBe(0);
+    expect(finalStreak('2026-10-19', new Set(), new Set(['2026-10-19']), stored)).toBe(3);
+    expect(finalStreak('2026-10-19', new Set(['2026-10-19']), new Set(), new Map())).toBe(1); // 첫 주
+  });
+
+  it('마감은 끝난 다음 날 12:00 KST, 달성률은 1을 넘지 않고 목표 0이면 없음', () => {
+    expect(deadlineOf('2026-10-25').toISOString()).toBe('2026-10-26T03:00:00.000Z');
+    expect(deadlineOf('2026-10-31').toISOString()).toBe('2026-11-01T03:00:00.000Z');
+    expect(achievedRate(90, 180)).toBe(0.5);
+    expect(achievedRate(300, 180)).toBe(1);
+    expect(achievedRate(3, 0)).toBeNull();
   });
 });

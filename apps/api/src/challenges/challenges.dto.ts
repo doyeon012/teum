@@ -130,7 +130,8 @@ export class ChallengeCardDto extends ChallengeDto {
   @ApiProperty({ nullable: true, type: String, description: '카테고리 이름(없으면 null)' }) categoryName: string | null;
   @ApiProperty({ description: '이번 주 틈을 쓰는 분. 달 챌린지는 목표 × 7/그 달 날수(10-25 결정). 목표 없으면 0' }) weekUseMinutes: number;
   @ApiProperty({ nullable: true, type: Number, description: '이번 기간 기록 합(분 또는 회). 기록 이슈 전까지 null' }) progress: number | null;
-  @ApiProperty({ nullable: true, type: Number, description: '지난주 회고에서 넘긴 양. 회고 이슈 전까지 null' }) carriedMinutes: number | null;
+  @ApiProperty({ nullable: true, type: Number, description: "바로 앞 기간 회고에서 '다음 주로' 넘긴 못 채운 양(분 또는 회). 표시만 — 목표에 안 더한다(10-26 결정). 앞 기간이 확정 전·여기까지·다 채움이면 null" })
+  carried: number | null;
 }
 
 // 이어하기 대기: 반복=이어하기인데 이번 기간 목표가 아직 없는 것. 지난 목표를 같이 보여 준다.

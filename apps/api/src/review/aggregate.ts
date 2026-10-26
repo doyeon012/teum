@@ -65,13 +65,25 @@ export function estimateMinutes(measure: Measure, isHabit: boolean, minSessionMi
   return Math.max(5, Math.round(last.reduce((a, b) => a + b, 0) / last.length / 5) * 5);
 }
 
-// 연속 주: 이번 주부터 뒤로 기록이 있는 주가 몇 주 이어지는지. 이번 주에 아직 없으면 지난 주부터 센다(끊긴 게 아니라 아직 안 한 것).
-// 쉬어간 주는 건너뛴다(끊기지 않고 멈춤 — ④에서 is_rest 를 넘긴다). 확정 크론이 생기면 저장값(user_weeks.streak)으로 바꾼다.
-export function streakWeeks(currentWeekStart: string, weeksWithRecords: Set<string>, restWeeks: Set<string> = new Set()): number {
-  let week = currentWeekStart;
+// 기간 마감 = 끝난 다음 날 12:00 KST(주 = 월 12:00, 달 = 다음 달 1일 12:00). 이 시각 뒤에 올라온 기록(created_at)은 확정 숫자에 안 센다 — 크론이 늦게 돌아도 결과가 같게(API 3-3).
+export function deadlineOf(periodEnd: string): Date {
+  return new Date(`${addDays(periodEnd, 1)}T12:00:00+09:00`);
+}
+
+// 달성률 0~1. 목표가 0(정하지 않음·습관 0분)이면 null — 숫자도 ✓도 없이 사실만 보여 준다(10-26 결정).
+export function achievedRate(progress: number, target: number): number | null {
+  if (target <= 0) return null;
+  return Math.min(1, progress / target);
+}
+
+// 그 주에서 끝나는 연속(그 주 포함). 확정된 주를 만나면 그 저장값에 더하고 멈춘다 — 확정 뒤 숫자가 늦은 기록에 흔들리지 않게.
+// 쉬어간 주는 건너뛴다(끊기지 않고 멈춤 — is_rest 는 ④에서 켠다). 기록 있는 주 = 끝난 시각이 그 주 안인 기록이 하나라도.
+export function streakEndingAt(weekStart: string, weeksWithRecords: Set<string>, restWeeks: Set<string> = new Set(), stored: Map<string, number> = new Map()): number {
+  let week = weekStart;
   let n = 0;
-  if (!weeksWithRecords.has(week)) week = addDays(week, -7);
   for (let i = 0; i < 520; i++) {
+    const s = stored.get(week);
+    if (s !== undefined) return n + s;
     if (restWeeks.has(week)) {
       week = addDays(week, -7);
       continue;
@@ -81,4 +93,17 @@ export function streakWeeks(currentWeekStart: string, weeksWithRecords: Set<stri
     week = addDays(week, -7);
   }
   return n;
+}
+
+// 화면에 보이는 연속: 이번 주에 아직 기록이 없으면 지난 주부터 센다(끊긴 게 아니라 아직 안 한 것).
+export function streakWeeks(currentWeekStart: string, weeksWithRecords: Set<string>, restWeeks: Set<string> = new Set(), stored: Map<string, number> = new Map()): number {
+  const from = weeksWithRecords.has(currentWeekStart) ? currentWeekStart : addDays(currentWeekStart, -7);
+  return streakEndingAt(from, weeksWithRecords, restWeeks, stored);
+}
+
+// 확정 크론의 그 주 연속: 쉬어감 → 지난 연속 그대로, 기록 ≥1 → 지난 연속 + 1, 아니면 0(조용히 다시 1부터 — 최고 연속은 users.best_streak 에 남는다).
+export function finalStreak(weekStart: string, weeksWithRecords: Set<string>, restWeeks: Set<string>, stored: Map<string, number>): number {
+  const prev = streakEndingAt(addDays(weekStart, -7), weeksWithRecords, restWeeks, stored);
+  if (restWeeks.has(weekStart)) return prev;
+  return weeksWithRecords.has(weekStart) ? prev + 1 : 0;
 }

@@ -194,7 +194,7 @@ describe('/v1/challenges', () => {
     const days = Number(month.body.challenge.myPeriod.periodEnd.slice(8));
     const res = await get('?week=current').expect(200);
     expect(res.body.challenges.map((c: { name: string }) => c.name)).toEqual(['독서', '물', '한 달']);
-    expect(res.body.challenges[0]).toMatchObject({ categoryName: cat.name, weekUseMinutes: 180, progress: null, carriedMinutes: null });
+    expect(res.body.challenges[0]).toMatchObject({ categoryName: cat.name, weekUseMinutes: 180, progress: null, carried: null });
     expect(res.body.challenges[1].weekUseMinutes).toBe(0);
     const monthUse = Math.round((3100 * 7) / days);
     expect(res.body.challenges[2].weekUseMinutes).toBe(monthUse);
@@ -214,7 +214,7 @@ describe('/v1/challenges', () => {
     expect(names).toEqual(sameMonth ? [['독서', 180], ['물', 5]] : [['독서', 180], ['물', 5], ['한 달', 3100]]); // 달 챌린지는 달이 바뀔 때만 대기
   });
 
-  it('이어하기(POST /weeks/{week}/continue): 대기를 지난 목표 그대로 깐다. 멱등. 끝낸 것·끝나면 끝은 대기 아님', async () => {
+  it('이어하기(POST /weeks/{week}/continue): 대기를 지난 목표 그대로 깐다. 멱등. 끝낸 것·끝나면 끝은 대기 아님, 회고 여기까지는 대기 그대로', async () => {
     const dave = await tokenOf('dave');
     const get = (qs = '') => http().get(`/v1/challenges${qs}`).set('Authorization', `Bearer ${dave}`);
     const a = (await create(dave, { ...BASE, name: '이어', target: 120 }).expect(201)).body.challenge.id;
@@ -228,14 +228,14 @@ describe('/v1/challenges', () => {
     await db.query(`UPDATE member_periods p SET outcome = 'stop' FROM challenge_members m WHERE m.id = p.member_id AND m.challenge_id = $1`, [c]);
     const before = await get().expect(200);
     expect(before.body.firstWeek).toBe(false);
-    expect(before.body.pending.map((p: { id: string }) => p.id)).toEqual([a]);
+    expect(before.body.pending.map((p: { id: string }) => p.id)).toEqual([a, c]); // c 는 회고에서 '여기까지'(못 채운 양만 안 넘김 — 챌린지는 이어짐, 리뷰 10-26)
     expect(before.body.usedMinutes).toBe(0);
 
     const cont = await http().post('/v1/weeks/current/continue').set('Authorization', `Bearer ${dave}`).expect(200);
     expect(cont.body.pending).toEqual([]);
     const card = cont.body.challenges.find((x: { id: string }) => x.id === a);
     expect(card.myPeriod).toMatchObject({ periodStart: monday, target: 120 });
-    expect(cont.body.usedMinutes).toBe(120);
+    expect(cont.body.usedMinutes).toBe(180);
     await http().post('/v1/weeks/current/continue').set('Authorization', `Bearer ${dave}`).expect(200); // 멱등
     const rows = await db.query('SELECT count(*)::int AS n FROM member_periods p JOIN challenge_members m ON m.id = p.member_id WHERE m.challenge_id = $1', [a]);
     expect(rows[0].n).toBe(2);

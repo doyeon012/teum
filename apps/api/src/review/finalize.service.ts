@@ -1,0 +1,142 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import type { Measure } from '../challenges/challenge.entity.js';
+import { addDays, kstDate, weekStartOf } from '../common/kst.js';
+import { WeeksService } from '../weeks/weeks.service.js';
+import { achievedRate, deadlineOf, finalStreak, mergedMinutes, msRange, progressOf } from './aggregate.js';
+import { weekFacts } from './facts.js';
+
+export type FinalizeResult = { createdWeeks: number; weeks: number; periods: number; failed: number };
+
+const MAX_ROWS = 2000; // 한 번에 이만큼. 남으면 다음 실행(14:00 예비)이 마저 — 서버 1대 · 30명이면 닿을 일 없음
+
+// 기간 확정 크론(API 3-3). 마감(끝난 다음 날 12:00 KST)이 지난 것 중 아직 안 된 것을 전부 — 이미 있는 행은 놓친 주도 다음 실행이 따라잡는다.
+// 앱을 안 연 사람의 빈 주 행은 가장 최근 주만 만든다(여러 주 놓쳐도 연속은 기록으로 끊겨 숫자는 같다 — 순위 분모만 빔, 리뷰 10-26).
+// 확정 칸(user_weeks.filled_minutes·streak·finalized_at, member_periods.achieved_rate·finalized_at, users.best_streak)은
+// 여기서 직접 UPDATE 한다 — 사람 한 명의 주 확정이 한 트랜잭션이어야 해서(코드설계 2장 모듈 규칙의 예외, 10-26).
+// 모든 행은 `finalized_at IS NULL` 조건으로 한 번만 — 두 번 불려도(12:00·14:00) 결과가 같다.
+@Injectable()
+export class FinalizeService {
+  private readonly log = new Logger(FinalizeService.name);
+
+  constructor(
+    @InjectDataSource() private readonly db: DataSource,
+    private readonly weeks: WeeksService,
+  ) {}
+
+  async run(now = new Date()): Promise<FinalizeResult> {
+    const lastEnd = lastClosedDay(now);
+    const lastWeek = weekStartOf(addDays(lastEnd, -6)); // 마감이 지난 가장 최근 주
+    let failed = 0;
+    // 한 사람이 실패해도 나머지는 계속 — 실패는 세어 두고 cron_runs 에 false 로(다음 실행이 그 행을 다시 집는다)
+    const attempt = async (what: string, fn: () => Promise<boolean>): Promise<boolean> => {
+      try {
+        return await fn();
+      } catch (e) {
+        failed++;
+        this.log.error(`finalize ${what} failed: ${(e as Error).message}`);
+        return false;
+      }
+    };
+    const createdWeeks = await this.createMissingWeeks(lastWeek, attempt);
+
+    const weeks = (await this.db.query(
+      `SELECT user_id, week_start::text AS w FROM user_weeks WHERE finalized_at IS NULL AND week_start <= $1::date ORDER BY week_start, user_id LIMIT ${MAX_ROWS}`,
+      [lastWeek],
+    )) as { user_id: string; w: string }[];
+    let doneWeeks = 0;
+    for (const r of weeks) if (await attempt(`week ${r.w}`, () => this.finalizeWeek(r.user_id, r.w, now))) doneWeeks++; // 주 오름차순 — 앞 주의 저장 연속을 다음 주가 쓴다
+
+    const periods = (await this.db.query(
+      `SELECT id FROM member_periods WHERE finalized_at IS NULL AND period_end <= $1::date ORDER BY period_end LIMIT ${MAX_ROWS}`,
+      [lastEnd],
+    )) as { id: string }[];
+    let donePeriods = 0;
+    for (const p of periods) if (await attempt(`period ${p.id}`, () => this.finalizePeriod(p.id, now))) donePeriods++;
+
+    this.log.log(`finalize: new weeks ${createdWeeks}, weeks ${doneWeeks}, periods ${donePeriods}, failed ${failed}`);
+    return { createdWeeks, weeks: doneWeeks, periods: donePeriods, failed };
+  }
+
+  // 그 주에 앱을 안 연 사람도 주 행을 만든다(연속이 0으로 확정되고, 순위 분모가 생기게). 그 주가 끝나기 전에 가입했고 시간표가 있는 사람만.
+  private async createMissingWeeks(weekStart: string, attempt: (what: string, fn: () => Promise<boolean>) => Promise<boolean>): Promise<number> {
+    const users = (await this.db.query(
+      `SELECT u.id, u.meals_as_gap FROM users u
+        WHERE u.deleted_at IS NULL AND u.created_at < ($1::date + 7)::timestamp AT TIME ZONE 'Asia/Seoul'
+          AND EXISTS (SELECT 1 FROM timetables t WHERE t.user_id = u.id AND t.is_default AND t.archived_at IS NULL)
+          AND NOT EXISTS (SELECT 1 FROM user_weeks w WHERE w.user_id = u.id AND w.week_start = $1::date)`,
+      [weekStart],
+    )) as { id: string; meals_as_gap: boolean }[];
+    let n = 0;
+    for (const u of users) if (await attempt(`new week ${weekStart}`, async () => (await this.weeks.get(u.id, weekStart, u.meals_as_gap), true))) n++;
+    return n;
+  }
+
+  // 한 사람의 한 주: 채운 시간(겹침 합침, 틈까지) · 연속 · 최고 연속. 틈은 주 행에 이미 있는 값(예외·근무표는 ④).
+  private async finalizeWeek(userId: string, weekStart: string, now: Date): Promise<boolean> {
+    const weekEnd = addDays(weekStart, 6);
+    const deadline = deadlineOf(weekEnd);
+    return this.db.transaction(async (em) => {
+      const rows = (await em.query(
+        'SELECT gap_minutes FROM user_weeks WHERE user_id = $1 AND week_start = $2 AND finalized_at IS NULL FOR UPDATE',
+        [userId, weekStart],
+      )) as { gap_minutes: number }[];
+      if (rows.length === 0) return false; // 다른 호출이 먼저
+      const range = msRange(weekStart, weekEnd);
+      const recs = (await em.query(
+        `SELECT started_at AS "startedAt", ended_at AS "endedAt", qty FROM records
+          WHERE user_id = $1 AND deleted_at IS NULL AND ended_at IS NOT NULL AND created_at <= $2
+            AND ended_at >= $3 AND started_at < $4`,
+        [userId, deadline, new Date(range.startMs), new Date(range.endMs)],
+      )) as { startedAt: Date; endedAt: Date; qty: number }[];
+      const filled = Math.min(mergedMinutes(recs, range), rows[0].gap_minutes);
+      const facts = await weekFacts(em, userId, weekStart, deadline);
+      const streak = finalStreak(weekStart, facts.weeksWithRecords, facts.restWeeks, facts.stored);
+      await em.query(
+        'UPDATE user_weeks SET filled_minutes = $3, streak = $4, finalized_at = $5 WHERE user_id = $1 AND week_start = $2 AND finalized_at IS NULL',
+        [userId, weekStart, filled, streak, now],
+      );
+      await em.query('UPDATE users SET best_streak = GREATEST(best_streak, $2) WHERE id = $1', [userId, streak]);
+      return true;
+    });
+  }
+
+  // 기간 목표 하나(주·달 같은 규칙): 마감까지 올라온 기록으로 진행 → 달성률. 목표 0이면 null.
+  // 달 목표를 쉬어간 주만큼 줄이는 건 쉬어가기(④)가 생길 때.
+  private async finalizePeriod(id: string, now: Date): Promise<boolean> {
+    return this.db.transaction(async (em) => {
+      const rows = (await em.query(
+        `SELECT p.member_id, p.period_start::text AS start, p.period_end::text AS "end", p.target, p.min_session_minutes, c.measure, c.is_habit
+           FROM member_periods p JOIN challenge_members m ON m.id = p.member_id JOIN challenges c ON c.id = m.challenge_id
+          WHERE p.id = $1 AND p.finalized_at IS NULL FOR UPDATE OF p`,
+        [id],
+      )) as { member_id: string; start: string; end: string; target: number; min_session_minutes: number | null; measure: Measure; is_habit: boolean }[];
+      const p = rows[0];
+      if (!p) return false;
+      const range = msRange(p.start, p.end);
+      const recs = (await em.query(
+        `SELECT started_at AS "startedAt", ended_at AS "endedAt", qty FROM records
+          WHERE member_id = $1 AND deleted_at IS NULL AND ended_at IS NOT NULL AND created_at <= $2
+            AND ended_at >= $3 AND started_at < $4`,
+        [p.member_id, deadlineOf(p.end), new Date(range.startMs), new Date(range.endMs)],
+      )) as { startedAt: Date; endedAt: Date; qty: number }[];
+      const progress = progressOf(p.measure, p.is_habit, p.min_session_minutes, recs, range);
+      const rate = achievedRate(progress, p.target);
+      await em.query('UPDATE member_periods SET achieved_rate = $2, finalized_at = $3 WHERE id = $1 AND finalized_at IS NULL', [
+        id,
+        rate === null ? null : rate.toFixed(4),
+        now,
+      ]);
+      return true;
+    });
+  }
+}
+
+// 마감이 지난 가장 늦은 날(KST): 오늘 12:05 가 지났으면 어제, 아니면 그저께. 이 날 이전에 끝난 기간이 확정 대상.
+// 5분 여유: 11:59:59 에 시작해 12:00 넘어 커밋된 기록(created_at 은 시작 시각)을 크론이 놓치지 않게(리뷰 10-26). 크론도 12:05 에 부른다.
+const GRACE_MS = 5 * 60_000;
+export function lastClosedDay(now: Date): string {
+  const today = kstDate(now);
+  return now.getTime() >= Date.parse(`${today}T12:00:00+09:00`) + GRACE_MS ? addDays(today, -1) : addDays(today, -2);
+}

@@ -110,13 +110,14 @@ export class UpdateRecordDto {
 }
 
 export class RecordWarningDto {
-  @ApiProperty({ enum: ['OVERLAP'] }) code: 'OVERLAP';
-  @ApiProperty({ type: [String], description: '겹친 기록 id' }) recordIds: string[];
+  @ApiProperty({ enum: ['OVERLAP', 'LATE_FOR_FINALIZED'], description: "OVERLAP = 겹침, LATE_FOR_FINALIZED = 마감(끝난 다음 날 12:00 KST)이 지난 주·기간 — '이미 확정된 기간이라 점수에는 안 들어가요'" })
+  code: 'OVERLAP' | 'LATE_FOR_FINALIZED';
+  @ApiProperty({ type: [String], description: '겹친 기록 id(OVERLAP 일 때만, 아니면 빈 배열)' }) recordIds: string[];
 }
 
 export class RecordResultDto {
   @ApiProperty({ type: RecordDto }) record: RecordDto;
-  @ApiProperty({ type: [RecordWarningDto], description: '겹치면 OVERLAP(저장은 됨)' }) warnings: RecordWarningDto[];
+  @ApiProperty({ type: [RecordWarningDto], description: '겹치면 OVERLAP, 확정된 주면 LATE_FOR_FINALIZED(둘 다 저장은 됨)' }) warnings: RecordWarningDto[];
   @ApiProperty({ description: '같은 clientEventId 로 이미 저장돼 있던 것' }) duplicate: boolean;
 }
 
@@ -134,13 +135,19 @@ export class TodayChallengeDto {
   @ApiProperty({ nullable: true, type: String, format: 'date-time', description: '이 챌린지 마지막 기록 끝 시각' }) lastRecordedAt: Date | null;
 }
 
+export class ReviewPromptDto {
+  @ApiProperty({ example: '2026-10-19', description: '회고할 주(월요일)' }) week: string;
+  @ApiProperty({ enum: ['this', 'last'], description: "this = 일요일 18시 뒤 '이번 주 돌아보기', last = '지난주 회고부터'" }) kind: 'this' | 'last';
+}
+
 export class TodayDto {
   @ApiProperty({ example: '2026-10-22', description: 'KST 오늘' }) date: string;
   @ApiProperty({ example: '2026-10-19' }) weekStart: string;
   @ApiProperty({ nullable: true, type: Number, description: '오늘 틈 몫(요일별 틈). 시간표 없으면 null' }) todayGapMinutes: number | null;
   @ApiProperty({ nullable: true, type: Number }) weekGapMinutes: number | null;
   @ApiProperty({ nullable: true, type: Number, description: '이번 주 틈 − 이번 주 기록(겹침 합침). 0 아래로 안 감' }) weekRemainingMinutes: number | null;
-  @ApiProperty({ description: '연속 주(기록으로 직접 셈 — 확정 크론 전)' }) streakWeeks: number;
+  @ApiProperty({ description: '연속 주 — 확정된 주는 저장값, 그 뒤는 기록으로(이번 주 아직 없으면 지난 주까지)' }) streakWeeks: number;
+  @ApiProperty({ type: ReviewPromptDto, nullable: true, description: '회고 진입 카드. 띄울 게 없으면 null' }) reviewPrompt: ReviewPromptDto | null;
   @ApiProperty({ nullable: true, type: String, description: '마지막으로 기록한 챌린지 — 고르기 칩 미리 선택' }) lastChallengeId: string | null;
   @ApiProperty({ nullable: true, type: String, description: "제안 한 줄: '지금 출퇴근 틈 · 독서 어때요?'. 걸린 챌린지 없으면 null" }) suggestion: string | null;
   @ApiProperty({ nullable: true, enum: ['no_timetable', 'no_challenges'], description: '빈 상태(19번)' }) empty: 'no_timetable' | 'no_challenges' | null;

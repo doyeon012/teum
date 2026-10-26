@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager, IsNull } from 'typeorm';
 import { CategoriesService } from '../categories/categories.service.js';
 import { apiError } from '../common/errors.js';
-import { kstDate } from '../common/kst.js';
+import { addDays, kstDate } from '../common/kst.js';
 import { WeeksService } from '../weeks/weeks.service.js';
 import { ChallengeMember } from './challenge-member.entity.js';
 import { Challenge, type Measure, type Period } from './challenge.entity.js';
@@ -107,6 +107,8 @@ export class ChallengesService {
             .addSelect('lp.min_session_minutes', 'min_session_minutes')
             .addSelect('lp.outcome', 'outcome')
             .addSelect('lp.period_start', 'period_start')
+            .addSelect('lp.period_end::text', 'period_end')
+            .addSelect('lp.achieved_rate', 'achieved_rate')
             .from(MemberPeriod, 'lp')
             .where('lp.period_end < :weekStart', { weekStart }) // 그 주 전에 끝난 기간만(달 챌린지의 이번 달은 지난 기간이 아님)
             .andWhere('lp.member_id IN (SELECT id FROM challenge_members WHERE user_id = :userId)', { userId: me.id }) // 내 것만 훑게(리뷰 10-25)
@@ -128,6 +130,8 @@ export class ChallengesService {
       .addSelect('last.target', 'last_target')
       .addSelect('last.min_session_minutes', 'last_min')
       .addSelect('last.outcome', 'last_outcome')
+      .addSelect('last.period_end', 'last_end')
+      .addSelect('last.achieved_rate', 'last_rate')
       .getRawAndEntities();
 
     const monthDays = daysIn(monthRange);
@@ -151,10 +155,10 @@ export class ChallengesService {
         categoryName: (r.category_name as string | null) ?? null,
         weekUseMinutes: c.period === 'week' ? use : Math.round((use * 7) / monthDays),
         progress: null,
-        carriedMinutes: null,
+        carried: carriedOf(c.period === 'week' ? weekStart : monthRange.start, r),
       });
-      // 이어하기 대기: 반복이고, 이번 기간 목표가 없고, 지난 기간이 있고 그게 '끝'이 아닐 때
-      if (!myPeriod && c.repeats && r.last_target != null && r.last_outcome !== 'stop') {
+      // 이어하기 대기: 반복이고, 이번 기간 목표가 없고, 지난 기간 목표가 있을 때. 회고 '여기까지'는 못 채운 양만 안 넘긴다(챌린지 끝 아님, 리뷰 10-26)
+      if (!myPeriod && c.repeats && r.last_target != null && (r.last_target as number) > 0) {
         pending.push({ id: c.id, name: c.name, period: c.period, lastTarget: r.last_target as number, lastMinSessionMinutes: (r.last_min as number | null) ?? null });
       }
     });
@@ -193,6 +197,49 @@ export class ChallengesService {
       });
     }
     return this.week(me, weekStart, now);
+  }
+
+  // 그 주에 주 챌린지 목표 행이 있었는지(회고할 게 있는 주인지 — 오늘 화면 진입 카드).
+  async hadWeek(userId: string, weekStart: string): Promise<boolean> {
+    const rows = (await this.db.query(
+      `SELECT 1 FROM member_periods p JOIN challenge_members m ON m.id = p.member_id JOIN challenges c ON c.id = m.challenge_id
+        WHERE m.user_id = $1 AND c.period = 'week' AND p.period_start = $2 AND p.target > 0 LIMIT 1`,
+      [userId, weekStart],
+    )) as unknown[];
+    return rows.length > 0;
+  }
+
+  // 회고 끝내기(15번)의 챌린지 몫. 그 주 내 주 챌린지마다 outcome — 안 보낸 건 stop. 확정 뒤에도 outcome 은 바꿀 수 있다(API review).
+  // carry = 다음 주 행을 같은 목표로(이미 있으면 목표 0일 때만 채움). 못 채운 양을 목표에 더하지 않는다 — 매주 불어나 혼내는 구조가 돼서(10-26 결정).
+  // stop = 못 채운 양을 안 넘김. 다음 주 행을 여기서 만들지 않을 뿐, 반복 챌린지는 이어하기·기록으로 그대로 이어진다(끝내기는 archive, 리뷰 10-26).
+  async decideOutcomes(me: Requester, weekStart: string, choices: { challengeId: string; outcome: 'carry' | 'stop' }[]): Promise<void> {
+    const next = addDays(weekStart, 7);
+    await this.db.transaction(async (em) => {
+      const rows = (await em.query(
+        `SELECT p.id, p.target, p.min_session_minutes, p.member_id, c.id AS challenge_id
+           FROM member_periods p JOIN challenge_members m ON m.id = p.member_id AND m.user_id = $1
+           JOIN challenges c ON c.id = m.challenge_id
+          WHERE c.period = 'week' AND c.archived_at IS NULL AND p.period_start = $2
+          FOR UPDATE OF p`,
+        [me.id, weekStart],
+      )) as { id: string; target: number; min_session_minutes: number | null; member_id: string; challenge_id: string }[];
+      const picked = new Map(choices.map((x) => [x.challengeId, x.outcome]));
+      const known = new Set(rows.map((r) => r.challenge_id));
+      if ([...picked.keys()].some((id) => !known.has(id))) throw apiError('VALIDATION', '그 주에 고를 수 없는 챌린지가 있어요'); // 조용히 버리지 않고 400
+      const repo = em.getRepository(MemberPeriod);
+      for (const r of rows) {
+        const outcome = picked.get(r.challenge_id) ?? 'stop';
+        await repo.update({ id: r.id }, { outcome });
+        if (outcome !== 'carry') continue;
+        await repo
+          .createQueryBuilder()
+          .insert()
+          .values({ memberId: r.member_id, periodStart: next, periodEnd: addDays(next, 6), target: r.target, minSessionMinutes: r.min_session_minutes })
+          .orIgnore()
+          .execute();
+        await repo.update({ memberId: r.member_id, periodStart: next, target: 0, finalizedAt: IsNull() }, { target: r.target, minSessionMinutes: r.min_session_minutes });
+      }
+    });
   }
 
   // 이름·카테고리·언제·반복만. 끝낸 챌린지는 404(없는 것과 같이).
@@ -288,6 +335,14 @@ export class ChallengesService {
       .getOne();
     return row ? toPeriodDto(row) : null;
   }
+}
+
+// 넘어온 양: 바로 앞 기간(끝난 날 = 이번 기간 시작 전날)이 '다음 주로'였고 확정돼 못 채운 게 있을 때만.
+function carriedOf(periodStart: string, r: Record<string, unknown>): number | null {
+  if (r.last_outcome !== 'carry' || r.last_rate == null || r.last_end !== addDays(periodStart, -1)) return null;
+  const target = r.last_target as number;
+  const left = Math.round(target * (1 - Number(r.last_rate)));
+  return left > 0 ? left : null;
 }
 
 // 그 기간 틈과 비교해 OVER_GAP. 틈이 null(시간표 없음)이면 경고 없음.

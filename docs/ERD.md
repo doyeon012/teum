@@ -294,7 +294,7 @@ erDiagram
     timestamptz stopped_at "그만두기 — 이번 주까지, 다음 주 행 안 만듦"
   }
   cron_runs {
-    text name PK "finalize_week·send_notifications…"
+    text name PK "finalize_week·cleanup·dispatch (10-26 생김)"
     timestamptz last_run_at
     bool last_ok
   }

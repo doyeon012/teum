@@ -27,6 +27,9 @@ export type CreateChallenge = components['schemas']['CreateChallengeDto'];
 export type ChallengesWeek = components['schemas']['ChallengesWeekDto'];
 export type ChallengeCard = components['schemas']['ChallengeCardDto'];
 export type PendingChallenge = components['schemas']['PendingChallengeDto'];
+export type Review = components['schemas']['ReviewDto'];
+export type ReviewChallenge = components['schemas']['ReviewChallengeDto'];
+export type ReviewChoice = components['schemas']['ReviewChoiceDto'];
 
 export class ApiError extends Error {
   constructor(
@@ -178,4 +181,14 @@ export function setChallengeTarget(id: string, start: string, body: components['
 // 끝내기(archived_at). 기록은 남는다.
 export function archiveChallenge(id: string): Promise<void> {
   return call<void>(`/v1/challenges/${id}`, { method: 'DELETE' });
+}
+
+// 15·20 회고 한 장. week = 'current' 또는 월요일. 확정 전이면 finalized=false(숫자가 바뀔 수 있음).
+export function getReview(week: string, signal?: AbortSignal): Promise<Review> {
+  return call<Review>(`/v1/weeks/${week}/review`, { signal });
+}
+
+// 회고 끝내기: 주 챌린지마다 carry(다음 주로)/stop. 안 보낸 건 stop, 다시 보내면 덮어씀.
+export function submitReview(week: string, choices: ReviewChoice[]): Promise<Review> {
+  return call<Review>(`/v1/weeks/${week}/review`, { method: 'POST', body: JSON.stringify({ choices }) });
 }

@@ -260,6 +260,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/weeks/{week}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReviewController_get_v1"];
+        put?: never;
+        post: operations["ReviewController_submit_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -534,8 +550,8 @@ export interface components {
             weekUseMinutes: number;
             /** @description 이번 기간 기록 합(분 또는 회). 기록 이슈 전까지 null */
             progress: number | null;
-            /** @description 지난주 회고에서 넘긴 양. 회고 이슈 전까지 null */
-            carriedMinutes: number | null;
+            /** @description 바로 앞 기간 회고에서 '다음 주로' 넘긴 못 채운 양(분 또는 회). 표시만 — 목표에 안 더한다(10-26 결정). 앞 기간이 확정 전·여기까지·다 채움이면 null */
+            carried: number | null;
         };
         PendingChallengeDto: {
             id: string;
@@ -689,14 +705,17 @@ export interface components {
             rev: number;
         };
         RecordWarningDto: {
-            /** @enum {string} */
-            code: "OVERLAP";
-            /** @description 겹친 기록 id */
+            /**
+             * @description OVERLAP = 겹침, LATE_FOR_FINALIZED = 마감(끝난 다음 날 12:00 KST)이 지난 주·기간 — '이미 확정된 기간이라 점수에는 안 들어가요'
+             * @enum {string}
+             */
+            code: "OVERLAP" | "LATE_FOR_FINALIZED";
+            /** @description 겹친 기록 id(OVERLAP 일 때만, 아니면 빈 배열) */
             recordIds: string[];
         };
         RecordResultDto: {
             record: components["schemas"]["RecordDto"];
-            /** @description 겹치면 OVERLAP(저장은 됨) */
+            /** @description 겹치면 OVERLAP, 확정된 주면 LATE_FOR_FINALIZED(둘 다 저장은 됨) */
             warnings: components["schemas"]["RecordWarningDto"][];
             /** @description 같은 clientEventId 로 이미 저장돼 있던 것 */
             duplicate: boolean;
@@ -728,6 +747,18 @@ export interface components {
              * @enum {string}
              */
             source?: "tap" | "plus";
+        };
+        ReviewPromptDto: {
+            /**
+             * @description 회고할 주(월요일)
+             * @example 2026-10-19
+             */
+            week: string;
+            /**
+             * @description this = 일요일 18시 뒤 '이번 주 돌아보기', last = '지난주 회고부터'
+             * @enum {string}
+             */
+            kind: "this" | "last";
         };
         TodayChallengeDto: {
             id: string;
@@ -763,8 +794,10 @@ export interface components {
             weekGapMinutes: number | null;
             /** @description 이번 주 틈 − 이번 주 기록(겹침 합침). 0 아래로 안 감 */
             weekRemainingMinutes: number | null;
-            /** @description 연속 주(기록으로 직접 셈 — 확정 크론 전) */
+            /** @description 연속 주 — 확정된 주는 저장값, 그 뒤는 기록으로(이번 주 아직 없으면 지난 주까지) */
             streakWeeks: number;
+            /** @description 회고 진입 카드. 띄울 게 없으면 null */
+            reviewPrompt: components["schemas"]["ReviewPromptDto"] | null;
             /** @description 마지막으로 기록한 챌린지 — 고르기 칩 미리 선택 */
             lastChallengeId: string | null;
             /** @description 제안 한 줄: '지금 출퇴근 틈 · 독서 어때요?'. 걸린 챌린지 없으면 null */
@@ -776,6 +809,89 @@ export interface components {
             empty: "no_timetable" | "no_challenges" | null;
             /** @description 끝내지 않은 내 챌린지, 남은 비율 큰 순 */
             challenges: components["schemas"]["TodayChallengeDto"][];
+        };
+        ReviewCategoryDto: {
+            /** @description 대분류 id. 카테고리 없는 챌린지는 null */
+            id: string | null;
+            /** @description 대분류 이름(소분류는 위로 올려 합침). 없으면 '분류 없음' */
+            name: string;
+            /** @description 분 — 기록을 기간 경계로 잘라 더함(챌린지끼리 겹쳐도 각자) */
+            minutes: number;
+        };
+        ReviewChallengeDto: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            measure: "time" | "count" | "count_min";
+            /** @enum {string} */
+            period: "week" | "month";
+            isHabit: boolean;
+            /** @description 그 기간 목표(분 또는 회). 0 = 정하지 않음 */
+            target: number;
+            minSessionMinutes: number | null;
+            /** @description 그 기간 진행(분 또는 회). 마감 뒤 올라온 기록은 안 셈. 확정 뒤엔 저장 달성률 × 목표. 달 챌린지는 그 달 지금까지 */
+            progress: number;
+            /** @description 달성률 0~1. 확정 뒤엔 저장값. 목표 0이면 null(✓·숫자 없이 사실만) */
+            achievedRate: number | null;
+            /** @description 못 채운 양(분 또는 회). 목표 0이면 0 */
+            shortfall: number;
+            /**
+             * @description 고른 결과. 아직 안 골랐으면 null
+             * @enum {string|null}
+             */
+            outcome: "carry" | "stop" | null;
+            /** @description 끝낸(보관한) 챌린지 */
+            archived: boolean;
+            /** @description '다음 주로'·'여기까지'를 고를 수 있는지 — 주 챌린지이고 끝내지 않았고, 회고를 끝낼 수 있는 주(일요일부터 이번 주, 지난주)일 때만(달은 월 회고 ④) */
+            choosable: boolean;
+        };
+        ReviewDto: {
+            /** @example 2026-10-19 */
+            weekStart: string;
+            /** @example 2026-10-25 */
+            weekEnd: string;
+            /** @description 확정됐는지. false 면 숫자 옆에 '바뀔 수 있어요' */
+            finalized: boolean;
+            /** @description 첫 주(그 주 전에 끝난 기간 목표가 없음) — 카테고리·기록 안 된 시간을 숨기고 조언 한 줄 */
+            firstWeek: boolean;
+            isRest: boolean;
+            /** @description 그 주 틈. 주 행이 없으면 null */
+            gapMinutes: number | null;
+            /** @description 의도대로 쓴 시간 = 그 주 기록을 겹침 합쳐 자른 분(틈을 넘으면 틈까지). 확정 뒤엔 filled_minutes */
+            usedMinutes: number;
+            /** @description 기록 안 된 시간 = 틈 − 쓴 시간. 틈 없으면 null */
+            unrecordedMinutes: number | null;
+            /** @description 그 주 카테고리별 합(대분류), 큰 순, 0분 뺌 */
+            categories: components["schemas"]["ReviewCategoryDto"][];
+            /** @description 그 주 챌린지 결과(주 챌린지 + 그 주가 속한 달의 달 챌린지) */
+            challenges: components["schemas"]["ReviewChallengeDto"][];
+            /** @description 쌓인 것: 그 주가 속한 달의 카테고리 위 2개(지금까지) */
+            monthCategories: components["schemas"]["ReviewCategoryDto"][];
+            /** @description 쌓인 것: 그 해(그 주 목요일의 해) 해본 챌린지 수 */
+            yearChallenges: number;
+            /** @description 그 주까지 연속(확정 뒤엔 저장값). 0 이면 조용히 안 보임 */
+            streak: number;
+            /** @description 최고 연속 */
+            bestStreak: number;
+            /** @description 한 줄 조언. 기록이 없던 주, 첫 주의 50% 미만·100% */
+            advice: string | null;
+            /**
+             * Format: date-time
+             * @description 회고를 끝낸 때
+             */
+            reviewedAt: string | null;
+        };
+        ReviewChoiceDto: {
+            /** Format: uuid */
+            challengeId: string;
+            /**
+             * @description carry = '다음 주로'(같은 목표로 다음 주 행 + 못 채운 양 표시), stop = '이번 주는 여기까지'(못 채운 양을 안 넘김 — 챌린지는 안 끝남)
+             * @enum {string}
+             */
+            outcome: "carry" | "stop";
+        };
+        SubmitReviewDto: {
+            choices: components["schemas"]["ReviewChoiceDto"][];
         };
         HealthDto: {
             /** @example true */
@@ -1443,6 +1559,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TodayDto"];
+                };
+            };
+        };
+    };
+    ReviewController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 회고 한 장. 확정 전엔 계산값(finalized=false → '바뀔 수 있어요'), 뒤엔 저장값. 마감 뒤 기록은 안 셈 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDto"];
+                };
+            };
+        };
+    };
+    ReviewController_submit_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitReviewDto"];
+            };
+        };
+        responses: {
+            /** @description 회고 끝내기: 주 챌린지마다 carry('다음 주로', 같은 목표로 다음 주 행) / stop. 안 보낸 건 stop. 멱등(덮어씀). 이번 주·지난 주만 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDto"];
                 };
             };
         };
