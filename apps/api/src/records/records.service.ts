@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, IsNull } from 'typeorm';
+import { DataSource, type EntityManager, IsNull } from 'typeorm';
 import { ChallengeMember } from '../challenges/challenge-member.entity.js';
 import { Challenge } from '../challenges/challenge.entity.js';
 import type { Requester } from '../challenges/challenges.service.js';
@@ -20,7 +20,7 @@ import { estimateMinutes, mergedMinutes, msRange, progressOf, streakWeeks, type 
 import type { WeekDto } from '../weeks/weeks.dto.js';
 import { WeeksService } from '../weeks/weeks.service.js';
 import { Record as Rec0 } from './record.entity.js';
-import type { CreateRecordDto, RecordDto, RecordResultDto, TodayChallengeDto, TodayDto } from './records.dto.js';
+import type { CreateRecordDto, RecordDto, RecordItemDto, RecordListDto, RecordResultDto, TodayChallengeDto, TodayDto, UpdateRecordDto } from './records.dto.js';
 
 const BUNDLE_KO = { commute: '출퇴근', evening: '저녁', weekend: '주말', other: '지금' } as const;
 const FUTURE_SLACK_MS = 2 * 60_000;
@@ -49,24 +49,7 @@ export class RecordsService {
     if (ch.measure === 'time' && !ch.isHabit && qty !== 1) throw apiError('VALIDATION', '시간 챌린지는 개수를 세지 않아요');
 
     // 이 기록이 속한 기간(끝난 시각 기준) — 목표 행이 없으면 만든다(get-or-create). 목표는 바로 앞 기간이 '이어하기'면 그 값, 아니면 0(목표 없음).
-    const range = periodForWeek(ch.period, weekOfEnd);
-    const periodRepo = this.db.getRepository(MemberPeriod);
-    let period = await periodRepo.findOneBy({ memberId: member.id, periodStart: range.start });
-    if (!period) {
-      const last = await periodRepo
-        .createQueryBuilder('p')
-        .where('p.member_id = :m AND p.period_start < :s', { m: member.id, s: range.start })
-        .orderBy('p.period_start', 'DESC')
-        .getOne();
-      const carry = last && last.outcome !== 'stop' && ch.repeats ? last : null; // '끝'이라 했거나 반복 아님이면 목표 없이
-      await periodRepo
-        .createQueryBuilder()
-        .insert()
-        .values({ memberId: member.id, periodStart: range.start, periodEnd: range.end, target: carry?.target ?? 0, minSessionMinutes: carry?.minSessionMinutes ?? (ch.measure === 'count_min' ? (last?.minSessionMinutes ?? 30) : null) })
-        .orIgnore()
-        .execute();
-      period = await periodRepo.findOneByOrFail({ memberId: member.id, periodStart: range.start });
-    }
+    const period = await this.ensurePeriod(this.db.manager, ch, member.id, weekOfEnd);
 
     // 길이: 시작 시각 > 분 > 추정(1회 최소 → 최근 3번 평균 → 30분). 횟수만·습관은 0분.
     let startedAt: Date;
@@ -91,16 +74,108 @@ export class RecordsService {
     // 같은 ID 로 다른 챌린지를 보냈어도 저장된 행의 챌린지를 돌려준다
     const rowChallengeId = duplicate && row.memberId !== member.id ? (await this.db.getRepository(ChallengeMember).findOneByOrFail({ id: row.memberId })).challengeId : ch.id;
 
-    const overlaps = (await this.db.query(
-      `SELECT id FROM records WHERE user_id = $1 AND deleted_at IS NULL AND id <> $2 AND ended_at IS NOT NULL
-         AND tstzrange(started_at, ended_at, '[)') && tstzrange($3::timestamptz, $4::timestamptz, '[)') ORDER BY started_at LIMIT 20`,
-      [me.id, row.id, row.startedAt, row.endedAt],
-    )) as { id: string }[];
+    const overlaps = await this.overlapsOf(me.id, row);
     return {
       record: toDto(row, rowChallengeId),
-      warnings: overlaps.length ? [{ code: 'OVERLAP', recordIds: overlaps.map((o) => o.id) }] : [],
+      warnings: overlaps.length ? [{ code: 'OVERLAP', recordIds: overlaps }] : [],
       duplicate,
     };
+  }
+
+  // 그 주 기록 목록(끝난 시각 기준) + 겹침. 10번 시트 목록·16번 타임라인.
+  async list(me: Requester, weekStart: string, challengeId?: string): Promise<RecordListDto> {
+    const range = periodForWeek('week', weekStart);
+    const rows = (await this.db.query(
+      `SELECT r.id, r.member_id, r.started_at, r.ended_at, r.qty, r.source, r.rev, m.challenge_id, c.name AS challenge_name,
+              COALESCE((SELECT array_agg(o.id ORDER BY o.started_at) FROM records o
+                          WHERE o.user_id = r.user_id AND o.deleted_at IS NULL AND o.id <> r.id AND o.ended_at IS NOT NULL
+                            AND tstzrange(o.started_at, o.ended_at, '[)') && tstzrange(r.started_at, r.ended_at, '[)')), '{}') AS overlap_ids
+         FROM records r JOIN challenge_members m ON m.id = r.member_id JOIN challenges c ON c.id = m.challenge_id
+        WHERE r.user_id = $1 AND r.deleted_at IS NULL AND r.ended_at IS NOT NULL
+          AND r.ended_at >= $2::timestamptz AND r.ended_at < $3::timestamptz
+          AND ($4::uuid IS NULL OR m.challenge_id = $4::uuid)
+        ORDER BY r.ended_at DESC LIMIT 500`,
+      [me.id, new Date(msRange(range.start, range.end).startMs), new Date(msRange(range.start, range.end).endMs), challengeId ?? null],
+    )) as {
+      id: string;
+      started_at: Date;
+      ended_at: Date;
+      qty: number;
+      source: Rec0['source'];
+      rev: number;
+      challenge_id: string;
+      challenge_name: string;
+      overlap_ids: string[];
+    }[];
+    const records: RecordItemDto[] = rows.map((r) => ({
+      id: r.id,
+      challengeId: r.challenge_id,
+      challengeName: r.challenge_name,
+      startedAt: r.started_at,
+      endedAt: r.ended_at,
+      qty: r.qty,
+      source: r.source,
+      rev: r.rev,
+      minutes: Math.round((r.ended_at.getTime() - r.started_at.getTime()) / 60_000),
+      overlapIds: r.overlap_ids,
+    }));
+    return { weekStart, records };
+  }
+
+  // 고치기: 시작·끝·qty·챌린지. baseRev 가 서버 rev 와 같을 때만 반영하고 rev+1(API 1장). 겹침은 OVERLAP. 확정된 주 숫자는 확정 이슈에서.
+  async update(me: Requester, id: string, dto: UpdateRecordDto, now = new Date()): Promise<RecordResultDto> {
+    if (dto.startedAt !== undefined && dto.minutes !== undefined) throw apiError('VALIDATION', '시작 시각과 분은 하나만 보내요');
+    const nothing = dto.challengeId === undefined && dto.endedAt === undefined && dto.startedAt === undefined && dto.minutes === undefined && dto.qty === undefined;
+    const result = await this.db.transaction(async (em) => {
+      const repo = em.getRepository(Rec0);
+      const cur = await repo.findOne({ where: { id, userId: me.id, deletedAt: IsNull() }, lock: { mode: 'pessimistic_write' } });
+      if (!cur || cur.endedAt === null) throw apiError('NOT_FOUND');
+      const curChallengeId = (await em.getRepository(ChallengeMember).findOneByOrFail({ id: cur.memberId })).challengeId;
+      if (cur.rev !== dto.baseRev) {
+        const ch = await em.getRepository(Challenge).findOneByOrFail({ id: curChallengeId });
+        return { conflict: true as const, row: cur, ch };
+      }
+      if (nothing) {
+        // 바꿀 칸이 없으면 rev 를 올리지 않는다(다른 기기의 대기 중 수정이 괜히 충돌나지 않게)
+        const ch0 = await em.getRepository(Challenge).findOneByOrFail({ id: curChallengeId });
+        return { conflict: false as const, row: cur, ch: ch0 };
+      }
+      // 챌린지 바꾸기 → 그 참여로. 끝낸·남의 챌린지는 404
+      let ch = await em.getRepository(Challenge).findOneBy({ id: dto.challengeId ?? curChallengeId, ownerId: me.id, archivedAt: IsNull() });
+      if (!ch) throw apiError('NOT_FOUND', '그 챌린지를 찾을 수 없어요');
+      const member = await em.getRepository(ChallengeMember).findOneByOrFail({ challengeId: ch.id, userId: me.id });
+
+      const endedAt = dto.endedAt !== undefined ? parseTime(dto.endedAt) : cur.endedAt;
+      if (endedAt.getTime() > now.getTime() + FUTURE_SLACK_MS) throw apiError('FUTURE_TIME');
+      const weekOfEnd = kstWeekStart(endedAt);
+      const thisWeek = kstWeekStart(now);
+      if (weekOfEnd !== thisWeek && weekOfEnd !== addDays(thisWeek, -7)) {
+        throw apiError('VALIDATION', dto.endedAt !== undefined ? '지난 주까지만 기록할 수 있어요' : '지난 주보다 옛날 기록은 고칠 수 없어요');
+      }
+      let startedAt = cur.startedAt;
+      if (dto.startedAt !== undefined) startedAt = parseTime(dto.startedAt);
+      else if (dto.minutes !== undefined) startedAt = new Date(endedAt.getTime() - dto.minutes * 60_000);
+      else if (dto.endedAt !== undefined) startedAt = new Date(endedAt.getTime() - (cur.endedAt.getTime() - cur.startedAt.getTime())); // 끝만 옮기면 길이 유지
+      if (startedAt.getTime() > endedAt.getTime()) throw apiError('VALIDATION', '시작이 끝보다 뒤예요');
+      if (endedAt.getTime() - startedAt.getTime() > 24 * 3_600_000) throw apiError('TIMER_TOO_LONG');
+      const qty = dto.qty ?? cur.qty;
+      if (ch.measure === 'time' && !ch.isHabit && qty !== 1) throw apiError('VALIDATION', '시간 챌린지는 개수를 세지 않아요');
+
+      await this.ensurePeriod(em, ch, member.id, weekOfEnd);
+      cur.memberId = member.id;
+      cur.startedAt = startedAt;
+      cur.endedAt = endedAt;
+      cur.qty = qty;
+      cur.source = 'edit';
+      cur.rev = cur.rev + 1;
+      await repo.save(cur);
+      return { conflict: false as const, row: cur, ch };
+    });
+    if (result.conflict) {
+      throw apiError('RECORD_CONFLICT', undefined, { record: toDto(result.row, result.ch.id) });
+    }
+    const overlaps = await this.overlapsOf(me.id, result.row);
+    return { record: toDto(result.row, result.ch.id), warnings: overlaps.length ? [{ code: 'OVERLAP', recordIds: overlaps }] : [], duplicate: false };
   }
 
   // 되돌리기·삭제. 내 것만, 두 번 눌러도 204.
@@ -194,6 +269,42 @@ export class RecordsService {
     };
   }
 
+  // 그 기록이 속한 기간의 목표 행이 없으면 만든다. 목표는 바로 앞 기간이 '이어하기'(outcome≠stop, repeats)면 그 값, 아니면 0.
+  private async ensurePeriod(em: EntityManager, ch: Challenge, memberId: string, weekOfEnd: string): Promise<MemberPeriod> {
+    const range = periodForWeek(ch.period, weekOfEnd);
+    const periodRepo = em.getRepository(MemberPeriod);
+    const found = await periodRepo.findOneBy({ memberId, periodStart: range.start });
+    if (found) return found;
+    const last = await periodRepo
+      .createQueryBuilder('p')
+      .where('p.member_id = :m AND p.period_start < :s', { m: memberId, s: range.start })
+      .orderBy('p.period_start', 'DESC')
+      .getOne();
+    const carry = last && last.outcome !== 'stop' && ch.repeats ? last : null; // '끝'이라 했거나 반복 아님이면 목표 없이
+    await periodRepo
+      .createQueryBuilder()
+      .insert()
+      .values({
+        memberId,
+        periodStart: range.start,
+        periodEnd: range.end,
+        target: carry?.target ?? 0,
+        minSessionMinutes: carry?.minSessionMinutes ?? (ch.measure === 'count_min' ? (last?.minSessionMinutes ?? 30) : null),
+      })
+      .orIgnore()
+      .execute();
+    return periodRepo.findOneByOrFail({ memberId, periodStart: range.start });
+  }
+
+  private async overlapsOf(userId: string, row: Rec0): Promise<string[]> {
+    const rows = (await this.db.query(
+      `SELECT id FROM records WHERE user_id = $1 AND deleted_at IS NULL AND id <> $2 AND ended_at IS NOT NULL
+         AND tstzrange(started_at, ended_at, '[)') && tstzrange($3::timestamptz, $4::timestamptz, '[)') ORDER BY started_at LIMIT 20`,
+      [userId, row.id, row.startedAt, row.endedAt],
+    )) as { id: string }[];
+    return rows.map((o) => o.id);
+  }
+
   private async recentDurations(memberId: string, n: number): Promise<number[]> {
     const rows = await this.db.getRepository(Rec0).find({
       where: { memberId, deletedAt: IsNull() },
@@ -231,5 +342,6 @@ function toDto(r: Rec0, challengeId: string): RecordDto {
     qty: r.qty,
     source: r.source,
     minutes: Math.round((endedAt.getTime() - r.startedAt.getTime()) / 60_000),
+    rev: r.rev,
   };
 }

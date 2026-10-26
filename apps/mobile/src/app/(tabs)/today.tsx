@@ -1,15 +1,16 @@
 // 9 오늘(홈) — GET /today 한 장(화면별데이터 9번). 앱을 열면 바로 여기, 3초 안에 기록하고 닫는다.
 // 오늘 틈 + 남은 틈 + 연속 → 제안 한 줄 → 진행 3개(+접힘) → 챌린지 고르기 → +5/+15/+30/+60 · 방금 끝(횟수면 +1/+2/+3) → 토스트 되돌리기.
-// 빈 상태(19번): 시간표 없음 → 3번, 챌린지 없음 → 챌린지 탭. 타이머·조정안·쉬어가기·고치기는 ⑥·④·'기록 수정'.
+// 빈 상태(19번): 시간표 없음 → 3번, 챌린지 없음 → 챌린지 탭. 고치기(10번 시트)는 토스트 '고치기' 또는 진행 카드 → 이번 주 기록 목록 → 한 줄. 타이머·조정안·쉬어가기는 ⑥·④.
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { Button, Card, Chip, Empty, Loading, Pressable, ProgressBar, QuickAdd, Text, Toast } from '@/components/ui';
 import { ApiError } from '@/lib/api';
-import { createRecord, deleteRecord, getToday, type TodayChallenge } from '@/lib/records';
-import { minutesKo } from '@/lib/time';
+import { createRecord, deleteRecord, getRecords, getToday, type RecordItem, type TodayChallenge } from '@/lib/records';
+import { clockKo, minutesKo } from '@/lib/time';
 import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
@@ -32,6 +33,9 @@ export default function TodayScreen() {
   const busyRef = useRef(false); // 두 번 탭이 같은 렌더 안에 들어와도 한 번만(리뷰 10-26)
   const [toast, setToast] = useState<{ text: string; recordId: string | null } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [openList, setOpenList] = useState<string | null>(null); // 기록 목록을 펼친 챌린지
+  const [editing, setEditing] = useState<RecordItem | null>(null); // 10번 시트
+  const [listKey, setListKey] = useState(0); // 저장·삭제 뒤 펼친 목록 다시
 
   // 다른 탭에서 챌린지를 바꾸고 돌아오면 다시
   const focused = useRef(false);
@@ -97,6 +101,26 @@ export default function TodayScreen() {
       setBusy(false);
     }
   };
+  // 토스트 '고치기': 방금 저장한 기록을 목록에서 찾아 시트로
+  const editLast = async () => {
+    const id = toast?.recordId;
+    setToast(null);
+    if (!id) return;
+    try {
+      const list = await getRecords('current');
+      const item = list.records.find((r) => r.id === id);
+      if (item) setEditing(item);
+      else setErr('기록을 찾지 못했어요');
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : '기록을 찾지 못했어요');
+    }
+  };
+  const afterEdit = (text: string) => {
+    setEditing(null);
+    setToast({ text, recordId: null });
+    setListKey((k) => k + 1);
+    reload();
+  };
   const undo = async () => {
     const id = toast?.recordId;
     setToast(null);
@@ -138,7 +162,10 @@ export default function TodayScreen() {
         {/* 3 진행률 — 오늘 할 만한 것 3개, 나머지 접힘 */}
         <Card>
           {top.map((ch) => (
-            <ProgressRow key={ch.id} ch={ch} />
+            <View key={ch.id}>
+              <ProgressRow ch={ch} open={openList === ch.id} onPress={() => setOpenList(openList === ch.id ? null : ch.id)} />
+              {openList === ch.id ? <RecordsList challengeId={ch.id} listKey={listKey} isCount={ch.measure !== 'time' || ch.isHabit} onPick={setEditing} /> : null}
+            </View>
           ))}
           {rest > 0 ? (
             <Button kind="text" onPress={() => setShowAll((v) => !v)}>
@@ -189,19 +216,30 @@ export default function TodayScreen() {
         nonce={toast?.recordId ?? null}
         action={toast?.recordId ? '되돌리기' : undefined}
         onAction={() => void undo()}
+        action2={toast?.recordId ? '고치기' : undefined}
+        onAction2={() => void editLast()}
         onDismiss={() => setToast(null)}
       />
+      {editing ? (
+        <RecordEditSheet key={editing.id} record={editing} challenges={d.challenges} today={d.date} weekStart={d.weekStart} onClose={() => setEditing(null)} onSaved={afterEdit} onConflict={() => setListKey((k) => k + 1)} />
+      ) : null}
     </SafeAreaView>
   );
 }
 
-// "독서 1h 40m / 3h" + 바. 횟수는 "3 / 5회". 목표 없으면 바 없이 "목표 없음".
-function ProgressRow({ ch }: { ch: TodayChallenge }) {
+// "독서 1h 40m / 3h" + 바. 횟수는 "3 / 5회". 목표 없으면 바 없이 "목표 없음". 누르면 이번 주 기록 목록이 아래 펼쳐진다(→ 10번).
+function ProgressRow({ ch, open, onPress }: { ch: TodayChallenge; open: boolean; onPress: () => void }) {
   const isCount = ch.measure !== 'time' || ch.isHabit;
   const fmt = (n: number) => (isCount ? `${n}회` : minutesKo(n));
   const ratio = ch.target ? ch.progress / ch.target : 0;
   return (
-    <View style={styles.progress}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityLabel={`${ch.name} ${ch.target ? `${fmt(ch.progress)} / ${fmt(ch.target)}` : fmt(ch.progress)}, 이번 주 기록 ${open ? '접기' : '보기'}`}
+      style={styles.progress}
+    >
       <View style={styles.progressHead}>
         <Text kind="strong" style={styles.grow}>
           {ch.name}
@@ -210,7 +248,46 @@ function ProgressRow({ ch }: { ch: TodayChallenge }) {
           {ch.target ? `${fmt(ch.progress)} / ${fmt(ch.target)}` : `${fmt(ch.progress)} · 목표 없음`}
         </Text>
       </View>
-      {ch.target ? <ProgressBar ratio={ratio} /> : null}
+      {ch.target ? (
+        <View accessible={false} importantForAccessibility="no-hide-descendants">
+          <ProgressBar ratio={ratio} />
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+// 이번 주 그 챌린지 기록 목록 — "07:42–08:12 · 30분", 횟수는 "08:12 · 2회". 한 줄 누르면 10번 시트.
+function RecordsList({ challengeId, listKey, isCount, onPick }: { challengeId: string; listKey: number; isCount: boolean; onPick: (r: RecordItem) => void }) {
+  const c = usePalette();
+  const list = useApi((signal) => getRecords('current', challengeId, signal), [challengeId, listKey]);
+  if (!list.data) {
+    return (
+      <Text kind="xs" color="inkSub" style={styles.listPad}>
+        {list.error ? '기록을 불러오지 못했어요' : '불러오는 중…'}
+      </Text>
+    );
+  }
+  if (list.data.records.length === 0) {
+    return (
+      <Text kind="xs" color="inkSub" style={styles.listPad}>
+        이번 주 기록이 아직 없어요
+      </Text>
+    );
+  }
+  return (
+    <View style={[styles.listPad, { borderLeftColor: c.line }]}>
+      {list.data.records.map((r) => (
+        <Pressable key={r.id} onPress={() => onPick(r)} accessibilityRole="button" accessibilityLabel={`${clockKo(r.endedAt)} 기록 고치기`} style={styles.recordRow}>
+          <Text kind="sub" num style={styles.grow}>
+            {isCount ? `${clockKo(r.endedAt)} · ${r.qty}회` : `${clockKo(r.startedAt)}–${clockKo(r.endedAt)} · ${minutesKo(r.minutes)}`}
+            {r.overlapIds.length ? ' · 겹침' : ''}
+          </Text>
+          <Text kind="xs" color="accent">
+            고치기 ›
+          </Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -223,5 +300,7 @@ const styles = StyleSheet.create({
   progress: { gap: space.xs, paddingVertical: space.xs },
   progressHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   grow: { flex: 1 },
+  listPad: { marginLeft: space.s, paddingLeft: space.m, borderLeftWidth: 2, gap: 2 },
+  recordRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 40 },
   justEnded: { minHeight: 48, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

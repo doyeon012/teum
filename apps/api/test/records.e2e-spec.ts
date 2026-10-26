@@ -178,4 +178,65 @@ describe('/v1/records · /v1/today', () => {
     await del(y.body.record.id).expect(204);
     expect((await today(eve).expect(200)).body.weekRemainingMinutes).toBe(before);
   });
+
+  it('목록(GET /records?week=): 그 주 것만, 겹침 id 포함. 고치기(PATCH): 길이·챌린지·qty, baseRev 어긋나면 409 + 서버본', async () => {
+    const list = (qs = '') => http().get(`/v1/records${qs}`).set('Authorization', `Bearer ${eve}`);
+    const patch = (id: string, body: object) => http().patch(`/v1/records/${id}`).set('Authorization', `Bearer ${eve}`).send(body);
+    await list('?week=2026-10-20').expect(400);
+    const end = new Date(Date.now() - 5 * 3_600_000);
+    const a = (await post(eve, { challengeId: ids.read, endedAt: end.toISOString(), minutes: 30 }).expect(201)).body.record;
+    const b = (await post(eve, { challengeId: ids.gym, endedAt: new Date(end.getTime() + 600_000).toISOString(), minutes: 30 }).expect(201)).body.record;
+    const all = await list().expect(200);
+    const ia = all.body.records.find((r: { id: string }) => r.id === a.id);
+    expect(ia).toMatchObject({ challengeName: '독서', minutes: 30, rev: 0, overlapIds: [b.id] });
+    const onlyGym = await list(`?challengeId=${ids.gym}`).expect(200);
+    expect(onlyGym.body.records.every((r: { challengeId: string }) => r.challengeId === ids.gym)).toBe(true);
+
+    // 길이만 60분으로: 끝은 그대로, 시작이 앞으로. rev 1, source edit
+    const u1 = await patch(a.id, { baseRev: 0, minutes: 60 }).expect(200);
+    expect(u1.body.record).toMatchObject({ minutes: 60, rev: 1, source: 'edit', endedAt: a.endedAt });
+    expect(u1.body.warnings).toEqual([{ code: 'OVERLAP', recordIds: [b.id] }]);
+    // 옛 rev 로 다시 고치면 409 + 서버본
+    const c = await patch(a.id, { baseRev: 0, minutes: 10 }).expect(409);
+    expect(c.body.error.code).toBe('RECORD_CONFLICT');
+    expect(c.body.error.details.record).toMatchObject({ id: a.id, rev: 1, minutes: 60 });
+    // 챌린지를 코테로 바꾸고 qty 2: 진행이 옮겨 간다. 끝만 옮기면 길이 유지
+    const before = (await card(eve, ids.cote)).progress;
+    const u2 = await patch(a.id, { baseRev: 1, challengeId: ids.cote, qty: 2 }).expect(200);
+    expect(u2.body.record).toMatchObject({ challengeId: ids.cote, qty: 2, rev: 2 });
+    expect((await card(eve, ids.cote)).progress).toBe(before + 2);
+    const moved = await patch(a.id, { baseRev: 2, endedAt: new Date(end.getTime() - 3_600_000).toISOString() }).expect(200);
+    expect(moved.body.record.minutes).toBe(60);
+    // 시간 챌린지로 돌리면서 qty 2 는 400, 남의 것·지운 것은 404
+    await patch(a.id, { baseRev: 3, challengeId: ids.read }).expect(400);
+    await http().patch(`/v1/records/${a.id}`).set('Authorization', `Bearer ${frank}`).send({ baseRev: 3, minutes: 5 }).expect(404);
+    await http().delete(`/v1/records/${b.id}`).set('Authorization', `Bearer ${eve}`).expect(204);
+    await patch(b.id, { baseRev: 0, minutes: 5 }).expect(404);
+  });
+
+  it('고치기 더: 끝+길이 같이(폰이 보내는 모양), 미래 422, 2주 전 400, 끝낸 챌린지 404, 횟수+최소로 옮기면 짧은 건 안 셈, 빈 PATCH 는 rev 그대로', async () => {
+    const patch = (id: string, body: object) => http().patch(`/v1/records/${id}`).set('Authorization', `Bearer ${eve}`).send(body);
+    const end = new Date(Date.now() - 3 * 3_600_000);
+    const r = (await post(eve, { challengeId: ids.read, endedAt: end.toISOString(), minutes: 20 }).expect(201)).body.record;
+    const newEnd = new Date(end.getTime() - 30 * 60_000);
+    const u = await patch(r.id, { baseRev: 0, endedAt: newEnd.toISOString(), minutes: 45 }).expect(200);
+    expect(u.body.record).toMatchObject({ minutes: 45, rev: 1 });
+    expect(new Date(u.body.record.endedAt).getTime()).toBe(newEnd.getTime());
+    await patch(r.id, { baseRev: 1, endedAt: new Date(Date.now() + 10 * 60_000).toISOString() }).expect(422);
+    await patch(r.id, { baseRev: 1, endedAt: new Date(Date.now() - 20 * 86_400_000).toISOString() }).expect(400);
+    await patch(r.id, { baseRev: 1, minutes: 30, startedAt: newEnd.toISOString() }).expect(400);
+    const same = await patch(r.id, { baseRev: 1 }).expect(200);
+    expect(same.body.record.rev).toBe(1);
+
+    const gone = (await http().post('/v1/challenges').set('Authorization', `Bearer ${eve}`).send({ name: '끝낼 것', measure: 'time', period: 'week', repeats: true, target: 60 }).expect(201)).body.challenge.id;
+    await http().delete(`/v1/challenges/${gone}`).set('Authorization', `Bearer ${eve}`).expect(204);
+    await patch(r.id, { baseRev: 1, challengeId: gone }).expect(404);
+
+    // 헬스(횟수+최소 30분)로 옮기면서 10분으로: 저장은 되지만 진행엔 안 들어감
+    const gym0 = (await card(eve, ids.gym)).progress;
+    await patch(r.id, { baseRev: 1, challengeId: ids.gym, minutes: 10 }).expect(200);
+    expect((await card(eve, ids.gym)).progress).toBe(gym0);
+    await patch(r.id, { baseRev: 2, minutes: 40 }).expect(200);
+    expect((await card(eve, ids.gym)).progress).toBe(gym0 + 1);
+  });
 });

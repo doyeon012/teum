@@ -13,6 +13,8 @@ export function Toast({
   nonce = null,
   action,
   onAction,
+  action2,
+  onAction2,
   onDismiss,
   ttlMs = 5000,
 }: {
@@ -20,6 +22,8 @@ export function Toast({
   nonce?: string | null; // 같은 문구가 연달아 와도 타이머를 다시 시작하게(기록 id 등)
   action?: string;
   onAction?: () => void;
+  action2?: string; // 둘째 버튼(고치기)
+  onAction2?: () => void;
   onDismiss: () => void;
   ttlMs?: number;
 }) {
@@ -39,10 +43,12 @@ export function Toast({
   if (!message) return null;
   return (
     <Animated.View style={[styles.wrap, { transform: [{ translateY: y }] }]} pointerEvents="box-none">
-      <View style={[styles.box, { backgroundColor: c.toastBg }]} accessibilityLiveRegion="polite">
-        <Text kind="sub" color="toastInk" style={styles.msg}>
+      <View style={[styles.box, action2 ? styles.stack : null, { backgroundColor: c.toastBg }]} accessibilityLiveRegion="polite">
+        <Text kind="sub" color="toastInk" style={action2 ? null : styles.msg}>
           {message}
         </Text>
+        {/* 버튼이 둘이면 글 아래 한 줄로(320 폭에서 글이 4줄로 접히지 않게, 리뷰 10-26) */}
+        <View style={styles.actions}>
         {action && onAction ? (
           <Pressable onPress={onAction} accessibilityRole="button" accessibilityLabel={action} style={styles.btn}>
             <Text kind="strong" color="accent">
@@ -50,6 +56,14 @@ export function Toast({
             </Text>
           </Pressable>
         ) : null}
+        {action2 && onAction2 ? (
+          <Pressable onPress={onAction2} accessibilityRole="button" accessibilityLabel={action2} style={styles.btn}>
+            <Text kind="strong" color="accent">
+              {action2}
+            </Text>
+          </Pressable>
+        ) : null}
+        </View>
       </View>
     </Animated.View>
   );
@@ -59,5 +73,7 @@ const styles = StyleSheet.create({
   wrap: { position: 'absolute', left: space.l, right: space.l, bottom: space.l },
   box: { flexDirection: 'row', alignItems: 'center', gap: space.m, borderRadius: radius.m, paddingHorizontal: space.l, paddingVertical: space.s, minHeight: 52 },
   msg: { flex: 1 },
+  stack: { flexDirection: 'column', alignItems: 'stretch', gap: 0, paddingVertical: space.m },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end' },
   btn: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: space.s },
 });

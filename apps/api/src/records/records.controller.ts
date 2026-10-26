@@ -1,15 +1,34 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
+import { ApiBearerAuth, ApiConflictResponse, ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { apiError } from '../common/errors.js';
+import { parseWeek } from '../common/kst.js';
 import type { AuthedRequest } from '../auth/auth.guard.js';
-import { CreateRecordDto, RecordResultDto, TodayDto } from './records.dto.js';
+import { CreateRecordDto, RecordListDto, RecordResultDto, TodayDto, UpdateRecordDto } from './records.dto.js';
 import { RecordsService } from './records.service.js';
 
-// API records 중 3초 기록·되돌리기(2). 목록·수정은 '기록 수정' 이슈, 타이머·sync 는 ⑥·②.
+// API records 중 목록·3초 기록·고치기·되돌리기(4). 타이머·sync 는 ⑥·②.
 @ApiTags('records')
 @ApiBearerAuth()
 @Controller('records')
 export class RecordsController {
   constructor(private readonly records: RecordsService) {}
+
+  @Get()
+  @ApiQuery({ name: 'week', required: false, description: "'current'(기본) 또는 KST 월요일" })
+  @ApiQuery({ name: 'challengeId', required: false, format: 'uuid' })
+  @ApiOkResponse({ type: RecordListDto, description: '그 주 기록 목록(끝난 시각 기준) + 겹침 id' })
+  list(@Req() req: AuthedRequest, @Query('week') raw?: string, @Query('challengeId', new ParseUUIDPipe({ optional: true })) challengeId?: string): Promise<RecordListDto> {
+    const weekStart = parseWeek(raw ?? 'current', new Date());
+    if (!weekStart) throw apiError('VALIDATION', "주는 'current' 또는 지난 52주~다음 주 월요일 날짜예요");
+    return this.records.list(req.user, weekStart, challengeId);
+  }
+
+  @Patch(':id')
+  @ApiOkResponse({ type: RecordResultDto, description: '보낸 칸만. 겹치면 warnings OVERLAP' })
+  @ApiConflictResponse({ description: 'RECORD_CONFLICT — baseRev 가 서버 rev 와 다름. details.record 에 서버본' })
+  update(@Req() req: AuthedRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: UpdateRecordDto): Promise<RecordResultDto> {
+    return this.records.update(req.user, id, body);
+  }
 
   @Post()
   @ApiCreatedResponse({ type: RecordResultDto, description: '멱등(clientEventId). 겹치면 warnings OVERLAP(저장은 됨). 같은 ID 재전송이면 duplicate=true 로 기존 행' })
