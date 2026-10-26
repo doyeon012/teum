@@ -1,0 +1,222 @@
+// 10 기록 수정 시트 — "방금 끝" 추정이 틀렸을 때 홈을 벗어나지 않고 고친다(스토리보드 10번).
+// 끝 시각 + 길이로 고친다(시작은 자동 — 이 앱의 피커는 ± 스테퍼뿐이고, 추정이 틀린 건 길이라서. 10-26 결정). 횟수는 개수.
+// 겹치면 경고만, 삭제는 한 번 더 누르면. 저장은 PATCH 한 번, baseRev 가 어긋나면 서버본으로 바꾸고 알림.
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { Button, Chip, Sheet, Text, TimeStepper, Warn } from '@/components/ui';
+import { ApiError } from '@/lib/api';
+import { deleteRecord, patchRecord, type RecordItem, type RecordResult, type TodayChallenge } from '@/lib/records';
+import { minutesKo } from '@/lib/time';
+import { space } from '@/lib/theme';
+
+const DAY_MS = 86_400_000;
+const KST = 9 * 3_600_000;
+
+// 시각(ISO) → KST 날짜 'YYYY-MM-DD' 와 그날 안 분
+function splitKst(iso: string): { date: string; min: number } {
+  const t = new Date(iso).getTime() + KST;
+  const d = new Date(t);
+  return { date: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes() };
+}
+function joinKst(date: string, min: number): string {
+  return new Date(Date.parse(`${date}T00:00:00+09:00`) + min * 60_000).toISOString();
+}
+function dayLabel(date: string, today: string): string {
+  const diff = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / DAY_MS);
+  if (diff === 0) return '오늘';
+  if (diff === 1) return '어제';
+  const d = new Date(`${date}T00:00:00Z`);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${['일', '월', '화', '수', '목', '금', '토'][d.getUTCDay()]}`;
+}
+function addDays(date: string, n: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+}
+
+export function RecordEditSheet({
+  record,
+  challenges,
+  today,
+  weekStart,
+  onClose,
+  onSaved,
+  onConflict,
+}: {
+  record: RecordItem | null; // null 이면 닫힘
+  challenges: TodayChallenge[];
+  today: string; // KST 오늘
+  weekStart: string; // 이번 주 월요일 — 지난 주 월요일까지 고를 수 있다
+  onClose: () => void;
+  onSaved: (text: string) => void;
+  onConflict: () => void; // 목록을 다시 불러오게(옛 rev 로 다시 열지 않게)
+}) {
+  // 열릴 때마다 새 상태가 되게 key 로 다시 만든다(부모에서 key={record.id}).
+  // base = 지금 서버본. 손대지 않은 칸은 보내지 않는다 — 끝 시각을 5분에 맞춰 반올림해 보내면 안 고친 기록도 몇 분씩 밀려서(리뷰 10-26).
+  const [base, setBase] = useState(record);
+  const init = base ? splitKst(base.endedAt) : { date: today, min: 0 };
+  const [challengeId, setChallengeId] = useState(base?.challengeId ?? '');
+  const [date, setDate] = useState(init.date);
+  const [endMin, setEndMin] = useState(init.min);
+  const [minutes, setMinutes] = useState(base?.minutes ?? 0);
+  const [qty, setQty] = useState(base?.qty ?? 1);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const ch = challenges.find((x) => x.id === challengeId) ?? null;
+  const isCount = !!ch && (ch.measure !== 'time' || ch.isHabit);
+  const days = Array.from({ length: 14 }, (_, i) => addDays(today, -i)).filter((d) => d >= addDays(weekStart, -7));
+  const overlap = (base?.overlapIds.length ?? 0) > 0;
+
+  const save = async () => {
+    if (!base || !ch || busy) return;
+    setBusy(true);
+    setErr(null);
+    const endMoved = date !== init.date || endMin !== init.min;
+    // 길이는 길이 칸이 보이고 바꿨을 때만(횟수 챌린지로 옮겨도 원래 길이는 남긴다 — 다시 옮기면 필요해서)
+    const showLength = !isCount || ch.measure === 'count_min';
+    try {
+      const res = await patchRecord(base.id, {
+        baseRev: base.rev,
+        ...(challengeId !== base.challengeId ? { challengeId } : {}),
+        ...(endMoved ? { endedAt: joinKst(date, endMin) } : {}),
+        ...(showLength && minutes !== base.minutes ? { minutes } : {}),
+        ...(isCount && qty !== base.qty ? { qty } : {}),
+      });
+      const label = isCount ? `${res.record.qty}회` : minutesKo(res.record.minutes);
+      onSaved(`${ch.name} ${label}로 고쳤어요${res.warnings.length ? ' · 겹치는 기록이 있어요' : ''}`);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'RECORD_CONFLICT') {
+        // 서버본으로 바꿔 보여 주고, 다시 저장하면 그 rev 로 간다. 목록도 다시 불러오게
+        const server = (e.details as { record?: RecordResult['record'] } | undefined)?.record;
+        if (server) {
+          const next = { ...base, ...server };
+          const sp = splitKst(next.endedAt);
+          setBase(next);
+          setChallengeId(next.challengeId);
+          setDate(sp.date);
+          setEndMin(sp.min);
+          setMinutes(next.minutes);
+          setQty(next.qty);
+        }
+        onConflict();
+        setErr('다른 기기에서 먼저 고쳤어요. 최신 내용으로 바꿨으니 확인하고 다시 저장해 주세요');
+      } else setErr(e instanceof ApiError ? e.message : '저장하지 못했어요');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    if (!base || busy) return;
+    setBusy(true);
+    try {
+      await deleteRecord(base.id);
+      onSaved('기록을 지웠어요');
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : '지우지 못했어요');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet
+      open={record !== null}
+      onClose={onClose}
+      title="기록 고치기"
+      footer={
+        <View style={styles.footer}>
+          {confirmDel ? (
+            <>
+              <Button kind="text" onPress={() => setConfirmDel(false)} disabled={busy}>
+                취소
+              </Button>
+              <Button kind="secondary" onPress={() => void remove()} busy={busy} style={styles.grow}>
+                정말 지우기
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button kind="text" onPress={() => setConfirmDel(true)} disabled={busy}>
+                삭제
+              </Button>
+              <Button onPress={() => void save()} busy={busy} disabled={!ch || (!isCount && minutes === 0 && !ch.isHabit)} style={styles.grow}>
+                저장
+              </Button>
+            </>
+          )}
+        </View>
+      }
+    >
+      {/* 1 챌린지 바꾸기 */}
+      <Text kind="sub" color="inkSub">
+        챌린지
+      </Text>
+      <View style={styles.chips}>
+        {challenges.map((x) => (
+          <Chip key={x.id} label={x.name} on={challengeId === x.id} onPress={() => setChallengeId(x.id)} />
+        ))}
+      </View>
+
+      {/* 2 끝난 날·시각 + 길이(또는 개수) */}
+      <Text kind="sub" color="inkSub">
+        끝난 날
+      </Text>
+      <View style={styles.chips}>
+        {days.map((d) => (
+          <Chip key={d} label={dayLabel(d, today)} on={date === d} onPress={() => setDate(d)} />
+        ))}
+      </View>
+      <TimeStepper label="끝 시각" value={endMin} onChange={setEndMin} minuteStep={5} />
+      {isCount ? (
+        <Stepper label="개수" text={`${qty}회`} onDec={() => setQty((v) => Math.max(1, v - 1))} onInc={() => setQty((v) => Math.min(99, v + 1))} />
+      ) : null}
+      {!isCount || ch?.measure === 'count_min' ? (
+        <Stepper label="길이" text={minutesKo(minutes)} onDec={() => setMinutes((v) => Math.max(0, v - 5))} onInc={() => setMinutes((v) => Math.min(1440, v + 5))} />
+      ) : null}
+      {ch ? (
+        <Text kind="xs" color="inkSub" num>
+          {isCount ? `${qty}회` : minutesKo(minutes)} · {ch.period === 'week' ? '이번 주' : '이번 달'} {ch.name}에 더해져요
+        </Text>
+      ) : null}
+
+      {/* 3 겹침 — 막지 않음 */}
+      {overlap ? <Warn>같은 시간대에 다른 기록이 있어요. 그대로 저장해도 돼요</Warn> : null}
+      {err ? (
+        <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+          {err}
+        </Text>
+      ) : null}
+    </Sheet>
+  );
+}
+
+function Stepper({ label, text, onDec, onInc }: { label: string; text: string; onDec: () => void; onInc: () => void }) {
+  return (
+    <View style={styles.stepper}>
+      <Text kind="sub" color="inkSub">
+        {label}
+      </Text>
+      <View style={styles.row}>
+        <Button kind="secondary" onPress={onDec} accessibilityLabel={`${label} 줄이기`} style={styles.pm}>
+          −
+        </Button>
+        <Text kind="body2" num style={styles.value}>
+          {text}
+        </Text>
+        <Button kind="secondary" onPress={onInc} accessibilityLabel={`${label} 늘리기`} style={styles.pm}>
+          +
+        </Button>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  footer: { flexDirection: 'row', gap: space.s, alignItems: 'center' },
+  grow: { flex: 1 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  stepper: { gap: space.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  pm: { width: 48, minHeight: 44, paddingHorizontal: 0 },
+  value: { minWidth: 96, textAlign: 'center' },
+});

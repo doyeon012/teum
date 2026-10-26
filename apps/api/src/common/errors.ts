@@ -17,6 +17,7 @@ export const ERRORS = {
   GROUP_TOO_SMALL: { status: 409, message: '멤버가 더 필요해요' },
   NOTIFICATION_EXPIRED: { status: 409, message: '지난 알림이에요' },
   PERIOD_FINALIZED: { status: 409, message: '이미 확정된 기간이에요' },
+  RECORD_CONFLICT: { status: 409, message: '다른 기기에서 먼저 고쳤어요' },
   DEFAULT_TIMETABLE: { status: 409, message: '기본 시간표는 지울 수 없어요' },
   NO_TIMETABLE: { status: 409, message: '시간표를 먼저 넣어 주세요' },
   RATE_LIMITED: { status: 429, message: '요청이 너무 많아요. 잠시 뒤 다시 해 주세요' },

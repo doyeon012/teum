@@ -33,6 +33,7 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly details?: unknown, // 409 RECORD_CONFLICT 의 서버본 등
   ) {
     super(message);
   }
@@ -54,7 +55,7 @@ export async function call<T>(path: string, init: RequestInit = {}): Promise<T> 
   if (renewed) saveToken(renewed);
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    const err = new ApiError(res.status, body?.error?.code ?? 'UNKNOWN', body?.error?.message ?? `요청 실패 (${res.status})`);
+    const err = new ApiError(res.status, body?.error?.code ?? 'UNKNOWN', body?.error?.message ?? `요청 실패 (${res.status})`, body?.error?.details);
     // 토큰이 끝났거나(401) 관리자가 막았으면(403 LOGIN_BLOCKED, 다음 요청부터 바로) 이 기기 로그인을 끝낸다
     // 토큰을 붙여 보낸 요청만. 그 사이 토큰이 바뀌었으면(모든 기기 로그아웃 → 바로 재로그인) 늦게 온 401 은 무시(리뷰 10-25)
     if ((res.status === 401 || err.code === 'LOGIN_BLOCKED') && token && loadToken() === token) {

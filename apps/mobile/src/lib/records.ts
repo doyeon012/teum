@@ -5,6 +5,9 @@ import { call } from '@/lib/api';
 export type Today = components['schemas']['TodayDto'];
 export type TodayChallenge = components['schemas']['TodayChallengeDto'];
 export type RecordResult = components['schemas']['RecordResultDto'];
+export type RecordItem = components['schemas']['RecordItemDto'];
+export type RecordList = components['schemas']['RecordListDto'];
+type UpdateRecord = components['schemas']['UpdateRecordDto'];
 type CreateRecord = components['schemas']['CreateRecordDto'];
 
 export function getToday(signal?: AbortSignal): Promise<Today> {
@@ -15,6 +18,16 @@ export function getToday(signal?: AbortSignal): Promise<Today> {
 export function createRecord(body: Omit<CreateRecord, 'clientEventId'>): Promise<RecordResult> {
   const clientEventId = globalThis.crypto?.randomUUID?.() ?? uuidV4();
   return call<RecordResult>('/v1/records', { method: 'POST', body: JSON.stringify({ clientEventId, ...body }) });
+}
+
+// 10번 시트 목록. week = 'current' 또는 월요일.
+export function getRecords(week: string, challengeId?: string, signal?: AbortSignal): Promise<RecordList> {
+  return call<RecordList>(`/v1/records?week=${week}${challengeId ? `&challengeId=${challengeId}` : ''}`, { signal });
+}
+
+// 10번 시트 저장. baseRev 가 어긋나면 409 RECORD_CONFLICT(다른 기기가 먼저 고침).
+export function patchRecord(id: string, body: UpdateRecord): Promise<RecordResult> {
+  return call<RecordResult>(`/v1/records/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
 }
 
 // 토스트 '되돌리기'. 멱등.

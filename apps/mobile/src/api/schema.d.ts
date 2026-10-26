@@ -219,7 +219,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["RecordsController_list_v1"];
         put?: never;
         post: operations["RecordsController_create_v1"];
         delete?: never;
@@ -241,7 +241,7 @@ export interface paths {
         delete: operations["RecordsController_remove_v1"];
         options?: never;
         head?: never;
-        patch?: never;
+        patch: operations["RecordsController_update_v1"];
         trace?: never;
     };
     "/v1/today": {
@@ -636,6 +636,71 @@ export interface components {
             /** @description count_min 일 때만, 필수 */
             minSessionMinutes?: number | null;
         };
+        RecordItemDto: {
+            id: string;
+            challengeId: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string;
+            qty: number;
+            /** @enum {string} */
+            source: "tap" | "plus" | "timer" | "edit";
+            /** @description 분 */
+            minutes: number;
+            /** @description 수정 충돌용. 고칠 때 baseRev 로 돌려보낸다 */
+            rev: number;
+            challengeName: string;
+            /** @description 이 기록과 시간이 겹치는 내 기록 id */
+            overlapIds: string[];
+        };
+        RecordListDto: {
+            /** @example 2026-10-19 */
+            weekStart: string;
+            /** @description 끝난 시각이 그 주 안인 것(지운 것 제외), 최근 것부터 */
+            records: components["schemas"]["RecordItemDto"][];
+        };
+        UpdateRecordDto: {
+            /** @description 마지막으로 본 rev. 서버와 다르면 409 RECORD_CONFLICT + 서버본 */
+            baseRev: number;
+            /** Format: uuid */
+            challengeId?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** @description 길이(분). 끝에서 거슬러 시작을 잡는다 */
+            minutes?: number;
+            qty?: number;
+        };
+        RecordDto: {
+            id: string;
+            challengeId: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string;
+            qty: number;
+            /** @enum {string} */
+            source: "tap" | "plus" | "timer" | "edit";
+            /** @description 분 */
+            minutes: number;
+            /** @description 수정 충돌용. 고칠 때 baseRev 로 돌려보낸다 */
+            rev: number;
+        };
+        RecordWarningDto: {
+            /** @enum {string} */
+            code: "OVERLAP";
+            /** @description 겹친 기록 id */
+            recordIds: string[];
+        };
+        RecordResultDto: {
+            record: components["schemas"]["RecordDto"];
+            /** @description 겹치면 OVERLAP(저장은 됨) */
+            warnings: components["schemas"]["RecordWarningDto"][];
+            /** @description 같은 clientEventId 로 이미 저장돼 있던 것 */
+            duplicate: boolean;
+        };
         CreateRecordDto: {
             /**
              * Format: uuid
@@ -663,32 +728,6 @@ export interface components {
              * @enum {string}
              */
             source?: "tap" | "plus";
-        };
-        RecordDto: {
-            id: string;
-            challengeId: string;
-            /** Format: date-time */
-            startedAt: string;
-            /** Format: date-time */
-            endedAt: string;
-            qty: number;
-            /** @enum {string} */
-            source: "tap" | "plus" | "timer" | "edit";
-            /** @description 분 */
-            minutes: number;
-        };
-        RecordWarningDto: {
-            /** @enum {string} */
-            code: "OVERLAP";
-            /** @description 겹친 기록 id */
-            recordIds: string[];
-        };
-        RecordResultDto: {
-            record: components["schemas"]["RecordDto"];
-            /** @description 겹치면 OVERLAP(저장은 됨) */
-            warnings: components["schemas"]["RecordWarningDto"][];
-            /** @description 같은 clientEventId 로 이미 저장돼 있던 것 */
-            duplicate: boolean;
         };
         TodayChallengeDto: {
             id: string;
@@ -1287,6 +1326,30 @@ export interface operations {
             };
         };
     };
+    RecordsController_list_v1: {
+        parameters: {
+            query?: {
+                /** @description 'current'(기본) 또는 KST 월요일 */
+                week?: string;
+                challengeId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 그 주 기록 목록(끝난 시각 기준) + 겹침 id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordListDto"];
+                };
+            };
+        };
+    };
     RecordsController_create_v1: {
         parameters: {
             query?: never;
@@ -1324,6 +1387,39 @@ export interface operations {
         responses: {
             /** @description 되돌리기·삭제(deleted_at). 멱등 */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RecordsController_update_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRecordDto"];
+            };
+        };
+        responses: {
+            /** @description 보낸 칸만. 겹치면 warnings OVERLAP */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordResultDto"];
+                };
+            };
+            /** @description RECORD_CONFLICT — baseRev 가 서버 rev 와 다름. details.record 에 서버본 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

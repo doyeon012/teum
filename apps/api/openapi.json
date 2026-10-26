@@ -686,6 +686,49 @@
       }
     },
     "/v1/records": {
+      "get": {
+        "operationId": "RecordsController_list_v1",
+        "parameters": [
+          {
+            "name": "week",
+            "required": false,
+            "in": "query",
+            "description": "'current'(기본) 또는 KST 월요일",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "challengeId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "그 주 기록 목록(끝난 시각 기준) + 겹침 id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "records"
+        ]
+      },
       "post": {
         "operationId": "RecordsController_create_v1",
         "parameters": [],
@@ -722,6 +765,52 @@
       }
     },
     "/v1/records/{id}": {
+      "patch": {
+        "operationId": "RecordsController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRecordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "보낸 칸만. 겹치면 warnings OVERLAP",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordResultDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "RECORD_CONFLICT — baseRev 가 서버 rev 와 다름. details.record 에 서버본"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "records"
+        ]
+      },
       "delete": {
         "operationId": "RecordsController_remove_v1",
         "parameters": [
@@ -1977,13 +2066,94 @@
           "target"
         ]
       },
-      "CreateRecordDto": {
+      "RecordItemDto": {
         "type": "object",
         "properties": {
-          "clientEventId": {
+          "id": {
+            "type": "string"
+          },
+          "challengeId": {
+            "type": "string"
+          },
+          "startedAt": {
             "type": "string",
-            "format": "uuid",
-            "description": "기기가 만든 ID — 같은 값이면 한 번만 저장(멱등)"
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "tap",
+              "plus",
+              "timer",
+              "edit"
+            ]
+          },
+          "minutes": {
+            "type": "number",
+            "description": "분"
+          },
+          "rev": {
+            "type": "number",
+            "description": "수정 충돌용. 고칠 때 baseRev 로 돌려보낸다"
+          },
+          "challengeName": {
+            "type": "string"
+          },
+          "overlapIds": {
+            "description": "이 기록과 시간이 겹치는 내 기록 id",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "challengeId",
+          "startedAt",
+          "endedAt",
+          "qty",
+          "source",
+          "minutes",
+          "rev",
+          "challengeName",
+          "overlapIds"
+        ]
+      },
+      "RecordListDto": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "string",
+            "example": "2026-10-19"
+          },
+          "records": {
+            "description": "끝난 시각이 그 주 안인 것(지운 것 제외), 최근 것부터",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordItemDto"
+            }
+          }
+        },
+        "required": [
+          "weekStart",
+          "records"
+        ]
+      },
+      "UpdateRecordDto": {
+        "type": "object",
+        "properties": {
+          "baseRev": {
+            "type": "number",
+            "minimum": 0,
+            "description": "마지막으로 본 rev. 서버와 다르면 409 RECORD_CONFLICT + 서버본"
           },
           "challengeId": {
             "type": "string",
@@ -1991,38 +2161,26 @@
           },
           "endedAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "끝난 시각. 없으면 서버 지금. 서버보다 2분 넘게 앞서면 422 FUTURE_TIME"
+            "format": "date-time"
           },
           "startedAt": {
             "type": "string",
-            "format": "date-time",
-            "description": "시작 시각. minutes 와 둘 중 하나. 둘 다 없으면 \"방금 끝\" 추정(1회 최소 → 최근 3번 평균 → 30분)"
+            "format": "date-time"
           },
           "minutes": {
             "type": "number",
             "minimum": 0,
             "maximum": 1440,
-            "description": "+N분. 끝에서 거슬러 시작을 잡는다"
+            "description": "길이(분). 끝에서 거슬러 시작을 잡는다"
           },
           "qty": {
             "type": "number",
             "minimum": 1,
-            "maximum": 99,
-            "description": "횟수 챌린지의 개수(코테 2문제 = 2). 시간 챌린지는 1"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "tap",
-              "plus"
-            ],
-            "description": "기본 tap"
+            "maximum": 99
           }
         },
         "required": [
-          "clientEventId",
-          "challengeId"
+          "baseRev"
         ]
       },
       "RecordDto": {
@@ -2057,6 +2215,10 @@
           "minutes": {
             "type": "number",
             "description": "분"
+          },
+          "rev": {
+            "type": "number",
+            "description": "수정 충돌용. 고칠 때 baseRev 로 돌려보낸다"
           }
         },
         "required": [
@@ -2066,7 +2228,8 @@
           "endedAt",
           "qty",
           "source",
-          "minutes"
+          "minutes",
+          "rev"
         ]
       },
       "RecordWarningDto": {
@@ -2113,6 +2276,54 @@
           "record",
           "warnings",
           "duplicate"
+        ]
+      },
+      "CreateRecordDto": {
+        "type": "object",
+        "properties": {
+          "clientEventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "기기가 만든 ID — 같은 값이면 한 번만 저장(멱등)"
+          },
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "끝난 시각. 없으면 서버 지금. 서버보다 2분 넘게 앞서면 422 FUTURE_TIME"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "시작 시각. minutes 와 둘 중 하나. 둘 다 없으면 \"방금 끝\" 추정(1회 최소 → 최근 3번 평균 → 30분)"
+          },
+          "minutes": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1440,
+            "description": "+N분. 끝에서 거슬러 시작을 잡는다"
+          },
+          "qty": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 99,
+            "description": "횟수 챌린지의 개수(코테 2문제 = 2). 시간 챌린지는 1"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "tap",
+              "plus"
+            ],
+            "description": "기본 tap"
+          }
+        },
+        "required": [
+          "clientEventId",
+          "challengeId"
         ]
       },
       "TodayChallengeDto": {

@@ -56,6 +56,57 @@ export class RecordDto {
   @ApiProperty() qty: number;
   @ApiProperty({ enum: ['tap', 'plus', 'timer', 'edit'] }) source: Source;
   @ApiProperty({ description: '분' }) minutes: number;
+  @ApiProperty({ description: '수정 충돌용. 고칠 때 baseRev 로 돌려보낸다' }) rev: number;
+}
+
+// GET /v1/records?week=&challengeId= — 그 주 기록 목록 + 겹침
+export class RecordItemDto extends RecordDto {
+  @ApiProperty() challengeName: string;
+  @ApiProperty({ type: [String], description: '이 기록과 시간이 겹치는 내 기록 id' }) overlapIds: string[];
+}
+
+export class RecordListDto {
+  @ApiProperty({ example: '2026-10-19' }) weekStart: string;
+  @ApiProperty({ type: [RecordItemDto], description: '끝난 시각이 그 주 안인 것(지운 것 제외), 최근 것부터' }) records: RecordItemDto[];
+}
+
+// PATCH /v1/records/{id} — 보낸 칸만. 시작은 startedAt 또는 minutes(끝에서 거슬러), 챌린지를 바꾸면 그 참여로 옮긴다.
+export class UpdateRecordDto {
+  @ApiProperty({ minimum: 0, description: '마지막으로 본 rev. 서버와 다르면 409 RECORD_CONFLICT + 서버본' })
+  @IsInt()
+  @Min(0)
+  baseRev: number;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  challengeId?: string;
+
+  @ApiPropertyOptional({ format: 'date-time' })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  @Matches(OFFSET, { message: '시각은 시간대(Z 또는 +09:00)가 있어야 해요' })
+  endedAt?: string;
+
+  @ApiPropertyOptional({ format: 'date-time' })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  @Matches(OFFSET, { message: '시각은 시간대(Z 또는 +09:00)가 있어야 해요' })
+  startedAt?: string;
+
+  @ApiPropertyOptional({ minimum: 0, maximum: 1440, description: '길이(분). 끝에서 거슬러 시작을 잡는다' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1440)
+  minutes?: number;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 99 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(99)
+  qty?: number;
 }
 
 export class RecordWarningDto {
