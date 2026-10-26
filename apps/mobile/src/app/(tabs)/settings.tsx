@@ -2,11 +2,11 @@
 // GET /me(세션) + GET /timetables. 알림·카테고리·그룹 칸은 그 이슈(③·⑤·'카테고리')에서 채운다.
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, Chip, Loading, Pressable, Text, Warn } from '@/components/ui';
-import { ApiError, deleteMe, deleteTimetable, getTimetables, logoutAll } from '@/lib/api';
+import { ApiError, createLinkCode, deleteMe, deleteTimetable, getTimetables, logoutAll } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { radius, space } from '@/lib/theme';
 import { useTheme } from '@/lib/theme-context';
@@ -148,6 +148,7 @@ export default function SettingsScreen() {
         <Section title="더">
           <Row label="카테고리" value="대분류 › 소분류" onPress={() => router.push('/categories')} hint="카테고리 고치기" />
           <Row label="문의하기" value="내 문의" onPress={() => router.push('/inquiry')} hint="문의하기 열기" />
+          {Platform.OS === 'web' ? <LinkCodeRow /> : null}
           {me.role === 'admin' ? (
             <Row label="관리자" value="사용자 · 문의 · 로그인" onPress={() => router.push('/admin/users')} hint="관리자 화면 열기" />
           ) : null}
@@ -225,6 +226,44 @@ function Row({ label, value, onPress, hint }: { label: string; value: string; on
         ›
       </Text>
     </Pressable>
+  );
+}
+
+// 웹 전용: Expo Go 앱에 같은 계정으로 들어갈 8자리 코드(#81). 5분, 한 번만 — 새로 받으면 앞 코드는 무효.
+function LinkCodeRow() {
+  const c = usePalette();
+  const [link, setLink] = useState<{ code: string; until: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const issue = async () => {
+    if (busy) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await createLinkCode();
+      const t = new Date(r.expiresAt);
+      setLink({ code: `${r.code.slice(0, 4)} ${r.code.slice(4)}`, until: `${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}` });
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : '코드를 만들지 못했어요');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Row label="앱에 연결" value={link ? '새 코드 받기' : '코드 받기'} onPress={() => void issue()} hint="폰 앱에 넣을 코드 만들기" />
+      {link ? (
+        <View style={[styles.confirm, { backgroundColor: c.soft }]} accessibilityLiveRegion="polite" aria-live="polite">
+          <Text kind="title" num selectable>
+            {link.code}
+          </Text>
+          <Text kind="xs" color="inkSub">
+            {link.until}까지 폰 앱(Expo Go) 첫 화면에 넣어 주세요. 한 번만 쓸 수 있어요.
+          </Text>
+        </View>
+      ) : null}
+      {err ? <Warn>{err}</Warn> : null}
+    </>
   );
 }
 

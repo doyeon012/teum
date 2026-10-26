@@ -1,5 +1,6 @@
-// 화면 테마 설정(18번): 자동 / 라이트 / 다크. 이 기기에만 저장(UI방향 "테마") — 토큰과 같은 방식(session-store).
-// 웹은 localStorage. 앱(iOS·안드로이드)은 localStorage 가 없어 항상 '자동' → ③ 앱 빌드 때 AsyncStorage 로 바꿀 자리.
+import { kvDelete, kvGet, kvSet } from '@/lib/kv';
+
+// 화면 테마 설정(18번): 자동 / 라이트 / 다크. 이 기기에만 저장(UI방향 "테마") — 토큰과 같은 kv(웹 localStorage · 앱 secure-store).
 export type ThemePref = 'auto' | 'light' | 'dark';
 export const THEME_PREFS: { key: ThemePref; label: string }[] = [
   { key: 'auto', label: '자동' },
@@ -8,20 +9,12 @@ export const THEME_PREFS: { key: ThemePref; label: string }[] = [
 ];
 const KEY = 'teum.theme';
 
-function store(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
 export function loadThemePref(): ThemePref {
-  const v = store()?.getItem(KEY);
+  const v = kvGet(KEY);
   return v === 'light' || v === 'dark' ? v : 'auto'; // 없거나 못 읽으면 자동
 }
 
 export function saveThemePref(pref: ThemePref): void {
-  if (pref === 'auto') store()?.removeItem(KEY);
-  else store()?.setItem(KEY, pref);
+  if (pref === 'auto') kvDelete(KEY);
+  else kvSet(KEY, pref);
 }

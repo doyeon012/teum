@@ -1,12 +1,16 @@
 // 타입은 apps/api 의 OpenAPI 문서에서 생성한다 (npm run gen:api → src/api/schema.d.ts).
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 import type { components } from '@/api/schema';
 import { authLost, loadToken, saveToken } from '@/lib/session-store';
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
-// 요청마다 X-Client: web/<버전>(API 1장 — 로그인 기록·문의의 기기 표시). 앱 빌드는 ios|android 로(앱 빌드 이슈 때).
-const CLIENT = `web/${Constants.expoConfig?.version ?? '0'}`;
+const ENV_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:4000';
+// 폰(Expo Go)에선 localhost 가 폰 자신이라 안 닿는다 — 개발 서버를 연 맥의 주소(hostUri '192.168.x.x:8081')로 바꿔 같은 포트로(#81).
+const devHost = Platform.OS === 'web' ? null : Constants.expoConfig?.hostUri?.split(':')[0];
+const BASE_URL = devHost ? ENV_URL.replace(/\/\/(localhost|127\.0\.0\.1)(?=[:/]|$)/, `//${devHost}`) : ENV_URL;
+// 요청마다 X-Client: ios|android|web/<버전>(API 1장 — 로그인 기록·문의의 기기 표시).
+const CLIENT = `${Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web'}/${Constants.expoConfig?.version ?? '0'}`;
 
 export type Health = components['schemas']['HealthDto'];
 export type Me = components['schemas']['MeDto'];
@@ -85,6 +89,17 @@ export async function loginWithGoogle(idToken: string): Promise<LoginResult> {
   const result = await call<LoginResult>('/v1/auth/google', { method: 'POST', body: JSON.stringify({ idToken }) });
   saveToken(result.token);
   return result;
+}
+
+// 앱 연결 코드(#81): Expo Go 는 구글 로그인이 안 돼서, 웹에서 만든 8자리 코드로 같은 계정에 들어간다.
+export async function loginWithLinkCode(code: string): Promise<LoginResult> {
+  const result = await call<LoginResult>('/v1/auth/link', { method: 'POST', body: JSON.stringify({ code }) });
+  saveToken(result.token);
+  return result;
+}
+
+export function createLinkCode(): Promise<components['schemas']['LinkCodeDto']> {
+  return call('/v1/auth/link-code', { method: 'POST' });
 }
 
 export function getMe(signal?: AbortSignal): Promise<Me> {

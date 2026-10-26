@@ -5,6 +5,7 @@ import { AuthController } from './auth.controller.js';
 import { AuthGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 import { GoogleVerifier } from './google-verifier.js';
+import { LinkCodes } from './link-codes.js';
 import { LoginEventsService } from './login-events.service.js';
 import { RolesGuard } from './roles.guard.js';
 import { TokenService } from './token.service.js';
@@ -18,6 +19,7 @@ import { TokenService } from './token.service.js';
     TokenService,
     AuthService,
     LoginEventsService,
+    LinkCodes,
     { provide: APP_GUARD, useClass: AuthGuard }, // 기본은 로그인 필요, @Public() 만 예외
     { provide: APP_GUARD, useClass: RolesGuard }, // @Roles('admin') 아니면 404
   ],

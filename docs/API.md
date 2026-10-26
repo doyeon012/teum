@@ -13,7 +13,7 @@
 - **끊기:** JWT에 `users.token_version`을 넣고 가드가 비교한다(어차피 요청마다 users 행을 읽으므로 추가 비용 없음). "모든 기기에서 로그아웃"(`POST /me/logout-all`)이 +1 하면 기존 토큰이 전부 무효.
 - 앱·웹은 요청마다 `X-Client: ios|android|web/<버전>`을 보낸다(로그인 기록·문의의 기기 표시. UA 파싱 대신).
 - 구글 ID 토큰의 `aud`는 iOS·안드로이드·웹 클라이언트 ID 3개 중 하나면 통과(`GOOGLE_CLIENT_IDS`, 쉼표 구분).
-- 로그인: **`POST /v1/auth/google`** body `{ idToken }`(앱은 `expo-auth-session`, 웹 빌드는 구글 JS 로그인) → 서버가 구글 공개키로 검증 → 처음이면 가입(닉네임은 자동 `틈러` + 숫자 4자리, 겹치면 다시 뽑음. 기본 대분류 11개 복사(10-25)) → `{ token, next: 'TYPE' | 'HOME' }`. 시간표가 없는지는 앱이 `GET /v1/timetables`로 판단한다(10-21 — auth·users 는 timetables 아래라 못 읽음). 막힌 계정은 403 `LOGIN_BLOCKED`. 성공·실패 모두 `login_events`(실패면 `reason`).
+- 로그인: **`POST /v1/auth/google`** body `{ idToken }`(웹 빌드는 구글 JS 로그인, 앱은 ③ 앱 빌드에서 네이티브 구글 로그인 — Expo Go 에선 구글이 `exp://` 돌아올 주소를 안 받아 **앱 연결 코드**로 들어간다, 10-26) → 서버가 구글 공개키로 검증 → 처음이면 가입(닉네임은 자동 `틈러` + 숫자 4자리, 겹치면 다시 뽑음. 기본 대분류 11개 복사(10-25)) → `{ token, next: 'TYPE' | 'HOME' }`. 시간표가 없는지는 앱이 `GET /v1/timetables`로 판단한다(10-21 — auth·users 는 timetables 아래라 못 읽음). 막힌 계정은 403 `LOGIN_BLOCKED`. 성공·실패 모두 `login_events`(실패면 `reason`).
 - 로그아웃: 서버 API 없음. 앱이 토큰을 지우고 `DELETE /push-subscriptions?token=`만 부른다.
 - CORS: `WEB_ORIGIN`(웹 빌드 주소)만 허용. 앱은 출처가 없어 대상이 아니다. 쿠키를 안 쓰니 CSRF·`state` 비교는 해당 없음.
 - **요청마다 users 행 1개 읽기**: 가드가 `users`(PK)를 읽어 `token_version`·`deleted_at`(탈퇴)·`disabled_at`(로그인 막기)·`role`을 함께 본다 → 탈퇴·로그인 막기가 **바로** 반영된다. 앱은 401 또는 403 `LOGIN_BLOCKED`를 받으면 어느 화면에서든 토큰을 지우고 1번으로(막힌 문구는 1번에 보여 줌, 10-25). 같은 자리에서 `last_seen_at`이 오늘(KST) 전이면 갱신(하루 1번 쓰기).
@@ -67,12 +67,14 @@
 
 표기: 테이블 칸 `R` 읽기 / `W` 쓰기. `get-or-create` = `INSERT … ON CONFLICT DO NOTHING` 후 읽기(ERD 규칙).
 
-### system · auth (2)
+### system · auth (4)
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
 | GET | /v1/health | 서버 깨우기·상태 | 1, 9 | — | ① | 공개. 앱 열 때 먼저 던지고 기다리지 않음(Render 깨우기) |
 | POST | /v1/auth/google | 구글 ID 토큰 검증 → JWT 발급. 처음이면 가입(닉네임 자동 + 기본 대분류 11개 복사, 한 트랜잭션 — 10-25). 응답 `next`로 2번(유형)·9번(홈) 중 어디로 갈지(3번은 앱이 판단) | 1 | R users / W users, categories, login_events | ① | 공개. 200. 구글 토큰 불량은 401 `UNAUTHENTICATED`(기록 `google_token`, user_id null), 막힘·탈퇴는 403 `LOGIN_BLOCKED`(기록 `disabled`·`deleted`)(10-25) |
+| POST | /v1/auth/link-code | 앱 연결 코드 만들기(웹 설정 18번 '앱에 연결') → `{ code(8자리, I·O·0·1 없음), expiresAt(5분) }`. 한 사람당 하나 — 새로 만들면 앞 코드 무효. 지금 `token_version` 에 묶임 | 18 | 없음(서버 메모리) | ① | 로그인 필요. 201. 서버 1대·5분이라 메모리(잠들면 사라짐 → 다시 받기) (10-26, #81) |
+| POST | /v1/auth/link | `{ code }`(대소문자·공백·하이픈 무시) → `/auth/google` 과 같은 `{ token, next }`. 한 번만 | 1 | R users / W login_events | ① | 공개. **1분 10회**. 틀림·지남·그사이 모든 기기 로그아웃은 401 `UNAUTHENTICATED`(기록 `link_code`, user_id null), 막힘·탈퇴는 403 `LOGIN_BLOCKED`. Expo Go 용 — ③ 앱 빌드 뒤 지울지 'PC↔폰 연결'로 남길지 정함 (10-26) |
 
 ### me (4)
 
@@ -212,7 +214,7 @@
 | PATCH | /v1/admin/inquiries/{id} | `{ answer }` 답변 보내기(→ `answered`, 이미 답했으면 덮어씀, 닫힌 문의에 새 답이면 다시 `answered`, `null` 은 400) 또는 `{ close: true }` 닫기(→ `closed`, 답변은 그대로) — 한 번에 하나 | 27 | W inquiries, admin_actions | ① | 둘 다·둘 다 없음 400 `VALIDATION`, 없는 문의 404. 행 잠금 + 같은 트랜잭션에서 `admin_actions`(`answer_inquiry`·`close_inquiry`, 전·후). 같은 답·이미 닫힘이면 기록 없이 200. 응답은 관리자 목록 한 줄 (10-26) |
 | GET | /v1/admin/notifications?status= | 크론 상태(마지막 실행·정상/경고) + 최근 24시간 개수 + 상태별 목록(종류·사람·예정 시각·시도·만료) | 28 | R notifications(`last_error` 포함), users, cron_runs | ③ | 커서. 크론 정상/경고 = `cron_runs.last_ok`와 `last_run_at`이 2시간 안인지 |
 | PATCH | /v1/admin/notifications/{id} | `{ "action": "resend" \| "cancel" }` — 다시 보내기는 `failed`→`pending`·`attempts=0` | 28 | W notifications, admin_actions | ③ | 만료(`expires_at <= now()`)면 409 `NOTIFICATION_EXPIRED` |
-| GET | /v1/admin/login-events?userId=&result=&limit=&cursor= | 로그인 기록(시각·닉네임·기기 `X-Client`·IP 뒷자리 가림 `203.0.x.x`·결과·이유). 이유 `google_token`(구글 토큰 불량, user_id null) · `disabled` · `deleted`(아는 사람이라 user_id 있음, 10-25) | 26, 29 | R login_events, users | ① | 커서(`nextCursor`). `limit` 기본 50·최대 100. IPv6 는 앞 두 묶음만. 90일만 있음 |
+| GET | /v1/admin/login-events?userId=&result=&limit=&cursor= | 로그인 기록(시각·닉네임·기기 `X-Client`·IP 뒷자리 가림 `203.0.x.x`·결과·이유). 이유 `google_token`(구글 토큰 불량, user_id null) · `link_code`(연결 코드 틀림, user_id null, 10-26) · `disabled` · `deleted`(아는 사람이라 user_id 있음, 10-25) | 26, 29 | R login_events, users | ① | 커서(`nextCursor`). `limit` 기본 50·최대 100. IPv6 는 앞 두 묶음만. 90일만 있음 |
 
 ### internal — 크론 (3)
 
