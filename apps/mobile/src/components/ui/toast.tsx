@@ -1,0 +1,63 @@
+import { useEffect, useRef, useState } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
+
+import { Pressable } from './pressable';
+import { Text } from './text';
+import { radius, space } from '@/lib/theme';
+import { usePalette } from '@/lib/use-palette';
+
+// 기록 토스트(UI방향 10-21): "독서 15분 기록했어요 · 되돌리기". 아래서 위 200ms / 사라짐 150ms, 5초 뒤 자동으로. 버튼 44.
+// 화면 안에 absolute 로 둔다(라이브러리 없음). 부모가 message 를 null 로 바꾸면 사라진다.
+export function Toast({
+  message,
+  nonce = null,
+  action,
+  onAction,
+  onDismiss,
+  ttlMs = 5000,
+}: {
+  message: string | null;
+  nonce?: string | null; // 같은 문구가 연달아 와도 타이머를 다시 시작하게(기록 id 등)
+  action?: string;
+  onAction?: () => void;
+  onDismiss: () => void;
+  ttlMs?: number;
+}) {
+  const c = usePalette();
+  const [y] = useState(() => new Animated.Value(80)); // ref 를 렌더 중에 읽지 않게(react-hooks/refs)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!message) return;
+    Animated.timing(y, { toValue: 0, duration: 200, useNativeDriver: true }).start();
+    timer.current = setTimeout(onDismiss, ttlMs);
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+      y.setValue(80);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [message, nonce]);
+  if (!message) return null;
+  return (
+    <Animated.View style={[styles.wrap, { transform: [{ translateY: y }] }]} pointerEvents="box-none">
+      <View style={[styles.box, { backgroundColor: c.toastBg }]} accessibilityLiveRegion="polite">
+        <Text kind="sub" color="toastInk" style={styles.msg}>
+          {message}
+        </Text>
+        {action && onAction ? (
+          <Pressable onPress={onAction} accessibilityRole="button" accessibilityLabel={action} style={styles.btn}>
+            <Text kind="strong" color="accent">
+              {action}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { position: 'absolute', left: space.l, right: space.l, bottom: space.l },
+  box: { flexDirection: 'row', alignItems: 'center', gap: space.m, borderRadius: radius.m, paddingHorizontal: space.l, paddingVertical: space.s, minHeight: 52 },
+  msg: { flex: 1 },
+  btn: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: space.s },
+});

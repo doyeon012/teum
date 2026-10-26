@@ -212,6 +212,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordsController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/records/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["RecordsController_remove_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TodayController_today_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -587,6 +635,108 @@ export interface components {
             target: number;
             /** @description count_min 일 때만, 필수 */
             minSessionMinutes?: number | null;
+        };
+        CreateRecordDto: {
+            /**
+             * Format: uuid
+             * @description 기기가 만든 ID — 같은 값이면 한 번만 저장(멱등)
+             */
+            clientEventId: string;
+            /** Format: uuid */
+            challengeId: string;
+            /**
+             * Format: date-time
+             * @description 끝난 시각. 없으면 서버 지금. 서버보다 2분 넘게 앞서면 422 FUTURE_TIME
+             */
+            endedAt?: string;
+            /**
+             * Format: date-time
+             * @description 시작 시각. minutes 와 둘 중 하나. 둘 다 없으면 "방금 끝" 추정(1회 최소 → 최근 3번 평균 → 30분)
+             */
+            startedAt?: string;
+            /** @description +N분. 끝에서 거슬러 시작을 잡는다 */
+            minutes?: number;
+            /** @description 횟수 챌린지의 개수(코테 2문제 = 2). 시간 챌린지는 1 */
+            qty?: number;
+            /**
+             * @description 기본 tap
+             * @enum {string}
+             */
+            source?: "tap" | "plus";
+        };
+        RecordDto: {
+            id: string;
+            challengeId: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string;
+            qty: number;
+            /** @enum {string} */
+            source: "tap" | "plus" | "timer" | "edit";
+            /** @description 분 */
+            minutes: number;
+        };
+        RecordWarningDto: {
+            /** @enum {string} */
+            code: "OVERLAP";
+            /** @description 겹친 기록 id */
+            recordIds: string[];
+        };
+        RecordResultDto: {
+            record: components["schemas"]["RecordDto"];
+            /** @description 겹치면 OVERLAP(저장은 됨) */
+            warnings: components["schemas"]["RecordWarningDto"][];
+            /** @description 같은 clientEventId 로 이미 저장돼 있던 것 */
+            duplicate: boolean;
+        };
+        TodayChallengeDto: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            measure: "time" | "count" | "count_min";
+            /** @enum {string} */
+            period: "week" | "month";
+            isHabit: boolean;
+            /** @description 이번 기간 목표(분 또는 회). 아직 안 정했으면 null */
+            target: number | null;
+            minSessionMinutes: number | null;
+            /** @description 이번 기간 진행(분 또는 회) — review/aggregate.ts */
+            progress: number;
+            /** @description "방금 끝" 추정 길이(분). 횟수만·습관은 0 */
+            estimateMinutes: number;
+            /**
+             * Format: date-time
+             * @description 이 챌린지 마지막 기록 끝 시각
+             */
+            lastRecordedAt: string | null;
+        };
+        TodayDto: {
+            /**
+             * @description KST 오늘
+             * @example 2026-10-22
+             */
+            date: string;
+            /** @example 2026-10-19 */
+            weekStart: string;
+            /** @description 오늘 틈 몫(요일별 틈). 시간표 없으면 null */
+            todayGapMinutes: number | null;
+            weekGapMinutes: number | null;
+            /** @description 이번 주 틈 − 이번 주 기록(겹침 합침). 0 아래로 안 감 */
+            weekRemainingMinutes: number | null;
+            /** @description 연속 주(기록으로 직접 셈 — 확정 크론 전) */
+            streakWeeks: number;
+            /** @description 마지막으로 기록한 챌린지 — 고르기 칩 미리 선택 */
+            lastChallengeId: string | null;
+            /** @description 제안 한 줄: '지금 출퇴근 틈 · 독서 어때요?'. 걸린 챌린지 없으면 null */
+            suggestion: string | null;
+            /**
+             * @description 빈 상태(19번)
+             * @enum {string|null}
+             */
+            empty: "no_timetable" | "no_challenges" | null;
+            /** @description 끝내지 않은 내 챌린지, 남은 비율 큰 순 */
+            challenges: components["schemas"]["TodayChallengeDto"][];
         };
         HealthDto: {
             /** @example true */
@@ -1133,6 +1283,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChallengesWeekDto"];
+                };
+            };
+        };
+    };
+    RecordsController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRecordDto"];
+            };
+        };
+        responses: {
+            /** @description 멱등(clientEventId). 겹치면 warnings OVERLAP(저장은 됨). 같은 ID 재전송이면 duplicate=true 로 기존 행 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordResultDto"];
+                };
+            };
+        };
+    };
+    RecordsController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 되돌리기·삭제(deleted_at). 멱등 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TodayController_today_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 오늘 틈 몫·남은 틈·연속·챌린지 진행·추정 길이·제안·빈 상태. 요청 하나 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TodayDto"];
                 };
             };
         };

@@ -38,7 +38,7 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = loadToken();
   const res = await fetch(`${BASE_URL}${path}`, {
     ...init,

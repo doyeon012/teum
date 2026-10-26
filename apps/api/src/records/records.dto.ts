@@ -1,0 +1,97 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsISO8601, IsInt, IsOptional, IsUUID, Matches, Max, Min } from 'class-validator';
+
+// 시각은 오프셋(Z 또는 ±hh:mm)이 있는 ISO 만 — 없으면 서버 시간대로 읽혀 Render(UTC)와 폰(KST)이 9시간 어긋난다. 주 날짜('2026-W43') 같은 ISO 변형도 막는다(리뷰 10-26).
+const OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
+import { MEASURES, type Measure, PERIODS, type Period } from '../challenges/challenge.entity.js';
+import { type Source } from './record.entity.js';
+
+// POST /v1/records — 3초 기록. +N분은 minutes, 방금 끝은 둘 다 없이(서버가 추정), 횟수는 qty.
+export class CreateRecordDto {
+  @ApiProperty({ format: 'uuid', description: '기기가 만든 ID — 같은 값이면 한 번만 저장(멱등)' })
+  @IsUUID()
+  clientEventId: string;
+
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  challengeId: string;
+
+  @ApiPropertyOptional({ format: 'date-time', description: '끝난 시각. 없으면 서버 지금. 서버보다 2분 넘게 앞서면 422 FUTURE_TIME' })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  @Matches(OFFSET, { message: '시각은 시간대(Z 또는 +09:00)가 있어야 해요' })
+  endedAt?: string;
+
+  @ApiPropertyOptional({ format: 'date-time', description: '시작 시각. minutes 와 둘 중 하나. 둘 다 없으면 "방금 끝" 추정(1회 최소 → 최근 3번 평균 → 30분)' })
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  @Matches(OFFSET, { message: '시각은 시간대(Z 또는 +09:00)가 있어야 해요' })
+  startedAt?: string;
+
+  @ApiPropertyOptional({ minimum: 0, maximum: 1440, description: '+N분. 끝에서 거슬러 시작을 잡는다' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1440)
+  minutes?: number;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 99, description: '횟수 챌린지의 개수(코테 2문제 = 2). 시간 챌린지는 1' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(99)
+  qty?: number;
+
+  @ApiPropertyOptional({ enum: ['tap', 'plus'], description: '기본 tap' })
+  @IsOptional()
+  @IsIn(['tap', 'plus'])
+  source?: 'tap' | 'plus';
+}
+
+export class RecordDto {
+  @ApiProperty() id: string;
+  @ApiProperty() challengeId: string;
+  @ApiProperty({ type: String, format: 'date-time' }) startedAt: Date;
+  @ApiProperty({ type: String, format: 'date-time' }) endedAt: Date;
+  @ApiProperty() qty: number;
+  @ApiProperty({ enum: ['tap', 'plus', 'timer', 'edit'] }) source: Source;
+  @ApiProperty({ description: '분' }) minutes: number;
+}
+
+export class RecordWarningDto {
+  @ApiProperty({ enum: ['OVERLAP'] }) code: 'OVERLAP';
+  @ApiProperty({ type: [String], description: '겹친 기록 id' }) recordIds: string[];
+}
+
+export class RecordResultDto {
+  @ApiProperty({ type: RecordDto }) record: RecordDto;
+  @ApiProperty({ type: [RecordWarningDto], description: '겹치면 OVERLAP(저장은 됨)' }) warnings: RecordWarningDto[];
+  @ApiProperty({ description: '같은 clientEventId 로 이미 저장돼 있던 것' }) duplicate: boolean;
+}
+
+// GET /v1/today — 9번 홈 한 장
+export class TodayChallengeDto {
+  @ApiProperty() id: string;
+  @ApiProperty() name: string;
+  @ApiProperty({ enum: MEASURES }) measure: Measure;
+  @ApiProperty({ enum: PERIODS }) period: Period;
+  @ApiProperty() isHabit: boolean;
+  @ApiProperty({ nullable: true, type: Number, description: '이번 기간 목표(분 또는 회). 아직 안 정했으면 null' }) target: number | null;
+  @ApiProperty({ nullable: true, type: Number }) minSessionMinutes: number | null;
+  @ApiProperty({ description: '이번 기간 진행(분 또는 회) — review/aggregate.ts' }) progress: number;
+  @ApiProperty({ description: '"방금 끝" 추정 길이(분). 횟수만·습관은 0' }) estimateMinutes: number;
+  @ApiProperty({ nullable: true, type: String, format: 'date-time', description: '이 챌린지 마지막 기록 끝 시각' }) lastRecordedAt: Date | null;
+}
+
+export class TodayDto {
+  @ApiProperty({ example: '2026-10-22', description: 'KST 오늘' }) date: string;
+  @ApiProperty({ example: '2026-10-19' }) weekStart: string;
+  @ApiProperty({ nullable: true, type: Number, description: '오늘 틈 몫(요일별 틈). 시간표 없으면 null' }) todayGapMinutes: number | null;
+  @ApiProperty({ nullable: true, type: Number }) weekGapMinutes: number | null;
+  @ApiProperty({ nullable: true, type: Number, description: '이번 주 틈 − 이번 주 기록(겹침 합침). 0 아래로 안 감' }) weekRemainingMinutes: number | null;
+  @ApiProperty({ description: '연속 주(기록으로 직접 셈 — 확정 크론 전)' }) streakWeeks: number;
+  @ApiProperty({ nullable: true, type: String, description: '마지막으로 기록한 챌린지 — 고르기 칩 미리 선택' }) lastChallengeId: string | null;
+  @ApiProperty({ nullable: true, type: String, description: "제안 한 줄: '지금 출퇴근 틈 · 독서 어때요?'. 걸린 챌린지 없으면 null" }) suggestion: string | null;
+  @ApiProperty({ nullable: true, enum: ['no_timetable', 'no_challenges'], description: '빈 상태(19번)' }) empty: 'no_timetable' | 'no_challenges' | null;
+  @ApiProperty({ type: [TodayChallengeDto], description: '끝내지 않은 내 챌린지, 남은 비율 큰 순' }) challenges: TodayChallengeDto[];
+}
