@@ -30,6 +30,9 @@ export type PendingChallenge = components['schemas']['PendingChallengeDto'];
 export type Review = components['schemas']['ReviewDto'];
 export type ReviewChallenge = components['schemas']['ReviewChallengeDto'];
 export type ReviewChoice = components['schemas']['ReviewChoiceDto'];
+export type AdminUserRow = components['schemas']['AdminUserRowDto'];
+export type AdminUsersPage = components['schemas']['AdminUsersPageDto'];
+export type CronStatus = components['schemas']['CronStatusDto'];
 export type Inquiry = components['schemas']['InquiryDto'];
 export type InquiriesPage = components['schemas']['InquiriesPageDto'];
 export type AdminInquiry = components['schemas']['AdminInquiryDto'];
@@ -217,4 +220,23 @@ export function getAdminInquiries(status: 'open' | 'answered' | 'closed', cursor
 // 답변 보내기({ answer }) 또는 닫기({ close: true }) — 하나만.
 export function updateInquiry(id: string, body: { answer: string } | { close: true }): Promise<AdminInquiry> {
   return call<AdminInquiry>(`/v1/admin/inquiries/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
+}
+
+// 관리자 26번. 요약 3칸 + 사용자 줄(커서). q = 닉네임·이름·이메일 일부.
+export function getAdminUsers(q: string, cursor: string | null, signal?: AbortSignal): Promise<AdminUsersPage> {
+  const qs = new URLSearchParams();
+  if (q) qs.set('q', q);
+  if (cursor) qs.set('cursor', cursor);
+  const tail = qs.toString();
+  return call<AdminUsersPage>(`/v1/admin/users${tail ? `?${tail}` : ''}`, { signal });
+}
+
+// 로그인 막기/풀기 · role. reason 은 admin_actions 에 남는다. 내 계정은 409 ADMIN_SELF.
+export function patchAdminUser(id: string, body: components['schemas']['UpdateAdminUserDto']): Promise<components['schemas']['AdminUserDto']> {
+  return call(`/v1/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
+}
+
+// 26번 위 크론 카드(cron_runs).
+export function getAdminCrons(signal?: AbortSignal): Promise<CronStatus[]> {
+  return call<CronStatus[]>('/v1/admin/crons', { signal });
 }

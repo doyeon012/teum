@@ -1,9 +1,10 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { Linking, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, Empty, Loading, Pressable, Text, Warn } from '@/components/ui';
+import { AdminHeader } from '@/components/admin-header';
+import { Button, Card, Chip, Empty, Loading, Text, Warn } from '@/components/ui';
 import { ApiError, getAdminInquiries, updateInquiry, type AdminInquiry } from '@/lib/api';
 import { BODY_MAX, agoKo, deviceKo, githubIssueUrl, kindLabel, type InquiryStatus } from '@/lib/inquiries';
 import { useSession } from '@/lib/session';
@@ -17,7 +18,7 @@ const TABS: { key: InquiryStatus; label: string }[] = [
   { key: 'closed', label: '닫음' },
 ];
 
-// 27 관리자 · 문의 답변. 설정 '더 > 관리자' 에서. 답변 보내기 → 사용자 25번에 '답변 왔어요'. 닫기는 답 없이 끝낼 때.
+// 27 관리자 · 문의 답변. 관리자 위 탭 '문의', 또는 26번 '답 안 한 문의'. 답변 보내기 → 사용자 25번에 '답변 왔어요'. 닫기는 답 없이 끝낼 때.
 // 답변·닫기는 서버가 admin_actions 에 전·후를 남긴다. 기록 열어보기는 없음(10-19 삭제, 필요하면 DB 직접).
 export default function AdminInquiriesScreen() {
   const c = usePalette();
@@ -35,21 +36,7 @@ export default function AdminInquiriesScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-        <View style={styles.head}>
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
-            accessibilityRole="button"
-            accessibilityLabel="설정으로"
-            hitSlop={12}
-            style={styles.back}
-          >
-            <Text color="accent">‹ 설정</Text>
-          </Pressable>
-          <Text kind="title">문의 답변</Text>
-          <Text kind="sub" color="inkSub">
-            답을 보내면 그 사람 문의 목록에 &lsquo;답변 왔어요&rsquo;로 보여요. 알림은 안 가요.
-          </Text>
-        </View>
+        <AdminHeader tab="inquiries" title="문의 답변" sub="답을 보내면 그 사람 문의 목록에 ‘답변 왔어요’로 보여요. 알림은 안 가요." />
 
         <View style={styles.chips} accessibilityRole="radiogroup">
           {TABS.map((t) => (
@@ -143,8 +130,6 @@ function InquiryCard({ i, onChanged }: { i: AdminInquiry; onChanged: (next: Admi
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m, maxWidth: 720, width: '100%', alignSelf: 'center' },
-  head: { gap: space.xs },
-  back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   chips: { flexDirection: 'row', gap: space.s },
   top: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   grow: { flex: 1 },

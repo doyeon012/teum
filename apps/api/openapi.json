@@ -973,6 +973,66 @@
         ]
       }
     },
+    "/v1/admin/users": {
+      "get": {
+        "operationId": "AdminUsersController_list_v1",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "닉네임·이름·이메일 일부(대소문자 무시)",
+            "schema": {
+              "maxLength": 50,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "앞 응답의 nextCursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUsersPageDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "관리자가 아님"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/v1/admin/users/{id}": {
       "patch": {
         "operationId": "AdminUsersController_update_v1",
@@ -1282,6 +1342,38 @@
           },
           "404": {
             "description": "관리자가 아니거나 없는 문의"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/crons": {
+      "get": {
+        "operationId": "AdminCronsController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CronStatusDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "관리자가 아님"
           }
         },
         "security": [
@@ -3032,6 +3124,109 @@
           "version"
         ]
       },
+      "AdminSummaryDto": {
+        "type": "object",
+        "properties": {
+          "users": {
+            "type": "number",
+            "description": "탈퇴 빼고"
+          },
+          "recordedThisWeek": {
+            "type": "number",
+            "description": "이번 주(KST 월~)에 기록한 사람 수"
+          },
+          "openInquiries": {
+            "type": "number",
+            "description": "답 안 한 문의(open)"
+          }
+        },
+        "required": [
+          "users",
+          "recordedThisWeek",
+          "openInquiries"
+        ]
+      },
+      "AdminUserRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "admin"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "하루 1번 갱신"
+          },
+          "disabledAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "로그인 막힘"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "탈퇴"
+          },
+          "challengeCount": {
+            "type": "number",
+            "description": "참여 중인 챌린지 수(끝낸 것 빼고)"
+          }
+        },
+        "required": [
+          "id",
+          "nickname",
+          "role",
+          "createdAt",
+          "challengeCount"
+        ]
+      },
+      "AdminUsersPageDto": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/AdminSummaryDto"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminUserRowDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "summary",
+          "items"
+        ]
+      },
       "UpdateAdminUserDto": {
         "type": "object",
         "properties": {
@@ -3362,6 +3557,36 @@
             "description": "true = 닫기(답변은 그대로 둠)"
           }
         }
+      },
+      "CronStatusDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "finalize_week",
+              "cleanup"
+            ]
+          },
+          "lastRunAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "한 번도 안 돌았으면 null"
+          },
+          "lastOk": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "warn": {
+            "type": "boolean",
+            "description": "마지막이 실패 · 8일 넘게 안 돎 · 한 번도 안 돎"
+          }
+        },
+        "required": [
+          "name",
+          "warn"
+        ]
       }
     }
   }

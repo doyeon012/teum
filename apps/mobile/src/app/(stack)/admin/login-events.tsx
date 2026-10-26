@@ -1,9 +1,10 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, Empty, Loading, Pressable, Text } from '@/components/ui';
+import { AdminHeader } from '@/components/admin-header';
+import { Button, Card, Chip, Empty, Loading, Text } from '@/components/ui';
 import { ApiError, getLoginEvents, type LoginEvent } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { space } from '@/lib/theme';
@@ -18,11 +19,12 @@ const FILTERS: { key: Filter; label: string }[] = [
 const REASON: Record<string, string> = { google_token: '구글 토큰 불량', disabled: '막힌 계정', deleted: '탈퇴한 계정' };
 const CLIENT: Record<string, string> = { ios: 'iOS 앱', android: '안드로이드 앱', web: '웹' };
 
-// 29 관리자 · 로그인 기록. 설정 '더 > 관리자' 에서 들어온다. role 이 admin 아니면 서버가 404 → 설정으로 돌려보냄.
+// 29 관리자 · 로그인 기록. 관리자 위 탭 '로그인', 또는 26번 사용자 줄에서 ?userId=&name= 으로(그 사람 것만). role 이 admin 아니면 서버가 404 → 설정으로 돌려보냄.
 // 표는 PC 폭(UI방향: 관리자 표만 넓게). 커서로 '더 보기'. 기록 시각·내용은 안 나오고 로그인 사실만.
 export default function LoginEventsScreen() {
   const c = usePalette();
   const { me } = useSession();
+  const { userId, name } = useLocalSearchParams<{ userId?: string; name?: string }>();
   const [filter, setFilter] = useState<Filter>('all');
   const [items, setItems] = useState<LoginEvent[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -32,7 +34,7 @@ export default function LoginEventsScreen() {
 
   // 필터가 바뀌면 처음부터, '더 보기' 는 뒤에 붙인다 — 한 함수가 둘 다(useApi 는 한 장짜리라 안 씀).
   // 요청은 한 번에 하나: 새 요청이 앞 요청(더 보기 포함)을 끊어서, 옛 필터의 응답이 새 필터 아래 붙지 않게(리뷰 10-25).
-  const load = useCallback(async (f: Filter, after: string | null) => {
+  const load = useCallback(async (f: Filter, after: string | null, who?: string) => {
     inflight.current?.abort();
     const ac = new AbortController();
     inflight.current = ac;
@@ -43,7 +45,7 @@ export default function LoginEventsScreen() {
       setCursor(null);
     }
     try {
-      const page = await getLoginEvents({ result: f === 'all' ? undefined : f, cursor: after }, ac.signal);
+      const page = await getLoginEvents({ result: f === 'all' ? undefined : f, userId: who, cursor: after }, ac.signal);
       if (ac.signal.aborted) return;
       setItems((prev) => (after && prev ? [...prev, ...page.items] : page.items));
       setCursor(page.nextCursor ?? null);
@@ -56,9 +58,9 @@ export default function LoginEventsScreen() {
   }, []);
 
   useEffect(() => {
-    void Promise.resolve().then(() => load(filter, null)); // setState 는 비동기 콜백 안에서 (react-hooks/set-state-in-effect)
+    void Promise.resolve().then(() => load(filter, null, userId)); // setState 는 비동기 콜백 안에서 (react-hooks/set-state-in-effect)
     return () => inflight.current?.abort();
-  }, [filter, load]);
+  }, [filter, userId, load]);
 
   if (me && me.role !== 'admin') return <Redirect href="/settings" />;
   if (error instanceof ApiError && error.status === 404) return <Redirect href="/settings" />;
@@ -67,21 +69,15 @@ export default function LoginEventsScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <View style={styles.head}>
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
-            accessibilityRole="button"
-            accessibilityLabel="설정으로"
-            hitSlop={12}
-            style={styles.back}
-          >
-            <Text color="accent">‹ 설정</Text>
-          </Pressable>
-          <Text kind="title">로그인 기록</Text>
-          <Text kind="sub" color="inkSub">
-            성공·실패 한 줄씩. 90일만 남아요. 기록 내용은 안 나와요.
-          </Text>
-        </View>
+        <AdminHeader tab="logins" title="로그인 기록" sub="성공·실패 한 줄씩. 90일만 남아요. 기록 내용은 안 나와요." />
+        {userId ? (
+          <View style={styles.who}>
+            <Text kind="sub">{name ?? '이 사람'} 것만</Text>
+            <Button kind="text" onPress={() => router.setParams({ userId: undefined, name: undefined })}>
+              전부 보기
+            </Button>
+          </View>
+        ) : null}
 
         <View style={styles.chips}>
           {FILTERS.map((f) => (
@@ -90,7 +86,7 @@ export default function LoginEventsScreen() {
         </View>
 
         {!items ? (
-          <Loading error={error} onRetry={() => void load(filter, null)} />
+          <Loading error={error} onRetry={() => void load(filter, null, userId)} />
         ) : items.length === 0 ? (
           <Empty title="아직 기록이 없어요" />
         ) : (
@@ -110,7 +106,7 @@ export default function LoginEventsScreen() {
               </Text>
             ) : null}
             {cursor ? (
-              <Button kind="secondary" onPress={() => void load(filter, cursor)} busy={busy} disabled={busy} style={styles.more}>
+              <Button kind="secondary" onPress={() => void load(filter, cursor, userId)} busy={busy} disabled={busy} style={styles.more}>
                 더 보기
               </Button>
             ) : (
@@ -187,9 +183,8 @@ function fmtClient(client: string | null): string {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m, maxWidth: 960, width: '100%', alignSelf: 'center' },
-  head: { gap: space.xs },
-  back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   chips: { flexDirection: 'row', gap: space.s },
+  who: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   table: { gap: 0, padding: space.m },
   tableInner: { minWidth: '100%' },
   tableBody: { flex: 1, minWidth: 560 },
