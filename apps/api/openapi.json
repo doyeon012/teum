@@ -685,6 +685,96 @@
         ]
       }
     },
+    "/v1/records": {
+      "post": {
+        "operationId": "RecordsController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRecordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "멱등(clientEventId). 겹치면 warnings OVERLAP(저장은 됨). 같은 ID 재전송이면 duplicate=true 로 기존 행",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordResultDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/v1/records/{id}": {
+      "delete": {
+        "operationId": "RecordsController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "되돌리기·삭제(deleted_at). 멱등"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/v1/today": {
+      "get": {
+        "operationId": "TodayController_today_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "오늘 틈 몫·남은 틈·연속·챌린지 진행·추정 길이·제안·빈 상태. 요청 하나",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "records"
+        ]
+      }
+    },
     "/v1/health": {
       "get": {
         "operationId": "HealthController_get_v1",
@@ -1885,6 +1975,278 @@
         },
         "required": [
           "target"
+        ]
+      },
+      "CreateRecordDto": {
+        "type": "object",
+        "properties": {
+          "clientEventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "기기가 만든 ID — 같은 값이면 한 번만 저장(멱등)"
+          },
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "끝난 시각. 없으면 서버 지금. 서버보다 2분 넘게 앞서면 422 FUTURE_TIME"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "시작 시각. minutes 와 둘 중 하나. 둘 다 없으면 \"방금 끝\" 추정(1회 최소 → 최근 3번 평균 → 30분)"
+          },
+          "minutes": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1440,
+            "description": "+N분. 끝에서 거슬러 시작을 잡는다"
+          },
+          "qty": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 99,
+            "description": "횟수 챌린지의 개수(코테 2문제 = 2). 시간 챌린지는 1"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "tap",
+              "plus"
+            ],
+            "description": "기본 tap"
+          }
+        },
+        "required": [
+          "clientEventId",
+          "challengeId"
+        ]
+      },
+      "RecordDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "challengeId": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "tap",
+              "plus",
+              "timer",
+              "edit"
+            ]
+          },
+          "minutes": {
+            "type": "number",
+            "description": "분"
+          }
+        },
+        "required": [
+          "id",
+          "challengeId",
+          "startedAt",
+          "endedAt",
+          "qty",
+          "source",
+          "minutes"
+        ]
+      },
+      "RecordWarningDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "OVERLAP"
+            ]
+          },
+          "recordIds": {
+            "description": "겹친 기록 id",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "recordIds"
+        ]
+      },
+      "RecordResultDto": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "$ref": "#/components/schemas/RecordDto"
+          },
+          "warnings": {
+            "description": "겹치면 OVERLAP(저장은 됨)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordWarningDto"
+            }
+          },
+          "duplicate": {
+            "type": "boolean",
+            "description": "같은 clientEventId 로 이미 저장돼 있던 것"
+          }
+        },
+        "required": [
+          "record",
+          "warnings",
+          "duplicate"
+        ]
+      },
+      "TodayChallengeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "time",
+              "count",
+              "count_min"
+            ]
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month"
+            ]
+          },
+          "isHabit": {
+            "type": "boolean"
+          },
+          "target": {
+            "type": "number",
+            "nullable": true,
+            "description": "이번 기간 목표(분 또는 회). 아직 안 정했으면 null"
+          },
+          "minSessionMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "progress": {
+            "type": "number",
+            "description": "이번 기간 진행(분 또는 회) — review/aggregate.ts"
+          },
+          "estimateMinutes": {
+            "type": "number",
+            "description": "\"방금 끝\" 추정 길이(분). 횟수만·습관은 0"
+          },
+          "lastRecordedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "이 챌린지 마지막 기록 끝 시각"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "measure",
+          "period",
+          "isHabit",
+          "target",
+          "minSessionMinutes",
+          "progress",
+          "estimateMinutes",
+          "lastRecordedAt"
+        ]
+      },
+      "TodayDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-10-22",
+            "description": "KST 오늘"
+          },
+          "weekStart": {
+            "type": "string",
+            "example": "2026-10-19"
+          },
+          "todayGapMinutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "오늘 틈 몫(요일별 틈). 시간표 없으면 null"
+          },
+          "weekGapMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "weekRemainingMinutes": {
+            "type": "number",
+            "nullable": true,
+            "description": "이번 주 틈 − 이번 주 기록(겹침 합침). 0 아래로 안 감"
+          },
+          "streakWeeks": {
+            "type": "number",
+            "description": "연속 주(기록으로 직접 셈 — 확정 크론 전)"
+          },
+          "lastChallengeId": {
+            "type": "string",
+            "nullable": true,
+            "description": "마지막으로 기록한 챌린지 — 고르기 칩 미리 선택"
+          },
+          "suggestion": {
+            "type": "string",
+            "nullable": true,
+            "description": "제안 한 줄: '지금 출퇴근 틈 · 독서 어때요?'. 걸린 챌린지 없으면 null"
+          },
+          "empty": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "no_timetable",
+              "no_challenges"
+            ],
+            "description": "빈 상태(19번)"
+          },
+          "challenges": {
+            "description": "끝내지 않은 내 챌린지, 남은 비율 큰 순",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TodayChallengeDto"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "weekStart",
+          "todayGapMinutes",
+          "weekGapMinutes",
+          "weekRemainingMinutes",
+          "streakWeeks",
+          "lastChallengeId",
+          "suggestion",
+          "empty",
+          "challenges"
         ]
       },
       "HealthDto": {

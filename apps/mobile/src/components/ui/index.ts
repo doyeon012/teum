@@ -12,3 +12,4 @@ export { Empty, Loading } from './empty';
 export { Warn } from './warn';
 export { Sheet } from './sheet';
 export { TimeStepper } from './time-stepper';
+export { Toast } from './toast';
