@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
 export class AdminUserDto {
   @ApiProperty() id: string;
@@ -32,4 +32,50 @@ export class UpdateAdminUserDto {
   @IsString()
   @MaxLength(200)
   reason?: string;
+}
+
+export class AdminUsersQuery {
+  @ApiPropertyOptional({ maxLength: 50, description: '닉네임·이름·이메일 일부(대소문자 무시)' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(50)
+  q?: string;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @ApiPropertyOptional({ description: '앞 응답의 nextCursor' })
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+}
+
+// 26번 한 줄. 기록 시각·챌린지 이름은 안 나간다 — 개수만. 그룹 수는 그룹 테이블이 생기는 ③에서.
+export class AdminUserRowDto extends AdminUserDto {
+  @ApiProperty({ description: '참여 중인 챌린지 수(끝낸 것 빼고)' }) challengeCount: number;
+}
+
+export class AdminSummaryDto {
+  @ApiProperty({ description: '탈퇴 빼고' }) users: number;
+  @ApiProperty({ description: '이번 주(KST 월~)에 기록한 사람 수' }) recordedThisWeek: number;
+  @ApiProperty({ description: '답 안 한 문의(open)' }) openInquiries: number;
+}
+
+export class AdminUsersPageDto {
+  @ApiProperty({ type: AdminSummaryDto }) summary: AdminSummaryDto;
+  @ApiProperty({ type: [AdminUserRowDto] }) items: AdminUserRowDto[];
+  @ApiPropertyOptional({ type: String, nullable: true }) nextCursor: string | null;
+}
+
+export class CronStatusDto {
+  @ApiProperty({ enum: ['finalize_week', 'cleanup'] }) name: string;
+  @ApiPropertyOptional({ type: Date, nullable: true, description: '한 번도 안 돌았으면 null' }) lastRunAt: Date | null;
+  @ApiPropertyOptional({ type: Boolean, nullable: true }) lastOk: boolean | null;
+  @ApiProperty({ description: '마지막이 실패 · 8일 넘게 안 돎 · 한 번도 안 돎' }) warn: boolean;
 }

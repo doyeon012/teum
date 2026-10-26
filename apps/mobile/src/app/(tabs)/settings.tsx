@@ -144,15 +144,12 @@ export default function SettingsScreen() {
           </Text>
         </Section>
 
-        {/* 4 카테고리 · 문의하기(25) · 관리자(27 · 29) */}
+        {/* 4 카테고리 · 문의하기(25) · 관리자(26 → 위 탭으로 27 · 29) */}
         <Section title="더">
           <Row label="카테고리" value="대분류 › 소분류" onPress={() => router.push('/categories')} hint="카테고리 고치기" />
           <Row label="문의하기" value="내 문의" onPress={() => router.push('/inquiry')} hint="문의하기 열기" />
           {me.role === 'admin' ? (
-            <>
-              <Row label="관리자" value="문의 답변" onPress={() => router.push('/admin/inquiries')} hint="문의 답변 열기" />
-              <Row label="관리자" value="로그인 기록" onPress={() => router.push('/admin/login-events')} hint="로그인 기록 열기" />
-            </>
+            <Row label="관리자" value="사용자 · 문의 · 로그인" onPress={() => router.push('/admin/users')} hint="관리자 화면 열기" />
           ) : null}
         </Section>
 

@@ -292,6 +292,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminUsersController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/users/{id}": {
         parameters: {
             query?: never;
@@ -370,6 +386,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["AdminInquiriesController_update_v1"];
+        trace?: never;
+    };
+    "/v1/admin/crons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminCronsController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -955,6 +987,46 @@ export interface components {
              */
             db?: string;
         };
+        AdminSummaryDto: {
+            /** @description 탈퇴 빼고 */
+            users: number;
+            /** @description 이번 주(KST 월~)에 기록한 사람 수 */
+            recordedThisWeek: number;
+            /** @description 답 안 한 문의(open) */
+            openInquiries: number;
+        };
+        AdminUserRowDto: {
+            id: string;
+            nickname: string;
+            name?: string | null;
+            email?: string | null;
+            /** @enum {string} */
+            role: "user" | "admin";
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description 하루 1번 갱신
+             */
+            lastSeenAt?: string | null;
+            /**
+             * Format: date-time
+             * @description 로그인 막힘
+             */
+            disabledAt?: string | null;
+            /**
+             * Format: date-time
+             * @description 탈퇴
+             */
+            deletedAt?: string | null;
+            /** @description 참여 중인 챌린지 수(끝낸 것 빼고) */
+            challengeCount: number;
+        };
+        AdminUsersPageDto: {
+            summary: components["schemas"]["AdminSummaryDto"];
+            items: components["schemas"]["AdminUserRowDto"][];
+            nextCursor?: string | null;
+        };
         UpdateAdminUserDto: {
             /** @description true = 로그인 막기, false = 풀기 */
             disabled?: boolean;
@@ -1061,6 +1133,18 @@ export interface components {
             answer?: string;
             /** @description true = 닫기(답변은 그대로 둠) */
             close?: boolean;
+        };
+        CronStatusDto: {
+            /** @enum {string} */
+            name: "finalize_week" | "cleanup";
+            /**
+             * Format: date-time
+             * @description 한 번도 안 돌았으면 null
+             */
+            lastRunAt?: string | null;
+            lastOk?: boolean | null;
+            /** @description 마지막이 실패 · 8일 넘게 안 돎 · 한 번도 안 돎 */
+            warn: boolean;
         };
     };
     responses: never;
@@ -1735,6 +1819,38 @@ export interface operations {
             };
         };
     };
+    AdminUsersController_list_v1: {
+        parameters: {
+            query?: {
+                /** @description 닉네임·이름·이메일 일부(대소문자 무시) */
+                q?: string;
+                limit?: number;
+                /** @description 앞 응답의 nextCursor */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUsersPageDto"];
+                };
+            };
+            /** @description 관리자가 아님 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AdminUsersController_update_v1: {
         parameters: {
             query?: never;
@@ -1921,6 +2037,32 @@ export interface operations {
                 content?: never;
             };
             /** @description 관리자가 아니거나 없는 문의 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCronsController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronStatusDto"][];
+                };
+            };
+            /** @description 관리자가 아님 */
             404: {
                 headers: {
                     [name: string]: unknown;
