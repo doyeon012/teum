@@ -1,24 +1,18 @@
-// 우리 JWT 보관. 웹 빌드는 localStorage(API 1-1), 앱(iOS·안드로이드)은 expo-secure-store 로 바꿀 자리.
+import { kvDelete, kvGet, kvSet } from '@/lib/kv';
+
+// 우리 JWT 보관. 웹 빌드는 localStorage(API 1-1), 앱(iOS·안드로이드)은 expo-secure-store — 둘 다 kv 로(#81).
 const KEY = 'teum.token';
 
-function store(): Storage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
 export function loadToken(): string | null {
-  return store()?.getItem(KEY) ?? null;
+  return kvGet(KEY);
 }
 
 export function saveToken(token: string): void {
-  store()?.setItem(KEY, token);
+  kvSet(KEY, token);
 }
 
 export function clearToken(): void {
-  store()?.removeItem(KEY);
+  kvDelete(KEY);
 }
 
 // 토큰이 더 못 쓰게 됐을 때(401 · 403 LOGIN_BLOCKED) api.ts 가 알리고 SessionProvider 가 받아 'out' 으로 바꾼다.

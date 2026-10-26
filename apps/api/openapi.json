@@ -128,6 +128,66 @@
         ]
       }
     },
+    "/v1/auth/link-code": {
+      "post": {
+        "operationId": "AuthController_linkCode_v1",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkCodeDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/v1/auth/link": {
+      "post": {
+        "operationId": "AuthController_link_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkLoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED — 코드가 틀리거나 지남(login_events reason link_code)"
+          }
+        },
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/v1/timetables": {
       "get": {
         "operationId": "TimetablesController_list_v1",
@@ -1536,6 +1596,37 @@
         "required": [
           "token",
           "next"
+        ]
+      },
+      "LinkCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "K7PQ2MXA",
+            "description": "8자리. 5분, 한 번만"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "expiresAt"
+        ]
+      },
+      "LinkLoginDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "K7PQ-2MXA",
+            "description": "대소문자·공백·하이픈 무시"
+          }
+        },
+        "required": [
+          "code"
         ]
       },
       "BlockDto": {

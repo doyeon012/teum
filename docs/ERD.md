@@ -249,9 +249,9 @@ erDiagram
   }
   login_events {
     uuid id PK
-    uuid user_id "누군지 모르는 실패(구글 토큰 불량)면 null. 막힘·탈퇴는 있음. FK 없음(10-25)"
+    uuid user_id "누군지 모르는 실패(구글 토큰 불량·연결 코드 틀림)면 null. 막힘·탈퇴는 있음. FK 없음(10-25)"
     text result "success·fail"
-    text reason "실패 이유, 성공이면 null"
+    text reason "실패 이유 google_token·link_code·disabled·deleted, 성공이면 null"
     text client "X-Client: ios|android|web/<버전> (UA 대신, 10-25)"
     inet ip
     timestamptz created_at "90일 뒤 삭제"

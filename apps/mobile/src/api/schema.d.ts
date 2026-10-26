@@ -52,6 +52,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/link-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AuthController_linkCode_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AuthController_link_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/timetables": {
         parameters: {
             query?: never;
@@ -447,6 +479,22 @@ export interface components {
              * @enum {string}
              */
             next: "TYPE" | "HOME";
+        };
+        LinkCodeDto: {
+            /**
+             * @description 8자리. 5분, 한 번만
+             * @example K7PQ2MXA
+             */
+            code: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        LinkLoginDto: {
+            /**
+             * @description 대소문자·공백·하이픈 무시
+             * @example K7PQ-2MXA
+             */
+            code: string;
         };
         BlockDto: {
             /** @description 0=월…6=일 */
@@ -1253,6 +1301,55 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LoginResponseDto"];
                 };
+            };
+        };
+    };
+    AuthController_linkCode_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkCodeDto"];
+                };
+            };
+        };
+    };
+    AuthController_link_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkLoginDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponseDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED — 코드가 틀리거나 지남(login_events reason link_code) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

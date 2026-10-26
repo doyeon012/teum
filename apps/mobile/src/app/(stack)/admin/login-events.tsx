@@ -16,7 +16,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'success', label: '성공' },
   { key: 'fail', label: '실패' },
 ];
-const REASON: Record<string, string> = { google_token: '구글 토큰 불량', disabled: '막힌 계정', deleted: '탈퇴한 계정' };
+const REASON: Record<string, string> = { google_token: '구글 토큰 불량', link_code: '연결 코드 틀림', disabled: '막힌 계정', deleted: '탈퇴한 계정' };
 const CLIENT: Record<string, string> = { ios: 'iOS 앱', android: '안드로이드 앱', web: '웹' };
 
 // 29 관리자 · 로그인 기록. 관리자 위 탭 '로그인', 또는 26번 사용자 줄에서 ?userId=&name= 으로(그 사람 것만). role 이 admin 아니면 서버가 404 → 설정으로 돌려보냄.

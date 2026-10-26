@@ -7,6 +7,7 @@ import type { ClientInfo } from '../common/client.js';
 import { apiError } from '../common/errors.js';
 import { User } from '../users/user.entity.js';
 import { GoogleVerifier } from './google-verifier.js';
+import { LinkCodes } from './link-codes.js';
 import { LoginEventsService } from './login-events.service.js';
 import { nowSec, TokenService } from './token.service.js';
 
@@ -21,6 +22,7 @@ export class AuthService {
     private readonly google: GoogleVerifier,
     private readonly tokens: TokenService,
     private readonly events: LoginEventsService,
+    private readonly links: LinkCodes,
   ) {}
 
   // 성공·실패 모두 login_events 에 한 줄(관리자 29번). 누군지 아는 실패(막힘·탈퇴)는 user_id 를 넣는다.
@@ -42,6 +44,28 @@ export class AuthService {
     const token = await this.tokens.sign(user.id, user.tokenVersion, nowSec());
     await this.events.record({ userId: user.id, reason: null, client }); // 토큰까지 만든 뒤 성공으로
     // 시간표가 없는지(3번)는 앱이 GET /v1/timetables 로 판단한다 — auth 는 timetables 아래라 못 읽음(10-21).
+    return { token, next: user.types === null ? 'TYPE' : 'HOME' };
+  }
+
+  // 앱 연결 코드 만들기(웹 설정 → '앱에 연결'). 지금 토큰 버전에 묶는다 — 그사이 '모든 기기 로그아웃'이면 코드도 무효.
+  issueLinkCode(user: User): { code: string; expiresAt: Date } {
+    return this.links.issue(user.id, user.tokenVersion);
+  }
+
+  // 코드로 로그인(Expo Go 앱). 구글 로그인과 같은 응답·같은 login_events 규칙. 틀린 코드는 reason 'link_code'.
+  async loginWithLinkCode(code: string, client: ClientInfo): Promise<LoginResult> {
+    const entry = this.links.redeem(code);
+    const user = entry ? await this.db.getRepository(User).findOneBy({ id: entry.userId }) : null;
+    if (!entry || !user || user.tokenVersion !== entry.tokenVersion) {
+      await this.events.record({ userId: null, reason: 'link_code', client });
+      throw apiError('UNAUTHENTICATED', '코드가 맞지 않거나 시간이 지났어요');
+    }
+    if (user.disabledAt || user.deletedAt) {
+      await this.events.record({ userId: user.id, reason: user.deletedAt ? 'deleted' : 'disabled', client });
+      throw apiError('LOGIN_BLOCKED', user.deletedAt ? '탈퇴한 계정이에요' : undefined);
+    }
+    const token = await this.tokens.sign(user.id, user.tokenVersion, nowSec());
+    await this.events.record({ userId: user.id, reason: null, client });
     return { token, next: user.types === null ? 'TYPE' : 'HOME' };
   }
 

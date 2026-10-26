@@ -1,6 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-import { ApiError, getMe, getTimetables, loginWithGoogle, type Me } from '@/lib/api';
+import { ApiError, getMe, getTimetables, loginWithGoogle, loginWithLinkCode, type Me } from '@/lib/api';
 import { clearToken, loadToken, onAuthLost } from '@/lib/session-store';
 
 type Status = 'checking' | 'out' | 'in';
@@ -9,6 +9,7 @@ type Session = {
   me: Me | null;
   hasTimetable: boolean | null; // null = 아직 모름(유형을 안 골랐으면 묻지 않음)
   signIn: (idToken: string) => Promise<Me>;
+  signInWithCode: (code: string) => Promise<Me>; // 앱 연결 코드(Expo Go, #81)
   signOut: () => void;
   refresh: () => Promise<void>;
   notice: string | null; // 로그아웃된 이유(관리자가 막음). 1번 화면이 보여 주고 다음 로그인 때 지움
@@ -66,8 +67,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void Promise.resolve().then(refresh); // 동기 setState 피하기 (react-hooks/set-state-in-effect)
   }, [refresh]);
 
-  const signIn = useCallback(async (idToken: string) => {
-    await loginWithGoogle(idToken);
+  const finish = useCallback(async (login: Promise<unknown>) => {
+    await login;
     setNotice(null);
     const s = await loadSession();
     setMe(s.me);
@@ -75,6 +76,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setStatus('in');
     return s.me;
   }, []);
+  const signIn = useCallback((idToken: string) => finish(loginWithGoogle(idToken)), [finish]);
+  const signInWithCode = useCallback((code: string) => finish(loginWithLinkCode(code)), [finish]);
 
   const signOut = useCallback(() => {
     clearToken();
@@ -84,8 +87,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, me, hasTimetable, signIn, signOut, refresh, notice }),
-    [status, me, hasTimetable, signIn, signOut, refresh, notice],
+    () => ({ status, me, hasTimetable, signIn, signInWithCode, signOut, refresh, notice }),
+    [status, me, hasTimetable, signIn, signInWithCode, signOut, refresh, notice],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
