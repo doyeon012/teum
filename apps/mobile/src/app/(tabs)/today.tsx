@@ -90,9 +90,10 @@ export default function TodayScreen() {
     try {
       const res = await createRecord({ challengeId: current.id, ...body });
       const overlap = res.warnings.some((w) => w.code === 'OVERLAP');
+      const late = res.warnings.some((w) => w.code === 'LATE_FOR_FINALIZED');
       const isCountNow = current.measure !== 'time' || current.isHabit;
       const label = isCountNow ? `${res.record.qty}회` : minutesKo(res.record.minutes); // 서버가 저장한 값으로(방금 끝 추정과 어긋나지 않게)
-      setToast({ text: `${current.name} ${label} 기록했어요${overlap ? ' · 겹치는 기록이 있어요' : ''}`, recordId: res.record.id });
+      setToast({ text: `${current.name} ${label} 기록했어요${overlap ? ' · 겹치는 기록이 있어요' : ''}${late ? ' · 이미 확정된 기간이라 점수에는 안 들어가요' : ''}`, recordId: res.record.id });
       reload();
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : '기록하지 못했어요');
@@ -151,6 +152,22 @@ export default function TodayScreen() {
             </Text>
           ) : null}
         </View>
+
+        {/* 회고 진입 — 일요일 저녁엔 이번 주, 그 뒤엔 안 닫은 지난주부터(15번) */}
+        {d.reviewPrompt ? (
+          <Pressable
+            onPress={() => router.push({ pathname: '/review', params: { week: d.reviewPrompt?.week } })}
+            accessibilityRole="button"
+            style={[styles.prompt, { backgroundColor: c.surface, borderColor: c.cardBorder }]}
+          >
+            <Text kind="strong" style={styles.grow}>
+              {d.reviewPrompt.kind === 'this' ? '이번 주 돌아보기' : '지난주 회고부터 할까요?'}
+            </Text>
+            <Text kind="sub" color="accent">
+              보기 ›
+            </Text>
+          </Pressable>
+        ) : null}
 
         {/* 2 제안 한 줄 — 지금 틈 구간에 '언제'로 걸린 챌린지가 있을 때만 */}
         {d.suggestion ? (
@@ -302,5 +319,6 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   listPad: { marginLeft: space.s, paddingLeft: space.m, borderLeftWidth: 2, gap: 2 },
   recordRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 40 },
+  prompt: { flexDirection: 'row', alignItems: 'center', gap: space.s, borderWidth: 1, borderRadius: 16, padding: space.l, minHeight: 56 },
   justEnded: { minHeight: 48, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

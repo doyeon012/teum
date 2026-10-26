@@ -117,7 +117,7 @@ describe('/v1/records · /v1/today', () => {
     expect((await card(eve, ids.gym)).progress).toBe(1);
   });
 
-  it('목표 행이 없는 기간에 기록하면 만들어진다 — 앞 기간이 이어하기면 그 목표, 끝이라 했으면 0', async () => {
+  it('목표 행이 없는 기간에 기록하면 만들어진다 — 반복이면 앞 기간 목표, 반복 껐으면 0', async () => {
     const monday = kstWeekStart(new Date());
     const lastMon = new Date(`${monday}T00:00:00+09:00`).getTime() - 7 * 86_400_000;
     const inLastWeek = new Date(lastMon + 36 * 3_600_000).toISOString(); // 지난 화요일 12:00 KST
@@ -131,8 +131,9 @@ describe('/v1/records · /v1/today', () => {
       [addDays(monday, -7), 0],
       [monday, 180],
     ]);
-    // 코테: 이번 주 행을 '끝'으로 표시하고 지우면 → 다음 기록이 만드는 행은 목표 0(이어하기 안 함)
-    await db.query(`UPDATE member_periods p SET outcome = 'stop' FROM challenge_members m WHERE m.id = p.member_id AND m.challenge_id = $1`, [ids.cote]);
+    // 코테: 반복을 끄고 이번 주 행을 지난 주로 옮기면 → 다음 기록이 만드는 행은 목표 0(이어하기 안 함).
+    // 회고 '여기까지'(outcome stop)는 못 채운 양만 안 넘기는 것이라 여기 영향 없음(리뷰 10-26)
+    await http().patch(`/v1/challenges/${ids.cote}`).set('Authorization', `Bearer ${eve}`).send({ repeats: false }).expect(200);
     await db.query(
       `UPDATE member_periods p SET period_start = $2, period_end = $3 FROM challenge_members m WHERE m.id = p.member_id AND m.challenge_id = $1`,
       [ids.cote, addDays(monday, -7), addDays(monday, -1)],

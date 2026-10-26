@@ -84,7 +84,9 @@ export function RecordEditSheet({
         ...(isCount && qty !== base.qty ? { qty } : {}),
       });
       const label = isCount ? `${res.record.qty}회` : minutesKo(res.record.minutes);
-      onSaved(`${ch.name} ${label}로 고쳤어요${res.warnings.length ? ' · 겹치는 기록이 있어요' : ''}`);
+      const overlap = res.warnings.some((w) => w.code === 'OVERLAP');
+      const late = res.warnings.some((w) => w.code === 'LATE_FOR_FINALIZED');
+      onSaved(`${ch.name} ${label}로 고쳤어요${overlap ? ' · 겹치는 기록이 있어요' : ''}${late ? ' · 이미 확정된 기간이라 점수에는 안 들어가요' : ''}`);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'RECORD_CONFLICT') {
         // 서버본으로 바꿔 보여 주고, 다시 저장하면 그 rev 로 간다. 목록도 다시 불러오게

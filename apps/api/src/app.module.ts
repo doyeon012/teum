@@ -14,6 +14,7 @@ import { DbModule } from './db/db.module.js';
 import { HealthModule } from './health/health.module.js';
 import { InternalModule } from './internal/internal.module.js';
 import { RecordsModule } from './records/records.module.js';
+import { ReviewModule } from './review/review.module.js';
 import { TimetablesModule } from './timetables/timetables.module.js';
 import { UsersModule } from './users/users.module.js';
 import { WeeksModule } from './weeks/weeks.module.js';
@@ -33,6 +34,7 @@ import { WeeksModule } from './weeks/weeks.module.js';
     WeeksModule,
     ChallengesModule,
     RecordsModule,
+    ReviewModule,
     HealthModule,
     InternalModule,
     AdminModule,

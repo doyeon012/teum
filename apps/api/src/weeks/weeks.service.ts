@@ -42,4 +42,30 @@ export class WeeksService {
       gap: { ...gap, gapMinutes: row.gapMinutes },
     };
   }
+
+  // 회고 끝내기. 행이 없으면(시간표 없음) 아무것도 안 함 — 회고 자체는 막지 않는다.
+  async markReviewed(userId: string, weekStart: string, at = new Date()): Promise<void> {
+    await this.db.getRepository(UserWeek).update({ userId, weekStart }, { reviewedAt: at });
+  }
+
+  // 연속 계산용: 확정된 주의 저장 연속 + 쉬어간 주(오늘 화면 — 회고·확정은 review/facts.ts 가 같은 걸 SQL 로).
+  async streakFacts(userId: string): Promise<{ stored: Map<string, number>; rest: Set<string> }> {
+    const rows = (await this.db.query(
+      'SELECT week_start::text AS w, is_rest, streak, finalized_at FROM user_weeks WHERE user_id = $1',
+      [userId],
+    )) as { w: string; is_rest: boolean; streak: number | null; finalized_at: Date | null }[];
+    return {
+      stored: new Map(rows.filter((r) => r.finalized_at && r.streak !== null).map((r) => [r.w, r.streak as number])),
+      rest: new Set(rows.filter((r) => r.is_rest).map((r) => r.w)),
+    };
+  }
+
+  // 회고 했는지(오늘 화면 진입 카드). 행이 없는 주는 Map 에 없다.
+  async reviewedAt(userId: string, weekStarts: string[]): Promise<Map<string, Date | null>> {
+    const rows = (await this.db.query('SELECT week_start::text AS w, reviewed_at FROM user_weeks WHERE user_id = $1 AND week_start = ANY($2::date[])', [
+      userId,
+      weekStarts,
+    ])) as { w: string; reviewed_at: Date | null }[];
+    return new Map(rows.map((r) => [r.w, r.reviewed_at]));
+  }
 }

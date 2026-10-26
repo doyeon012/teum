@@ -1,6 +1,6 @@
 // 8 내 챌린지 정하기 — 챌린지 탭(①에선 혼자뿐이라 탭 = 정하기, 10-25 결정. ⑤에서 그룹 묶음이 위에 얹힘).
 // GET /challenges?week=current 한 장: 틈 사용량 바 → 이어하기 띠 → 카드 → 첫 주 추천 → + 챌린지 · 이번 주 시작.
-// 지난주 것은 '이어하기' 버튼 한 번으로 들어오고, 대부분 숫자만 보고 시작한다(스토리보드 8번). 진행·넘어온 양은 기록·회고 이슈에서.
+// 지난주 것은 '이어하기' 버튼 한 번으로 들어오고, 대부분 숫자만 보고 시작한다(스토리보드 8번). 회고에서 '다음 주로' 넘긴 못 채운 양은 카드에 표시만(목표엔 안 더함, 10-26).
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -10,6 +10,7 @@ import { Button, Card, Chip, Empty, Loading, Pressable, ProgressBar, TeumRatio, 
 import { ApiError, type ChallengeCard, continueWeek, getChallenges } from '@/lib/api';
 import { MEASURE_LABEL, PERIOD_LABEL, percentOfGap } from '@/lib/challenge-draft';
 import { useSession } from '@/lib/session';
+import { addDaysIso } from '@/lib/review';
 import { minutesKo } from '@/lib/time';
 import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -135,6 +136,11 @@ export default function ChallengesScreen() {
           + 챌린지
         </Button>
         {d.challenges.length ? <Button onPress={() => router.replace('/today')}>이번 주 시작</Button> : null}
+        {!d.firstWeek ? (
+          <Button kind="text" onPress={() => router.push({ pathname: '/review', params: { week: addDaysIso(d.weekStart, -7) } })}>
+            지난주 돌아보기 ›
+          </Button>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -176,6 +182,7 @@ function ChallengeRow({ ch, gap }: { ch: ChallengeCard; gap: number | null }) {
       </Text>
       <Text kind="sub" color={target ? 'ink' : 'accent'} num>
         {target ? `목표 ${target}` : '이번 주 목표 정하기 ›'}
+        {ch.carried ? ` · 지난주에서 +${ch.measure === 'time' && !ch.isHabit ? minutesKo(ch.carried) : `${ch.carried}회`} 넘어옴` : ''}
       </Text>
     </Pressable>
   );
