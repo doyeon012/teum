@@ -259,7 +259,7 @@ erDiagram
   admin_actions {
     uuid id PK
     uuid admin_id FK
-    text action "disable_user·enable_user·change_role·answer_inquiry·resend_notification…"
+    text action "disable_user·enable_user·change_role·answer_inquiry·close_inquiry·resend_notification…"
     text target_type "user·inquiry·notification"
     uuid target_id
     jsonb detail "바꾸기 전·후 + 이유"
@@ -270,8 +270,8 @@ erDiagram
     uuid user_id FK
     text kind "bug·idea·other"
     text body
-    text app_version
-    text user_agent
+    text client "X-Client: ios|android|web/<버전> (app_version 대신, 10-26)"
+    text user_agent "서버가 헤더로, 300자까지"
     text status "open·answered·closed"
     text answer
     uuid answered_by FK
@@ -321,7 +321,7 @@ erDiagram
 | `login_events`: `idx_login_events_created_at_id (created_at, id)` · `idx_login_events_user_id` | 커서 정렬 · 사람별 조회 (10-25) |
 | `admin_actions`: `idx_admin_actions_target_type_target_id` | 대상별 조회 (10-25) |
 | `battles`: `CHECK (group_a <> group_b)`, `UNIQUE (LEAST(group_a,group_b), GREATEST(group_a,group_b), week_start)`, `CHECK (status='invited' OR (group_b IS NOT NULL AND week_start IS NOT NULL))`, `CHECK (mode='avg' OR status='invited' OR (challenge_a IS NOT NULL AND challenge_b IS NOT NULL))` | 자기 팀과 대결 없음, 같은 대결 중복 없음, 초대 중에만 상대 칸 비움 |
-| `inquiries`: `CHECK (kind IN ('bug','idea','other'))` | 문의 종류 3개 |
+| `inquiries`: `ck_inquiries_kind`(bug·idea·other) · `ck_inquiries_status`(open·answered·closed) · `idx_inquiries_user_id_created_at_id` · `idx_inquiries_status_created_at_id` | 문의 종류 3개·상태 3개, 내 문의·상태별 커서 (10-26) |
 | `challenges`: `CHECK (when_hint IN ('commute','lunch','evening','weekend'))` (null 허용) · `ck_challenges_measure`(3종) · `ck_challenges_period`(week·month) · `ck_challenges_scope`(solo·group) · `idx_challenges_owner_id` | 언제 = 틈 묶음 이름과 맞춤. 측정·기간은 코드 목록 밖 값 못 들어옴 (10-25) |
 | `challenge_members`: `UNIQUE (id, user_id)` · `idx_challenge_members_user_id` | records 복합 FK 의 대상 (10-25) |
 | `member_periods`: `CHECK (min_session_minutes BETWEEN 1 AND 1440)`(null 허용) · `CHECK (outcome IN ('carry','stop'))`(null 허용) | 1회 최소는 하루 안, 회고 결과는 둘 중 하나 (10-25) |

@@ -10,6 +10,7 @@ type Row = {
   created_at_raw: string; // 커서용(µs 보존)
   user_id: string | null;
   nickname: string | null;
+  deleted_at: Date | null;
   result: 'success' | 'fail';
   reason: string | null;
   client: string | null;
@@ -34,7 +35,7 @@ export class AdminLoginEventsService {
     if (q.result) where.push(add('e.result = ?', q.result));
     if (cursor) where.push(`(e.created_at, e.id) < (${add('?', cursor.createdAt)}::timestamptz, ${add('?', cursor.id)}::uuid)`);
     const rows = (await this.db.query(
-      `SELECT e.id, e.created_at, e.created_at::text AS created_at_raw, e.user_id, u.nickname, e.result, e.reason, e.client, host(e.ip) AS ip
+      `SELECT e.id, e.created_at, e.created_at::text AS created_at_raw, e.user_id, u.nickname, u.deleted_at, e.result, e.reason, e.client, host(e.ip) AS ip
          FROM login_events e LEFT JOIN users u ON u.id = e.user_id
         ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
         ORDER BY e.created_at DESC, e.id DESC
@@ -55,7 +56,7 @@ function toDto(r: Row): LoginEventDto {
     id: r.id,
     createdAt: r.created_at,
     userId: r.user_id,
-    nickname: r.nickname?.startsWith('나간 사람 ') ? '나간 사람' : r.nickname, // 탈퇴자 닉네임의 id 조각은 안 보냄
+    nickname: r.deleted_at ? '나간 사람' : r.nickname, // 탈퇴자 닉네임의 id 조각은 안 보냄(접두어 말고 deleted_at 으로, 리뷰 10-26)
     result: r.result,
     reason: r.reason,
     client: r.client,

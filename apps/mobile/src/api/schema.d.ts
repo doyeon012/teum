@@ -324,6 +324,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inquiries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InquiriesController_mine_v1"];
+        put?: never;
+        post: operations["InquiriesController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/inquiries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminInquiriesController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/inquiries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AdminInquiriesController_update_v1"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -959,6 +1007,60 @@ export interface components {
         LoginEventsPageDto: {
             items: components["schemas"]["LoginEventDto"][];
             nextCursor?: string | null;
+        };
+        InquiryDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "bug" | "idea" | "other";
+            body: string;
+            /** @enum {string} */
+            status: "open" | "answered" | "closed";
+            answer?: string | null;
+            /** Format: date-time */
+            answeredAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        InquiriesPageDto: {
+            items: components["schemas"]["InquiryDto"][];
+            nextCursor?: string | null;
+        };
+        CreateInquiryDto: {
+            /**
+             * @description 안 돼요 · 이런 게 있으면 · 그 외
+             * @enum {string}
+             */
+            kind: "bug" | "idea" | "other";
+            body: string;
+        };
+        AdminInquiryDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "bug" | "idea" | "other";
+            body: string;
+            /** @enum {string} */
+            status: "open" | "answered" | "closed";
+            answer?: string | null;
+            /** Format: date-time */
+            answeredAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            userId: string;
+            /** @description 지금 닉네임(탈퇴면 "나간 사람") */
+            nickname: string;
+            /** @description ios|android|web/<버전> */
+            client?: string | null;
+            userAgent?: string | null;
+        };
+        AdminInquiriesPageDto: {
+            items: components["schemas"]["AdminInquiryDto"][];
+            nextCursor?: string | null;
+        };
+        UpdateInquiryDto: {
+            /** @description 보내면 answered. 이미 답한 문의면 덮어씀(전·후는 admin_actions) */
+            answer?: string;
+            /** @description true = 닫기(답변은 그대로 둠) */
+            close?: boolean;
         };
     };
     responses: never;
@@ -1703,6 +1805,122 @@ export interface operations {
                 };
             };
             /** @description 관리자가 아님 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InquiriesController_mine_v1: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description 앞 응답의 nextCursor */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InquiriesPageDto"];
+                };
+            };
+        };
+    };
+    InquiriesController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInquiryDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InquiryDto"];
+                };
+            };
+        };
+    };
+    AdminInquiriesController_list_v1: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description 앞 응답의 nextCursor */
+                cursor?: string;
+                status?: "open" | "answered" | "closed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminInquiriesPageDto"];
+                };
+            };
+            /** @description 관리자가 아님 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminInquiriesController_update_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateInquiryDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminInquiryDto"];
+                };
+            };
+            /** @description VALIDATION — answer·close 중 하나만 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 관리자가 아니거나 없는 문의 */
             404: {
                 headers: {
                     [name: string]: unknown;

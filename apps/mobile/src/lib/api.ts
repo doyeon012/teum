@@ -30,6 +30,10 @@ export type PendingChallenge = components['schemas']['PendingChallengeDto'];
 export type Review = components['schemas']['ReviewDto'];
 export type ReviewChallenge = components['schemas']['ReviewChallengeDto'];
 export type ReviewChoice = components['schemas']['ReviewChoiceDto'];
+export type Inquiry = components['schemas']['InquiryDto'];
+export type InquiriesPage = components['schemas']['InquiriesPageDto'];
+export type AdminInquiry = components['schemas']['AdminInquiryDto'];
+export type AdminInquiriesPage = components['schemas']['AdminInquiriesPageDto'];
 
 export class ApiError extends Error {
   constructor(
@@ -191,4 +195,26 @@ export function getReview(week: string, signal?: AbortSignal): Promise<Review> {
 // 회고 끝내기: 주 챌린지마다 carry(다음 주로)/stop. 안 보낸 건 stop, 다시 보내면 덮어씀.
 export function submitReview(week: string, choices: ReviewChoice[]): Promise<Review> {
   return call<Review>(`/v1/weeks/${week}/review`, { method: 'POST', body: JSON.stringify({ choices }) });
+}
+
+// 25 문의하기. 기기(X-Client)·브라우저(User-Agent)는 헤더로 가고 서버가 채운다.
+export function createInquiry(body: components['schemas']['CreateInquiryDto']): Promise<Inquiry> {
+  return call<Inquiry>('/v1/inquiries', { method: 'POST', body: JSON.stringify(body) });
+}
+
+// 내 문의(커서).
+export function getInquiries(cursor: string | null, signal?: AbortSignal): Promise<InquiriesPage> {
+  return call<InquiriesPage>(`/v1/inquiries${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`, { signal });
+}
+
+// 관리자 27번. 상태별(커서).
+export function getAdminInquiries(status: 'open' | 'answered' | 'closed', cursor: string | null, signal?: AbortSignal): Promise<AdminInquiriesPage> {
+  const qs = new URLSearchParams({ status });
+  if (cursor) qs.set('cursor', cursor);
+  return call<AdminInquiriesPage>(`/v1/admin/inquiries?${qs}`, { signal });
+}
+
+// 답변 보내기({ answer }) 또는 닫기({ close: true }) — 하나만.
+export function updateInquiry(id: string, body: { answer: string } | { close: true }): Promise<AdminInquiry> {
+  return call<AdminInquiry>(`/v1/admin/inquiries/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
 }
