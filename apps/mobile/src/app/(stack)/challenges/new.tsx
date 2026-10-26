@@ -1,17 +1,33 @@
 // 13 챌린지 만들기 — 혼자. GET /categories + GET /weeks/current(틈) → POST /challenges (화면별데이터 13번).
 // 틈이 엔진: 목표를 고르는 동안 "이번 주 틈의 12%" 와 "네 틈 기준 2시간 30분~4시간" 이 같이 움직인다. 틈보다 커도 막지 않고 한 줄 경고.
-// 수정 모드·그룹·언제(when_hint)·월 목표 연결은 다음 이슈(정하기 화면·⑤·④).
-import { Redirect, router } from 'expo-router';
+// 수정 모드(?id=): 이름·카테고리·반복·이번 기간 목표만 고치고, 측정·기간·습관은 잠금(새로 만든다). 아래 '끝내기'. ?name= 은 첫 주 추천에서 이름만 채워 옴.
+// 그룹·언제(when_hint)·월 목표 연결은 ⑤·④.
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, Chip, Loading, Pressable, TeumRatio, Text, Warn } from '@/components/ui';
-import { ApiError, type ChallengeResult, createChallenge, getCategories, getWeek, type TopCategory } from '@/lib/api';
+import {
+  ApiError,
+  archiveChallenge,
+  type ChallengeCard,
+  type ChallengeResult,
+  createChallenge,
+  getCategories,
+  getChallenges,
+  getWeek,
+  patchChallenge,
+  setChallengeTarget,
+  type TopCategory,
+  type Week,
+} from '@/lib/api';
 import {
   gapUse,
+  kstMondayOf,
   kstToday,
   MEASURE_LABEL,
+  monthStartOfWeek,
   type Measure,
   type Period,
   PERIOD_LABEL,
@@ -30,6 +46,8 @@ const PERIODS: Period[] = ['week', 'month'];
 
 export default function NewChallengeScreen() {
   const c = usePalette();
+  const params = useLocalSearchParams<{ id?: string; name?: string }>();
+  const editId = typeof params.id === 'string' ? params.id : null;
   const cats = useApi((signal) => getCategories(false, signal));
   // 시간표가 없으면(409) 틈 없이 만들 수 있게 — 틈 줄만 숨긴다
   const week = useApi(async (signal) => {
@@ -40,41 +58,53 @@ export default function NewChallengeScreen() {
       throw e;
     }
   });
+  // 수정 모드: 카드 한 장은 정하기 응답에서 찾는다(목록 API 하나로 충분, 10-25)
+  const list = useApi(async (signal) => (editId ? (await getChallenges('current', signal)).challenges.find((x) => x.id === editId) ?? null : null), [editId]);
 
-  const [name, setName] = useState('');
-  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const authErr = [cats.error, week.error, list.error].some((e) => e instanceof ApiError && e.status === 401);
+  if (authErr) return <Redirect href="/" />;
+  if (!cats.data || week.loading || week.error || list.loading || list.error) {
+    const err = cats.error ?? week.error ?? list.error;
+    return (
+      <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
+        <View style={styles.pad}>
+          <Loading error={err} onRetry={() => (cats.error ? cats.reload() : week.error ? week.reload() : list.reload())} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+  if (editId && !list.data) return <Redirect href="/challenges" />; // 끝냈거나 남의 것
+  return <ChallengeForm cats={cats.data} week={week.data} initial={list.data} prefillName={typeof params.name === 'string' ? params.name : ''} />;
+}
+
+// 입력 상태는 여기서 — 수정 모드면 카드 값으로 시작한다(위에서 다 불러온 뒤 한 번만 만들어지니 effect 가 필요 없다)
+function ChallengeForm({ cats, week, initial, prefillName }: { cats: TopCategory[]; week: Week | null; initial: ChallengeCard | null; prefillName: string }) {
+  const c = usePalette();
+  const edit = initial !== null;
+  const init = initial?.myPeriod ?? null;
+  const [name, setName] = useState(initial?.name ?? prefillName);
+  const [categoryId, setCategoryId] = useState<string | null>(initial?.categoryId ?? null);
   const [openTop, setOpenTop] = useState<string | null>(null); // 소분류를 펼친 대분류
-  const [measure, setMeasure] = useState<Measure>('time');
-  const [period, setPeriod] = useState<Period>('week');
-  const [repeats, setRepeats] = useState(true);
-  const [isHabit, setIsHabit] = useState(false);
-  const [minutes, setMinutes] = useState(180); // time 목표(분)
-  const [count, setCount] = useState(3); // count·count_min 목표(회)
-  const [minSession, setMinSession] = useState(30); // count_min 1회 최소(분)
+  const [measure, setMeasure] = useState<Measure>(initial?.measure ?? 'time');
+  const [period, setPeriod] = useState<Period>(initial?.period ?? 'week');
+  const [repeats, setRepeats] = useState(initial?.repeats ?? true);
+  const [isHabit, setIsHabit] = useState(initial?.isHabit ?? false);
+  const [minutes, setMinutes] = useState(init && initial?.measure === 'time' ? init.target : 180); // time 목표(분)
+  const [count, setCount] = useState(init && initial?.measure !== 'time' ? init.target : 3); // count·count_min 목표(회)
+  const [minSession, setMinSession] = useState(init?.minSessionMinutes ?? 30); // count_min 1회 최소(분)
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<ChallengeResult | null>(null);
+  const [confirmEnd, setConfirmEnd] = useState(false);
 
   const today = useMemo(() => kstToday(), []);
-  const weekGap = week.data?.gap.gapMinutes ?? null;
+  const weekGap = week?.gap.gapMinutes ?? null;
   const periodGap = weekGap === null ? null : periodGapEstimate(period, weekGap, today);
   const target = measure === 'time' ? minutes : count;
   const use = gapUse(measure, isHabit, target, measure === 'count_min' ? minSession : null);
   const percent = periodGap === null || (measure === 'count' && !isHabit) || isHabit ? null : percentOfGap(use, periodGap);
   const overGap = periodGap !== null && use > periodGap;
   const range = periodGap === null ? null : recommendRange(periodGap);
-
-  const authErr = [cats.error, week.error].some((e) => e instanceof ApiError && e.status === 401);
-  if (authErr) return <Redirect href="/" />;
-  if (!cats.data || week.loading || week.error) {
-    return (
-      <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
-        <View style={styles.pad}>
-          <Loading error={cats.error ?? week.error} onRetry={() => (cats.error ? cats.reload() : week.reload())} />
-        </View>
-      </SafeAreaView>
-    );
-  }
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/challenges'));
 
@@ -84,6 +114,24 @@ export default function NewChallengeScreen() {
     setBusy(true);
     setErr(null);
     try {
+      if (initial) {
+        // 바뀐 칸만 PATCH, 목표는 바뀌었거나 이번 기간 것이 없으면 PUT(그 기간 시작일 = 이번 주 월요일 또는 이번 달 1일)
+        const patch: Parameters<typeof patchChallenge>[1] = {};
+        if (trimmed !== initial.name) patch.name = trimmed;
+        if (categoryId !== initial.categoryId) patch.categoryId = categoryId;
+        if (repeats !== initial.repeats) patch.repeats = repeats;
+        const ch = Object.keys(patch).length ? await patchChallenge(initial.id, patch) : initial;
+        const minArg = measure === 'count_min' ? minSession : null;
+        const changed = !init || init.target !== target || (init.minSessionMinutes ?? null) !== minArg;
+        if (changed) {
+          const monday = week?.weekStart ?? kstMondayOf(today);
+          const start = period === 'week' ? monday : monthStartOfWeek(monday); // 목록·서버와 같은 '이번 달' 규칙
+          setDone(await setChallengeTarget(initial.id, start, { target, ...(minArg !== null ? { minSessionMinutes: minArg } : {}) }));
+        } else {
+          setDone({ challenge: { ...ch, myPeriod: init }, warnings: [], gapMinutes: periodGap });
+        }
+        return;
+      }
       const res = await createChallenge({
         name: trimmed,
         categoryId,
@@ -96,8 +144,21 @@ export default function NewChallengeScreen() {
       });
       setDone(res);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '만들지 못했어요');
+      setErr(e instanceof ApiError ? e.message : edit ? '저장하지 못했어요' : '만들지 못했어요');
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const end = async () => {
+    if (!initial || busy) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await archiveChallenge(initial.id);
+      router.replace('/challenges');
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : '끝내지 못했어요');
       setBusy(false);
     }
   };
@@ -109,7 +170,7 @@ export default function NewChallengeScreen() {
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={[styles.pad, styles.center]}>
           <Card tone="ok" style={styles.doneCard}>
-            <Text kind="title2">‘{done.challenge.name}’ 만들었어요</Text>
+            <Text kind="title2">‘{done.challenge.name}’ {edit ? '저장했어요' : '만들었어요'}</Text>
             <Text kind="sub" color="inkSub">
               {PERIOD_LABEL[done.challenge.period]} 목표 {targetText(done.challenge.measure, p?.target ?? 0, p?.minSessionMinutes ?? null)}
             </Text>
@@ -129,9 +190,9 @@ export default function NewChallengeScreen() {
           <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="챌린지로" hitSlop={12} style={styles.back}>
             <Text color="accent">‹ 챌린지</Text>
           </Pressable>
-          <Text kind="title">챌린지 만들기</Text>
+          <Text kind="title">{edit ? '챌린지 고치기' : '챌린지 만들기'}</Text>
           <Text kind="sub" color="inkSub">
-            이번 주 틈 중 얼마를 쓸지 정해요. 혼자 하는 챌린지부터.
+            {edit ? '측정·기간은 못 바꿔요(지난 달성률 보호) — 바꾸려면 새로 만들어요' : '이번 주 틈 중 얼마를 쓸지 정해요. 혼자 하는 챌린지부터.'}
           </Text>
         </View>
 
@@ -158,7 +219,7 @@ export default function NewChallengeScreen() {
           <Text kind="xs" color="inkSub">
             없어도 돼요. 소분류가 있으면 대분류를 누르면 보여요.
           </Text>
-          <CategoryPicker tops={cats.data} value={categoryId} onChange={setCategoryId} openTop={openTop} setOpenTop={setOpenTop} />
+          <CategoryPicker tops={cats} value={categoryId} onChange={setCategoryId} openTop={openTop} setOpenTop={setOpenTop} />
         </Card>
 
         {/* 3 측정 · 기간 · 다음에도 */}
@@ -166,7 +227,7 @@ export default function NewChallengeScreen() {
           <Text kind="strong">어떻게 셀까요</Text>
           <View style={styles.chips}>
             {MEASURES.map((m) => (
-              <Chip key={m} label={MEASURE_LABEL[m]} on={measure === m} onPress={() => setMeasure(m)} />
+              <Chip key={m} label={MEASURE_LABEL[m]} on={measure === m} onPress={() => setMeasure(m)} fixed={edit && measure === m} disabled={edit && measure !== m} />
             ))}
           </View>
           <Text kind="xs" color="inkSub">
@@ -177,7 +238,7 @@ export default function NewChallengeScreen() {
           </Text>
           <View style={styles.chips}>
             {PERIODS.map((p) => (
-              <Chip key={p} label={PERIOD_LABEL[p]} on={period === p} onPress={() => setPeriod(p)} />
+              <Chip key={p} label={PERIOD_LABEL[p]} on={period === p} onPress={() => setPeriod(p)} fixed={edit && period === p} disabled={edit && period !== p} />
             ))}
           </View>
           <Text kind="strong" style={styles.gapTop}>
@@ -191,7 +252,7 @@ export default function NewChallengeScreen() {
             습관인가요
           </Text>
           <View style={styles.chips}>
-            <Chip label="습관 · 틈 0분" on={isHabit} onPress={() => setIsHabit((v) => !v)} />
+            <Chip label="습관 · 틈 0분" on={isHabit} onPress={() => setIsHabit((v) => !v)} fixed={edit && isHabit} disabled={edit && !isHabit} />
           </View>
           <Text kind="xs" color="inkSub">
             시간이 거의 안 드는 일(물 마시기·스트레칭)은 틈을 안 쓰는 걸로 쳐요
@@ -255,8 +316,27 @@ export default function NewChallengeScreen() {
           </Text>
         ) : null}
         <Button onPress={() => void submit()} busy={busy} disabled={!name.trim() || (target === 0 && !isHabit)}>
-          만들기
+          {edit ? '저장' : '만들기'}
         </Button>
+        {edit ? (
+          confirmEnd ? (
+            <Card>
+              <Text kind="sub">끝내면 목록에서 사라지고, 기록은 남아요. 다시 살릴 수는 없어요</Text>
+              <View style={styles.rowEnd}>
+                <Button kind="text" onPress={() => setConfirmEnd(false)} disabled={busy}>
+                  취소
+                </Button>
+                <Button kind="secondary" onPress={() => void end()} busy={busy}>
+                  끝내기
+                </Button>
+              </View>
+            </Card>
+          ) : (
+            <Button kind="text" onPress={() => setConfirmEnd(true)} disabled={busy}>
+              끝내기
+            </Button>
+          )
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -363,4 +443,5 @@ const styles = StyleSheet.create({
   btn: { width: 44, height: 44, borderRadius: radius.s, alignItems: 'center', justifyContent: 'center' },
   value: { minWidth: 96, textAlign: 'center' },
   doneCard: { gap: space.m },
+  rowEnd: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.s },
 });

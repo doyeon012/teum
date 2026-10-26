@@ -14,8 +14,26 @@ export function periodOf(period: Period, date: string): PeriodRange {
   return { start, end: addDays(`${nextMonth(start)}-01`, -1) };
 }
 
+// 어떤 주가 속한 달 = 그 주 목요일이 든 달(주가 달을 걸치면 날이 더 많은 쪽, ISO 주와 같은 규칙).
+// 만들기(오늘)·목록(월요일)·목표 고치기가 전부 이 하나로 '이번 달'을 잡아야 월초에 어긋나지 않는다(리뷰 10-25).
+export function monthAnchorOf(weekStart: string): string {
+  return addDays(weekStart, 3);
+}
+
+// 지금이 든 기간. 주는 이번 주, 달은 이번 주가 속한 달.
 export function currentPeriod(period: Period, now: Date): PeriodRange {
-  return periodOf(period, kstDate(now));
+  return periodForWeek(period, weekStartOf(kstDate(now)));
+}
+
+// 그 주에 해당하는 기간(주면 그 주, 달이면 그 주가 속한 달).
+export function periodForWeek(period: Period, weekStart: string): PeriodRange {
+  return period === 'week' ? periodOf('week', weekStart) : periodOf('month', monthAnchorOf(weekStart));
+}
+
+// 경로 {week} 가 이번 주 또는 다음 주 월요일인지(이어하기 — 지난 주에 몰래 깔지 못하게).
+export function isCurrentOrNextWeek(weekStart: string, now: Date): boolean {
+  const cur = weekStartOf(kstDate(now));
+  return weekStart === cur || weekStart === addDays(cur, 7);
 }
 
 // 경로 {start}: 그 기간의 시작일(주 = 월요일, 달 = 1일)이고, 이번 기간 또는 다음 기간만. 아니면 null.
@@ -24,7 +42,7 @@ export function parsePeriodStart(period: Period, raw: string, now: Date): string
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || Number.isNaN(Date.parse(`${raw}T00:00:00Z`))) return null;
   if (periodOf(period, raw).start !== raw) return null;
   const cur = currentPeriod(period, now);
-  const next = periodOf(period, addDays(cur.end, 1)).start;
+  const next = periodOf(period, addDays(cur.end, 1)).start; // 달은 다음 달 1일(그 주 규칙으로 봐도 다음 달이 될 때 목록이 그걸 보여 준다)
   return raw === cur.start || raw === next ? raw : null;
 }
 

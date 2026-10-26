@@ -124,3 +124,29 @@ export class UpdateChallengeDto {
 
 // PUT /v1/challenges/{id}/periods/{start}/target
 export class SetTargetDto extends TargetFields {}
+
+// GET /v1/challenges?week= — 8번 정하기 화면 한 장. 진행·넘어온 양은 기록·회고 이슈가 채울 때까지 null.
+export class ChallengeCardDto extends ChallengeDto {
+  @ApiProperty({ nullable: true, type: String, description: '카테고리 이름(없으면 null)' }) categoryName: string | null;
+  @ApiProperty({ description: '이번 주 틈을 쓰는 분. 달 챌린지는 목표 × 7/그 달 날수(10-25 결정). 목표 없으면 0' }) weekUseMinutes: number;
+  @ApiProperty({ nullable: true, type: Number, description: '이번 기간 기록 합(분 또는 회). 기록 이슈 전까지 null' }) progress: number | null;
+  @ApiProperty({ nullable: true, type: Number, description: '지난주 회고에서 넘긴 양. 회고 이슈 전까지 null' }) carriedMinutes: number | null;
+}
+
+// 이어하기 대기: 반복=이어하기인데 이번 기간 목표가 아직 없는 것. 지난 목표를 같이 보여 준다.
+export class PendingChallengeDto {
+  @ApiProperty() id: string;
+  @ApiProperty() name: string;
+  @ApiProperty({ enum: PERIODS }) period: Period;
+  @ApiProperty({ description: '지난 기간 목표' }) lastTarget: number;
+  @ApiProperty({ nullable: true, type: Number }) lastMinSessionMinutes: number | null;
+}
+
+export class ChallengesWeekDto {
+  @ApiProperty({ example: '2026-10-19' }) weekStart: string;
+  @ApiProperty({ nullable: true, type: Number, description: '그 주 틈(분). 시간표 없으면 null' }) gapMinutes: number | null;
+  @ApiProperty({ description: '쓰기로 한 틈(분) = 카드 weekUseMinutes 합' }) usedMinutes: number;
+  @ApiProperty({ type: [ChallengeCardDto], description: '끝내지 않은 내 챌린지. 만든 순서' }) challenges: ChallengeCardDto[];
+  @ApiProperty({ type: [PendingChallengeDto], description: '이어하기 대기' }) pending: PendingChallengeDto[];
+  @ApiProperty({ description: '그 주 전에 목표를 둔 적이 한 번도 없음 → 유형 추천 3개' }) firstWeek: boolean;
+}

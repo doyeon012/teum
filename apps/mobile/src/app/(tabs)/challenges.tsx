@@ -1,29 +1,192 @@
-// 12 챌린지 탭 — 지금은 빈 상태 + 만들기 버튼. 카드 목록·정하기는 이슈 '이번 주 챌린지 정하기'(마일스톤 5)에서 채운다.
-import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+// 8 내 챌린지 정하기 — 챌린지 탭(①에선 혼자뿐이라 탭 = 정하기, 10-25 결정. ⑤에서 그룹 묶음이 위에 얹힘).
+// GET /challenges?week=current 한 장: 틈 사용량 바 → 이어하기 띠 → 카드 → 첫 주 추천 → + 챌린지 · 이번 주 시작.
+// 지난주 것은 '이어하기' 버튼 한 번으로 들어오고, 대부분 숫자만 보고 시작한다(스토리보드 8번). 진행·넘어온 양은 기록·회고 이슈에서.
+import { Redirect, router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Empty, Text } from '@/components/ui';
-import { space } from '@/lib/theme';
+import { Button, Card, Chip, Empty, Loading, Pressable, ProgressBar, TeumRatio, Text, Warn } from '@/components/ui';
+import { ApiError, type ChallengeCard, continueWeek, getChallenges } from '@/lib/api';
+import { MEASURE_LABEL, PERIOD_LABEL, percentOfGap } from '@/lib/challenge-draft';
+import { useSession } from '@/lib/session';
+import { minutesKo } from '@/lib/time';
+import { radius, space } from '@/lib/theme';
+import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
+import { USER_TYPE_OPTIONS } from '@/lib/user-types';
 
 export default function ChallengesScreen() {
   const c = usePalette();
+  const { me } = useSession();
+  const week = useApi((signal) => getChallenges('current', signal));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  // 13번에서 만들고·고치고 돌아오면 다시(settings 와 같은 패턴). 처음 포커스는 useApi 가 이미 불렀다
+  const focused = useRef(false);
+  const { reload } = week;
+  useFocusEffect(
+    useCallback(() => {
+      if (focused.current) reload();
+      focused.current = true;
+    }, [reload]),
+  );
+
+  if (week.error instanceof ApiError && week.error.status === 401) return <Redirect href="/" />;
+  if (!week.data) {
+    return (
+      <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
+        <View style={styles.pad}>
+          <Text kind="title">챌린지</Text>
+          <Loading error={week.error} onRetry={week.reload} />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const d = week.data;
+  const gap = d.gapMinutes;
+  const over = gap !== null && d.usedMinutes > gap;
+  const recs = d.firstWeek && d.challenges.length === 0 ? (USER_TYPE_OPTIONS.find((o) => o.key === me?.types?.[0])?.challenges ?? []) : [];
+
+  const doContinue = async () => {
+    if (busy) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await continueWeek('current');
+      week.reload();
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : '이어하지 못했어요');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
-      <View style={styles.pad}>
-        <Text kind="title">챌린지</Text>
-        <Empty
-          title="아직 정한 챌린지가 없어요"
-          body="이번 주 틈 중 얼마를 쓸지 정해 보세요. 만든 챌린지 목록은 다음에 들어와요"
-          action={{ label: '+ 챌린지 만들기', onPress: () => router.push('/challenges/new') }}
-        />
-      </View>
+      <ScrollView contentContainerStyle={styles.pad}>
+        <Text kind="title">이번 주 챌린지</Text>
+
+        {/* 1 틈 사용량 — 챌린지를 넣을수록 남은 틈이 줄어든다. 넘쳐도 막지 않고 경고만 */}
+        <Card>
+          {gap === null ? (
+            <Text kind="sub" color="inkSub">
+              시간표를 넣으면 이번 주 틈 중 얼마를 쓰는지 보여요
+            </Text>
+          ) : (
+            <>
+              <Text kind="body2" num>
+                틈 {minutesKo(gap)} 중 {minutesKo(d.usedMinutes)} 쓰기로
+              </Text>
+              <ProgressBar ratio={gap ? d.usedMinutes / gap : 0} />
+              <Text kind="sub" color="inkSub" num>
+                {over ? `틈보다 ${minutesKo(d.usedMinutes - gap)} 많아요` : `남은 틈 ${minutesKo(gap - d.usedMinutes)}`}
+              </Text>
+            </>
+          )}
+          {over ? <Warn>틈보다 큰 계획이에요. 그대로 시작해도 되고, 카드를 눌러 줄일 수 있어요</Warn> : null}
+        </Card>
+
+        {/* 이어하기 대기 — 지난주 것 버튼 한 번 */}
+        {d.pending.length ? (
+          <Card>
+            <Text kind="strong">지난주 챌린지 {d.pending.length}개를 이어갈까요?</Text>
+            <Text kind="sub" color="inkSub">
+              {d.pending.map((p) => `${p.name} ${targetShort(p.lastTarget, p.period)}`).join(' · ')}
+            </Text>
+            <Button kind="secondary" onPress={() => void doContinue()} busy={busy}>
+              같은 목표로 이어하기
+            </Button>
+            {err ? (
+              <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+                {err}
+              </Text>
+            ) : null}
+          </Card>
+        ) : null}
+
+        {/* 2 카드 — 누르면 13번 수정 */}
+        {d.challenges.length ? (
+          <View style={styles.list}>
+            {d.challenges.map((ch) => (
+              <ChallengeRow key={ch.id} ch={ch} gap={gap} />
+            ))}
+          </View>
+        ) : recs.length ? (
+          <Card>
+            <Text kind="strong">첫 주예요. 이런 건 어때요?</Text>
+            <Text kind="sub" color="inkSub">
+              눌러서 담기 — 이름만 채워 두니 목표는 직접 정해요
+            </Text>
+            <View style={styles.chips}>
+              {recs.map((name) => (
+                <Chip key={name} label={name} onPress={() => router.push({ pathname: '/challenges/new', params: { name } })} />
+              ))}
+            </View>
+          </Card>
+        ) : (
+          <Empty title="아직 정한 챌린지가 없어요" body="이번 주 틈 중 얼마를 쓸지 정해 보세요" />
+        )}
+
+        {/* 4·5 + 챌린지 · 이번 주 시작(→ 오늘). 정하기는 바로 저장되니 '시작'은 이동만 */}
+        <Button kind="secondary" onPress={() => router.push('/challenges/new')}>
+          + 챌린지
+        </Button>
+        {d.challenges.length ? <Button onPress={() => router.replace('/today')}>이번 주 시작</Button> : null}
+      </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function targetShort(target: number, period: 'week' | 'month'): string {
+  return `${PERIOD_LABEL[period]} ${target}`;
+}
+
+// 카드 한 줄: 이름 · 측정·기간·반복 · 카테고리 · 목표 · '틈의 n%'. 습관은 '틈 0분'. 목표 없으면 '이번 주 목표 정하기'
+function ChallengeRow({ ch, gap }: { ch: ChallengeCard; gap: number | null }) {
+  const c = usePalette();
+  const p = ch.myPeriod;
+  const target = p
+    ? ch.measure === 'time'
+      ? minutesKo(p.target)
+      : ch.measure === 'count_min'
+        ? `${p.target}회 · 1회 ${minutesKo(p.minSessionMinutes ?? 0)} 이상`
+        : `${p.target}회`
+    : null;
+  const pct = gap && p && !ch.isHabit && ch.measure !== 'count' ? percentOfGap(ch.weekUseMinutes, gap) : null;
+  const meta = [ch.isHabit ? '습관 · 틈 0분' : MEASURE_LABEL[ch.measure], PERIOD_LABEL[ch.period], ch.repeats ? '이어하기' : '끝나면 끝'].join(' · ');
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/challenges/new', params: { id: ch.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={`${ch.name} 고치기`}
+      style={[styles.row, { backgroundColor: c.surface, borderColor: c.cardBorder }]}
+    >
+      <View style={styles.rowHead}>
+        <Text kind="body2" style={styles.grow}>
+          {ch.name}
+        </Text>
+        {pct !== null ? <TeumRatio percent={pct} /> : null}
+      </View>
+      <Text kind="sub" color="inkSub">
+        {meta}
+        {ch.categoryName ? ` · ${ch.categoryName}` : ''}
+      </Text>
+      <Text kind="sub" color={target ? 'ink' : 'accent'} num>
+        {target ? `목표 ${target}` : '이번 주 목표 정하기 ›'}
+      </Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingTop: space.xl, gap: space.m },
+  pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m },
+  list: { gap: space.s },
+  row: { borderRadius: radius.l, padding: space.l, gap: space.xs, borderWidth: 1 },
+  rowHead: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  grow: { flex: 1 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
 });
