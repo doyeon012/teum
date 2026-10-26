@@ -23,7 +23,7 @@ export function daysInMonthOf(today: string): number {
 }
 
 export function periodGapEstimate(period: Period, weekGapMinutes: number, today: string): number {
-  return period === 'week' ? weekGapMinutes : Math.round((weekGapMinutes * daysInMonthOf(today)) / 7);
+  return period === 'week' ? weekGapMinutes : Math.round((weekGapMinutes * daysInMonthOf(monthStartOfWeek(kstMondayOf(today)))) / 7);
 }
 
 // 목표가 틈을 얼마나 쓰는지(분). 서버 gapUse 와 같음: 습관 0, 횟수만은 길이를 몰라 0.
@@ -44,6 +44,21 @@ export function percentOfGap(useMinutes: number, gapMinutes: number): number | n
 export function timeStep(current: number, dir: 1 | -1): number {
   const step = (dir > 0 ? current : current - 1) < 60 ? 10 : 30;
   return Math.max(0, Math.min(44_640, current + dir * step));
+}
+
+// 오늘이 든 주의 월요일(KST). 서버 weekStartOf 와 같은 규칙.
+export function kstMondayOf(today: string): string {
+  const d = new Date(`${today}T00:00:00Z`);
+  const dow = d.getUTCDay();
+  d.setUTCDate(d.getUTCDate() + (dow === 0 ? -6 : 1 - dow));
+  return d.toISOString().slice(0, 10);
+}
+
+// 그 주가 속한 달의 1일 = 그 주 목요일이 든 달(서버 period.ts monthAnchorOf 와 같은 규칙, 10-25).
+export function monthStartOfWeek(weekStart: string): string {
+  const d = new Date(`${weekStart}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 3);
+  return `${d.toISOString().slice(0, 7)}-01`;
 }
 
 export function kstToday(now = new Date()): string {

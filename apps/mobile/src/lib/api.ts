@@ -24,6 +24,9 @@ export type LoginEventsPage = components['schemas']['LoginEventsPageDto'];
 export type Challenge = components['schemas']['ChallengeDto'];
 export type ChallengeResult = components['schemas']['ChallengeResultDto'];
 export type CreateChallenge = components['schemas']['CreateChallengeDto'];
+export type ChallengesWeek = components['schemas']['ChallengesWeekDto'];
+export type ChallengeCard = components['schemas']['ChallengeCardDto'];
+export type PendingChallenge = components['schemas']['PendingChallengeDto'];
 
 export class ApiError extends Error {
   constructor(
@@ -150,4 +153,28 @@ export function patchCategory(id: string, body: { name?: string; hidden?: boolea
 // 챌린지 만들기(13번). 만들기 + 내 참여 + 이번 기간 목표 한 번에. 틈보다 크면 warnings 에 OVER_GAP(저장은 됨).
 export function createChallenge(body: CreateChallenge): Promise<ChallengeResult> {
   return call<ChallengeResult>('/v1/challenges', { method: 'POST', body: JSON.stringify(body) });
+}
+
+// 8번 정하기 화면 한 장. week = 'current' 또는 월요일 날짜. 서버가 그 주 행을 만들며 틈을 계산(6번과 같은 숫자).
+export function getChallenges(week: string, signal?: AbortSignal): Promise<ChallengesWeek> {
+  return call<ChallengesWeek>(`/v1/challenges?week=${week}`, { signal });
+}
+
+// 이어하기 대기를 지난 목표 그대로 깐다(멱등). 응답은 getChallenges 와 같음.
+export function continueWeek(week: string): Promise<ChallengesWeek> {
+  return call<ChallengesWeek>(`/v1/weeks/${week}/continue`, { method: 'POST' });
+}
+
+// 13번 수정 모드. 이름·카테고리·반복만(측정·기간은 못 바꿈).
+export function patchChallenge(id: string, body: components['schemas']['UpdateChallengeDto']): Promise<Challenge> {
+  return call<Challenge>(`/v1/challenges/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
+}
+
+export function setChallengeTarget(id: string, start: string, body: components['schemas']['SetTargetDto']): Promise<ChallengeResult> {
+  return call<ChallengeResult>(`/v1/challenges/${id}/periods/${start}/target`, { method: 'PUT', body: JSON.stringify(body) });
+}
+
+// 끝내기(archived_at). 기록은 남는다.
+export function archiveChallenge(id: string): Promise<void> {
+  return call<void>(`/v1/challenges/${id}`, { method: 'DELETE' });
 }

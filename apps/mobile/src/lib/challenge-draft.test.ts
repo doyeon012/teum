@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { daysInMonthOf, gapUse, percentOfGap, periodGapEstimate, recommendRange, timeStep } from './challenge-draft.ts';
+import { daysInMonthOf, gapUse, kstMondayOf, monthStartOfWeek, percentOfGap, periodGapEstimate, recommendRange, timeStep } from './challenge-draft.ts';
 
 describe('recommendRange', () => {
   it('틈 26시간 → 2시간 30분 ~ 4시간 (10%~15%, 30분 반올림)', () => {
@@ -19,6 +19,16 @@ describe('periodGapEstimate', () => {
     assert.equal(daysInMonthOf('2026-10-25'), 31);
     assert.equal(daysInMonthOf('2026-02-10'), 28);
     assert.equal(periodGapEstimate('month', 700, '2026-10-25'), 3100);
+  });
+});
+
+describe('monthStartOfWeek · kstMondayOf', () => {
+  it('그 주 목요일이 든 달 — 9/28 주는 10월, 10/26 주는 10월, 11/2 주는 11월', () => {
+    assert.equal(monthStartOfWeek('2026-09-28'), '2026-10-01');
+    assert.equal(monthStartOfWeek('2026-10-26'), '2026-10-01');
+    assert.equal(monthStartOfWeek('2026-11-02'), '2026-11-01');
+    assert.equal(kstMondayOf('2026-10-25'), '2026-10-19'); // 일요일
+    assert.equal(kstMondayOf('2026-10-19'), '2026-10-19');
   });
 });
 

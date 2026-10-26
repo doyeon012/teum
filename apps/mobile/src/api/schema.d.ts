@@ -155,7 +155,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["ChallengesController_week_v1"];
         put?: never;
         post: operations["ChallengesController_create_v1"];
         delete?: never;
@@ -190,6 +190,22 @@ export interface paths {
         get?: never;
         put: operations["ChallengesController_setTarget_v1"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/weeks/{week}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ContinueController_continueWeek_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -423,6 +439,79 @@ export interface components {
             /** @description 식사 시간도 틈으로 칠지 */
             mealsAsGap: boolean;
         };
+        PeriodTargetDto: {
+            /**
+             * @description 주 = KST 월요일, 달 = 1일
+             * @example 2026-10-19
+             */
+            periodStart: string;
+            /** @example 2026-10-25 */
+            periodEnd: string;
+            /** @description 분(time) 또는 회(count·count_min) */
+            target: number;
+            /** @description count_min 일 때 1회 최소 분 */
+            minSessionMinutes: number | null;
+            /**
+             * Format: date-time
+             * @description 있으면 확정된 기간 — 목표 못 바꿈
+             */
+            finalizedAt: string | null;
+        };
+        ChallengeCardDto: {
+            id: string;
+            name: string;
+            categoryId: string | null;
+            /** @enum {string} */
+            measure: "time" | "count" | "count_min";
+            /** @enum {string} */
+            period: "week" | "month";
+            /** @description 다음에도 이어하기 */
+            repeats: boolean;
+            /** @description 습관 = 틈 0분 */
+            isHabit: boolean;
+            /** @enum {string|null} */
+            whenHint: "commute" | "lunch" | "evening" | "weekend" | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description 끝낸 때
+             */
+            archivedAt: string | null;
+            /** @description 이번 기간 내 목표(만들기·목표 고치기 응답에서는 그 기간) */
+            myPeriod: components["schemas"]["PeriodTargetDto"] | null;
+            /** @description 카테고리 이름(없으면 null) */
+            categoryName: string | null;
+            /** @description 이번 주 틈을 쓰는 분. 달 챌린지는 목표 × 7/그 달 날수(10-25 결정). 목표 없으면 0 */
+            weekUseMinutes: number;
+            /** @description 이번 기간 기록 합(분 또는 회). 기록 이슈 전까지 null */
+            progress: number | null;
+            /** @description 지난주 회고에서 넘긴 양. 회고 이슈 전까지 null */
+            carriedMinutes: number | null;
+        };
+        PendingChallengeDto: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            period: "week" | "month";
+            /** @description 지난 기간 목표 */
+            lastTarget: number;
+            lastMinSessionMinutes: number | null;
+        };
+        ChallengesWeekDto: {
+            /** @example 2026-10-19 */
+            weekStart: string;
+            /** @description 그 주 틈(분). 시간표 없으면 null */
+            gapMinutes: number | null;
+            /** @description 쓰기로 한 틈(분) = 카드 weekUseMinutes 합 */
+            usedMinutes: number;
+            /** @description 끝내지 않은 내 챌린지. 만든 순서 */
+            challenges: components["schemas"]["ChallengeCardDto"][];
+            /** @description 이어하기 대기 */
+            pending: components["schemas"]["PendingChallengeDto"][];
+            /** @description 그 주 전에 목표를 둔 적이 한 번도 없음 → 유형 추천 3개 */
+            firstWeek: boolean;
+        };
         CreateChallengeDto: {
             /** @description 분(time, ≤44640) 또는 회(count·count_min, ≤1000) */
             target: number;
@@ -444,24 +533,6 @@ export interface components {
             isHabit?: boolean;
             /** @enum {string|null} */
             whenHint?: "commute" | "lunch" | "evening" | "weekend" | null;
-        };
-        PeriodTargetDto: {
-            /**
-             * @description 주 = KST 월요일, 달 = 1일
-             * @example 2026-10-19
-             */
-            periodStart: string;
-            /** @example 2026-10-25 */
-            periodEnd: string;
-            /** @description 분(time) 또는 회(count·count_min) */
-            target: number;
-            /** @description count_min 일 때 1회 최소 분 */
-            minSessionMinutes: number | null;
-            /**
-             * Format: date-time
-             * @description 있으면 확정된 기간 — 목표 못 바꿈
-             */
-            finalizedAt: string | null;
         };
         ChallengeDto: {
             id: string;
@@ -910,6 +981,29 @@ export interface operations {
             };
         };
     };
+    ChallengesController_week_v1: {
+        parameters: {
+            query?: {
+                /** @description 'current'(기본) 또는 KST 월요일 */
+                week?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 8번 정하기 화면 한 장. 틈은 그 주 행을 만들며 계산(6번과 같음) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengesWeekDto"];
+                };
+            };
+        };
+    };
     ChallengesController_create_v1: {
         parameters: {
             query?: never;
@@ -1018,6 +1112,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ContinueController_continueWeek_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 이어하기 대기를 지난 목표 그대로 그 기간에 깔고(멱등) 정하기 화면 한 장을 돌려준다 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengesWeekDto"];
+                };
             };
         };
     };

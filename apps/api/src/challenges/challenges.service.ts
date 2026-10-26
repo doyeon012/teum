@@ -8,8 +8,11 @@ import { WeeksService } from '../weeks/weeks.service.js';
 import { ChallengeMember } from './challenge-member.entity.js';
 import { Challenge, type Measure, type Period } from './challenge.entity.js';
 import {
+  type ChallengeCardDto,
   type ChallengeDto,
   type ChallengeResultDto,
+  type ChallengesWeekDto,
+  type PendingChallengeDto,
   type CreateChallengeDto,
   type PeriodTargetDto,
   type SetTargetDto,
@@ -18,7 +21,8 @@ import {
   type WarningDto,
 } from './challenges.dto.js';
 import { MemberPeriod } from './member-period.entity.js';
-import { currentPeriod, gapUse, parsePeriodStart, periodGap, periodOf, type PeriodRange } from './period.js';
+import { Category } from '../categories/category.entity.js';
+import { currentPeriod, daysIn, gapUse, isCurrentOrNextWeek, parsePeriodStart, periodForWeek, periodGap, periodOf, type PeriodRange } from './period.js';
 
 // 요청한 사람의 설정 중 틈 계산에 필요한 것(AuthGuard 가 users 행을 이미 읽어 둠).
 export type Requester = { id: string; mealsAsGap: boolean };
@@ -77,6 +81,118 @@ export class ChallengesService {
       return { challenge, period };
     });
     return result(challenge, period, gap);
+  }
+
+  // 8번 정하기 화면 한 장. 그 주 내 챌린지 카드 + 쓰기로 한 틈 + 이어하기 대기 + 첫 주 여부.
+  // 틈은 weeks 가 그 주 행을 만들며 계산(6번과 같은 숫자). 달 챌린지는 그 주가 속한 달(목요일 기준, period.ts)의 목표를 보여 준다.
+  async week(me: Requester, weekStart: string, now = new Date()): Promise<ChallengesWeekDto> {
+    const weekRange = periodOf('week', weekStart);
+    const monthRange = periodForWeek('month', weekStart);
+    const rows = await this.db
+      .getRepository(Challenge)
+      .createQueryBuilder('c')
+      .innerJoin(ChallengeMember, 'm', 'm.challenge_id = c.id AND m.user_id = :userId AND m.left_at IS NULL', { userId: me.id })
+      .leftJoin(Category, 'cat', 'cat.id = c.category_id')
+      .leftJoin(MemberPeriod, 'p', 'p.member_id = m.id AND p.period_start = CASE WHEN c.period = :week THEN :weekStart::date ELSE :monthStart::date END', {
+        week: 'week',
+        weekStart,
+        monthStart: monthRange.start,
+      })
+      // 지난 기간 중 가장 최근 것(이어하기 대기용)
+      .leftJoin(
+        (qb) =>
+          qb
+            .select('lp.member_id', 'member_id')
+            .addSelect('lp.target', 'target')
+            .addSelect('lp.min_session_minutes', 'min_session_minutes')
+            .addSelect('lp.outcome', 'outcome')
+            .addSelect('lp.period_start', 'period_start')
+            .from(MemberPeriod, 'lp')
+            .where('lp.period_end < :weekStart', { weekStart }) // 그 주 전에 끝난 기간만(달 챌린지의 이번 달은 지난 기간이 아님)
+            .andWhere('lp.member_id IN (SELECT id FROM challenge_members WHERE user_id = :userId)', { userId: me.id }) // 내 것만 훑게(리뷰 10-25)
+            .distinctOn(['lp.member_id'])
+            .orderBy('lp.member_id')
+            .addOrderBy('lp.period_start', 'DESC'),
+        'last',
+        'last.member_id = m.id',
+      )
+      .where('c.owner_id = :userId AND c.archived_at IS NULL', { userId: me.id })
+      .orderBy('c.created_at', 'ASC')
+      .select('c')
+      .addSelect('cat.name', 'category_name')
+      .addSelect('p.period_start::text', 'p_start') // date 는 raw 로 읽으면 Date 가 되어 문자열로
+      .addSelect('p.period_end::text', 'p_end')
+      .addSelect('p.target', 'p_target')
+      .addSelect('p.min_session_minutes', 'p_min')
+      .addSelect('p.finalized_at', 'p_finalized')
+      .addSelect('last.target', 'last_target')
+      .addSelect('last.min_session_minutes', 'last_min')
+      .addSelect('last.outcome', 'last_outcome')
+      .getRawAndEntities();
+
+    const monthDays = daysIn(monthRange);
+    const cards: ChallengeCardDto[] = [];
+    const pending: PendingChallengeDto[] = [];
+    rows.entities.forEach((c, i) => {
+      const r = rows.raw[i] as Record<string, unknown>;
+      const myPeriod: PeriodTargetDto | null =
+        r.p_start != null
+          ? {
+              periodStart: r.p_start as string,
+              periodEnd: r.p_end as string,
+              target: r.p_target as number,
+              minSessionMinutes: (r.p_min as number | null) ?? null,
+              finalizedAt: (r.p_finalized as Date | null) ?? null,
+            }
+          : null;
+      const use = myPeriod ? gapUse(c.measure, c.isHabit, myPeriod.target, myPeriod.minSessionMinutes) : 0;
+      cards.push({
+        ...toDto(c, myPeriod),
+        categoryName: (r.category_name as string | null) ?? null,
+        weekUseMinutes: c.period === 'week' ? use : Math.round((use * 7) / monthDays),
+        progress: null,
+        carriedMinutes: null,
+      });
+      // 이어하기 대기: 반복이고, 이번 기간 목표가 없고, 지난 기간이 있고 그게 '끝'이 아닐 때
+      if (!myPeriod && c.repeats && r.last_target != null && r.last_outcome !== 'stop') {
+        pending.push({ id: c.id, name: c.name, period: c.period, lastTarget: r.last_target as number, lastMinSessionMinutes: (r.last_min as number | null) ?? null });
+      }
+    });
+    const [{ n }] = (await this.db.query(
+      'SELECT count(*)::int AS n FROM member_periods p JOIN challenge_members m ON m.id = p.member_id WHERE m.user_id = $1 AND p.period_end < $2',
+      [me.id, weekStart],
+    )) as [{ n: number }];
+    const gap = await this.gapFor(me, 'week', weekRange, now);
+    return {
+      weekStart,
+      gapMinutes: gap,
+      usedMinutes: cards.reduce((a, c) => a + c.weekUseMinutes, 0),
+      challenges: cards,
+      pending,
+      firstWeek: n === 0,
+    };
+  }
+
+  // 이어하기: 대기 중인 것을 지난 목표 그대로 그 기간에 깐다. 멱등(UNIQUE 가 받침). 응답은 week() 와 같음.
+  async continueWeek(me: Requester, weekStart: string, now = new Date()): Promise<ChallengesWeekDto> {
+    if (!isCurrentOrNextWeek(weekStart, now)) throw apiError('VALIDATION', '이어하기는 이번 주·다음 주만 할 수 있어요'); // 지난 주에 깔면 확정 안 된 기간이 생김
+    const cur = await this.week(me, weekStart, now);
+    if (cur.pending.length) {
+      await this.db.transaction(async (em) => {
+        for (const p of cur.pending) {
+          const member = await em.getRepository(ChallengeMember).findOneByOrFail({ challengeId: p.id, userId: me.id });
+          const range = periodForWeek(p.period, weekStart);
+          await em
+            .getRepository(MemberPeriod)
+            .createQueryBuilder()
+            .insert()
+            .values({ memberId: member.id, periodStart: range.start, periodEnd: range.end, target: p.lastTarget, minSessionMinutes: p.lastMinSessionMinutes })
+            .orIgnore()
+            .execute();
+        }
+      });
+    }
+    return this.week(me, weekStart, now);
   }
 
   // 이름·카테고리·언제·반복만. 끝낸 챌린지는 404(없는 것과 같이).
