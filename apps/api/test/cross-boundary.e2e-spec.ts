@@ -96,6 +96,8 @@ describe.skipIf(mondayDawn)('자정·주 넘는 기록', () => {
     }).expect(201);
     ids.rec = r.body.record.id;
     expect(r.body.record.minutes).toBe(60);
+    // 지난주는 월 12:05 에 마감 — 그 뒤 올린 기록은 지난주 진행에 안 센다(회고 규칙). 시각과 상관없이 돌게 '끝난 그때 올린 것'으로 둔다
+    await db.query(`UPDATE records SET created_at = ended_at WHERE id = $1`, [ids.rec]);
     expect((await card(ids.read)).progress).toBe(30);
     expect((await reviewOf(lastWeek, ids.read)).progress).toBe(30);
   });
