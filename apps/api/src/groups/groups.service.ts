@@ -136,7 +136,7 @@ export class GroupsService {
       members: members
         .filter((m) => m.group_id === g.id)
         .map((m) => ({ nickname: m.deleted_at ? '나간 사람' : m.nickname, isOwner: m.user_id === g.owner_id, isMe: m.user_id === userId })),
-      challenges: challenges.filter((c) => c.groupId === g.id).map(({ id, name, joined }) => ({ id, name, joined })),
+      challenges: challenges.filter((c) => c.groupId === g.id).map(({ groupId: _g, ...c }) => c),
     }));
   }
 

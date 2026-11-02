@@ -27,6 +27,7 @@ export class ChallengeDto {
   @ApiProperty({ nullable: true, enum: WHEN_HINTS }) whenHint: WhenHint | null;
   @ApiProperty({ enum: SCOPES, description: '혼자·그룹. 못 바꿈' }) scope: Scope;
   @ApiProperty({ nullable: true, type: String, description: 'scope=group 일 때만' }) groupId: string | null;
+  @ApiProperty({ description: '내가 만든 챌린지 — 아니면(그룹 챌린지 참여) 이름·카테고리·반복·끝내기는 못 하고 내 목표만' }) isOwner: boolean;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt: Date;
   @ApiProperty({ nullable: true, type: String, format: 'date-time', description: '끝낸 때' }) archivedAt: Date | null;
   @ApiProperty({ type: PeriodTargetDto, nullable: true, description: '이번 기간 내 목표(만들기·목표 고치기 응답에서는 그 기간)' })

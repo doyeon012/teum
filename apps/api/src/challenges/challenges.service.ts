@@ -29,6 +29,9 @@ import { currentPeriod, daysIn, gapUse, isCurrentOrNextWeek, parsePeriodStart, p
 // 요청한 사람의 설정 중 틈 계산에 필요한 것(AuthGuard 가 users 행을 이미 읽어 둠).
 export type Requester = { id: string; mealsAsGap: boolean };
 
+// groups 모듈에 넘기는 그룹 챌린지 한 줄 — 참여 화면이 목표 칸(분·회·1회 최소)을 고르려고 측정·기간·습관도.
+export type GroupChallenge = { id: string; groupId: string; name: string; measure: Measure; period: Period; isHabit: boolean; repeats: boolean; joined: boolean };
+
 // 참여 1단계 결과(planJoin → applyJoin). 트랜잭션 밖에서 읽어 둔 것.
 export type JoinPlan = { userId: string; challenge: Challenge; target: number; minSession: number | null; range: PeriodRange; gap: number | null };
 const JOIN_NOT_FOUND = '그 챌린지를 찾을 수 없어요'; // 없음·끝남·혼자·남의 그룹 — 어느 경우인지 알리지 않게 한 문구
@@ -91,7 +94,7 @@ export class ChallengesService {
       );
       return { challenge, period };
     });
-    return result(challenge, period, gap);
+    return result(challenge, period, gap, me.id);
   }
 
   // 8번 정하기 화면 한 장. 그 주 내 챌린지 카드 + 쓰기로 한 틈 + 이어하기 대기 + 첫 주 여부.
@@ -164,7 +167,7 @@ export class ChallengesService {
           : null;
       const use = myPeriod ? gapUse(c.measure, c.isHabit, myPeriod.target, myPeriod.minSessionMinutes) : 0;
       cards.push({
-        ...toDto(c, myPeriod),
+        ...toDto(c, myPeriod, me.id),
         categoryName: (r.category_name as string | null) ?? null,
         groupName: (r.group_name as string | null) ?? null,
         weekUseMinutes: c.period === 'week' ? use : Math.round((use * 7) / monthDays),
@@ -270,7 +273,7 @@ export class ChallengesService {
     if (dto.repeats !== undefined) cur.repeats = dto.repeats;
     await repo.save(cur);
     const range = currentPeriod(cur.period, now);
-    return toDto(cur, await this.myPeriod(this.db.manager, me.id, cur.id, range.start));
+    return toDto(cur, await this.myPeriod(this.db.manager, me.id, cur.id, range.start), me.id);
   }
 
   // 끝내기 — archived_at. 기록·지난 달성률은 남는다. 두 번 눌러도 204.
@@ -315,7 +318,7 @@ export class ChallengesService {
       }
       return row;
     });
-    return result(challenge, period, gap);
+    return result(challenge, period, gap, me.id);
   }
 
   // 그룹 챌린지 참여(#38) + 이번 기간 내 목표. 그 그룹의 지금 멤버만(나간 멤버·닫힌 그룹·남의 그룹은 404 — 없는 것과 같은 문구).
@@ -364,22 +367,22 @@ export class ChallengesService {
       await periods.update({ memberId: member.id, periodStart: range.start, finalizedAt: IsNull() }, { target: plan.target, minSessionMinutes: plan.minSession });
     }
     const period = await periods.findOneBy({ memberId: member.id, periodStart: range.start });
-    if (!period) return { challenge: toDto(challenge, null), warnings: [], gapMinutes: plan.gap, joined: fresh }; // 이미 참여 중인데 이번 기간 목표가 없음(이어하기 대기)
-    return { ...result(challenge, period, plan.gap), joined: fresh };
+    if (!period) return { challenge: toDto(challenge, null, userId), warnings: [], gapMinutes: plan.gap, joined: fresh }; // 이미 참여 중인데 이번 기간 목표가 없음(이어하기 대기)
+    return { ...result(challenge, period, plan.gap, userId), joined: fresh };
   }
 
   // groups 모듈용 조회(groups → challenges 방향, 코드설계 2-1). 그 그룹들의 끝나지 않은 그룹 챌린지 + 내가 참여 중인지. 만든 순서.
-  async groupChallenges(userId: string, groupIds: string[]): Promise<{ id: string; groupId: string; name: string; joined: boolean }[]> {
+  async groupChallenges(userId: string, groupIds: string[]): Promise<GroupChallenge[]> {
     if (groupIds.length === 0) return [];
     const rows = (await this.db.query(
-      `SELECT c.id, c.group_id, c.name, (m.id IS NOT NULL) AS joined
+      `SELECT c.id, c.group_id, c.name, c.measure, c.period, c.is_habit, c.repeats, (m.id IS NOT NULL) AS joined
          FROM challenges c
          LEFT JOIN challenge_members m ON m.challenge_id = c.id AND m.user_id = $1 AND m.left_at IS NULL
         WHERE c.group_id = ANY($2::uuid[]) AND c.archived_at IS NULL
         ORDER BY c.created_at`,
       [userId, groupIds],
-    )) as { id: string; group_id: string; name: string; joined: boolean }[];
-    return rows.map((r) => ({ id: r.id, groupId: r.group_id, name: r.name, joined: r.joined }));
+    )) as { id: string; group_id: string; name: string; measure: Measure; period: Period; is_habit: boolean; repeats: boolean; joined: boolean }[];
+    return rows.map((r) => ({ id: r.id, groupId: r.group_id, name: r.name, measure: r.measure, period: r.period, isHabit: r.is_habit, repeats: r.repeats, joined: r.joined }));
   }
 
   // 초대 미리보기·수락용: 그 그룹의 끝나지 않은 챌린지면 이름, 아니면 null(남의 그룹 챌린지 id 로 이름을 캐내지 못하게).
@@ -455,17 +458,18 @@ function carriedOf(periodStart: string, r: Record<string, unknown>): number | nu
 }
 
 // 그 기간 틈과 비교해 OVER_GAP. 틈이 null(시간표 없음)이면 경고 없음.
-function result(challenge: Challenge, period: MemberPeriod, gap: number | null): ChallengeResultDto {
+function result(challenge: Challenge, period: MemberPeriod, gap: number | null, userId: string): ChallengeResultDto {
   const warnings: WarningDto[] = [];
   if (gap !== null && gapUse(challenge.measure, challenge.isHabit, period.target, period.minSessionMinutes) > gap) warnings.push({ code: 'OVER_GAP' });
-  return { challenge: toDto(challenge, toPeriodDto(period)), warnings, gapMinutes: gap };
+  return { challenge: toDto(challenge, toPeriodDto(period), userId), warnings, gapMinutes: gap };
 }
 
 function toPeriodDto(p: MemberPeriod): PeriodTargetDto {
   return { periodStart: p.periodStart, periodEnd: p.periodEnd, target: p.target, minSessionMinutes: p.minSessionMinutes, finalizedAt: p.finalizedAt };
 }
 
-export function toDto(c: Challenge, myPeriod: PeriodTargetDto | null): ChallengeDto {
+// userId = 요청한 사람 — 그룹 챌린지는 만든 사람만 이름·끝내기를 하니 화면이 칸을 잠그려고 isOwner 를 같이 준다(#38)
+export function toDto(c: Challenge, myPeriod: PeriodTargetDto | null, userId: string): ChallengeDto {
   return {
     id: c.id,
     name: c.name,
@@ -477,6 +481,7 @@ export function toDto(c: Challenge, myPeriod: PeriodTargetDto | null): Challenge
     whenHint: c.whenHint,
     scope: c.scope,
     groupId: c.groupId,
+    isOwner: c.ownerId === userId,
     createdAt: c.createdAt,
     archivedAt: c.archivedAt,
     myPeriod,

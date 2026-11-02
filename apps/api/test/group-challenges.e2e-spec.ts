@@ -112,7 +112,8 @@ describe('그룹 챌린지', () => {
     const ids = cards.map((c) => c.id);
     expect(ids).toContain(joinedC.body.challenge.id);
     expect(ids).not.toContain(notJoined.body.challenge.id);
-    expect(cards.find((c) => c.id === joinedC.body.challenge.id)).toMatchObject({ scope: 'group', groupName: '아침반' });
+    expect(cards.find((c) => c.id === joinedC.body.challenge.id)).toMatchObject({ scope: 'group', groupName: '아침반', isOwner: false });
+    expect(joinedC.body.challenge.isOwner).toBe(true); // 만든 사람
     const ownerSolo = ((await week(owner).expect(200)).body.challenges as { scope: string; groupName: string | null }[]).find((c) => c.scope === 'solo');
     expect(ownerSolo?.groupName).toBeNull();
   });

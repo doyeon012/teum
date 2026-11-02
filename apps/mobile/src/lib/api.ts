@@ -42,6 +42,10 @@ export type Inquiry = components['schemas']['InquiryDto'];
 export type InquiriesPage = components['schemas']['InquiriesPageDto'];
 export type AdminInquiry = components['schemas']['AdminInquiryDto'];
 export type AdminInquiriesPage = components['schemas']['AdminInquiriesPageDto'];
+export type Group = components['schemas']['GroupDto'];
+export type GroupChallenge = components['schemas']['GroupChallengeDto'];
+export type InvitePreview = components['schemas']['InvitePreviewDto'];
+export type AcceptInviteResult = components['schemas']['AcceptInviteResultDto'];
 
 export class ApiError extends Error {
   constructor(
@@ -195,6 +199,30 @@ export function getChallenges(week: string, signal?: AbortSignal): Promise<Chall
 // 이어하기 대기를 지난 목표 그대로 깐다(멱등). 응답은 getChallenges 와 같음.
 export function continueWeek(week: string): Promise<ChallengesWeek> {
   return call<ChallengesWeek>(`/v1/weeks/${week}/continue`, { method: 'POST' });
+}
+
+// 그룹 챌린지 참여 + 이번 기간 내 목표(#38). 이미 참여면 200 으로 지금 상태.
+export function joinChallenge(id: string, body: components['schemas']['JoinChallengeDto']): Promise<ChallengeResult> {
+  return call<ChallengeResult>(`/v1/challenges/${id}/members`, { method: 'POST', body: JSON.stringify(body) });
+}
+
+// 그룹(#38): 내 그룹·만들기·초대 링크 다시 만들기
+export async function getGroups(signal?: AbortSignal): Promise<Group[]> {
+  return (await call<components['schemas']['GroupListDto']>('/v1/groups', { signal })).groups;
+}
+export function createGroup(name: string): Promise<Group> {
+  return call<Group>('/v1/groups', { method: 'POST', body: JSON.stringify({ name }) });
+}
+export async function regenerateInviteCode(groupId: string): Promise<string> {
+  return (await call<components['schemas']['InviteCodeDto']>(`/v1/groups/${groupId}/invite-code`, { method: 'POST' })).inviteCode;
+}
+
+// 초대 미리보기(공개 — 토큰 없어도 됨)·수락. code 는 링크의 base32 10자, c 는 같이 하자는 그룹 챌린지.
+export function getInvite(code: string, c: string | null, signal?: AbortSignal): Promise<InvitePreview> {
+  return call<InvitePreview>(`/v1/invites/${encodeURIComponent(code)}${c ? `?c=${encodeURIComponent(c)}` : ''}`, { signal });
+}
+export function acceptInvite(code: string, body: components['schemas']['AcceptInviteDto'] = {}): Promise<AcceptInviteResult> {
+  return call<AcceptInviteResult>(`/v1/invites/${encodeURIComponent(code)}/accept`, { method: 'POST', body: JSON.stringify(body) });
 }
 
 // 13번 수정 모드. 이름·카테고리·반복만(측정·기간은 못 바꿈).

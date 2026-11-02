@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, ValidateIf } from 'class-validator';
+import { MEASURES, type Measure, PERIODS, type Period } from '../challenges/challenge.entity.js';
 import { ChallengeResultDto } from '../challenges/challenges.dto.js';
 
 const NAME = { min: 1, max: 20 }; // ck_groups_name 과 같게
@@ -26,6 +27,10 @@ export class GroupMemberDto {
 export class GroupChallengeDto {
   @ApiProperty() id: string;
   @ApiProperty() name: string;
+  @ApiProperty({ enum: MEASURES, description: '참여 화면 목표 칸 고르기용' }) measure: Measure;
+  @ApiProperty({ enum: PERIODS }) period: Period;
+  @ApiProperty() isHabit: boolean;
+  @ApiProperty({ description: '다음에도 이어하기' }) repeats: boolean;
   @ApiProperty({ description: '내가 참여 중' }) joined: boolean;
 }
 

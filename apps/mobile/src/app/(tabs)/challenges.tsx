@@ -1,4 +1,4 @@
-// 8 내 챌린지 정하기 — 챌린지 탭(①에선 혼자뿐이라 탭 = 정하기, 10-25 결정. ⑤에서 그룹 묶음이 위에 얹힘).
+// 8 내 챌린지 정하기 — 챌린지 탭(①에선 혼자뿐이라 탭 = 정하기, 10-25 결정). #38: 그룹이 있으면 맨 위에 '내 그룹'(링크 복사·같이 하기), 없으면 아래 '+ 그룹 만들기'.
 // GET /challenges?week=current 한 장: 틈 사용량 바 → 이어하기 띠 → 카드 → 첫 주 추천 → + 챌린지 · 이번 주 시작.
 // 지난주 것은 '이어하기' 버튼 한 번으로 들어오고, 대부분 숫자만 보고 시작한다(스토리보드 8번). 회고에서 '다음 주로' 넘긴 못 채운 양은 카드에 표시만(목표엔 안 더함, 10-26).
 import { Redirect, router, useFocusEffect } from 'expo-router';
@@ -7,7 +7,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, Chip, Empty, Loading, Pressable, ProgressBar, TeumRatio, Text, Warn } from '@/components/ui';
-import { ApiError, type ChallengeCard, continueWeek, getChallenges } from '@/lib/api';
+import { CreateGroup, GroupSection } from '@/components/group-section';
+import { ApiError, type ChallengeCard, continueWeek, getChallenges, getGroups } from '@/lib/api';
 import { MEASURE_LABEL, PERIOD_LABEL, percentOfGap } from '@/lib/challenge-draft';
 import { useSession } from '@/lib/session';
 import { addDaysIso } from '@/lib/review';
@@ -21,17 +22,22 @@ export default function ChallengesScreen() {
   const c = usePalette();
   const { me } = useSession();
   const week = useApi((signal) => getChallenges('current', signal));
+  const groups = useApi((signal) => getGroups(signal)); // 실패해도 정하기는 보이게 — 그룹 칸만 숨김
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   // 13번에서 만들고·고치고 돌아오면 다시(settings 와 같은 패턴). 처음 포커스는 useApi 가 이미 불렀다
   const focused = useRef(false);
   const { reload } = week;
+  const reloadGroups = groups.reload;
   useFocusEffect(
     useCallback(() => {
-      if (focused.current) reload();
+      if (focused.current) {
+        reload();
+        reloadGroups();
+      }
       focused.current = true;
-    }, [reload]),
+    }, [reload, reloadGroups]),
   );
 
   if (week.error instanceof ApiError && week.error.status === 401) return <Redirect href="/" />;
@@ -69,6 +75,16 @@ export default function ChallengesScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
         <Text kind="title">이번 주 챌린지</Text>
+
+        {groups.data?.length ? (
+          <GroupSection
+            groups={groups.data}
+            onChanged={() => {
+              groups.reload();
+              week.reload();
+            }}
+          />
+        ) : null}
 
         {/* 1 틈 사용량 — 챌린지를 넣을수록 남은 틈이 줄어든다. 넘쳐도 막지 않고 경고만 */}
         <Card>
@@ -135,6 +151,7 @@ export default function ChallengesScreen() {
         <Button kind="secondary" onPress={() => router.push('/challenges/new')}>
           + 챌린지
         </Button>
+        {groups.data ? <CreateGroup onCreated={groups.reload} /> : null}
         {d.challenges.length ? <Button onPress={() => router.replace('/today')}>이번 주 시작</Button> : null}
         {!d.firstWeek ? (
           <Button kind="text" onPress={() => router.push({ pathname: '/review', params: { week: addDaysIso(d.weekStart, -7) } })}>
@@ -177,6 +194,7 @@ function ChallengeRow({ ch, gap }: { ch: ChallengeCard; gap: number | null }) {
         {pct !== null ? <TeumRatio percent={pct} /> : null}
       </View>
       <Text kind="sub" color="inkSub">
+        {ch.groupName ? `${ch.groupName} · ` : ''}
         {meta}
         {ch.categoryName ? ` · ${ch.categoryName}` : ''}
       </Text>

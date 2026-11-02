@@ -755,6 +755,54 @@
         ]
       }
     },
+    "/v1/challenges/{id}/members": {
+      "post": {
+        "operationId": "ChallengesController_join_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinChallengeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "그룹 챌린지 참여 + 이번 기간 내 목표. 이미 참여 중이면 200(아무것도 안 바꿈 — 목표는 PUT …/target)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResultDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "그룹 챌린지가 아님·끝남·그 그룹 멤버가 아님"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "challenges"
+        ]
+      }
+    },
     "/v1/weeks/{week}/continue": {
       "post": {
         "operationId": "ContinueController_continueWeek_v1",
@@ -1080,6 +1128,200 @@
         ],
         "tags": [
           "records"
+        ]
+      }
+    },
+    "/v1/groups": {
+      "post": {
+        "operationId": "GroupsController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "그룹 만들기 — 만든 사람이 주인·첫 멤버. 초대 코드 함께",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "groups"
+        ]
+      },
+      "get": {
+        "operationId": "GroupsController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "내가 지금 멤버인 그룹 — 멤버 닉네임·그룹 챌린지(내 참여 여부)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/v1/groups/{id}/invite-code": {
+      "post": {
+        "operationId": "GroupsController_regenerate_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "새 초대 코드. 옛 링크는 바로 막힘",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCodeDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "그룹 주인이 아님"
+          },
+          "404": {
+            "description": "내 그룹이 아님"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/v1/invites/{code}": {
+      "get": {
+        "operationId": "InvitesController_preview_v1",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "c",
+            "required": false,
+            "in": "query",
+            "description": "같이 하자는 그룹 챌린지 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "공개 미리보기 — 초대한 사람 닉네임·그룹 이름·인원·(c) 챌린지 이름",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitePreviewDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "끝난 초대(닫힌 그룹·다시 만든 옛 코드·없는 코드)"
+          }
+        },
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/v1/invites/{code}/accept": {
+      "post": {
+        "operationId": "InvitesController_accept_v1",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptInviteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "그룹 참여(멱등). challengeId 가 오면 그 챌린지에 내 목표로 같이 참여",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptInviteResultDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "끝난 초대 · 그 그룹 챌린지가 아님"
+          },
+          "409": {
+            "description": "GROUP_FULL — 10명"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "groups"
         ]
       }
     },
@@ -2374,6 +2616,23 @@
               "weekend"
             ]
           },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "solo",
+              "group"
+            ],
+            "description": "혼자·그룹. 못 바꿈"
+          },
+          "groupId": {
+            "type": "string",
+            "nullable": true,
+            "description": "scope=group 일 때만"
+          },
+          "isOwner": {
+            "type": "boolean",
+            "description": "내가 만든 챌린지 — 아니면(그룹 챌린지 참여) 이름·카테고리·반복·끝내기는 못 하고 내 목표만"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -2399,6 +2658,11 @@
             "nullable": true,
             "description": "카테고리 이름(없으면 null)"
           },
+          "groupName": {
+            "type": "string",
+            "nullable": true,
+            "description": "그룹 챌린지면 그룹 이름"
+          },
           "weekUseMinutes": {
             "type": "number",
             "description": "이번 주 틈을 쓰는 분. 달 챌린지는 목표 × 7/그 달 날수(10-25 결정). 목표 없으면 0"
@@ -2423,10 +2687,14 @@
           "repeats",
           "isHabit",
           "whenHint",
+          "scope",
+          "groupId",
+          "isOwner",
           "createdAt",
           "archivedAt",
           "myPeriod",
           "categoryName",
+          "groupName",
           "weekUseMinutes",
           "progress",
           "carried"
@@ -2482,7 +2750,7 @@
             "description": "쓰기로 한 틈(분) = 카드 weekUseMinutes 합"
           },
           "challenges": {
-            "description": "끝내지 않은 내 챌린지. 만든 순서",
+            "description": "끝내지 않은, 내가 참여 중인 챌린지(내가 만든 것 + 그룹에서 참여한 것). 만든 순서",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ChallengeCardDto"
@@ -2567,6 +2835,19 @@
               "weekend"
             ],
             "nullable": true
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "solo",
+              "group"
+            ],
+            "description": "기본 solo. group 이면 groupId 필수, solo 면 보내면 400"
+          },
+          "groupId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "scope=group 일 때만. 내가 멤버인 그룹"
           }
         },
         "required": [
@@ -2623,6 +2904,23 @@
               "weekend"
             ]
           },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "solo",
+              "group"
+            ],
+            "description": "혼자·그룹. 못 바꿈"
+          },
+          "groupId": {
+            "type": "string",
+            "nullable": true,
+            "description": "scope=group 일 때만"
+          },
+          "isOwner": {
+            "type": "boolean",
+            "description": "내가 만든 챌린지 — 아니면(그룹 챌린지 참여) 이름·카테고리·반복·끝내기는 못 하고 내 목표만"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -2653,6 +2951,9 @@
           "repeats",
           "isHabit",
           "whenHint",
+          "scope",
+          "groupId",
+          "isOwner",
           "createdAt",
           "archivedAt",
           "myPeriod"
@@ -2727,6 +3028,26 @@
         }
       },
       "SetTargetDto": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "number",
+            "minimum": 0,
+            "description": "분(time, ≤44640) 또는 회(count·count_min, ≤1000)"
+          },
+          "minSessionMinutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1440,
+            "nullable": true,
+            "description": "count_min 일 때만, 필수"
+          }
+        },
+        "required": [
+          "target"
+        ]
+      },
+      "JoinChallengeDto": {
         "type": "object",
         "properties": {
           "target": {
@@ -3478,6 +3799,248 @@
         },
         "required": [
           "recordId"
+        ]
+      },
+      "CreateGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "GroupMemberDto": {
+        "type": "object",
+        "properties": {
+          "nickname": {
+            "type": "string",
+            "description": "탈퇴한 사람은 \"나간 사람\""
+          },
+          "isOwner": {
+            "type": "boolean"
+          },
+          "isMe": {
+            "type": "boolean",
+            "description": "나"
+          }
+        },
+        "required": [
+          "nickname",
+          "isOwner",
+          "isMe"
+        ]
+      },
+      "GroupChallengeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "time",
+              "count",
+              "count_min"
+            ],
+            "description": "참여 화면 목표 칸 고르기용"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month"
+            ]
+          },
+          "isHabit": {
+            "type": "boolean"
+          },
+          "repeats": {
+            "type": "boolean",
+            "description": "다음에도 이어하기"
+          },
+          "joined": {
+            "type": "boolean",
+            "description": "내가 참여 중"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "measure",
+          "period",
+          "isHabit",
+          "repeats",
+          "joined"
+        ]
+      },
+      "GroupDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "inviteCode": {
+            "type": "string",
+            "description": "초대 링크 코드. 멤버 누구나 공유, 다시 만들기는 주인만"
+          },
+          "isOwner": {
+            "type": "boolean"
+          },
+          "members": {
+            "description": "지금 멤버. 들어온 순서",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupMemberDto"
+            }
+          },
+          "challenges": {
+            "description": "끝나지 않은 그룹 챌린지. 만든 순서",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupChallengeDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "inviteCode",
+          "isOwner",
+          "members",
+          "challenges"
+        ]
+      },
+      "GroupListDto": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "description": "내가 지금 멤버인 그룹. 들어온 순서",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupDto"
+            }
+          }
+        },
+        "required": [
+          "groups"
+        ]
+      },
+      "InviteCodeDto": {
+        "type": "object",
+        "properties": {
+          "inviteCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "inviteCode"
+        ]
+      },
+      "InviteChallengeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "InvitePreviewDto": {
+        "type": "object",
+        "properties": {
+          "groupName": {
+            "type": "string"
+          },
+          "inviterNickname": {
+            "type": "string",
+            "description": "초대한 사람 = 그룹 주인 닉네임"
+          },
+          "memberCount": {
+            "type": "number"
+          },
+          "full": {
+            "type": "boolean",
+            "description": "10명이 차서 더 못 들어옴"
+          },
+          "challenge": {
+            "nullable": true,
+            "description": "c 가 그 그룹 챌린지일 때만",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InviteChallengeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "groupName",
+          "inviterNickname",
+          "memberCount",
+          "full",
+          "challenge"
+        ]
+      },
+      "AcceptInviteDto": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "초대 링크의 c. 그 그룹 챌린지여야 함"
+          },
+          "target": {
+            "type": "number",
+            "minimum": 0,
+            "description": "challengeId 와 함께 필수. 분(time) 또는 회"
+          },
+          "minSessionMinutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1440,
+            "nullable": true,
+            "description": "count_min 일 때만"
+          }
+        }
+      },
+      "AcceptInviteResultDto": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/GroupDto"
+          },
+          "challenge": {
+            "nullable": true,
+            "description": "challengeId 를 줬을 때 그 참여 결과",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChallengeResultDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "group",
+          "challenge"
         ]
       },
       "ReviewCategoryDto": {
