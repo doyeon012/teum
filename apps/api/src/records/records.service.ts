@@ -122,7 +122,7 @@ export class RecordsService {
     };
   }
 
-  // 그 주 기록 목록(끝난 시각 기준) + 겹침. 10번 시트 목록·16번 타임라인.
+  // 그 주 기록 목록(그 주와 겹치는 기록 — 주를 넘는 기록은 두 주 다에, #26 11-02) + 겹침. 10번 시트 목록·16번 타임라인.
   async list(me: Requester, weekStart: string, challengeId?: string): Promise<RecordListDto> {
     const range = periodForWeek('week', weekStart);
     const rows = (await this.db.query(
@@ -132,7 +132,7 @@ export class RecordsService {
                             AND tstzrange(o.started_at, o.ended_at, '[)') && tstzrange(r.started_at, r.ended_at, '[)')), '{}') AS overlap_ids
          FROM records r JOIN challenge_members m ON m.id = r.member_id JOIN challenges c ON c.id = m.challenge_id
         WHERE r.user_id = $1 AND r.deleted_at IS NULL AND r.ended_at IS NOT NULL
-          AND r.ended_at >= $2::timestamptz AND r.ended_at < $3::timestamptz
+          AND r.ended_at >= $2::timestamptz AND r.started_at < $3::timestamptz -- 회고·확정 크론과 같은 조건(월 00:00 정각에 끝난 건 두 주 다 — 횟수는 이번 주로 셈)
           AND ($4::uuid IS NULL OR m.challenge_id = $4::uuid)
         ORDER BY r.ended_at DESC LIMIT 500`,
       [

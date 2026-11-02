@@ -67,7 +67,8 @@ export class AdminUsersService {
       `SELECT (SELECT count(*)::int FROM users WHERE deleted_at IS NULL) AS users,
               (SELECT count(DISTINCT r.user_id)::int FROM records r JOIN users ru ON ru.id = r.user_id
                 WHERE r.deleted_at IS NULL AND ru.deleted_at IS NULL
-                  AND r.started_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Seoul')
+                  AND r.ended_at IS NOT NULL -- 켜진 타이머는 아직 기록 아님. 주를 넘는 기록은 겹치면 셈(#26, 회고·확정 크론과 같은 조건)
+                  AND r.ended_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Seoul')
                   AND r.started_at < (($1::date + 7)::timestamp AT TIME ZONE 'Asia/Seoul')) AS recorded,
               (SELECT count(*)::int FROM inquiries WHERE status = 'open') AS open`,
       [kstWeekStart(now)],

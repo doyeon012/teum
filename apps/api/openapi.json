@@ -2670,7 +2670,7 @@
             "example": "2026-10-19"
           },
           "records": {
-            "description": "끝난 시각이 그 주 안인 것(지운 것 제외), 최근 것부터",
+            "description": "그 주와 겹치는 것(주를 넘는 기록은 두 주 다, 0분 기록은 그 시각이 든 주, 월 00:00 정각에 끝난 건 두 주 다. 지운 것·켜진 타이머 제외), 끝난 시각 최근 것부터",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RecordItemDto"

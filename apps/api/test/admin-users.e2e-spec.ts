@@ -90,14 +90,14 @@ describe('GET /v1/admin/users · GET /v1/admin/crons', () => {
     await users(`?q=${'x'.repeat(51)}`).expect(400);
   });
 
-  it('이번 주 = KST 월 00:00 부터 — 일 23:59 기록은 안 세고 월 00:00 은 셈, 막힌 사람 줄 · 나간 참여는 챌린지 수에서 빠짐', async () => {
+  it('이번 주 = KST 월 00:00 부터 — 일 23:40~23:50 기록은 안 세고 월 00:00 은 셈(주를 넘는 기록은 겹치면 셈, #26), 막힌 사람 줄 · 나간 참여는 챌린지 수에서 빠짐', async () => {
     const svc = app.get(AdminUsersService);
     const now = new Date('2026-01-07T03:00:00Z'); // 수 12:00 KST, 이번 주 = 01-05 월
     const annId = await idOf('ann_100%');
     const [{ id: memberId }] = await db.query(`SELECT id FROM challenge_members WHERE user_id = $1 LIMIT 1`, [annId]);
     const put = (startedAt: string) =>
       db.query(`INSERT INTO records (user_id, member_id, client_event_id, started_at, ended_at, source) VALUES ($1, $2, gen_random_uuid(), $3, $3::timestamptz + interval '10 minutes', 'tap')`, [annId, memberId, startedAt]);
-    await put('2026-01-04T14:59:00Z'); // 일 23:59 KST — 지난주
+    await put('2026-01-04T14:40:00Z'); // 일 23:40~23:50 KST — 지난주
     expect((await svc.list({}, now)).summary.recordedThisWeek).toBe(0);
     await put('2026-01-04T15:00:00Z'); // 월 00:00 KST
     expect((await svc.list({}, now)).summary.recordedThisWeek).toBe(1);
