@@ -76,13 +76,18 @@ export function RecordEditSheet({
     // 길이는 길이 칸이 보이고 바꿨을 때만(횟수 챌린지로 옮겨도 원래 길이는 남긴다 — 다시 옮기면 필요해서)
     const showLength = !isCount || ch.measure === 'count_min';
     try {
-      const res = await patchRecord(base.id, {
+      const out = await patchRecord(base.id, {
         baseRev: base.rev,
         ...(challengeId !== base.challengeId ? { challengeId } : {}),
         ...(endMoved ? { endedAt: joinKst(date, endMin) } : {}),
         ...(showLength && minutes !== base.minutes ? { minutes } : {}),
         ...(isCount && qty !== base.qty ? { qty } : {}),
       });
+      if (out.kind === 'queued') {
+        onSaved(`${ch.name} 고쳤어요 · 연결되면 올릴게요`);
+        return;
+      }
+      const res = out.result;
       const label = isCount ? `${res.record.qty}회` : minutesKo(res.record.minutes);
       const overlap = res.warnings.some((w) => w.code === 'OVERLAP');
       const late = res.warnings.some((w) => w.code === 'LATE_FOR_FINALIZED');

@@ -54,7 +54,12 @@ export function TimerStaleSheet({
     setBusy(true);
     setErr(null);
     try {
-      const res = await stopTimer(timer.id, endIso);
+      const out = await stopTimer(timer.id, endIso);
+      if (out.kind === 'queued') {
+        onDone(`${timer.challengeName} ${minutesKo(minutes)} 저장했어요 · 연결되면 올릴게요`, null);
+        return;
+      }
+      const res = out.result;
       if (res.duplicate) onDone('다른 기기에서 이미 껐어요', null);
       else {
         const late = res.warnings.some((w) => w.code === 'LATE_FOR_FINALIZED');
