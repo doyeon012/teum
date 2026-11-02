@@ -43,6 +43,17 @@ describe('요청 횟수 제한', () => {
     expect(res.status).toBe(401);
   });
 
+  it('Render 안쪽 홉(10.x)이 뒤에 붙어도 실제 IP 로 따로 센다 — 모두가 한 칸을 같이 쓰지 않게(#90)', async () => {
+    const hit = (client: string) =>
+      request(app.getHttpServer())
+        .post('/v1/auth/google')
+        .set('X-Forwarded-For', `${client}, 10.29.4.17`)
+        .send({ idToken: 'not-a-real-token' });
+    for (let i = 0; i < 10; i++) expect((await hit('198.51.100.1')).status).toBe(401);
+    expect((await hit('198.51.100.1')).status).toBe(429);
+    expect((await hit('198.51.100.2')).status).toBe(401); // 같은 안쪽 홉 뒤의 다른 사람
+  });
+
   it('health 는 제한 밖', async () => {
     for (let i = 0; i < 70; i++) {
       await request(app.getHttpServer()).get('/v1/health').set('X-Forwarded-For', '203.0.113.9').expect(200);
