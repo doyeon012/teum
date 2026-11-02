@@ -16,6 +16,8 @@ class FakeGoogle {
 }
 
 // 로그인 기록(#50): 성공·실패 기록, 관리자 조회(커서·필터·IP 가림), 90일 정리. 로그인은 파일당 10회 아래로(1분 제한).
+type Page = { body: { items: { id: string }[]; nextCursor: string | null } }; // 커서 루프에서 res 타입을 못 좁혀서(TS7022)
+
 describe('login_events · GET /v1/admin/login-events · cleanup', () => {
   let app: INestApplication;
   let db: DataSource;
@@ -86,7 +88,7 @@ describe('login_events · GET /v1/admin/login-events · cleanup', () => {
     const seen: string[] = [];
     let cursor: string | null = null;
     for (let i = 0; i < 10; i++) {
-      const res = await list(`?limit=2${cursor ? `&cursor=${cursor}` : ''}`).expect(200);
+      const res: Page = await list(`?limit=2${cursor ? `&cursor=${cursor}` : ''}`).expect(200);
       seen.push(...res.body.items.map((x: { id: string }) => x.id));
       cursor = res.body.nextCursor;
       if (!cursor) break;
@@ -105,7 +107,7 @@ describe('login_events · GET /v1/admin/login-events · cleanup', () => {
     const seen: string[] = [];
     let cursor: string | null = null;
     for (let i = 0; i < 20; i++) {
-      const res = await list(`?limit=1${cursor ? `&cursor=${cursor}` : ''}`).expect(200);
+      const res: Page = await list(`?limit=1${cursor ? `&cursor=${cursor}` : ''}`).expect(200);
       seen.push(...res.body.items.map((x: { id: string }) => x.id));
       cursor = res.body.nextCursor;
       if (!cursor) break;
