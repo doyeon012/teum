@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { TimerRow } from '@/components/timer-row';
+import { TodayGaps } from '@/components/today-gaps';
 import { TimerStaleSheet } from '@/components/timer-stale-sheet';
 import { Button, Card, Chip, Empty, Loading, Pressable, ProgressBar, QuickAdd, Text, Toast } from '@/components/ui';
 import { ApiError } from '@/lib/api';
@@ -303,6 +304,9 @@ export default function TodayScreen() {
             </Text>
           ) : null}
         </View>
+
+        {/* 오늘 비는 시간 — 언제 하면 되는지(#96) */}
+        <TodayGaps pieces={d.todayPieces ?? []} date={d.date} offsetMs={d.offsetMs} />
 
         {/* 회고 진입 — 일요일 저녁엔 이번 주, 그 뒤엔 안 닫은 지난주부터(15번) */}
         {d.reviewPrompt ? (

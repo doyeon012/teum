@@ -3053,6 +3053,37 @@
           "challengeId"
         ]
       },
+      "TodayGapPieceDto": {
+        "type": "object",
+        "properties": {
+          "startMin": {
+            "type": "number"
+          },
+          "endMin": {
+            "type": "number",
+            "description": "그날 안에서 끝(최대 1440)"
+          },
+          "bundle": {
+            "type": "string",
+            "enum": [
+              "commute",
+              "evening",
+              "weekend",
+              "other"
+            ]
+          },
+          "filledMinutes": {
+            "type": "number",
+            "description": "이 구간에 이미 채운 분 — 끝난 기록만(켜진 타이머는 끌 때 들어감), 겹침은 한 번만"
+          }
+        },
+        "required": [
+          "startMin",
+          "endMin",
+          "bundle",
+          "filledMinutes"
+        ]
+      },
       "ReviewPromptDto": {
         "type": "object",
         "properties": {
@@ -3199,6 +3230,13 @@
             "nullable": true,
             "description": "오늘 틈 몫(요일별 틈). 시간표 없으면 null"
           },
+          "todayPieces": {
+            "description": "오늘 비는 구간(30분 이상, 시각 순). 시간표 없으면 빈 배열 (#96)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TodayGapPieceDto"
+            }
+          },
           "weekGapMinutes": {
             "type": "number",
             "nullable": true
@@ -3263,6 +3301,7 @@
           "date",
           "weekStart",
           "todayGapMinutes",
+          "todayPieces",
           "weekGapMinutes",
           "weekRemainingMinutes",
           "streakWeeks",
