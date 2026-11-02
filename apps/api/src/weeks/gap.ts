@@ -2,7 +2,8 @@
 // 규칙(10-23 grill): 일주일 − (잠 ∪ 쉬기 ∪ 고정 ∪ 식사). 겹치면 한 번만. meals_as_gap 이면 식사는 틈, 출퇴근(commute)은 늘 틈.
 // 쉬기(rest)는 사용자가 적는 "안 채우는 시간" — 깨어 있는 시간 전부를 틈으로 세면 너무 각박해서(10-23 도연).
 // 짧은 틈도 총량에 넣고(계산식과 숫자가 맞게), 화면 목록은 30분 이상만. 자정에서 잘라 날짜별로 센다.
-// 이번 주 예외 · 근무표는 ④에서 입력에 더한다.
+// 이번 주만 다른 일정(week_exceptions, #30 11-02)은 exceptions 로 받는다 — 비어요는 시간표의 고정 일정(근무·수업)에서만 빼고
+// (잠·식사·쉬기는 그대로 — 휴가라고 쉬기가 틈이 되면 숫자가 부풀어서, 리뷰 11-02), 바빠요는 그 뒤에 더한다(같은 날 휴가+여행이면 여행이 남게). 근무표는 ④.
 import type { BlockKind } from '../timetables/timetable-block.entity.js';
 
 const DAY = 1440;
@@ -11,6 +12,8 @@ const EVENING = 17 * 60; // 평일 이 시각부터 '저녁'
 export const LIST_MIN = 30; // 목록에 보일 최소 길이(분)
 
 export type GapBlock = { weekday: number; startMin: number; endMin: number; kind: BlockKind; label: string };
+// 그 주 하루 안의 예외(0 ≤ start < end ≤ 1440). removes=true 면 '비어요'(휴가로 근무 빠짐), false 면 '바빠요'(야근·여행)
+export type GapException = { weekday: number; startMin: number; endMin: number; removes: boolean };
 // '점심 후'는 뺐다 — 점심 먹고 회사에 있는 시간은 틈이 아니라서(근무를 09–18 한 덩어리로 넣으면 안 생긴다, 10-23).
 export type Bundle = 'commute' | 'evening' | 'weekend' | 'other';
 export const BUNDLES: readonly Bundle[] = ['commute', 'evening', 'weekend', 'other'];
@@ -64,6 +67,21 @@ function complement(list: Span[]): Span[] {
   return out;
 }
 
+// list 에서 minus 를 뺀다(둘 다 합쳐진 구간).
+function subtract(list: Span[], minus: Span[]): Span[] {
+  const out: Span[] = [];
+  for (const [s, e] of list) {
+    let at = s;
+    for (const [ms, me] of minus) {
+      if (me <= at || ms >= e) continue;
+      if (ms > at) out.push([at, ms]);
+      at = Math.max(at, me);
+    }
+    if (at < e) out.push([at, e]);
+  }
+  return out;
+}
+
 // 구간을 cuts 지점에서 자른다.
 function cut(list: Span[], cuts: number[]): Span[] {
   return list.flatMap(([s, e]) => {
@@ -72,10 +90,14 @@ function cut(list: Span[], cuts: number[]): Span[] {
   });
 }
 
-export function computeGap(blocks: GapBlock[], mealsAsGap: boolean): GapResult {
-  const busyKind = (k: BlockKind) => k === 'sleep' || k === 'rest' || k === 'fixed' || (k === 'meal' && !mealsAsGap);
+export function computeGap(blocks: GapBlock[], mealsAsGap: boolean, exceptions: GapException[] = []): GapResult {
+  const busyKind = (k: BlockKind) => k === 'rest' || k === 'fixed' || (k === 'meal' && !mealsAsGap);
   const sleep = merge(blocks.filter((b) => b.kind === 'sleep').flatMap(spans));
-  const busy = merge(blocks.filter((b) => busyKind(b.kind)).flatMap(spans));
+  const exSpan = (x: GapException): Span => [x.weekday * DAY + x.startMin, x.weekday * DAY + x.endMin];
+  const fixed = merge(blocks.filter((b) => b.kind === 'fixed').flatMap(spans));
+  const otherBusy = blocks.filter((b) => b.kind !== 'fixed' && b.kind !== 'sleep' && busyKind(b.kind)).flatMap(spans);
+  const freed = subtract(fixed, merge(exceptions.filter((x) => x.removes).map(exSpan)));
+  const busy = merge([...freed, ...otherBusy, ...exceptions.filter((x) => !x.removes).map(exSpan), ...sleep]);
   const commute = merge(blocks.filter((b) => b.kind === 'commute').flatMap(spans));
   // 자정 · 평일 17시 · 출퇴근 경계에서 자른 틈 조각마다 묶음을 붙인다.
   const cuts = [

@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { Button, Card, Chip, Loading, Pressable, Text } from '@/components/ui';
+import { WeekExceptionsSheet } from '@/components/week-exceptions-sheet';
 import { WeekTimeline } from '@/components/week-timeline';
 import { ApiError, type GapPiece, getWeek } from '@/lib/api';
 import { radius, space } from '@/lib/theme';
@@ -31,6 +32,7 @@ export default function WeekScreen() {
   const week = useApi((signal) => getWeek('current', signal));
   const [openDay, setOpenDay] = useState<number | null>(null);
   const [mode, setMode] = useState<'summary' | 'timeline'>('summary'); // 요약 ↔ 타임라인(16번, #36)
+  const [exOpen, setExOpen] = useState(false); // 7 이번 주만 다른 일정(#30)
 
   // 웹에서 로그아웃 상태로 /week 를 바로 열거나(401), 시간표가 없어졌으면(409) 분기 화면으로(리뷰 10-23)
   if (week.error instanceof ApiError && week.error.status === 401) return <Redirect href="/" />;
@@ -129,12 +131,10 @@ export default function WeekScreen() {
 
         {/* 4·5·6 다음 화면 자리 — 7번 예외(④) · 8번 챌린지 · 쉬어가기(④)는 아직 */}
         <View style={styles.actions}>
-          <Button kind="secondary" disabled accessibilityLabel="이번 주만 다른 일정, 곧 나와요">
-            이번 주만 다른 일정 · 곧
+          <Button kind="secondary" onPress={() => setExOpen(true)}>
+            {`이번 주만 다른 일정${week.data.exceptions?.length ? ` · ${week.data.exceptions.length}개` : ''}`}
           </Button>
-          <Button disabled accessibilityLabel="챌린지 정하러 가기, 곧 나와요">
-            챌린지 정하러 가기 · 곧
-          </Button>
+          <Button onPress={() => router.navigate('/challenges')}>챌린지 정하러 가기</Button>
           <Button kind="text" onPress={() => router.push('/timetable')}>
             시간표 고치기 (다음 주부터)
           </Button>
@@ -142,6 +142,17 @@ export default function WeekScreen() {
         </>
         )}
       </ScrollView>
+      {exOpen ? (
+        <WeekExceptionsSheet
+          weekStart={week.data.weekStart}
+          initial={week.data.exceptions ?? []}
+          onClose={() => setExOpen(false)}
+          onSaved={() => {
+            setExOpen(false);
+            week.reload();
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

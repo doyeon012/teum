@@ -164,6 +164,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/weeks/{week}/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["WeeksController_putExceptions_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/weeks/preview": {
         parameters: {
             query?: never;
@@ -660,6 +676,16 @@ export interface components {
             /** @description 묶음별 합(분). 짧은 틈 포함, 합 = gapMinutes */
             bundles: components["schemas"]["BundlesDto"];
         };
+        WeekExceptionDto: {
+            /** @example 2026-11-05 */
+            date: string;
+            startMin: number;
+            endMin: number;
+            /** @example 야근 */
+            label: string;
+            /** @description false 바빠요(틈 줄어듦) · true 비어요(틈 늘어남, 잠은 안 뺌) */
+            removes: boolean;
+        };
         WeekDto: {
             /**
              * @description KST 월요일
@@ -672,7 +698,14 @@ export interface components {
             isRest: boolean;
             /** Format: date-time */
             finalizedAt: string | null;
+            /** @description 이번 주만 다른 일정까지 반영한 틈(#30) */
             gap: components["schemas"]["GapDto"];
+            /** @description 그 주 이번 주만 다른 일정(날짜·시각 순) */
+            exceptions: components["schemas"]["WeekExceptionDto"][];
+        };
+        PutWeekExceptionsDto: {
+            /** @description 그 주 예외 전체(통째로 바꿈). 빈 배열이면 다 지움 */
+            exceptions: components["schemas"]["WeekExceptionDto"][];
         };
         GapPreviewDto: {
             blocks: components["schemas"]["BlockInput"][];
@@ -1691,6 +1724,32 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description 없으면 그 주 행을 만든다(기본 시간표로 틈 계산). 시간표 없으면 409 NO_TIMETABLE */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekDto"];
+                };
+            };
+        };
+    };
+    WeeksController_putExceptions_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutWeekExceptionsDto"];
+            };
+        };
+        responses: {
+            /** @description 이번 주만 다른 일정 통째로 바꿈 → 다시 계산한 그 주 묶음. 이번 주만(다음 주는 400), 확정된 주는 409 PERIOD_FINALIZED */
             200: {
                 headers: {
                     [name: string]: unknown;
