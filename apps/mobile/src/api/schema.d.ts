@@ -244,6 +244,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/records/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordsController_sync_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/records": {
         parameters: {
             query?: never;
@@ -812,6 +828,86 @@ export interface components {
             /** @description count_min 일 때만, 필수 */
             minSessionMinutes?: number | null;
         };
+        SyncEventDto: {
+            /** @enum {string} */
+            op: "create" | "update" | "delete" | "timer_stop";
+            /**
+             * Format: uuid
+             * @description 기기가 만든 ID. create 면 그 기록의 멱등 키, 나머지는 결과를 짝짓는 용도
+             */
+            clientEventId: string;
+            /**
+             * Format: uuid
+             * @description update·delete·timer_stop 의 대상 기록
+             */
+            recordId?: string;
+            /**
+             * Format: uuid
+             * @description update·delete 에서 recordId 대신 — 그 기록을 만든 create 의 clientEventId. 응답을 못 받아 서버 id 를 모르는 기록을 가리킬 때
+             */
+            targetClientEventId?: string;
+            /** @description update — 마지막으로 본 rev */
+            baseRev?: number;
+            /** Format: uuid */
+            challengeId?: string;
+            /**
+             * Format: date-time
+             * @description 폰에서 누른 시각(오프라인이면 올릴 때가 아니라 누른 때)
+             */
+            endedAt?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            minutes?: number;
+            qty?: number;
+            /** @enum {string} */
+            source?: "tap" | "plus";
+        };
+        SyncRequestDto: {
+            /** @description 순서대로 처리. 최대 100건 */
+            events: components["schemas"]["SyncEventDto"][];
+        };
+        RecordDto: {
+            id: string;
+            challengeId: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt: string;
+            qty: number;
+            /** @enum {string} */
+            source: "tap" | "plus" | "timer" | "edit";
+            /** @description 분 */
+            minutes: number;
+            /** @description 수정 충돌용. 고칠 때 baseRev 로 돌려보낸다 */
+            rev: number;
+        };
+        RecordWarningDto: {
+            /**
+             * @description OVERLAP = 겹침, LATE_FOR_FINALIZED = 마감(끝난 다음 날 12:00 KST)이 지난 주·기간 — '이미 확정된 기간이라 점수에는 안 들어가요'
+             * @enum {string}
+             */
+            code: "OVERLAP" | "LATE_FOR_FINALIZED";
+            /** @description 겹친 기록 id(OVERLAP 일 때만, 아니면 빈 배열) */
+            recordIds: string[];
+        };
+        SyncErrorDto: {
+            code: string;
+            message: string;
+        };
+        SyncResultDto: {
+            clientEventId: string;
+            /** @enum {string} */
+            status: "created" | "duplicate" | "updated" | "deleted" | "conflict" | "rejected";
+            /** @description created·duplicate·updated = 저장된 행, conflict = 서버 최신본 */
+            record?: components["schemas"]["RecordDto"];
+            warnings?: components["schemas"]["RecordWarningDto"][];
+            /** @description rejected 일 때 이유 */
+            error?: components["schemas"]["SyncErrorDto"];
+        };
+        SyncResponseDto: {
+            /** @description 보낸 순서 그대로 */
+            results: components["schemas"]["SyncResultDto"][];
+        };
         RecordItemDto: {
             id: string;
             challengeId: string;
@@ -848,30 +944,6 @@ export interface components {
             /** @description 길이(분). 끝에서 거슬러 시작을 잡는다 */
             minutes?: number;
             qty?: number;
-        };
-        RecordDto: {
-            id: string;
-            challengeId: string;
-            /** Format: date-time */
-            startedAt: string;
-            /** Format: date-time */
-            endedAt: string;
-            qty: number;
-            /** @enum {string} */
-            source: "tap" | "plus" | "timer" | "edit";
-            /** @description 분 */
-            minutes: number;
-            /** @description 수정 충돌용. 고칠 때 baseRev 로 돌려보낸다 */
-            rev: number;
-        };
-        RecordWarningDto: {
-            /**
-             * @description OVERLAP = 겹침, LATE_FOR_FINALIZED = 마감(끝난 다음 날 12:00 KST)이 지난 주·기간 — '이미 확정된 기간이라 점수에는 안 들어가요'
-             * @enum {string}
-             */
-            code: "OVERLAP" | "LATE_FOR_FINALIZED";
-            /** @description 겹친 기록 id(OVERLAP 일 때만, 아니면 빈 배열) */
-            recordIds: string[];
         };
         RecordResultDto: {
             record: components["schemas"]["RecordDto"];
@@ -1798,6 +1870,30 @@ export interface operations {
             };
         };
     };
+    RecordsController_sync_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncRequestDto"];
+            };
+        };
+        responses: {
+            /** @description 보낸 순서대로 created·duplicate·updated·deleted·conflict·rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncResponseDto"];
+                };
+            };
+        };
+    };
     RecordsController_list_v1: {
         parameters: {
             query?: {
@@ -1811,7 +1907,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 그 주 기록 목록(끝난 시각 기준) + 겹침 id */
+            /** @description 그 주와 겹치는 기록 목록 + 겹침 id */
             200: {
                 headers: {
                     [name: string]: unknown;

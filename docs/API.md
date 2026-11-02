@@ -143,7 +143,7 @@
 | DELETE | /v1/records/{id} | 삭제(`deleted_at`). 토스트 "되돌리기"와 켜진 타이머 "안 했어요"(24번)도 이것 — 켜진 타이머면 대기 중 타이머 알림도 취소 | 9, 10, 24 | W records | ① | 204, 멱등(남의 것·이미 지운 것도 204). 30일 뒤 정리 (10-26) |
 | POST | /v1/timer | 타이머 시작: `{ clientEventId, challengeId }` → 서버 시각으로 `ended_at` 빈 행 | 9 | W records, member_periods(get-or-create) | ② | 횟수만·습관 챌린지는 400 `VALIDATION`(타이머 없음, 11-02). 201 `{ timer, duplicate }` — 같은 ID 재전송이면 `duplicate: true`(그사이 꺼졌으면 `timer: null`). 켜진 게 있으면 409 `TIMER_RUNNING` + `details.timer`(한 사람당 하나, 부분 UNIQUE `uq_records_running_timer`). 2·4시간 알림 예약(notifications)은 ③ 알림에서 붙인다(10-26) |
 | POST | /v1/timer/stop | 타이머 끝: `{ recordId, endedAt? }`(없으면 서버 지금 / 24번이면 고친 시각) | 9, 24 | W records(조건부 UPDATE), member_periods(get-or-create) | ② | 200 `RecordResultDto`(+ warnings). 이미 꺼졌으면 200 + 그 행 `duplicate: true`, 지운 것·남의 것 404. 24시간 넘으면 422 `TIMER_TOO_LONG`, 시작보다 앞이면 400, 서버보다 2분 넘게 미래면 422 `FUTURE_TIME`, 끝이 지난 주보다 옛날이면 400. 알림 취소는 ③ |
-| POST | /v1/records/sync | 오프라인 일괄: `events[]` = `client_event_id` + `op`(create/update/delete/timer_stop) + 최종본 + `base_rev` → 항목별 `created / duplicate / updated / conflict / rejected` + `warnings` | 23 | W records, member_periods, notifications / R challenge_members | ② | 순서대로, 항목마다 savepoint(하나 실패해도 나머지 진행). 최대 100건. 타이머 시작은 안 받음 |
+| POST | /v1/records/sync | 오프라인 일괄: `events[]` = `{ op(create·update·delete·timer_stop), clientEventId, recordId? 또는 targetClientEventId?(update·delete — 만든 create 의 ID), baseRev?, challengeId?, startedAt?, endedAt?(누른 시각), minutes?, qty?, source? }` → 200 `{ results: [{ clientEventId, status(created·duplicate·updated·deleted·conflict·rejected), record?, warnings?, error? }] }` 보낸 순서대로 | 23 | W records, member_periods / R challenge_members | ② | (11-02 구현) 항목마다 기존 함수(POST /records · PATCH · DELETE · /timer/stop)를 따로 불러 하나 거절돼도 나머지 진행. 칸 검사도 항목마다 — 틀리면 그 항목만 `rejected`(VALIDATION), 모르는 칸은 버림(옛 앱 큐 하위 호환, 요청 전체 400 이면 큐가 영영 못 빠져서). 4xx 는 그 항목 rejected, 5xx 는 요청 전체 실패(폰이 큐 그대로 두고 다시). conflict = 서버 최신본 `record`. 같은 delete·timer_stop 을 다시 보내도 deleted·duplicate. create·timer_stop 은 endedAt 필수. 제약 위반·행 없음도 그 항목만 rejected. 최대 100건(넘으면 400). 타이머 시작은 안 받음(rejected) |
 
 ### review — 주·월 회고 (3)
 
@@ -236,20 +236,28 @@
 ### 3-1. 오프라인 기록 업로드 (`POST /records/sync`)
 
 ```
-폰(오프라인)   +15분 → 기기 큐(앱 expo-sqlite · 웹 빌드 localStorage)에 {client_event_id:A, op:create, challenge_id, started_at, ended_at} · 진행률 바로 반영(⏳)
-               같은 기록 수정 → 큐의 A를 최종본으로 덮음(올리기 전이면 create 하나만 남음)
-               켜진 타이머 "끝" → {op:timer_stop, record_id:R, ended_at:눌린 시각}
-연결/앱 열기   POST /v1/records/sync {events:[A, …]}  (최대 100건, 순서대로)
-서버           항목마다 SAVEPOINT
-                 ├ 시각 검사: ended_at > now()+2분 → rejected(FUTURE_TIME)
-                 ├ create: challenge_id+나 → member_id 찾기 → member_periods get-or-create
-                 │        INSERT … ON CONFLICT (user_id, client_event_id) DO NOTHING
-                 │        → 0행이면 duplicate(기존 행 반환), 켜진 타이머와 충돌이면 rejected(TIMER_RUNNING)
-                 ├ update/delete: base_rev = stored.rev 일 때만 반영하고 rev+1 → updated / 아니면 conflict(서버본)
-                 ├ timer_stop: 3-2의 조건부 UPDATE
-                 └ 겹침 검사 → warnings(OVERLAP)
-               확정된 주의 기록이어도 저장(개인 통계만, 확정 숫자 그대로) → warnings(LATE_FOR_FINALIZED)
-폰             created/duplicate/updated → 큐에서 지움 · conflict → 서버본으로 교체 · rejected → 큐에서 지우고 "올리지 못한 기록 n개 · 보기"(이유와 함께, 다시 넣을 수 있게) · warnings → "겹치는 기록이 있어요 · 보기"
+폰            기록 쓰기는 늘 큐 → sync 한 길(온라인이어도, 코드설계 2-2). 큐 = 앱 expo-sqlite kv-store · 웹 localStorage
+              +15분 → 큐에 {op:create, clientEventId:A, challengeId, endedAt:누른 시각, minutes} · 진행률 바로 반영(⏳, 근사)
+              큐 합치기(아직 안 보낸 것만):
+                · A 를 고침 → create A 를 최종본으로 덮음 / A 를 지움 → create A 를 큐에서 뺌
+                · 서버 기록 R 을 두 번 고침 → update 하나로(처음 baseRev 유지, 바꾼 칸만 최신 값으로)
+              보냈는데 응답을 못 받은 A(서버 id 모름)를 고치거나 지우면 → {op:update|delete, targetClientEventId:A}
+              켜진 타이머 "끝" → {op:timer_stop, recordId:R, endedAt:누른 시각}
+연결/앱 열기  POST /v1/records/sync {events:[…]}  (최대 100건, 순서대로)
+서버          항목마다 기존 함수를 따로 부름(각자 트랜잭션 — 하나 거절돼도 나머지 진행)
+                ├ 칸 검사: 항목마다. 틀리면 그 항목만 rejected(VALIDATION), 모르는 칸은 버림(옛 앱 큐 하위 호환)
+                ├ create·timer_stop 은 endedAt(누른 시각) 필수 — 올린 시각으로 들어가면 안 돼서
+                ├ 시각 검사: endedAt > 서버+2분 → rejected(FUTURE_TIME), 지난 주보다 옛날 → rejected(VALIDATION)
+                ├ create: 내 챌린지 → 참여 → member_periods get-or-create → INSERT … ON CONFLICT (user_id, client_event_id) DO NOTHING
+                │        → 0행이면 duplicate(기존 행). 켜진 타이머와 시간이 겹쳐도 막지 않음(10-26, OVERLAP 경고만)
+                ├ update: recordId 또는 targetClientEventId 로 대상. baseRev = rev 일 때만 반영, rev+1 → updated / 아니면 conflict(서버본)
+                ├ delete: recordId 또는 targetClientEventId. baseRev 안 봄(지우기가 이김). 다시 보내도·못 찾아도 deleted
+                ├ timer_stop: 3-2 조건부 UPDATE. 이미 꺼졌으면 duplicate
+                └ 겹침 검사 → warnings(OVERLAP), 확정된 주면 저장 + warnings(LATE_FOR_FINALIZED)
+              4xx·제약 위반·행 없음 → 그 항목 rejected. 연결 끊김 같은 5xx → 요청 전체 실패
+폰            created·duplicate·updated·deleted → 큐에서 지움 · conflict → 서버본으로 교체 + 안내
+              rejected → 큐에서 지우고 "올리지 못한 기록 n개"(이유) — 다시 넣기 화면은 써보고(11-02)
+              요청 전체 실패(5xx·네트워크·401·429) → 큐 그대로, 다음 기회에 다시. 100건 넘으면 100건씩 나눠서
 ```
 
 ### 3-2. 타이머 시작·끝 (조건부 UPDATE)

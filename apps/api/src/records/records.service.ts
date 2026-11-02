@@ -109,6 +109,8 @@ export class RecordsService {
       .execute();
     const row = await repo.findOneByOrFail({ userId: me.id, clientEventId: dto.clientEventId });
     const duplicate = (inserted.raw as unknown[]).length === 0; // ON CONFLICT DO NOTHING 이면 RETURNING 이 비어 온다(identifiers 는 채워져서 못 씀)
+    // 같은 ID 가 켜진 타이머 행이면(끝 시각 없음) 기록으로 돌려줄 수 없다 — 500 이면 sync 큐가 영영 막혀서 400 으로(리뷰 11-02)
+    if (row.endedAt === null) throw apiError('VALIDATION', '켜진 타이머와 같은 ID예요');
     // 같은 ID 로 다른 챌린지를 보냈어도 저장된 행의 챌린지를 돌려준다
     const rowChallengeId =
       duplicate && row.memberId !== member.id
@@ -337,6 +339,13 @@ export class RecordsService {
         await this.recentDurations(r.member_id, 3),
       ),
     };
+  }
+
+  // sync 의 update·delete 가 폰이 만든 ID(그 기록을 만든 create 의 clientEventId)로 대상을 가리킬 때(#25 리뷰 11-02 — 응답을 못 받아 서버 id 를 모르는 기록).
+  // 지운 것까지 찾는다(delete 다시 보내기는 그대로 deleted, update 는 서비스가 NOT_FOUND)
+  async idByClientEventId(userId: string, clientEventId: string): Promise<string | null> {
+    const row = await this.db.getRepository(Rec0).findOne({ where: { userId, clientEventId }, select: { id: true } });
+    return row?.id ?? null;
   }
 
   // 되돌리기·삭제. 내 것만, 두 번 눌러도 204.
