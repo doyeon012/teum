@@ -244,6 +244,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/challenges/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ChallengesController_join_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/weeks/{week}/continue": {
         parameters: {
             query?: never;
@@ -350,6 +366,70 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["TimerController_stop_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GroupsController_list_v1"];
+        put?: never;
+        post: operations["GroupsController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{id}/invite-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["GroupsController_regenerate_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["InvitesController_preview_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/{code}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["InvitesController_accept_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -744,6 +824,15 @@ export interface components {
             isHabit: boolean;
             /** @enum {string|null} */
             whenHint: "commute" | "lunch" | "evening" | "weekend" | null;
+            /**
+             * @description 혼자·그룹. 못 바꿈
+             * @enum {string}
+             */
+            scope: "solo" | "group";
+            /** @description scope=group 일 때만 */
+            groupId: string | null;
+            /** @description 내가 만든 챌린지 — 아니면(그룹 챌린지 참여) 이름·카테고리·반복·끝내기는 못 하고 내 목표만 */
+            isOwner: boolean;
             /** Format: date-time */
             createdAt: string;
             /**
@@ -755,6 +844,8 @@ export interface components {
             myPeriod: components["schemas"]["PeriodTargetDto"] | null;
             /** @description 카테고리 이름(없으면 null) */
             categoryName: string | null;
+            /** @description 그룹 챌린지면 그룹 이름 */
+            groupName: string | null;
             /** @description 이번 주 틈을 쓰는 분. 달 챌린지는 목표 × 7/그 달 날수(10-25 결정). 목표 없으면 0 */
             weekUseMinutes: number;
             /** @description 이번 기간 기록 합(분 또는 회). 기록 이슈 전까지 null */
@@ -778,7 +869,7 @@ export interface components {
             gapMinutes: number | null;
             /** @description 쓰기로 한 틈(분) = 카드 weekUseMinutes 합 */
             usedMinutes: number;
-            /** @description 끝내지 않은 내 챌린지. 만든 순서 */
+            /** @description 끝내지 않은, 내가 참여 중인 챌린지(내가 만든 것 + 그룹에서 참여한 것). 만든 순서 */
             challenges: components["schemas"]["ChallengeCardDto"][];
             /** @description 이어하기 대기 */
             pending: components["schemas"]["PendingChallengeDto"][];
@@ -806,6 +897,16 @@ export interface components {
             isHabit?: boolean;
             /** @enum {string|null} */
             whenHint?: "commute" | "lunch" | "evening" | "weekend" | null;
+            /**
+             * @description 기본 solo. group 이면 groupId 필수, solo 면 보내면 400
+             * @enum {string}
+             */
+            scope?: "solo" | "group";
+            /**
+             * Format: uuid
+             * @description scope=group 일 때만. 내가 멤버인 그룹
+             */
+            groupId?: string;
         };
         ChallengeDto: {
             id: string;
@@ -821,6 +922,15 @@ export interface components {
             isHabit: boolean;
             /** @enum {string|null} */
             whenHint: "commute" | "lunch" | "evening" | "weekend" | null;
+            /**
+             * @description 혼자·그룹. 못 바꿈
+             * @enum {string}
+             */
+            scope: "solo" | "group";
+            /** @description scope=group 일 때만 */
+            groupId: string | null;
+            /** @description 내가 만든 챌린지 — 아니면(그룹 챌린지 참여) 이름·카테고리·반복·끝내기는 못 하고 내 목표만 */
+            isOwner: boolean;
             /** Format: date-time */
             createdAt: string;
             /**
@@ -856,6 +966,12 @@ export interface components {
             repeats?: boolean;
         };
         SetTargetDto: {
+            /** @description 분(time, ≤44640) 또는 회(count·count_min, ≤1000) */
+            target: number;
+            /** @description count_min 일 때만, 필수 */
+            minSessionMinutes?: number | null;
+        };
+        JoinChallengeDto: {
             /** @description 분(time, ≤44640) 또는 회(count·count_min, ≤1000) */
             target: number;
             /** @description count_min 일 때만, 필수 */
@@ -1126,6 +1242,78 @@ export interface components {
              * @description 끝난 시각. 없으면 서버 지금. 24번 시트에서 고친 시각. 24시간 넘으면 422 TIMER_TOO_LONG
              */
             endedAt?: string;
+        };
+        CreateGroupDto: {
+            name: string;
+        };
+        GroupMemberDto: {
+            /** @description 탈퇴한 사람은 "나간 사람" */
+            nickname: string;
+            isOwner: boolean;
+            /** @description 나 */
+            isMe: boolean;
+        };
+        GroupChallengeDto: {
+            id: string;
+            name: string;
+            /**
+             * @description 참여 화면 목표 칸 고르기용
+             * @enum {string}
+             */
+            measure: "time" | "count" | "count_min";
+            /** @enum {string} */
+            period: "week" | "month";
+            isHabit: boolean;
+            /** @description 내가 참여 중 */
+            joined: boolean;
+        };
+        GroupDto: {
+            id: string;
+            name: string;
+            /** @description 초대 링크 코드. 멤버 누구나 공유, 다시 만들기는 주인만 */
+            inviteCode: string;
+            isOwner: boolean;
+            /** @description 지금 멤버. 들어온 순서 */
+            members: components["schemas"]["GroupMemberDto"][];
+            /** @description 끝나지 않은 그룹 챌린지. 만든 순서 */
+            challenges: components["schemas"]["GroupChallengeDto"][];
+        };
+        GroupListDto: {
+            /** @description 내가 지금 멤버인 그룹. 들어온 순서 */
+            groups: components["schemas"]["GroupDto"][];
+        };
+        InviteCodeDto: {
+            inviteCode: string;
+        };
+        InviteChallengeDto: {
+            id: string;
+            name: string;
+        };
+        InvitePreviewDto: {
+            groupName: string;
+            /** @description 초대한 사람 = 그룹 주인 닉네임 */
+            inviterNickname: string;
+            memberCount: number;
+            /** @description 10명이 차서 더 못 들어옴 */
+            full: boolean;
+            /** @description c 가 그 그룹 챌린지일 때만 */
+            challenge: components["schemas"]["InviteChallengeDto"] | null;
+        };
+        AcceptInviteDto: {
+            /**
+             * Format: uuid
+             * @description 초대 링크의 c. 그 그룹 챌린지여야 함
+             */
+            challengeId?: string;
+            /** @description challengeId 와 함께 필수. 분(time) 또는 회 */
+            target?: number;
+            /** @description count_min 일 때만 */
+            minSessionMinutes?: number | null;
+        };
+        AcceptInviteResultDto: {
+            group: components["schemas"]["GroupDto"];
+            /** @description challengeId 를 줬을 때 그 참여 결과 */
+            challenge: components["schemas"]["ChallengeResultDto"] | null;
         };
         ReviewCategoryDto: {
             /** @description 대분류 id. 카테고리 없는 챌린지는 null */
@@ -1918,6 +2106,39 @@ export interface operations {
             };
         };
     };
+    ChallengesController_join_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinChallengeDto"];
+            };
+        };
+        responses: {
+            /** @description 그룹 챌린지 참여 + 이번 기간 내 목표. 이미 참여 중이면 200(아무것도 안 바꿈 — 목표는 PUT …/target) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallengeResultDto"];
+                };
+            };
+            /** @description 그룹 챌린지가 아님·끝남·그 그룹 멤버가 아님 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ContinueController_continueWeek_v1: {
         parameters: {
             query?: never;
@@ -2140,6 +2361,158 @@ export interface operations {
             };
             /** @description TIMER_TOO_LONG — 24시간 넘음(24번 시트에서 끝 시각을 고쳐 다시) · FUTURE_TIME */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GroupsController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 내가 지금 멤버인 그룹 — 멤버 닉네임·그룹 챌린지(내 참여 여부) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupListDto"];
+                };
+            };
+        };
+    };
+    GroupsController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGroupDto"];
+            };
+        };
+        responses: {
+            /** @description 그룹 만들기 — 만든 사람이 주인·첫 멤버. 초대 코드 함께 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupDto"];
+                };
+            };
+        };
+    };
+    GroupsController_regenerate_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 새 초대 코드. 옛 링크는 바로 막힘 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteCodeDto"];
+                };
+            };
+            /** @description 그룹 주인이 아님 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 내 그룹이 아님 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvitesController_preview_v1: {
+        parameters: {
+            query?: {
+                /** @description 같이 하자는 그룹 챌린지 id */
+                c?: string;
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 공개 미리보기 — 초대한 사람 닉네임·그룹 이름·인원·(c) 챌린지 이름 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitePreviewDto"];
+                };
+            };
+            /** @description 끝난 초대(닫힌 그룹·다시 만든 옛 코드·없는 코드) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InvitesController_accept_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptInviteDto"];
+            };
+        };
+        responses: {
+            /** @description 그룹 참여(멱등). challengeId 가 오면 그 챌린지에 내 목표로 같이 참여 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptInviteResultDto"];
+                };
+            };
+            /** @description 끝난 초대 · 그 그룹 챌린지가 아님 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description GROUP_FULL — 10명 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
