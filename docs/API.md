@@ -14,7 +14,7 @@
 - 앱·웹은 요청마다 `X-Client: ios|android|web/<버전>`을 보낸다(로그인 기록·문의의 기기 표시. UA 파싱 대신).
 - 구글 ID 토큰의 `aud`는 iOS·안드로이드·웹 클라이언트 ID 3개 중 하나면 통과(`GOOGLE_CLIENT_IDS`, 쉼표 구분).
 - 로그인: **`POST /v1/auth/google`** body `{ idToken }`(웹 빌드는 구글 JS 로그인, 앱은 ③ 앱 빌드에서 네이티브 구글 로그인 — Expo Go 에선 구글이 `exp://` 돌아올 주소를 안 받아 **앱 연결 코드**로 들어간다, 10-26) → 서버가 구글 공개키로 검증 → 처음이면 가입(닉네임은 자동 `틈러` + 숫자 4자리, 겹치면 다시 뽑음. 기본 대분류 11개 복사(10-25)) → `{ token, next: 'TYPE' | 'HOME' }`. 시간표가 없는지는 앱이 `GET /v1/timetables`로 판단한다(10-21 — auth·users 는 timetables 아래라 못 읽음). 막힌 계정은 403 `LOGIN_BLOCKED`. 성공·실패 모두 `login_events`(실패면 `reason`).
-- 로그아웃: 서버 API 없음. 앱이 토큰을 지우고 `DELETE /push-subscriptions?token=`만 부른다.
+- 로그아웃: 서버 API 없음. 앱이 토큰을 지운다. 이 기기 구독 지우기(`DELETE /push-subscriptions?token=`)는 ③ — 지금은 구독이 없다.
 - CORS: `WEB_ORIGIN`(웹 빌드 주소)만 허용. 앱은 출처가 없어 대상이 아니다. 쿠키를 안 쓰니 CSRF·`state` 비교는 해당 없음.
 - **요청마다 users 행 1개 읽기**: 가드가 `users`(PK)를 읽어 `token_version`·`deleted_at`(탈퇴)·`disabled_at`(로그인 막기)·`role`을 함께 본다 → 탈퇴·로그인 막기가 **바로** 반영된다. 앱은 401 또는 403 `LOGIN_BLOCKED`를 받으면 어느 화면에서든 토큰을 지우고 1번으로(막힌 문구는 1번에 보여 줌, 10-25). 같은 자리에서 `last_seen_at`이 오늘(KST) 전이면 갱신(하루 1번 쓰기).
 
@@ -29,22 +29,22 @@
 ```
 
 - 화면은 `code`로 분기한다(고정 영문 대문자). 주요 code: `UNAUTHENTICATED`(401) · `LOGIN_BLOCKED`(403) · `NOT_FOUND`(404, **볼 수 없는 남의 것은 404** — 있다는 것도 안 알림) · `FORBIDDEN`(403, **화면에 보이는데 권한만 없는 것** — 예: 팀원이 대결 그만두기, 멤버가 남이 만든 그룹 챌린지 끝내기) · `NICKNAME_TAKEN`(409) · `VALIDATION`(400) · `TIMER_RUNNING`(409) · `TIMER_TOO_LONG`(422, 24시간 초과) · `FUTURE_TIME`(422, 서버보다 2분 넘게 미래) · `GROUP_FULL`(409) · `GROUP_TOO_SMALL`(409) · `NOTIFICATION_EXPIRED`(409) · `PERIOD_FINALIZED`(409, 확정된 기간의 목표·쉬어가기 바꾸기) · `RECORD_CONFLICT`(409, 기록 고칠 때 `baseRev` 가 서버 rev 와 다름 — `details.record` 에 서버본, 10-26) · `NO_TIMETABLE`(409, 시간표 없이 주를 열 때 — 3번으로, 10-23) · `CATEGORY_TAKEN`(409, 같은 대분류 안 같은 이름) · `ADMIN_SELF`(409, 관리자가 자기 계정을 막거나 role 내리기 — 스스로 잠김 방지) · `DEFAULT_TIMETABLE`(409, 다른 시간표가 있을 때 기본 지우기) · `RATE_LIMITED`(429, IP당 1분 60회·로그인 10회) · `INTERNAL`(500, 문구 숨기고 로그만) · `DB_UNAVAILABLE`(503, `/health?db=1`만)(10-25). 코드는 `common/errors.ts` 표와 같이 간다. 확정 뒤 올라온 **기록**은 에러 없이 받는다(1-6).
-- 저장은 하고 알려만 줄 것은 에러가 아니라 성공 응답의 `warnings: [{ "code": "OVERLAP", "record_ids": [] }]`. (겹침, 틈보다 큰 목표 `OVER_GAP`, 대결 중 나가기 `IN_BATTLE`)
+- 저장은 하고 알려만 줄 것은 에러가 아니라 성공 응답의 `warnings: [{ "code": "OVERLAP", "recordIds": [] }]`. (겹침, 틈보다 큰 목표 `OVER_GAP`, 대결 중 나가기 `IN_BATTLE`)
 
 ### 1-4. 멱등 (`client_event_id`)
 
 - 기록 만들기·타이머 시작·sync 항목마다 기기가 UUID를 붙인다. DB `UNIQUE (user_id, client_event_id)`.
-- 같은 id가 다시 오면 **200 + 처음 만든 행**(처음이면 201). sync에서는 항목 결과 `duplicate`.
+- 같은 id가 다시 오면 처음 만든 행을 돌려준다. `POST /records`·`POST /timer` 는 처음이든 다시든 **201** 이고, 다시면 `duplicate: true`(11-02 코드 기준). sync에서는 항목 결과 `duplicate`.
 - 타이머 끄기는 id가 아니라 **조건부 UPDATE**로 멱등(이미 꺼졌으면 200 + 그 행).
-- 수정 충돌은 `records.rev`: **rev는 서버만 올린다.** 기기는 고칠 때 자기가 마지막으로 본 rev를 `base_rev`로 보내고, 서버는 `base_rev = stored.rev`일 때만 반영하고 rev+1. 다르면(그사이 다른 기기가 고침) `conflict` + 서버 최신본 — 폰은 서버본으로 바꾸고 "다른 기기에서 고친 내용으로 바뀌었어요" 토스트. (10-19 수정: 전엔 기기가 rev를 올려 "큰 값이 이김"이었는데, 오프라인에서 여러 번 고친 기기가 최신 수정을 이기는 문제)
+- 수정 충돌은 `records.rev`: **rev는 서버만 올린다.** 기기는 고칠 때 자기가 마지막으로 본 rev를 `baseRev`로 보내고, 서버는 `baseRev = stored.rev`일 때만 반영하고 rev+1. 다르면(그사이 다른 기기가 고침) `conflict` + 서버 최신본 — 폰은 서버본으로 바꾸고 "다른 기기에서 고친 내용으로 바뀌었어요" 토스트. (10-19 수정: 전엔 기기가 rev를 올려 "큰 값이 이김"이었는데, 오프라인에서 여러 번 고친 기기가 최신 수정을 이기는 문제)
 - 그 밖의 자연 키: 응원 `UNIQUE (from_user, to_member, emoji, on_date)` → 두 번째는 200, 푸시 구독은 `token` upsert(다른 사람 것으로 저장돼 있으면 지금 사람으로 옮김), 초대 수락은 이미 멤버면 200.
 
 ### 1-5. 시간대 (KST)
 
 - 저장 UTC `timestamptz`, 주고받는 시각은 ISO 8601 + 오프셋(`2026-10-22T07:42:00+09:00`).
 - 주 = 월 00:00 ~ 일 24:00 `Asia/Seoul`. 경로 `{week}` = 그 주 월요일 날짜(`2026-10-19`) 또는 `current`. 월요일이 아니면 400. **범위는 지난 52주 ~ 다음 주**, 밖이면 400(GET이 `user_weeks`를 get-or-create 하므로 아무 주나 행을 만들지 않게). `{month}` = `2026-10`.
-- 주·날짜 계산은 서버 함수 `kstWeekStart` 하나로만(공유 TS 패키지에 두고 프론트 미리보기도 같은 함수).
-- 모든 응답에 `server_now` — 타이머 경과·"방금 끝"은 서버 시각 기준.
+- 주·날짜 계산은 서버 `common/kst.ts`(`kstWeekStart`)에서만. 앱은 계산하지 않고 서버 값을 쓴다(미리보기도 API, 코드설계 2-3).
+- JSON 객체 응답에 `server_now`(인터셉터가 붙임) — 타이머 경과·"방금 끝"은 서버 시각 기준. 배열 응답(`GET /admin/crons`)과 204 에는 없다(11-02).
 
 ### 1-6. 권한
 
@@ -80,8 +80,8 @@
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
-| GET | /v1/me | id·이름·이메일·**닉네임·순위에 나오기**·유형(`types`, null = 아직 안 고름)·`customType`·`meals_as_gap`·role. 알림 설정 3개·카테고리 수는 그 테이블이 생길 때 | 2, 5, 18, 22 | R users, notification_prefs, categories | ① | 알림 설정 GET을 따로 두지 않음. 기기 허용 상태는 기기 값(expo-notifications) |
-| PATCH | /v1/me | 유형(여러 개, `custom`이면 `custom_type` 이름), 식사를 틈으로 칠지, **닉네임, 순위에 나오기(`hide_from_ranking`)** | 2, 3, 18 | W users | ① | `meals_as_gap` 바꾸면 틈은 다음 계산부터. 닉네임 겹치면 409 `NICKNAME_TAKEN`, 2~12자 |
+| GET | /v1/me | id·이름·이메일·**닉네임·순위에 나오기**·유형(`types`, null = 아직 안 고름)·`customType`·`mealsAsGap`·role. 알림 설정 3개는 ③. 카테고리 수는 응답에 없음(MeDto — 설정은 `GET /categories` 로) | 2, 5, 18, 22 | R users (notification_prefs 는 ③) | ① | 알림 설정 GET을 따로 두지 않음. 기기 허용 상태는 기기 값(expo-notifications) |
+| PATCH | /v1/me | 유형(여러 개, `custom`이면 `customType` 이름), 식사를 틈으로 칠지(`mealsAsGap`), **닉네임, 순위에 나오기(`hideFromRanking`)** | 2, 3, 18 | W users | ① | `mealsAsGap` 바꾸면 틈은 다음 계산부터. 닉네임 겹치면 409 `NICKNAME_TAKEN`, 2~12자 |
 | DELETE | /v1/me | 탈퇴: 한 트랜잭션 — 막기 → 푸시 구독 삭제·대기 알림 취소 → 그룹 주인 넘김/닫기 → 이름·이메일 null, 닉네임은 `나간 사람 <id>`로(unique 라 id 전체를 붙임, 화면엔 '나간 사람'만), `deleted_at`, `token_version` +1. (10-24) ①에서는 users 만 — 푸시·그룹 정리는 그 테이블이 생길 때 같은 트랜잭션에 더함. 같은 구글 계정 재로그인은 403 `LOGIN_BLOCKED` | 18 | W users, push_subscriptions, notifications, groups, group_members, challenge_members | ① | 204. 확정 숫자(`member_periods`·`user_weeks`)는 남김. 개인 기록 삭제는 `records.deleted_at` 후 30일 정리. 순위에서는 빠짐 |
 | POST | /v1/me/logout-all | 모든 기기에서 로그아웃: `token_version` +1, 내 푸시 구독 전부 삭제(③). 이 기기 로그아웃은 서버 호출 없이 앱이 토큰을 지움(Bearer, 10-24) | 18 | W users, push_subscriptions | ① | 204. 폰을 잃어버렸을 때. 이 기기도 다시 로그인 |
 
@@ -95,7 +95,7 @@
 | DELETE | /v1/timetables/{id} | 지우기(`archived_at`). 기본 시간표는 다른 시간표가 있으면 못 지움(409 `DEFAULT_TIMETABLE` — 먼저 다른 시간표를 기본으로, 스토리보드 3번). 하나뿐이면 지울 수 있음 → 시간표 없음 → 앱이 3번으로(설정 18번 '지우기', 10-24) | 3, 18 | W timetables | ① | 이번 주 `user_weeks.timetable_id`는 그대로 → "다음 주부터" |
 | PUT | /v1/shift-codes | 교대 코드 전체 교체(D/E/N/OFF, 근무·수면 시각, `sleep_day_offset`) | 3, 18 | W shift_codes | ④ | 교대근무 유형만. `week_shifts`가 참조 중인 코드는 지우지 않고 남김 |
 
-### weeks — 이번 주 틈·예외·쉬어가기·조정 (5)
+### weeks — 이번 주 틈·예외·쉬어가기·조정 (6)
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
@@ -118,7 +118,7 @@
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
-| GET | /v1/challenges?week= | 그 주 내 챌린지 카드: 측정·기간·반복·참여·카테고리·`when_hint`, 기간 목표, 진행, 넘어온 양, 이번 달 챌린지 진행, 틈 사용량(목표 합 / 틈), **이어하기 대기 목록**, 앱 제안 1개, 첫 주면 유형 추천 3개, 이번 달 목표 | 8, 13 | R challenges, challenge_members, member_periods, records, categories, user_weeks(get-or-create), suggestion_dismissals, monthly_goals, users.types | ① | 응답 `{ weekStart, gapMinutes(시간표 없으면 null), usedMinutes, challenges: [카드 + categoryName·weekUseMinutes·progress·carriedMinutes], pending: [{ id, name, period, lastTarget, lastMinSessionMinutes }], firstWeek }`. 틈은 weeks 가 그 주 행을 만들며 계산(6번과 같은 숫자 — '행을 만들지 않음'은 member_periods 얘기). 달 챌린지는 **그 주가 속한 달 = 그 주 목요일이 든 달**의 목표(만들기·목표 고치기·목록이 전부 이 규칙 — `challenges/period.ts monthAnchorOf`, 폰 `monthStartOfWeek`), 주 틈 사용량은 목표 × 7/날수(10-25 결정). `progress`·`carriedMinutes` 는 기록·회고 이슈 전까지 null. 유형 추천 3개는 폰 `user-types.ts` 표(서버는 `firstWeek` 만). 앱 제안·월 목표는 ④ |
+| GET | /v1/challenges?week= | 그 주 내 챌린지 카드: 측정·기간·반복·참여·카테고리·`when_hint`, 기간 목표, 진행, 넘어온 양, 이번 달 챌린지 진행, 틈 사용량(목표 합 / 틈), **이어하기 대기 목록**, 앱 제안 1개, 첫 주면 유형 추천 3개, 이번 달 목표 | 8, 13 | R challenges, challenge_members, member_periods, records, categories, user_weeks(get-or-create), suggestion_dismissals, monthly_goals, users.types | ① | 응답 `{ weekStart, gapMinutes(시간표 없으면 null), usedMinutes, challenges: [카드 + categoryName·weekUseMinutes·progress·carried], pending: [{ id, name, period, lastTarget, lastMinSessionMinutes }], firstWeek }`. 틈은 weeks 가 그 주 행을 만들며 계산(6번과 같은 숫자 — '행을 만들지 않음'은 member_periods 얘기). 달 챌린지는 **그 주가 속한 달 = 그 주 목요일이 든 달**의 목표(만들기·목표 고치기·목록이 전부 이 규칙 — `challenges/period.ts monthAnchorOf`, 폰 `monthStartOfWeek`), 주 틈 사용량은 목표 × 7/날수(10-25 결정). `progress` 는 지금도 null(11-02 코드 기준 `challenges.service.ts` — 진행은 9번 `GET /today` 에서 봄). `carried` 는 바로 앞 기간이 '다음 주로'이고 확정됐을 때 못 채운 양, 아니면 null(10-26). 유형 추천 3개는 폰 `user-types.ts` 표(서버는 `firstWeek` 만). 앱 제안·월 목표는 ④ |
 | POST | /v1/challenges | 만들기 + 내 참여 + 이번 기간 목표 `{ name(1~30), categoryId?, measure, period, repeats, isHabit?, whenHint?, target, minSessionMinutes? }`. `scope=group`이면 `group_id`, 선택 `monthly_goal_id` | 13 | W challenges, challenge_members, member_periods / R group_members, user_weeks(get-or-create) | ① | 201 `{ challenge, warnings: [{ code }], gapMinutes }`. 그룹은 ⑤(그룹 멤버 검사). 틈보다 크면 `warnings: OVER_GAP`(저장은 됨). `gapMinutes` = 그 기간 틈 — 달은 이번 주 틈 × 날수/7 어림(10-25 결정, ④ 월간에서 정확히), 시간표 없으면 null·경고 없음. 횟수+최소만 `minSessionMinutes`(1~1440) 필수, 나머지는 보내면 400. 목표는 1 이상(0 은 습관만), 상한 분 44640·회 1000. 남의·없는 카테고리 404 (10-25) |
 | PATCH | /v1/challenges/{id} | `{ name?, categoryId?(null = 없음), whenHint?, repeats? }` 보낸 칸만 | 13 | W challenges | ① | 만든 사람만(남의 것·끝낸 것은 404). 빈 몸 400. **측정·기간·scope는 못 바꿈**(지난 달성률·공개 범위 보호 — 보내면 400) — 새로 만든다. 응답은 ChallengeDto(이번 기간 `myPeriod` 포함) (10-25) |
 | DELETE | /v1/challenges/{id} | 끝내기(보관 `archived_at`). 기록은 남음 | 13 | W challenges | ① | 만든 사람만. 204, 멱등(남의 것·이미 끝낸 것도 204 — 있다는 것도 안 알림). 13번 수정 모드의 "끝내기" (10-25) |
@@ -136,11 +136,11 @@
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
-| GET | /v1/today | **오늘 묶음**: 오늘 틈 몫·이번 주 남은 틈, 연속(확정값 + 이번 주), 챌린지 진행(위 3개), 제안 한 줄, 켜진 타이머, 챌린지별 "방금 끝" 추정 길이, 마지막 기록 챌린지, 조정안(뜰 때만), 쉬어가는 주, 빈 상태 플래그·유형 추천, (켜진 타이머는 어느 기기에서 켰든 같음), `server_now` | 9, 11, 19, 23, 24 | R users, user_weeks, timetable_blocks, week_exceptions, week_shifts, challenges, challenge_members, member_periods, records, notifications(타이머 알림 수) / W user_weeks(get-or-create) | ① | 요청 하나(Render 깨는 동안 여러 개면 더 느림). 추정 길이를 내려줘야 오프라인 "방금 끝"이 됨. (10-26) records 모듈 소유. 응답 `{ date, weekStart, todayGapMinutes(요일별 틈), weekGapMinutes, weekRemainingMinutes(= 이번 주 틈 − 이번 주 기록 겹침 합침, 결정 10-26), streakWeeks(확정된 주는 저장 연속, 그 뒤는 기록으로 — 이번 주 없으면 지난 주부터, 10-26), reviewPrompt(`{ week, kind: this·last }` — 일요일 18시 뒤 이번 주, 아니면 회고 안 한 지난주. 그 주에 주 챌린지가 있었을 때만, 10-26), lastChallengeId, suggestion(지금 틈 조각 묶음에 when_hint 걸린 챌린지 있을 때만), empty: no_timetable·no_challenges·null, challenges: [{ id, name, measure, period, isHabit, target, minSessionMinutes, progress, estimateMinutes, lastRecordedAt }] (남은 비율 큰 순), timer: { id, challengeId, challengeName, measure, isHabit, startedAt, estimateMinutes } | null (10-26) }`. 집계는 `review/aggregate.ts`. 조정안·쉬어가기·유형 추천은 ④(추천은 폰) |
-| GET | /v1/records?week=&challengeId= | 그 주 내 기록 목록(그 주와 겹치는 것 — 주를 넘는 기록은 두 주 다, 0분 기록은 그 시각이 든 주, 월 00:00 정각에 끝난 건 두 주 다(횟수는 이번 주로 셈). 끝난 시각 최근 것부터, 11-02 #26) + 기록마다 `overlapIds` | 9, 10, 16 | R records, challenge_members, challenges | ① | 지운 것 제외. 응답 `{ weekStart, records: [{ id, challengeId, challengeName, startedAt, endedAt, qty, source, rev, minutes, overlapIds }] }`. 최대 500 (10-26) |
-| POST | /v1/records | 기록 `{ clientEventId, challengeId, endedAt?(기본 지금), startedAt? 또는 minutes?(+N분), qty?(횟수 개수), source?(tap·plus) }`. 둘 다 없으면 "방금 끝" — 서버가 길이 추정(1회 최소 → 최근 3번 평균 5분 단위 → 30분, 횟수만·습관은 0분) | 9, 19 | R challenge_members / W records, member_periods(get-or-create — 그 기간 목표 행이 없으면 지난 목표(없으면 0)로) | ① | **멱등**: 201 `{ record, warnings, duplicate }` — 같은 ID 재전송이면 `duplicate: true` 로 기존 행. 1행 그대로 저장(자정·주 넘어도). 시각은 시간대(Z·+09:00)가 있는 ISO 만(없으면 400). 이번 주·지난 주 것만(더 옛날은 400 — 지난 기간 목표 행이 몰래 생기지 않게). 목표 행 get-or-create 의 목표는 반복 챌린지면 바로 앞 기간 값, 아니면 0(회고 '여기까지'는 못 채운 양만 안 넘김 — 챌린지 끝 아님, 리뷰 10-26). 마감 지난 기간이면 0. `endedAt` 이 서버보다 2분 넘게 앞서면 422 `FUTURE_TIME`, 24시간 넘으면 422 `TIMER_TOO_LONG`, 시간 챌린지에 qty 는 400. 겹침은 `warnings: [{ code: OVERLAP, recordIds }]`(tstzrange `&&`, 0분 기록은 안 겹침). 마감 지난 주·기간이면 `{ code: LATE_FOR_FINALIZED, recordIds: [] }`(10-26). 타이머가 켜져 있어도 막지 않는다 — 겹치면 OVERLAP 만(켜진 타이머는 겹침·진행에 안 들어감, 10-26 결정). (10-26) ①에서 앱은 이걸 직접 부르고 큐·sync 는 ② 오프라인 이슈에서 `lib/records.ts` 한 곳만 바꾼다 |
-| PATCH | /v1/records/{id} | `{ baseRev, challengeId?, endedAt?, startedAt? 또는 minutes?, qty? }` 보낸 칸만. 끝만 옮기면 길이 유지 | 10, 24 | W records, member_periods(get-or-create) / R challenge_members | ① | 행 잠금 뒤 `baseRev = rev` 일 때만 반영하고 rev+1, `source=edit`. 다르면 409 `RECORD_CONFLICT` + `details.record` 서버본. 챌린지 바꾸면 서버가 새 `member_id` 찾음(내 것·끝내지 않은 것만, 아니면 404). 시각 규칙은 POST 와 같음(시간대 필수·이번 주·지난 주·미래 422). 겹침 `warnings: OVERLAP`. 마감 지난 주·기간이면 저장하고 `warnings: LATE_FOR_FINALIZED`(확정 숫자 그대로) (10-26) |
-| DELETE | /v1/records/{id} | 삭제(`deleted_at`). 토스트 "되돌리기"와 켜진 타이머 "안 했어요"(24번)도 이것 — 켜진 타이머면 대기 중 타이머 알림도 취소 | 9, 10, 24 | W records | ① | 204, 멱등(남의 것·이미 지운 것도 204). 30일 뒤 정리 (10-26) |
+| GET | /v1/today | **오늘 묶음**: 오늘 틈 몫·오늘 비는 구간 `todayPieces`(30분 이상, `{ startMin, endMin, bundle, filledMinutes }` — 채운 분은 끝난 기록만·겹침 한 번, 11-02 #96)·이번 주 남은 틈, 연속(확정값 + 이번 주), 챌린지 진행(위 3개), 제안 한 줄, 켜진 타이머, 챌린지별 "방금 끝" 추정 길이, 마지막 기록 챌린지, 조정안(뜰 때만), 쉬어가는 주, 빈 상태 플래그·유형 추천, (켜진 타이머는 어느 기기에서 켰든 같음), `server_now` | 9, 11, 19, 23, 24 | R users, user_weeks, timetable_blocks, week_exceptions, week_shifts, challenges, challenge_members, member_periods, records, notifications(타이머 알림 수 — ③) / W user_weeks(get-or-create) | ① | 요청 하나(Render 깨는 동안 여러 개면 더 느림). 추정 길이를 내려줘야 오프라인 "방금 끝"이 됨. (10-26) records 모듈 소유. 응답 `{ date, weekStart, todayGapMinutes(요일별 틈), weekGapMinutes, weekRemainingMinutes(= 이번 주 틈 − 이번 주 기록 겹침 합침, 결정 10-26), streakWeeks(확정된 주는 저장 연속, 그 뒤는 기록으로 — 이번 주 없으면 지난 주부터, 10-26), reviewPrompt(`{ week, kind: this·last }` — 일요일 18시 뒤 이번 주, 아니면 회고 안 한 지난주. 그 주에 주 챌린지가 있었을 때만, 10-26), lastChallengeId, suggestion(지금 틈 조각 묶음에 when_hint 걸린 챌린지 있을 때만), empty: no_timetable·no_challenges·null, challenges: [{ id, name, measure, period, isHabit, target, minSessionMinutes, progress, estimateMinutes, lastRecordedAt }] (남은 비율 큰 순), timer: { id, challengeId, challengeName, measure, isHabit, startedAt, estimateMinutes } | null (10-26) }`. 집계는 `review/aggregate.ts`. 조정안·쉬어가기·유형 추천은 ④(추천은 폰) |
+| GET | /v1/records?week=&challengeId= | 그 주 내 기록 목록(그 주와 겹치는 것 — 주를 넘는 기록은 두 주 다, 0분 기록은 그 시각이 든 주, 월 00:00 정각에 끝난 건 두 주 다(횟수는 이번 주로 셈). 끝난 시각 최근 것부터, 11-02 #26) + 기록마다 `overlapIds` | 9, 10, 16 | R records, challenge_members, challenges | ① | 지운 것·켜진 타이머 제외. `week` 없으면 이번 주(current). 응답 `{ weekStart, records: [{ id, challengeId, challengeName, startedAt, endedAt, qty, source, rev, minutes, overlapIds }] }`. 최대 500 (10-26) |
+| POST | /v1/records | 기록 `{ clientEventId, challengeId, endedAt?(기본 지금), startedAt? 또는 minutes?(+N분), qty?(횟수 개수), source?(tap·plus) }`. 둘 다 없으면 "방금 끝" — 서버가 길이 추정(1회 최소 → 최근 3번 평균 5분 단위 → 30분, 횟수만·습관은 0분) | 9, 19 | R challenge_members / W records, member_periods(get-or-create — 그 기간 목표 행이 없으면 지난 목표(없으면 0)로) | ① | **멱등**: 201 `{ record, warnings, duplicate }` — 같은 ID 재전송이면 `duplicate: true` 로 기존 행. 1행 그대로 저장(자정·주 넘어도). 시각은 시간대(Z·+09:00)가 있는 ISO 만(없으면 400). 이번 주·지난 주 것만(더 옛날은 400 — 지난 기간 목표 행이 몰래 생기지 않게). 목표 행 get-or-create 의 목표는 반복 챌린지면 바로 앞 기간 값, 아니면 0(회고 '여기까지'는 못 채운 양만 안 넘김 — 챌린지 끝 아님, 리뷰 10-26). 마감 지난 기간이면 0. `endedAt` 이 서버보다 2분 넘게 앞서면 422 `FUTURE_TIME`, 24시간 넘으면 422 `TIMER_TOO_LONG`, 시간 챌린지에 qty 는 400. 겹침은 `warnings: [{ code: OVERLAP, recordIds }]`(tstzrange `&&`, 0분 기록은 안 겹침). 마감 지난 주·기간이면 `{ code: LATE_FOR_FINALIZED, recordIds: [] }`(10-26). 타이머가 켜져 있어도 막지 않는다 — 겹치면 OVERLAP 만(켜진 타이머는 겹침·진행에 안 들어감, 10-26 결정). (11-02) 앱은 이걸 더 이상 부르지 않는다 — 기록 쓰기는 전부 큐 → `POST /records/sync`(서버가 항목마다 이 함수를 부름) |
+| PATCH | /v1/records/{id} | `{ baseRev, challengeId?, endedAt?, startedAt? 또는 minutes?, qty? }` 보낸 칸만. 끝만 옮기면 길이 유지 | 10, 24 | W records, member_periods(get-or-create) / R challenge_members | ① | 행 잠금 뒤 `baseRev = rev` 일 때만 반영하고 rev+1, `source=edit`. 켜진 타이머는 404(끄기는 `/timer/stop`). 바꿀 칸 없이 오면 rev 를 안 올리고 200 + 그대로(11-02). 다르면 409 `RECORD_CONFLICT` + `details.record` 서버본. 챌린지 바꾸면 서버가 새 `member_id` 찾음(내 것·끝내지 않은 것만, 아니면 404). 시각 규칙은 POST 와 같음(시간대 필수·이번 주·지난 주·미래 422). 겹침 `warnings: OVERLAP`. 마감 지난 주·기간이면 저장하고 `warnings: LATE_FOR_FINALIZED`(확정 숫자 그대로) (10-26) |
+| DELETE | /v1/records/{id} | 삭제(`deleted_at`). 토스트 "되돌리기"와 켜진 타이머 "안 했어요"(24번)도 이것 — 켜진 타이머면 대기 중 타이머 알림도 취소(③) | 9, 10, 24 | W records | ① | 204, 멱등(남의 것·이미 지운 것도 204). 30일 뒤 정리는 아직 없음 — 정리 마일스톤에서 (11-02) |
 | POST | /v1/timer | 타이머 시작: `{ clientEventId, challengeId }` → 서버 시각으로 `ended_at` 빈 행 | 9 | W records, member_periods(get-or-create) | ② | 횟수만·습관 챌린지는 400 `VALIDATION`(타이머 없음, 11-02). 201 `{ timer, duplicate }` — 같은 ID 재전송이면 `duplicate: true`(그사이 꺼졌으면 `timer: null`). 켜진 게 있으면 409 `TIMER_RUNNING` + `details.timer`(한 사람당 하나, 부분 UNIQUE `uq_records_running_timer`). 2·4시간 알림 예약(notifications)은 ③ 알림에서 붙인다(10-26) |
 | POST | /v1/timer/stop | 타이머 끝: `{ recordId, endedAt? }`(없으면 서버 지금 / 24번이면 고친 시각) | 9, 24 | W records(조건부 UPDATE), member_periods(get-or-create) | ② | 200 `RecordResultDto`(+ warnings). 이미 꺼졌으면 200 + 그 행 `duplicate: true`, 지운 것·남의 것 404. 24시간 넘으면 422 `TIMER_TOO_LONG`, 시작보다 앞이면 400, 서버보다 2분 넘게 미래면 422 `FUTURE_TIME`, 끝이 지난 주보다 옛날이면 400. 알림 취소는 ③ |
 | POST | /v1/records/sync | 오프라인 일괄: `events[]` = `{ op(create·update·delete·timer_stop), clientEventId, recordId? 또는 targetClientEventId?(update·delete — 만든 create 의 ID), baseRev?, challengeId?, startedAt?, endedAt?(누른 시각), minutes?, qty?, source? }` → 200 `{ results: [{ clientEventId, status(created·duplicate·updated·deleted·conflict·rejected), record?, warnings?, error? }] }` 보낸 순서대로 | 23 | W records, member_periods / R challenge_members | ② | (11-02 구현) 항목마다 기존 함수(POST /records · PATCH · DELETE · /timer/stop)를 따로 불러 하나 거절돼도 나머지 진행. 칸 검사도 항목마다 — 틀리면 그 항목만 `rejected`(VALIDATION), 모르는 칸은 버림(옛 앱 큐 하위 호환, 요청 전체 400 이면 큐가 영영 못 빠져서). 4xx 는 그 항목 rejected, 5xx 는 요청 전체 실패(폰이 큐 그대로 두고 다시). conflict = 서버 최신본 `record`. 같은 delete·timer_stop 을 다시 보내도 deleted·duplicate. create·timer_stop 은 endedAt 필수. 제약 위반·행 없음도 그 항목만 rejected. 최대 100건(넘으면 400). 타이머 시작은 안 받음(rejected) |
@@ -207,8 +207,8 @@
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
-| GET | /v1/admin/users?q=&limit=&cursor= | `{ summary: { users(탈퇴 빼고), recordedThisWeek(KST 월 00:00 ~ 다음 월 00:00 에 시작한 기록이 있는 사람 수, 탈퇴 빼고), openInquiries }, items, nextCursor }`. 줄: 닉네임(탈퇴면 "나간 사람")·이름·이메일·role·가입·마지막 접속·막힘·탈퇴·`challengeCount`(끝낸 챌린지·나간 참여 빼고). `q` 는 닉네임·이름·이메일 일부(대소문자 무시, `%`·`_` 는 글자 그대로, 50자까지, 탈퇴자는 닉네임으로 안 걸림) | 26 | R users, challenge_members, challenges, records(사람 수만), inquiries | ① | 커서(가입 새것부터). 기록 시각·챌린지 이름 안 나감. 그룹 수는 그룹이 생기는 ③에서(10-26) |
-| GET | /v1/admin/crons | `[{ name, lastRunAt, lastOk, warn }]` — `finalize_week`·`cleanup` 두 개. `warn` = 마지막 실패 · 8일 넘게 안 돎 · 한 번도 안 돎(null) | 26 | R cron_runs | ① | 28번(알림 큐)을 ③로 미뤄서 26번 위 카드로(10-26). 발송 크론(dispatch, 매시 · "2시간 안")은 ③에서 28번에 |
+| GET | /v1/admin/users?q=&limit=&cursor= | `{ summary: { users(탈퇴 빼고), recordedThisWeek(KST 월 00:00 ~ 다음 월 00:00 에 시작한 기록이 있는 사람 수, 탈퇴 빼고), openInquiries }, items, nextCursor }`. 줄: 닉네임(탈퇴면 "나간 사람")·이름·이메일·role·가입·마지막 접속·막힘·탈퇴·`challengeCount`(끝낸 챌린지·나간 참여 빼고). `q` 는 닉네임·이름·이메일 일부(대소문자 무시, `%`·`_` 는 글자 그대로, 50자까지, 탈퇴자는 닉네임으로 안 걸림) | 26 | R users, challenge_members, challenges, records(사람 수만), inquiries | ① | 커서(가입 새것부터). 기록 시각·챌린지 이름 안 나감. 그룹 수는 그룹이 생기는 ⑤에서 |
+| GET | /v1/admin/crons | `[{ name, lastRunAt, lastOk, warn }]` — `finalize_week`·`cleanup` 두 개. `warn` = 마지막 실패 · 8일 넘게 안 돎 · 한 번도 안 돎(null) | 26 | R cron_runs | ① | 배열이라 `server_now` 없음. 28번(알림 큐)을 ③로 미뤄서 26번 위 카드로(10-26). 발송 크론(dispatch, 매시 · "2시간 안")은 ③에서 28번에 |
 | PATCH | /v1/admin/users/{id} | 로그인 막기/풀기(`disabled`), `role` 바꾸기, `reason`(기록용). 같은 트랜잭션에서 `admin_actions`(전·후·이유). 이미 그 상태면 기록 없이 200 | 26 | W users, admin_actions | ① | 바꿀 칸이 없으면 400 `VALIDATION`. 응답은 그 사용자 한 줄(닉네임·role·막힘·탈퇴·마지막 접속). 자기 계정은 409 `ADMIN_SELF`(막기·내리기 둘 다, 이미 그 상태면 200). 행위자·대상 두 행을 id 순으로 잠그고 행위자가 아직 관리자인지 다시 봄(아니면 404) — 서로를 동시에 내려 관리자 0명이 되는 일 방지. 탈퇴한 사람은 404(막기와 섞지 않음). 막아도 `token_version`은 그대로 — 가드가 요청마다 보니 다음 요청부터 403, 풀면 같은 토큰이 다시 됨 (10-25) |
 | GET | /v1/admin/inquiries?status= | 상태별 문의(종류·보낸 사람·시각·`client`·`userAgent`·답변). `status` 기본 `open` | 26, 27 | R inquiries, users | ① | 커서. 탈퇴자는 "나간 사람"(문의는 남음) |
 | PATCH | /v1/admin/inquiries/{id} | `{ answer }` 답변 보내기(→ `answered`, 이미 답했으면 덮어씀, 닫힌 문의에 새 답이면 다시 `answered`, `null` 은 400) 또는 `{ close: true }` 닫기(→ `closed`, 답변은 그대로) — 한 번에 하나 | 27 | W inquiries, admin_actions | ① | 둘 다·둘 다 없음 400 `VALIDATION`, 없는 문의 404. 행 잠금 + 같은 트랜잭션에서 `admin_actions`(`answer_inquiry`·`close_inquiry`, 전·후). 같은 답·이미 닫힘이면 기록 없이 200. 응답은 관리자 목록 한 줄 (10-26) |
@@ -220,13 +220,13 @@
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
-| POST | /v1/internal/notifications/dispatch | **알림 발송**: 다가올 알림 채우기 → 보낼 것 `SKIP LOCKED`로 집어 보내기 → 만료·멈춘 것 정리 | — | R notification_prefs, push_subscriptions, records / W notifications, push_subscriptions(DeviceNotRegistered 삭제) | ③ | 지금은 껍데기(`not implemented yet` 응답, ③에서 채움). `X-Cron-Secret`. cron-job.org 매시 5분. 겹쳐 불려도 두 번 안 감(아래 3-4). 끝나면 `cron_runs` 갱신 |
+| POST | /v1/internal/notifications/dispatch | **알림 발송**: 다가올 알림 채우기 → 보낼 것 `SKIP LOCKED`로 집어 보내기 → 만료·멈춘 것 정리 | — | R notification_prefs, push_subscriptions, records / W notifications, push_subscriptions(DeviceNotRegistered 삭제) | ③ | 지금은 껍데기(`not implemented yet` 응답, ③에서 채움). `X-Cron-Secret`. cron-job.org 매시 5분. 겹쳐 불려도 두 번 안 감(아래 3-4). 끝나면 `cron_runs` 갱신(③ — 지금 껍데기는 안 남김) |
 | POST | /v1/internal/periods/finalize | **기간 확정**: 끝난 지 12시간 지난 기간(주 = 월 12:00, 달 = 다음 달 1일 12:00) 중 아직 안 된 것을 전부 한 번만 확정 → 대결 점수 → 다음 주 대결 행 | — | R records, timetable_blocks, week_exceptions, week_shifts / W user_weeks, member_periods, users.best_streak, battles, cron_runs | ① | (10-26 구현) `X-Cron-Secret`. **cron-job.org** 월 12:05·14:05 예비 + 매달 1일 12:05·14:05 KST(결정 10-26). 마감 + 5분부터 확정 — 12:00 직전 시작해 넘어 커밋된 기록을 놓치지 않게(리뷰 10-26). 놓쳐도 다음 실행이 따라잡음 — 마감 시각 이후 올라온 기록(`created_at`)은 안 셈. 할 게 없으면 바로 끝(멱등). 응답 `{ ok, job, tookMs, note: '새 주 행 n · 주 n · 기간 n' }`. 한 사람이라도 실패하면 나머지는 마저 하고 `cron_runs` false + 500. 대결·달 목표 쉬는 주 감산은 ⑥·④ |
-| POST | /v1/internal/cleanup | 보존 기한 지난 행 삭제(login_events 90일 — 10-25 구현, 1000줄씩 최대 20번. 보낸 알림·지운 기록 30일은 그 테이블 때), LIMIT로 나눠서 | — | W login_events(지금), cron_runs. notifications·records 는 그 테이블 때 | ① | `X-Cron-Secret`. 응답 `{ ok, job, tookMs, note }`. cron-job.org 월 12:10(10-26) |
+| POST | /v1/internal/cleanup | 보존 기한 지난 행 삭제(login_events 90일 — 10-25 구현, 1000줄씩 최대 20번. 보낸 알림 30일은 ③, 지운 기록 30일은 아직 없음 — 정리 마일스톤), LIMIT로 나눠서 | — | W login_events(지금), cron_runs. notifications 는 ③, records 는 나중 | ① | `X-Cron-Secret`. 응답 `{ ok, job, tookMs, note }`. cron-job.org 월 12:10(10-26) |
 
-**합계: 2 + 4 + 5 + 5 + 3 + 7 + 1 + 8 + 3 + 4 + 7 + 3 + 1 + 3 + 2 + 7 + 3 = 68개**
+**합계: 4 + 4 + 5 + 6 + 3 + 7 + 1 + 8 + 3 + 4 + 7 + 3 + 1 + 3 + 2 + 8 + 3 = 72개** (11-02 다시 셈)
 
-순서별: ① 36 · ② 3 · ③ 6 · ④ 11 · ⑤ 9 · ⑥ 3
+순서별: ① 40 · ② 3 · ③ 6 · ④ 11 · ⑤ 9 · ⑥ 3 (초대 수락 ⑤/⑥ 은 ⑤로 셈)
 
 
 ---
@@ -265,16 +265,16 @@
 ### 3-2. 타이머 시작·끝 (조건부 UPDATE)
 
 ```
-시작  POST /v1/timer {client_event_id, challenge_id}   ※ 오프라인이면 버튼 막힘
+시작  POST /v1/timer {clientEventId, challengeId}   ※ 오프라인이면 버튼 막힘
       BEGIN
         INSERT records(user_id, member_id, client_event_id, started_at=now(), ended_at=NULL, source='timer')
           ├ UNIQUE(user_id, client_event_id) → ON CONFLICT ON CONSTRAINT 로 조용히 → 201 + 기존 행(duplicate)
-          └ 부분 UNIQUE(user_id) WHERE ended_at IS NULL (uq_records_running_timer) 위반 → 409 TIMER_RUNNING + details.timer
+          └ 부분 UNIQUE(user_id) WHERE ended_at IS NULL AND deleted_at IS NULL (uq_records_running_timer) 위반 → 409 TIMER_RUNNING + details.timer
             ※ 대상 없는 ON CONFLICT DO NOTHING 은 이 위반까지 삼켜서 쓰지 않는다
         (③) timer_nag 켜져 있으면 notifications INSERT (send_at = 시작+2h, +4h, record_id)
       COMMIT  → 화면은 (폰 지금 + server_now 와의 차이) − started_at 으로 1초마다 다시 그림(lib/timer.ts)
 
-끝    POST /v1/timer/stop {record_id, ended_at?}
+끝    POST /v1/timer/stop {recordId, endedAt?}
       UPDATE records SET ended_at = COALESCE($t, now())          ※ rev 는 안 올림(켜진 타이머는 고치기 대상이 아니라서)
         WHERE id=$1 AND user_id=$me AND ended_at IS NULL AND deleted_at IS NULL
         ├ 1행 → 성공. (③) 그 record_id의 pending 알림 → canceled
@@ -284,13 +284,13 @@
 
 두 기기가 동시에 꺼도 `WHERE ended_at IS NULL` 때문에 먼저 온 쪽만 1행을 바꾼다. 뒤에 온 쪽은 0행 → 200 + 먼저 끈 값.
 
-### 3-3. 주 확정 크론 (`POST /v1/internal/periods/finalize`, 월 12:00·14:00 + 매달 1일 12:00 KST)
+### 3-3. 주 확정 크론 (`POST /v1/internal/periods/finalize`, 월 12:05·14:05 + 매달 1일 12:05·14:05 KST — 마감은 12:00)
 
 ```
 (10-26 구현: review/finalize.service.ts. 주·달을 따로 보지 않고 "마감 = 끝난 다음 날 12:00 KST 가 지난 것 중 finalized_at IS NULL 전부"로 한 규칙)
 W = 마감이 지난 가장 최근 주(월 12:05 전이면 지지난주 — 5분 여유), 놓친 주는 전부 주 오름차순으로 따라잡음
 1. 대상 사람마다 user_weeks(user, W) get-or-create (그 주에 앱을 안 연 사람도 — 그 주 끝 전에 가입했고 기본 시간표가 있는 사람만)
-2. 사람 단위로 작은 트랜잭션(배치 50명):
+2. 한 줄(사람의 주 · 기간 하나)씩 작은 트랜잭션 — 한 번에 user_weeks·member_periods 각각 최대 2000줄, 남으면 다음 실행(14:05)이 마저:
    a. 틈: user_weeks.timetable_id + week_exceptions + week_shifts → gap_minutes (지금은 주 행의 gap_minutes 그대로 — 예외·근무표는 ④)
    b. 그 주 member_periods(period='week', period_start=W, finalized_at IS NULL):
       기록 합계(기간 경계로 자름 / 횟수는 끝난 시각 쪽 / count_min은 기록 전체 길이 ≥ min_session_minutes)
@@ -306,7 +306,7 @@ W = 마감이 지난 가장 최근 주(월 12:05 전이면 지지난주 — 5분
    (지정 챌린지가 보관됐거나 한 팀이 2명 미만이면 만들지 않음)
 4. 달: 지난달 1일 기준 같은 조건(다음 달 1일 12:00)이면 period='month' 행도 b와 같이, 목표는 쉬는 주만큼 줄여서
 5. cron_runs('finalize_week') last_run_at = now(), last_ok = 성공 여부 (실패해도 남기고 5xx)
-※ 확정 칸(user_weeks 확정값·member_periods 확정값·users.best_streak)은 review 가 사람 단위 트랜잭션에서 직접 UPDATE — 모듈 규칙의 예외(코드설계 2장, 10-26)
+※ 확정 칸(user_weeks 확정값·member_periods 확정값·users.best_streak)은 review 가 사람 단위 트랜잭션에서 직접 UPDATE — 모듈 규칙의 예외(코드설계 2-1, 10-26)
 ※ 연속은 앞 주가 확정돼 있으면 그 저장값 + 이번 주. 오늘 화면·회고도 같은 규칙(review/aggregate.ts streakEndingAt)
 ```
 

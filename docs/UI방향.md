@@ -112,7 +112,7 @@
 ## Expo에서 옮길 때
 
 - 토큰은 `theme.ts`의 `light` / `dark` 객체. 단위 없는 숫자(dp).
-- 테마: `useColorScheme()`(기기 설정) + 설정값 → `theme-context.tsx` 하나로 합쳐 `usePalette`가 읽음(10-24). 설정값은 이 기기에만 저장 — 웹은 `localStorage`(`theme-store.ts`, 토큰과 같은 방식), 앱은 ③ 빌드 때 `AsyncStorage`로. 없거나 못 읽으면 자동. 렌더 전에 동기로 읽어 첫 화면이 깜빡이지 않게. 웹은 `color-scheme`·`theme-color`도 따라감.
+- 테마: `useColorScheme()`(기기 설정) + 설정값 → `theme-context.tsx` 하나로 합쳐 `usePalette`가 읽음(10-24). 설정값은 이 기기에만 저장 — 토큰과 같은 kv(`theme-store.ts` → `lib/kv`) — 웹은 `localStorage`, 앱은 `expo-secure-store`(`kv.native.ts`, 10-26. AsyncStorage 는 안 들임). 없거나 못 읽으면 자동. 렌더 전에 동기로 읽어 첫 화면이 깜빡이지 않게. 웹은 `color-scheme`·`theme-color`도 따라감.
 - 글꼴: `expo-font`로 Pretendard 포함, 로드 전엔 스플래시 유지 (③ 앱 빌드 때 — 지금은 시스템 글꼴).
 - 노치·홈 바: `react-native-safe-area-context`. 터치 영역이 모자란 작은 버튼은 `hitSlop`으로 44 맞춤.
 - 웹 빌드도 같은 토큰. 웹은 폰 폭(최대 480) 가운데 정렬 — 아직 안 함(지금은 전체 폭, 관리자 표만 960).
