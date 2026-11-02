@@ -32,4 +32,18 @@ describe('validateEnv', () => {
   it('JWT_SECRET이 짧으면 멈춘다', () => {
     expect(() => validateEnv({ ...ok, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
   });
+
+  it('운영에서 예시 값(change-me…)이면 멈춘다, 로컬은 그대로', () => {
+    const example = {
+      ...ok,
+      JWT_SECRET: 'change-me-local-jwt-secret-at-least-32-characters',
+      CRON_SECRET: 'change-me-local-cron-secret',
+    };
+    expect(() => validateEnv(example)).not.toThrow();
+    expect(() => validateEnv({ ...example, NODE_ENV: 'production' })).toThrow(/JWT_SECRET/);
+    expect(() => validateEnv({ ...ok, CRON_SECRET: 'change-me-local-cron-secret', NODE_ENV: 'production' })).toThrow(
+      /CRON_SECRET/,
+    );
+    expect(() => validateEnv({ ...ok, NODE_ENV: 'production' })).not.toThrow();
+  });
 });

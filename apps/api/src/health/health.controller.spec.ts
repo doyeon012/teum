@@ -29,6 +29,14 @@ describe('HealthController', () => {
     expect(query).toHaveBeenCalledWith('SELECT 1');
   });
 
+  it('?db=1 을 연달아 불러도 30초 안에는 DB를 한 번만', async () => {
+    const query = vi.fn().mockResolvedValue([{ '?column?': 1 }]);
+    const c = controller(query);
+    await c.get('1');
+    expect(await c.get('1')).toMatchObject({ db: 'ok' });
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
   it('DB가 안 되면 503 DB_UNAVAILABLE', async () => {
     const query = vi.fn().mockRejectedValue(new Error('down'));
     await expect(controller(query).get('1')).rejects.toMatchObject({ status: 503 });
