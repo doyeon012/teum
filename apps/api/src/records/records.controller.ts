@@ -23,18 +23,31 @@ import {
   UpdateRecordDto,
 } from './records.dto.js';
 import { RecordsService } from './records.service.js';
+import { SyncRequestDto, SyncResponseDto } from './sync.dto.js';
+import { SyncService } from './sync.service.js';
 
-// API records 중 목록·3초 기록·고치기·되돌리기(4). 타이머는 아래 TimerController, sync 는 ② 오프라인.
+// API records 중 목록·3초 기록·고치기·되돌리기·sync(5). 타이머는 아래 TimerController.
 @ApiTags('records')
 @ApiBearerAuth()
 @Controller('records')
 export class RecordsController {
-  constructor(private readonly records: RecordsService) {}
+  constructor(
+    private readonly records: RecordsService,
+    private readonly syncer: SyncService,
+  ) {}
+
+  // 폰 큐 올리기(API 3-1). 앱의 기록 쓰기는 전부 여기로(코드설계 2-2). 항목별 결과, 4xx 는 그 항목만 rejected
+  @Post('sync')
+  @HttpCode(200)
+  @ApiOkResponse({ type: SyncResponseDto, description: '보낸 순서대로 created·duplicate·updated·deleted·conflict·rejected' })
+  async sync(@Req() req: AuthedRequest, @Body() body: SyncRequestDto): Promise<SyncResponseDto> {
+    return { results: await this.syncer.sync(req.user, body.events) };
+  }
 
   @Get()
   @ApiQuery({ name: 'week', required: false, description: "'current'(기본) 또는 KST 월요일" })
   @ApiQuery({ name: 'challengeId', required: false, format: 'uuid' })
-  @ApiOkResponse({ type: RecordListDto, description: '그 주 기록 목록(끝난 시각 기준) + 겹침 id' })
+  @ApiOkResponse({ type: RecordListDto, description: '그 주와 겹치는 기록 목록 + 겹침 id' })
   list(
     @Req() req: AuthedRequest,
     @Query('week') raw?: string,
