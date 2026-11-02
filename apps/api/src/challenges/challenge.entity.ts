@@ -1,16 +1,19 @@
 import { Check, Column, CreateDateColumn, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { Category } from '../categories/category.entity.js';
+import { Group } from '../groups/group.entity.js';
 import { User } from '../users/user.entity.js';
 
 export const MEASURES = ['time', 'count', 'count_min'] as const;
 export type Measure = (typeof MEASURES)[number];
 export const PERIODS = ['week', 'month'] as const;
 export type Period = (typeof PERIODS)[number];
+export const SCOPES = ['solo', 'group'] as const;
+export type Scope = (typeof SCOPES)[number];
 export const WHEN_HINTS = ['commute', 'lunch', 'evening', 'weekend'] as const;
 export type WhenHint = (typeof WHEN_HINTS)[number];
 
 // docs/ERD.md challenges. 측정·기간·scope 는 만든 뒤 못 바꾼다(지난 달성률·공개 범위 보호) — 새로 만든다.
-// ①에선 scope='solo' 만. group_id 는 ⑤에서 FK 를 붙인다(groups 테이블이 생길 때) — 칼럼과 CHECK 는 지금부터.
+// scope='group' 이면 group_id 필수(CHECK). group_id FK 는 #38(11-02)에서 붙임 — 그룹 챌린지는 만든 사람 말고도 참여 행으로 들어온다.
 // 지우지 않고 archived_at 으로 끝낸다(기록·지난 달성률은 남음).
 @Entity('challenges')
 @Index('idx_challenges_owner_id', ['ownerId'])
@@ -50,10 +53,14 @@ export class Challenge {
   repeats: boolean;
 
   @Column({ type: 'text', default: 'solo', comment: 'solo · group. 못 바꿈' })
-  scope: 'solo' | 'group';
+  scope: Scope;
 
-  @Column({ type: 'uuid', nullable: true, comment: 'scope=group 일 때만. FK 는 ⑤에서' })
+  @Column({ type: 'uuid', nullable: true, comment: 'scope=group 일 때만' })
   groupId: string | null;
+
+  @ManyToOne(() => Group, { onDelete: 'NO ACTION', nullable: true })
+  @JoinColumn({ name: 'group_id', foreignKeyConstraintName: 'fk_challenges_group_id' })
+  group?: Group | null;
 
   @Column({ type: 'boolean', default: false, comment: '습관 = 틈 0분 (틈 사용량에 안 들어감)' })
   isHabit: boolean;

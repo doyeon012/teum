@@ -106,7 +106,7 @@ erDiagram
     text period "week·month"
     bool repeats "다음에도 이어하기"
     text scope "solo·group (바꾸기 없음)"
-    uuid group_id FK "scope=group일 때만. FK 는 ⑤(groups 생길 때)"
+    uuid group_id FK "scope=group일 때만. FK 는 #38(11-02)에서 붙임"
     bool is_habit "틈 0분"
     text when_hint "틈 묶음 코드: commute·lunch·evening·weekend·null"
     timestamptz created_at
@@ -230,8 +230,9 @@ erDiagram
   groups {
     uuid id PK
     uuid owner_id FK
-    text name
-    text invite_code UK "난수 base32 10자+"
+    text name "1~20자 CHECK"
+    text invite_code UK "난수 base32 10자"
+    timestamptz created_at
     timestamptz closed_at
   }
   group_members {
@@ -373,7 +374,7 @@ erDiagram
 - 팀 점수: 대결 만들 때 **평균 모드(그룹 챌린지 전부 평균, 기본)** 또는 **챌린지 지정 모드** 중 하나(정한 규칙). 멤버 달성률은 100%에서 멈추고 쉬는 사람은 빠진다.
 - 그룹 화면은 "합계만 돌려주는 쿼리 하나"로만 읽는다. 기록 시각·다른 챌린지는 절대 안 나감.
 - 그룹 나가기: `left_at` 기록. 계속하고 싶으면 혼자 챌린지를 새로 만들어 이어감. 지난 기록은 그룹 쪽에 남는다(확정된 평균이 안 바뀜).
-- 정원 10명: 참여할 때 `groups` 행을 `FOR UPDATE`로 잠그고 센다.
+- 정원 10명: 참여할 때 `groups` 행을 `FOR UPDATE`로 잠그고 센다(`left_at IS NULL` 만). 만든 직후 1명은 허용, 11번째를 막음. 나갔던 사람이 다시 오면 `group_members` 같은 행의 `left_at` 을 비워 되살린다. 챌린지 참여는 그 사람이 다시 참여하는 챌린지만 같은 `challenge_members` 행을 되살린다(지난 기록이 그 참여에 매달려서, 나머지는 자동으로 안 돌아옴 — #38 11-02). `groups.owner_id` FK 는 NO ACTION — 주인 넘기기는 #41.
 - **개인 순위**: 채움률 = 채운 시간(겹침 합침, `range_agg`) ÷ `user_weeks.gap_minutes`, 100%에서 멈춤. 친구 = **지금** 같은 그룹(`left_at IS NULL`)에 있는 사람. `hide_from_ranking`은 목록·인원 수 모두에서 뺀다. 순위 테이블은 따로 두지 않는다.
 - **그룹 = 모임.** 그 안에서 각자 자기 챌린지를 걸 수도 있고(챌린지 여러 개 → 같은 group_id, 참여 1명씩), 하나를 같이 할 수도 있다(챌린지 1개 → 참여 여러 명). 친구 테이블은 따로 두지 않는다(관계는 그룹으로만).
 - 그룹 챌린지 참여자는 그 그룹 멤버여야 한다 — 앱에서 검사 + 테스트(DB 복합 FK는 구조가 무거워져서 안 씀).

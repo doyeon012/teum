@@ -67,11 +67,7 @@ export class RecordsService {
     if (dto.startedAt !== undefined && dto.minutes !== undefined)
       throw apiError('VALIDATION', '시작 시각과 분은 하나만 보내요');
 
-    const ch = await this.db
-      .getRepository(Challenge)
-      .findOneBy({ id: dto.challengeId, ownerId: me.id, archivedAt: IsNull() });
-    if (!ch) throw apiError('NOT_FOUND');
-    const member = await this.db.getRepository(ChallengeMember).findOneByOrFail({ challengeId: ch.id, userId: me.id });
+    const { ch, member } = await this.joined(this.db.manager, me.id, dto.challengeId);
     const qty = dto.qty ?? 1;
     if (ch.measure === 'time' && !ch.isHabit && qty !== 1)
       throw apiError('VALIDATION', '시간 챌린지는 개수를 세지 않아요');
@@ -198,11 +194,7 @@ export class RecordsService {
         return { conflict: false as const, row: cur, ch: ch0 };
       }
       // 챌린지 바꾸기 → 그 참여로. 끝낸·남의 챌린지는 404
-      let ch = await em
-        .getRepository(Challenge)
-        .findOneBy({ id: dto.challengeId ?? curChallengeId, ownerId: me.id, archivedAt: IsNull() });
-      if (!ch) throw apiError('NOT_FOUND', '그 챌린지를 찾을 수 없어요');
-      const member = await em.getRepository(ChallengeMember).findOneByOrFail({ challengeId: ch.id, userId: me.id });
+      const { ch, member } = await this.joined(em, me.id, dto.challengeId ?? curChallengeId, '그 챌린지를 찾을 수 없어요');
 
       const endedAt = dto.endedAt !== undefined ? parseTime(dto.endedAt) : cur.endedAt;
       if (endedAt.getTime() > now.getTime() + FUTURE_SLACK_MS) throw apiError('FUTURE_TIME');
@@ -248,13 +240,9 @@ export class RecordsService {
   // 타이머 시작(API 3-2). 시작 시각은 서버 지금. 멱등(client_event_id). 켜진 게 있으면 409 TIMER_RUNNING + 그 타이머 — 한 사람당 하나는 부분 UNIQUE(uq_records_running_timer)가 지킨다.
   // 켜져 있어도 +N분·방금 끝은 막지 않는다(겹침 경고만, 10-26 결정). 2·4시간 알림 예약은 ③ 알림에서.
   async startTimer(me: Requester, dto: StartTimerDto, now = new Date()): Promise<StartTimerResultDto> {
-    const ch = await this.db
-      .getRepository(Challenge)
-      .findOneBy({ id: dto.challengeId, ownerId: me.id, archivedAt: IsNull() });
-    if (!ch) throw apiError('NOT_FOUND');
+    const { ch, member } = await this.joined(this.db.manager, me.id, dto.challengeId);
     // 타이머는 시간을 재는 챌린지만(시간·횟수+최소). 폰은 버튼을 숨기지만 판단은 서버(11-02 리뷰)
     if (ch.measure === 'count' || ch.isHabit) throw apiError('VALIDATION', '이 챌린지는 타이머를 쓰지 않아요');
-    const member = await this.db.getRepository(ChallengeMember).findOneByOrFail({ challengeId: ch.id, userId: me.id });
     await this.ensurePeriod(this.db.manager, ch, member.id, kstWeekStart(now), now);
     let inserted: unknown[];
     try {
@@ -465,6 +453,19 @@ export class RecordsService {
   // 그 기록이 속한 기간의 목표 행이 없으면 만든다. 목표는 반복 챌린지면 바로 앞 기간 값, 아니면 0.
   // 회고의 '여기까지'(stop)는 못 채운 양을 안 넘긴다는 뜻이지 챌린지를 끝내는 게 아니다 — 끝내기는 archive(리뷰 10-26).
   // 마감이 지난 기간에 늦게 적으면 목표 0으로 — 확정 때 0% 로 남지 않고 '기록만' 남게(리뷰 10-26).
+  // 기록을 붙일 수 있는 챌린지 = 내가 참여 중(나가지 않은)이고 끝나지 않은 것. 만든 사람 기준이 아님 — 그룹 챌린지는 남이 만들어도 내 기록(#38).
+  // 남의·끝낸·나간 챌린지는 있는지도 알리지 않게 404.
+  private async joined(em: EntityManager, userId: string, challengeId: string, message?: string): Promise<{ ch: Challenge; member: ChallengeMember }> {
+    const member = await em
+      .getRepository(ChallengeMember)
+      .createQueryBuilder('m')
+      .innerJoinAndSelect('m.challenge', 'c')
+      .where('m.challenge_id = :challengeId AND m.user_id = :userId AND m.left_at IS NULL AND c.archived_at IS NULL', { challengeId, userId })
+      .getOne();
+    if (!member?.challenge) throw apiError('NOT_FOUND', message);
+    return { ch: member.challenge, member };
+  }
+
   private async ensurePeriod(
     em: EntityManager,
     ch: Challenge,

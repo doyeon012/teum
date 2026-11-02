@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, ValidateIf } from 'class-validator';
-import { MEASURES, type Measure, PERIODS, type Period, WHEN_HINTS, type WhenHint } from './challenge.entity.js';
+import { MEASURES, type Measure, PERIODS, type Period, SCOPES, type Scope, WHEN_HINTS, type WhenHint } from './challenge.entity.js';
 
 const NAME = { min: 1, max: 30 };
 export const TARGET_MAX = { time: 44_640, count: 1000 }; // 분(31일), 회
@@ -25,6 +25,8 @@ export class ChallengeDto {
   @ApiProperty({ description: '다음에도 이어하기' }) repeats: boolean;
   @ApiProperty({ description: '습관 = 틈 0분' }) isHabit: boolean;
   @ApiProperty({ nullable: true, enum: WHEN_HINTS }) whenHint: WhenHint | null;
+  @ApiProperty({ enum: SCOPES, description: '혼자·그룹. 못 바꿈' }) scope: Scope;
+  @ApiProperty({ nullable: true, type: String, description: 'scope=group 일 때만' }) groupId: string | null;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt: Date;
   @ApiProperty({ nullable: true, type: String, format: 'date-time', description: '끝낸 때' }) archivedAt: Date | null;
   @ApiProperty({ type: PeriodTargetDto, nullable: true, description: '이번 기간 내 목표(만들기·목표 고치기 응답에서는 그 기간)' })
@@ -59,7 +61,7 @@ class TargetFields {
   minSessionMinutes?: number | null;
 }
 
-// POST /v1/challenges — 만들기 + 내 참여 + 이번 기간 목표. 혼자만(scope·group_id 는 ⑤).
+// POST /v1/challenges — 만들기 + 내 참여 + 이번 기간 목표. 그룹이면 그 그룹 멤버만(#38).
 export class CreateChallengeDto extends TargetFields {
   @ApiProperty({ minLength: NAME.min, maxLength: NAME.max })
   @Transform(normalize)
@@ -94,6 +96,16 @@ export class CreateChallengeDto extends TargetFields {
   @IsOptional()
   @IsIn(WHEN_HINTS)
   whenHint?: WhenHint | null;
+
+  @ApiPropertyOptional({ enum: SCOPES, description: '기본 solo. group 이면 groupId 필수, solo 면 보내면 400' })
+  @IsOptional()
+  @IsIn(SCOPES)
+  scope?: Scope;
+
+  @ApiPropertyOptional({ type: String, format: 'uuid', description: 'scope=group 일 때만. 내가 멤버인 그룹' })
+  @IsOptional()
+  @IsUUID()
+  groupId?: string;
 }
 
 // PATCH /v1/challenges/{id} — 이름·카테고리·언제·반복만. 측정·기간은 못 바꿈(새로 만든다).
@@ -125,9 +137,13 @@ export class UpdateChallengeDto {
 // PUT /v1/challenges/{id}/periods/{start}/target
 export class SetTargetDto extends TargetFields {}
 
+// POST /v1/challenges/{id}/members — 그룹 챌린지 참여 + 이번 기간 내 목표(목표는 그룹이어도 각자).
+export class JoinChallengeDto extends TargetFields {}
+
 // GET /v1/challenges?week= — 8번 정하기 화면 한 장. 진행·넘어온 양은 기록·회고 이슈가 채울 때까지 null.
 export class ChallengeCardDto extends ChallengeDto {
   @ApiProperty({ nullable: true, type: String, description: '카테고리 이름(없으면 null)' }) categoryName: string | null;
+  @ApiProperty({ nullable: true, type: String, description: '그룹 챌린지면 그룹 이름' }) groupName: string | null;
   @ApiProperty({ description: '이번 주 틈을 쓰는 분. 달 챌린지는 목표 × 7/그 달 날수(10-25 결정). 목표 없으면 0' }) weekUseMinutes: number;
   @ApiProperty({ nullable: true, type: Number, description: '이번 기간 기록 합(분 또는 회). 기록 이슈 전까지 null' }) progress: number | null;
   @ApiProperty({ nullable: true, type: Number, description: "바로 앞 기간 회고에서 '다음 주로' 넘긴 못 채운 양(분 또는 회). 표시만 — 목표에 안 더한다(10-26 결정). 앞 기간이 확정 전·여기까지·다 채움이면 null" })
@@ -147,7 +163,7 @@ export class ChallengesWeekDto {
   @ApiProperty({ example: '2026-10-19' }) weekStart: string;
   @ApiProperty({ nullable: true, type: Number, description: '그 주 틈(분). 시간표 없으면 null' }) gapMinutes: number | null;
   @ApiProperty({ description: '쓰기로 한 틈(분) = 카드 weekUseMinutes 합' }) usedMinutes: number;
-  @ApiProperty({ type: [ChallengeCardDto], description: '끝내지 않은 내 챌린지. 만든 순서' }) challenges: ChallengeCardDto[];
+  @ApiProperty({ type: [ChallengeCardDto], description: '끝내지 않은, 내가 참여 중인 챌린지(내가 만든 것 + 그룹에서 참여한 것). 만든 순서' }) challenges: ChallengeCardDto[];
   @ApiProperty({ type: [PendingChallengeDto], description: '이어하기 대기' }) pending: PendingChallengeDto[];
   @ApiProperty({ description: '그 주 전에 목표를 둔 적이 한 번도 없음 → 유형 추천 3개' }) firstWeek: boolean;
 }
