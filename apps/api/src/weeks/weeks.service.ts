@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, IsNull } from 'typeorm';
 import { apiError } from '../common/errors.js';
 import { TimetablesService } from '../timetables/timetables.service.js';
-import { computeGap } from './gap.js';
+import { addDays } from '../common/kst.js';
+import { computeGap, type GapException } from './gap.js';
 import { UserWeek } from './user-week.entity.js';
-import type { WeekDto } from './weeks.dto.js';
+import { WeekException } from './week-exception.entity.js';
+import type { WeekDto, WeekExceptionDto } from './weeks.dto.js';
 
 @Injectable()
 export class WeeksService {
@@ -22,7 +24,7 @@ export class WeeksService {
     if (!row) {
       const t = await this.timetables.getDefault(userId);
       if (!t) throw apiError('NO_TIMETABLE');
-      const gap = computeGap(t.blocks ?? [], mealsAsGap);
+      const gap = computeGap(t.blocks ?? [], mealsAsGap, toGap(await this.exceptionsOf(userId, weekStart), weekStart));
       await repo
         .createQueryBuilder()
         .insert()
@@ -33,14 +35,79 @@ export class WeeksService {
     }
     const t = await this.timetables.getById(row.timetableId);
     if (!t) throw apiError('INTERNAL', '그 주 시간표를 찾을 수 없어요');
-    const gap = computeGap(t.blocks ?? [], row.mealsAsGap);
+    const exceptions = await this.exceptionsOf(userId, row.weekStart);
+    const gap = computeGap(t.blocks ?? [], row.mealsAsGap, toGap(exceptions, row.weekStart));
+    // 확정 전이면 예외가 바뀐 만큼 저장 틈(순위 분모·확정 크론이 읽음)도 맞춘다. 확정 뒤엔 저장값 그대로(#30)
+    if (!row.finalizedAt && gap.gapMinutes !== row.gapMinutes) {
+      await repo.update({ userId, weekStart: row.weekStart, finalizedAt: IsNull() }, { gapMinutes: gap.gapMinutes });
+      row.gapMinutes = gap.gapMinutes;
+    }
     return {
       weekStart: row.weekStart,
       timetableName: t.name,
       isRest: row.isRest,
       finalizedAt: row.finalizedAt,
       gap: { ...gap, gapMinutes: row.gapMinutes },
+      exceptions,
     };
+  }
+
+  // 그 주 예외(날짜·시각 순)
+  async exceptionsOf(userId: string, weekStart: string): Promise<WeekExceptionDto[]> {
+    const rows = (await this.db.query(
+      `SELECT on_date::text AS date, start_min, end_min, label, removes FROM week_exceptions
+        WHERE user_id = $1 AND on_date BETWEEN $2::date AND $2::date + 6 ORDER BY on_date, start_min`,
+      [userId, weekStart],
+    )) as { date: string; start_min: number; end_min: number; label: string; removes: boolean }[];
+    return rows.map((r) => ({ date: r.date, startMin: r.start_min, endMin: r.end_min, label: r.label, removes: r.removes }));
+  }
+
+  // 이번 주만 다른 일정 통째로 바꾸기(#30). 이번 주만(컨트롤러), 확정된 주는 막음. 같은 사람 동시 저장은 users 행 잠금으로 한 줄로(코드설계 2-1)
+  async putExceptions(
+    userId: string,
+    weekStart: string,
+    mealsAsGap: boolean,
+    list: WeekExceptionDto[],
+  ): Promise<WeekDto> {
+    for (const x of list) {
+      // 없는 날짜(11-31)는 정규식을 통과해 DB 에서 500 이 나서 직접 확인, 이름은 다듬은 뒤 길이·제어 문자(리뷰 11-02)
+      if (addDays(x.date, 0) !== x.date || x.date < weekStart || x.date > addDays(weekStart, 6))
+        throw apiError('VALIDATION', '그 주 날짜만 넣을 수 있어요');
+      if (x.endMin <= x.startMin) throw apiError('VALIDATION', '끝은 시작보다 뒤여야 해요');
+      x.label = x.label.trim();
+      if (!x.label || x.label.length > 20 || /[\u0000-\u001f\u007f]/.test(x.label)) throw apiError('VALIDATION', '이름은 1~20자예요');
+    }
+    await this.db.transaction(async (em) => {
+      await em.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
+      const [w] = (await em.query('SELECT finalized_at FROM user_weeks WHERE user_id = $1 AND week_start = $2', [
+        userId,
+        weekStart,
+      ])) as { finalized_at: Date | null }[];
+      if (w?.finalized_at) throw apiError('PERIOD_FINALIZED');
+      await em.query(`DELETE FROM week_exceptions WHERE user_id = $1 AND on_date BETWEEN $2::date AND $2::date + 6`, [
+        userId,
+        weekStart,
+      ]);
+      if (list.length)
+        await em.getRepository(WeekException).insert(
+          list.map((x) => ({ userId, onDate: x.date, startMin: x.startMin, endMin: x.endMin, label: x.label, removes: x.removes })),
+        );
+      // 저장 틈도 같은 트랜잭션·잠금 안에서(두 기기 동시 저장 · 커밋 뒤 실패로 옛 값이 남지 않게, 리뷰 11-02). 행이 없으면 아래 get 이 만든다
+      const [row] = (await em.query('SELECT timetable_id, meals_as_gap FROM user_weeks WHERE user_id = $1 AND week_start = $2', [
+        userId,
+        weekStart,
+      ])) as { timetable_id: string; meals_as_gap: boolean }[];
+      if (row) {
+        const t = await this.timetables.getById(row.timetable_id);
+        const gap = computeGap(t?.blocks ?? [], row.meals_as_gap, toGap(list, weekStart));
+        await em.query('UPDATE user_weeks SET gap_minutes = $3 WHERE user_id = $1 AND week_start = $2 AND finalized_at IS NULL', [
+          userId,
+          weekStart,
+          gap.gapMinutes,
+        ]);
+      }
+    });
+    return this.get(userId, weekStart, mealsAsGap);
   }
 
   // 회고 끝내기. 행이 없으면(시간표 없음) 아무것도 안 함 — 회고 자체는 막지 않는다.
@@ -68,4 +135,15 @@ export class WeeksService {
     ])) as { w: string; reviewed_at: Date | null }[];
     return new Map(rows.map((r) => [r.w, r.reviewed_at]));
   }
+}
+
+// 날짜 예외 → 그 주 요일 기준(gap.ts 입력)
+function toGap(list: WeekExceptionDto[], weekStart: string): GapException[] {
+  const w0 = Date.parse(`${weekStart}T00:00:00Z`);
+  return list.map((x) => ({
+    weekday: Math.round((Date.parse(`${x.date}T00:00:00Z`) - w0) / 86_400_000),
+    startMin: x.startMin,
+    endMin: x.endMin,
+    removes: x.removes,
+  }));
 }

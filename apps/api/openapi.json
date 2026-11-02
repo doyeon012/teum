@@ -474,6 +474,51 @@
         ]
       }
     },
+    "/v1/weeks/{week}/exceptions": {
+      "put": {
+        "operationId": "WeeksController_putExceptions_v1",
+        "parameters": [
+          {
+            "name": "week",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutWeekExceptionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "이번 주만 다른 일정 통째로 바꿈 → 다시 계산한 그 주 묶음. 이번 주만(다음 주는 400), 확정된 주는 409 PERIOD_FINALIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "weeks"
+        ]
+      }
+    },
     "/v1/weeks/preview": {
       "post": {
         "operationId": "WeeksController_preview_v1",
@@ -2130,6 +2175,41 @@
           "bundles"
         ]
       },
+      "WeekExceptionDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-11-05"
+          },
+          "startMin": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "endMin": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "label": {
+            "type": "string",
+            "example": "야근",
+            "maxLength": 20
+          },
+          "removes": {
+            "type": "boolean",
+            "description": "false 바빠요(틈 줄어듦) · true 비어요(틈 늘어남, 잠은 안 뺌)"
+          }
+        },
+        "required": [
+          "date",
+          "startMin",
+          "endMin",
+          "label",
+          "removes"
+        ]
+      },
       "WeekDto": {
         "type": "object",
         "properties": {
@@ -2152,7 +2232,19 @@
             "format": "date-time"
           },
           "gap": {
-            "$ref": "#/components/schemas/GapDto"
+            "description": "이번 주만 다른 일정까지 반영한 틈(#30)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GapDto"
+              }
+            ]
+          },
+          "exceptions": {
+            "description": "그 주 이번 주만 다른 일정(날짜·시각 순)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekExceptionDto"
+            }
           }
         },
         "required": [
@@ -2160,7 +2252,24 @@
           "timetableName",
           "isRest",
           "finalizedAt",
-          "gap"
+          "gap",
+          "exceptions"
+        ]
+      },
+      "PutWeekExceptionsDto": {
+        "type": "object",
+        "properties": {
+          "exceptions": {
+            "maxItems": 50,
+            "description": "그 주 예외 전체(통째로 바꿈). 빈 배열이면 다 지움",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekExceptionDto"
+            }
+          }
+        },
+        "required": [
+          "exceptions"
         ]
       },
       "GapPreviewDto": {

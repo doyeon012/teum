@@ -21,6 +21,7 @@ export type BlockInput = components['schemas']['BlockInput'];
 export type Gap = components['schemas']['GapDto'];
 export type Week = components['schemas']['WeekDto'];
 export type GapPiece = components['schemas']['GapPieceDto'];
+export type WeekException = components['schemas']['WeekExceptionDto'];
 export type Category = components['schemas']['CategoryDto'];
 export type TopCategory = components['schemas']['TopCategoryDto'];
 export type LoginEvent = components['schemas']['LoginEventDto'];
@@ -145,6 +146,11 @@ export function previewGap(body: components['schemas']['GapPreviewDto'], signal?
 // 이번 주 묶음(6번). 없으면 서버가 그 주 행을 만든다. week = 'current' 또는 월요일 날짜.
 export function getWeek(week: string, signal?: AbortSignal): Promise<Week> {
   return call<Week>(`/v1/weeks/${week}`, { signal });
+}
+
+// 7 이번 주만 다른 일정 통째로 바꾸기(#30) → 다시 계산한 그 주 묶음
+export function putWeekExceptions(week: string, exceptions: WeekException[]): Promise<Week> {
+  return call<Week>(`/v1/weeks/${week}/exceptions`, { method: 'PUT', body: JSON.stringify({ exceptions }) });
 }
 
 export const apiBaseUrl = BASE_URL;

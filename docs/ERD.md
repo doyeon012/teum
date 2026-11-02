@@ -10,7 +10,7 @@
 | ① 혼자 쓰기 | users, timetables, timetable_blocks, categories, challenges, challenge_members, member_periods, records, user_weeks | 9 |
 | ① 어드민 | login_events, admin_actions, inquiries, cron_runs (+ `users.role`·`disabled_at`·`last_seen_at`) | 4 |
 | ③ 알림 | push_subscriptions, notification_prefs, notifications | 3 |
-| ④ 틈 변화·월간 | shift_codes, week_shifts, week_exceptions, monthly_goals, suggestion_dismissals | 5 |
+| ④ 틈 변화·월간 | shift_codes, week_shifts, monthly_goals, suggestion_dismissals (week_exceptions 는 11-02 6-1 #30 에서 먼저) | 4 |
 | ⑤ 그룹 | groups, group_members, cheers | 3 |
 | ⑥ 팀 대결 | battles | 1 |
 
@@ -204,12 +204,13 @@ erDiagram
   }
   week_exceptions {
     uuid id PK
-    uuid user_id FK
-    date on_date
-    smallint start_min
+    uuid user_id FK "CASCADE"
+    date on_date "그 날 하루(KST)"
+    smallint start_min "0 ≤ start < end ≤ 1440 (ck_week_exceptions_range)"
     smallint end_min
-    text label "야근, 여행"
-    bool removes "true=빼기(틈 늘어남)"
+    text label "야근, 여행, 휴가 — 1~20자 (ck_week_exceptions_label)"
+    bool removes "false 바빠요(틈 줄어듦) · true 비어요(틈 늘어남, 잠은 안 뺌)"
+    timestamptz created_at
   }
   monthly_goals {
     uuid id PK
@@ -340,6 +341,7 @@ erDiagram
 | 유니크 | `uq_<테이블>_<칼럼들>` 또는 뜻이 드러나는 이름 | `uq_records_user_id_client_event_id`, `uq_records_running_timer` |
 | 인덱스 | `idx_<테이블>_<칼럼들>` | `idx_records_member_id_started_at` |
 | CHECK | `ck_<테이블>_<뜻>` | `ck_records_range` |
+| week_exceptions | `ck_week_exceptions_range` CHECK (start_min >= 0 AND start_min < end_min AND end_min <= 1440), `ck_week_exceptions_label` CHECK (char_length(label) BETWEEN 1 AND 20), `idx_week_exceptions_user_id_on_date`, `fk_week_exceptions_user_id` ON DELETE CASCADE (11-02 #30) |
 
 - 에러 로그의 제약 이름만 보고 어떤 규칙에 걸렸는지 안다. 서버는 이 이름으로 DB 에러를 API 에러 코드로 바꾼다(예: `uq_records_running_timer` → `TIMER_RUNNING`).
 - PK uuid는 Postgres 내장 `gen_random_uuid()` (확장 없이).

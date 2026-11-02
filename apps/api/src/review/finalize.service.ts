@@ -73,7 +73,7 @@ export class FinalizeService {
     return n;
   }
 
-  // 한 사람의 한 주: 채운 시간(겹침 합침, 틈까지) · 연속 · 최고 연속. 틈은 주 행에 이미 있는 값(예외·근무표는 ④).
+  // 한 사람의 한 주: 채운 시간(겹침 합침, 틈까지) · 연속 · 최고 연속. 틈은 주 행에 이미 있는 값(이번 주만 다른 일정은 GET·PUT 때 gap_minutes 에 반영됨(#30), 근무표는 ④).
   private async finalizeWeek(userId: string, weekStart: string, now: Date): Promise<boolean> {
     const weekEnd = addDays(weekStart, 6);
     const deadline = deadlineOf(weekEnd);

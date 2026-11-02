@@ -157,4 +157,37 @@ describe('computeGap', () => {
     expect(r.awakeMinutes).toBe(7 * 1440);
     expect(r.days).toEqual(Array(7).fill(1440));
   });
+
+  it('이번 주만 다른 일정(#30): 바빠요는 빼고, 비어요는 더하되 잠은 그대로, 겹치면 한 번만', () => {
+    const blocks = [...block(ALL, '23:00', '07:00', 'sleep', '잠'), ...block(WEEKDAYS, '09:00', '18:00', 'fixed', '근무')];
+    const base = computeGap(blocks, false);
+    // 목 야근 19–22 → 3시간 줄어듦
+    const late = computeGap(blocks, false, [{ weekday: 3, startMin: h('19:00'), endMin: h('22:00'), removes: false }]);
+    expect(base.gapMinutes - late.gapMinutes).toBe(180);
+    expect(late.days[3]).toBe(base.days[3] - 180);
+    // 수 휴가(하루 종일 비어요) → 근무 9시간만 늘어남, 잠(0–7, 23–24)은 그대로
+    const off = computeGap(blocks, false, [{ weekday: 2, startMin: 0, endMin: 1440, removes: true }]);
+    expect(off.gapMinutes - base.gapMinutes).toBe(540);
+    expect(off.awakeMinutes).toBe(base.awakeMinutes);
+    // 근무 시간과 겹치는 바빠요는 한 번만(더 안 줄어듦)
+    const dup = computeGap(blocks, false, [{ weekday: 0, startMin: h('10:00'), endMin: h('12:00'), removes: false }]);
+    expect(dup.gapMinutes).toBe(base.gapMinutes);
+  });
+
+  it('비어요는 고정 일정만 빼고 식사·쉬기는 그대로, 같은 날 바빠요는 남는다(리뷰 11-02)', () => {
+    const blocks = [
+      ...block(ALL, '23:00', '07:00', 'sleep', '잠'),
+      ...block(WEEKDAYS, '09:00', '18:00', 'fixed', '근무'),
+      ...block(ALL, '12:00', '13:00', 'meal', '점심'),
+      ...block(ALL, '22:00', '23:00', 'rest', '쉬기'),
+    ];
+    const base = computeGap(blocks, false);
+    const off = computeGap(blocks, false, [{ weekday: 2, startMin: 0, endMin: 1440, removes: true }]);
+    expect(off.days[2] - base.days[2]).toBe(480); // 근무 9시간 중 점심 1시간은 식사로 남음
+    const both = computeGap(blocks, false, [
+      { weekday: 2, startMin: 0, endMin: 1440, removes: true },
+      { weekday: 2, startMin: h('10:00'), endMin: h('18:00'), removes: false },
+    ]);
+    expect(both.days[2]).toBe(base.days[2] + 60); // 휴가 + 10–18 여행 → 근무가 빠진 09–10시만 틈, 여행은 남음
+  });
 });
