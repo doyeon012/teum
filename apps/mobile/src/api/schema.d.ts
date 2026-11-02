@@ -980,6 +980,15 @@ export interface components {
              */
             source?: "tap" | "plus";
         };
+        TodayGapPieceDto: {
+            startMin: number;
+            /** @description 그날 안에서 끝(최대 1440) */
+            endMin: number;
+            /** @enum {string} */
+            bundle: "commute" | "evening" | "weekend" | "other";
+            /** @description 이 구간에 이미 채운 분 — 끝난 기록만(켜진 타이머는 끌 때 들어감), 겹침은 한 번만 */
+            filledMinutes: number;
+        };
         ReviewPromptDto: {
             /**
              * @description 회고할 주(월요일)
@@ -1038,6 +1047,8 @@ export interface components {
             weekStart: string;
             /** @description 오늘 틈 몫(요일별 틈). 시간표 없으면 null */
             todayGapMinutes: number | null;
+            /** @description 오늘 비는 구간(30분 이상, 시각 순). 시간표 없으면 빈 배열 (#96) */
+            todayPieces: components["schemas"]["TodayGapPieceDto"][];
             weekGapMinutes: number | null;
             /** @description 이번 주 틈 − 이번 주 기록(겹침 합침). 0 아래로 안 감 */
             weekRemainingMinutes: number | null;

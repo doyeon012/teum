@@ -5,6 +5,7 @@ import { IsIn, IsISO8601, IsInt, IsOptional, IsUUID, Matches, Max, Min } from 'c
 const OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
 import { MEASURES, type Measure, PERIODS, type Period } from '../challenges/challenge.entity.js';
 import { type Source } from './record.entity.js';
+import { BUNDLES, type Bundle } from '../weeks/gap.js';
 
 // POST /v1/records — 3초 기록. +N분은 minutes, 방금 끝은 둘 다 없이(서버가 추정), 횟수는 qty.
 export class CreateRecordDto {
@@ -214,11 +215,24 @@ export class StopTimerDto {
   endedAt?: string;
 }
 
+// 오늘 비는 구간 하나(#96) — weeks/gap.ts 의 그 주 틈 조각 중 오늘 것(30분 이상). 분은 KST 그날 0시부터
+export class TodayGapPieceDto {
+  @ApiProperty() startMin: number;
+  @ApiProperty({ description: '그날 안에서 끝(최대 1440)' }) endMin: number;
+  @ApiProperty({ enum: BUNDLES }) bundle: Bundle;
+  @ApiProperty({ description: '이 구간에 이미 채운 분 — 끝난 기록만(켜진 타이머는 끌 때 들어감), 겹침은 한 번만' }) filledMinutes: number;
+}
+
 export class TodayDto {
   @ApiProperty({ example: '2026-10-22', description: 'KST 오늘' }) date: string;
   @ApiProperty({ example: '2026-10-19' }) weekStart: string;
   @ApiProperty({ nullable: true, type: Number, description: '오늘 틈 몫(요일별 틈). 시간표 없으면 null' })
   todayGapMinutes: number | null;
+  @ApiProperty({
+    type: [TodayGapPieceDto],
+    description: '오늘 비는 구간(30분 이상, 시각 순). 시간표 없으면 빈 배열 (#96)',
+  })
+  todayPieces: TodayGapPieceDto[];
   @ApiProperty({ nullable: true, type: Number }) weekGapMinutes: number | null;
   @ApiProperty({ nullable: true, type: Number, description: '이번 주 틈 − 이번 주 기록(겹침 합침). 0 아래로 안 감' })
   weekRemainingMinutes: number | null;

@@ -440,6 +440,16 @@ export class RecordsService {
       date,
       weekStart,
       todayGapMinutes: week ? week.gap.days[todayIdx] : null,
+      // 오늘 비는 구간 + 이미 채운 분(#96). 구간 경계로 잘라 겹침은 한 번만(review/aggregate.ts)
+      todayPieces: week
+        ? week.gap.pieces
+            .filter((p) => p.weekday === todayIdx)
+            .map((p) => {
+              const day = Date.parse(`${date}T00:00:00+09:00`);
+              const range = { startMs: day + p.startMin * 60_000, endMs: day + p.endMin * 60_000 };
+              return { startMin: p.startMin, endMin: p.endMin, bundle: p.bundle, filledMinutes: mergedMinutes(recs, range) };
+            })
+        : [],
       weekGapMinutes: week ? week.gap.gapMinutes : null,
       weekRemainingMinutes: week ? Math.max(0, week.gap.gapMinutes - used) : null,
       streakWeeks: streakWeeks(weekStart, new Set(weeksWith.map((x) => x.w)), facts.rest, facts.stored),
