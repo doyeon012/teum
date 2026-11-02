@@ -5,10 +5,13 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Loading, Pressable, Text } from '@/components/ui';
+import { RecordEditSheet } from '@/components/record-edit-sheet';
+import { Button, Card, Chip, Loading, Pressable, Text } from '@/components/ui';
+import { WeekTimeline } from '@/components/week-timeline';
 import { ApiError, type GapPiece, getWeek } from '@/lib/api';
 import { radius, space } from '@/lib/theme';
 import { clock, DAY_NAMES, gapText } from '@/lib/timetable-draft';
+import { getRecords, getToday, type RecordItem } from '@/lib/records';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 
@@ -27,6 +30,7 @@ export default function WeekScreen() {
   const c = usePalette();
   const week = useApi((signal) => getWeek('current', signal));
   const [openDay, setOpenDay] = useState<number | null>(null);
+  const [mode, setMode] = useState<'summary' | 'timeline'>('summary'); // 요약 ↔ 타임라인(16번, #36)
 
   // 웹에서 로그아웃 상태로 /week 를 바로 열거나(401), 시간표가 없어졌으면(409) 분기 화면으로(리뷰 10-23)
   if (week.error instanceof ApiError && week.error.status === 401) return <Redirect href="/" />;
@@ -51,6 +55,15 @@ export default function WeekScreen() {
         <Text kind="sub" color="inkSub">
           {weekText(week.data.weekStart)} · 시간표: {week.data.timetableName}
         </Text>
+        <View style={styles.modes}>
+          <Chip label="요약" on={mode === 'summary'} onPress={() => setMode('summary')} />
+          <Chip label="타임라인" on={mode === 'timeline'} onPress={() => setMode('timeline')} />
+        </View>
+
+        {mode === 'timeline' ? (
+          <Timeline weekStart={week.data.weekStart} pieces={gap.pieces} />
+        ) : (
+        <>
 
         {/* 1 총량 + 계산식 — 숫자가 이상하면 바로 의심할 수 있게 */}
         <Card>
@@ -126,8 +139,52 @@ export default function WeekScreen() {
             시간표 고치기 (다음 주부터)
           </Button>
         </View>
+        </>
+        )}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+// 16 타임라인 — 이번 주 기록(GET /records)과 오늘 묶음(챌린지 목록·서버 시각 차이, 고치기 시트용)을 받아 그린다
+function Timeline({ weekStart, pieces }: { weekStart: string; pieces: GapPiece[] }) {
+  const [key, setKey] = useState(0);
+  const recs = useApi((signal) => getRecords('current', undefined, signal), [key]);
+  const today = useApi((signal) => getToday(signal), [key]);
+  const [editing, setEditing] = useState<RecordItem | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  if (!recs.data || !today.data) return <Loading error={recs.error ?? today.error} onRetry={() => setKey((k) => k + 1)} />;
+  return (
+    <Card>
+      <WeekTimeline
+        weekStart={weekStart}
+        pieces={pieces}
+        records={recs.data.records}
+        offsetMs={today.data.offsetMs}
+        onPick={setEditing}
+      />
+      {note ? (
+        <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+          {note}
+        </Text>
+      ) : null}
+      {editing ? (
+        <RecordEditSheet
+          key={editing.id}
+          record={editing}
+          challenges={today.data.challenges}
+          today={today.data.date}
+          weekStart={today.data.weekStart}
+          onClose={() => setEditing(null)}
+          onSaved={(text) => {
+            setEditing(null);
+            setNote(text);
+            setKey((k) => k + 1);
+          }}
+          onConflict={() => setKey((k) => k + 1)}
+        />
+      ) : null}
+    </Card>
   );
 }
 
@@ -178,4 +235,5 @@ const styles = StyleSheet.create({
   bundles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   bundle: { borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.s, gap: 2 },
   actions: { gap: space.s, marginTop: space.s },
+  modes: { flexDirection: 'row', gap: space.xs },
 });
