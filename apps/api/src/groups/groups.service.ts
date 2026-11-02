@@ -132,16 +132,30 @@ export class GroupsService {
     )) as [unknown[], number] | unknown[];
     const changed = Array.isArray(left[0]) ? (left[0] as unknown[]).length : (left as unknown[]).length;
     if (changed === 0) return false;
-    const [next] = (await em.query(
-      `SELECT gm.user_id FROM group_members gm JOIN users u ON u.id = gm.user_id
-        WHERE gm.group_id = $1 AND gm.left_at IS NULL AND u.deleted_at IS NULL
-        ORDER BY gm.joined_at, gm.user_id LIMIT 1`,
-      [groupId],
-    )) as { user_id: string }[];
+    const next = await this.nextOwner(em, groupId);
     if (!next) await em.query(`UPDATE groups SET closed_at = now() WHERE id = $1`, [groupId]);
-    else if (g.owner_id === userId) await em.query(`UPDATE groups SET owner_id = $2 WHERE id = $1`, [groupId, next.user_id]);
-    await this.challenges.leaveGroupChallenges(em, userId, groupId, next?.user_id ?? null);
+    else if (g.owner_id === userId) await em.query(`UPDATE groups SET owner_id = $2 WHERE id = $1`, [groupId, next]);
+    // 내가 만든 그룹 챌린지는 (바뀐 뒤의) 그룹 주인에게 — 닫히면 넘길 사람 없음
+    const groupOwner = !next ? null : g.owner_id === userId ? next : g.owner_id;
+    await this.challenges.leaveGroupChallenges(em, userId, groupId, groupOwner);
     return true;
+  }
+
+  // 남은 사람(탈퇴 안 한, 들어온 순서) 첫 사람. 탈퇴 중인 사람(users 행을 FOR UPDATE 로 잡고 있음)은 SKIP LOCKED 로 건너뛴다 —
+  // 그 사람에게 넘기면 owner_id FK 검사가 그 행을 기다려 동시 탈퇴끼리 교착(리뷰 11-02 #41). 다 건너뛰었으면 정말 아무도 없는지
+  // 잠금 없이 한 번 더 봐서(다른 이유로 잠깐 잠긴 사람만 있을 때) 그룹을 잘못 닫지 않는다.
+  private async nextOwner(em: EntityManager, groupId: string): Promise<string | null> {
+    const pick = (lock: string) =>
+      em.query(
+        `SELECT gm.user_id FROM group_members gm JOIN users u ON u.id = gm.user_id
+          WHERE gm.group_id = $1 AND gm.left_at IS NULL AND u.deleted_at IS NULL
+          ORDER BY gm.joined_at, gm.user_id LIMIT 1${lock}`,
+        [groupId],
+      ) as Promise<{ user_id: string }[]>;
+    const [free] = await pick(' FOR KEY SHARE OF u SKIP LOCKED');
+    if (free) return free.user_id;
+    const [any] = await pick('');
+    return any?.user_id ?? null;
   }
 
   private async one(userId: string, groupId: string): Promise<GroupDto> {

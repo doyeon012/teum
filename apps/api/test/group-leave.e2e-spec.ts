@@ -7,6 +7,7 @@ import type { DataSource } from 'typeorm';
 import { AppModule } from './../src/app.module.js';
 import { GoogleVerifier, type GoogleProfile } from './../src/auth/google-verifier.js';
 import { setupApp } from './../src/setup.js';
+import { CleanupWithdrawnGroupMembers1793900000000 } from './../src/migrations/1793900000000-CleanupWithdrawnGroupMembers.js';
 
 class FakeGoogle {
   async verify(idToken: string): Promise<GoogleProfile> {
@@ -107,5 +108,40 @@ describe('그룹 나가기 · 탈퇴', () => {
     const [{ closed_at }] = await db.query('SELECT closed_at FROM groups WHERE id = $1', [solo.id]);
     expect(closed_at).not.toBeNull(); // 혼자였던 그룹은 닫힘
     await http().delete('/v1/me').set(auth(d)).expect(401); // 토큰이 끊겨 다시 못 부름(두 번째 탈퇴는 로그인부터 막힘)
+  });
+
+  it('주인과 다음 사람이 동시에 탈퇴해도 교착 없이 둘 다 204, 남은 사람이 주인(리뷰 #41)', async () => {
+    const f = await tokenOf('lv-f');
+    const gTok = await tokenOf('lv-g');
+    const h = await tokenOf('lv-h');
+    const grp = (await http().post('/v1/groups').set(auth(f)).send({ name: '동시' }).expect(201)).body;
+    await http().post(`/v1/invites/${grp.inviteCode}/accept`).set(auth(gTok)).send({}).expect(200);
+    await http().post(`/v1/invites/${grp.inviteCode}/accept`).set(auth(h)).send({}).expect(200);
+    const [r1, r2] = await Promise.all([http().delete('/v1/me').set(auth(f)), http().delete('/v1/me').set(auth(gTok))]);
+    expect([r1.status, r2.status]).toEqual([204, 204]);
+    const hView = (await groupsOf(h)).find((x) => x.id === grp.id);
+    expect(hView?.isOwner).toBe(true);
+    expect(hView?.members).toHaveLength(1);
+  });
+
+  it('마이그레이션: #41 전에 탈퇴한 주인·멤버를 정리(남은 첫 사람이 주인, 아무도 없으면 닫힘)', async () => {
+    const mk = async (sub: string) => ((await db.query(`INSERT INTO users (google_sub, nickname) VALUES ($1, $1) RETURNING id`, [sub])) as { id: string }[])[0].id;
+    const [x, y] = [await mk('old-x'), await mk('old-y')];
+    const [{ id: g1 }] = await db.query(`INSERT INTO groups (owner_id, name, invite_code) VALUES ($1, '옛 그룹', 'OLDGROUPAA') RETURNING id`, [x]);
+    const [{ id: g2 }] = await db.query(`INSERT INTO groups (owner_id, name, invite_code) VALUES ($1, '옛 혼자', 'OLDGROUPBB') RETURNING id`, [x]);
+    await db.query('INSERT INTO group_members (group_id, user_id) VALUES ($1, $2), ($1, $3), ($4, $2)', [g1, x, y, g2]);
+    await db.query(`UPDATE users SET deleted_at = now() WHERE id = $1`, [x]); // 옛 탈퇴: users 만 바뀜
+    const qr = db.createQueryRunner();
+    try {
+      await new CleanupWithdrawnGroupMembers1793900000000().up(qr);
+    } finally {
+      await qr.release();
+    }
+    const [g1Row] = await db.query('SELECT owner_id, closed_at FROM groups WHERE id = $1', [g1]);
+    expect(g1Row).toMatchObject({ owner_id: y, closed_at: null });
+    const [g2Row] = await db.query('SELECT closed_at FROM groups WHERE id = $1', [g2]);
+    expect(g2Row.closed_at).not.toBeNull();
+    const [{ n }] = await db.query('SELECT count(*)::int AS n FROM group_members WHERE user_id = $1 AND left_at IS NULL', [x]);
+    expect(n).toBe(0);
   });
 });
