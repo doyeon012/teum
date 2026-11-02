@@ -192,7 +192,7 @@ export function RecordEditSheet({
   );
 }
 
-function Stepper({ label, text, onDec, onInc }: { label: string; text: string; onDec: () => void; onInc: () => void }) {
+export function Stepper({ label, text, onDec, onInc }: { label: string; text: string; onDec: () => void; onInc: () => void }) {
   return (
     <View style={styles.stepper}>
       <Text kind="sub" color="inkSub">

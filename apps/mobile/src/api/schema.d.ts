@@ -292,6 +292,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/timer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TimerController_start_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/timer/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TimerController_stop_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/weeks/{week}/review": {
         parameters: {
             query?: never;
@@ -909,6 +941,21 @@ export interface components {
              */
             lastRecordedAt: string | null;
         };
+        TimerDto: {
+            id: string;
+            challengeId: string;
+            challengeName: string;
+            /** @enum {string} */
+            measure: "time" | "count" | "count_min";
+            isHabit: boolean;
+            /**
+             * Format: date-time
+             * @description 서버 시각으로 저장한 시작
+             */
+            startedAt: string;
+            /** @description "방금 끝"과 같은 추정 길이(분) — 24번 시트가 끝 시각을 미리 채울 때 */
+            estimateMinutes: number;
+        };
         TodayDto: {
             /**
              * @description KST 오늘
@@ -937,6 +984,32 @@ export interface components {
             empty: "no_timetable" | "no_challenges" | null;
             /** @description 끝내지 않은 내 챌린지, 남은 비율 큰 순 */
             challenges: components["schemas"]["TodayChallengeDto"][];
+            /** @description 켜진 타이머(어느 기기에서 켰든 같다). 없으면 null */
+            timer: components["schemas"]["TimerDto"] | null;
+        };
+        StartTimerDto: {
+            /**
+             * Format: uuid
+             * @description 기기가 만든 ID — 같은 값이면 한 번만(멱등)
+             */
+            clientEventId: string;
+            /** Format: uuid */
+            challengeId: string;
+        };
+        StartTimerResultDto: {
+            /** @description 켜진 타이머. 같은 ID 로 다시 보냈는데 그사이 꺼졌으면 null */
+            timer: components["schemas"]["TimerDto"] | null;
+            /** @description 같은 clientEventId 로 이미 만든 것 */
+            duplicate: boolean;
+        };
+        StopTimerDto: {
+            /** Format: uuid */
+            recordId: string;
+            /**
+             * Format: date-time
+             * @description 끝난 시각. 없으면 서버 지금. 24번 시트에서 고친 시각. 24시간 넘으면 422 TIMER_TOO_LONG
+             */
+            endedAt?: string;
         };
         ReviewCategoryDto: {
             /** @description 대분류 id. 카테고리 없는 챌린지는 null */
@@ -1843,6 +1916,68 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TodayDto"];
                 };
+            };
+        };
+    };
+    TimerController_start_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartTimerDto"];
+            };
+        };
+        responses: {
+            /** @description 멱등(clientEventId). 시작 시각은 서버 지금 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartTimerResultDto"];
+                };
+            };
+            /** @description TIMER_RUNNING — 이미 켜진 타이머가 있음. details.timer 에 그 타이머 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TimerController_stop_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StopTimerDto"];
+            };
+        };
+        responses: {
+            /** @description 끝난 기록. 이미 꺼져 있었으면 duplicate=true + 그 행 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordResultDto"];
+                };
+            };
+            /** @description TIMER_TOO_LONG — 24시간 넘음(24번 시트에서 끝 시각을 고쳐 다시) · FUTURE_TIME */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

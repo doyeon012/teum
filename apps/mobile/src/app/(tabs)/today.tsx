@@ -1,15 +1,28 @@
 // 9 오늘(홈) — GET /today 한 장(화면별데이터 9번). 앱을 열면 바로 여기, 3초 안에 기록하고 닫는다.
 // 오늘 틈 + 남은 틈 + 연속 → 제안 한 줄 → 진행 3개(+접힘) → 챌린지 고르기 → +5/+15/+30/+60 · 방금 끝(횟수면 +1/+2/+3) → 토스트 되돌리기.
-// 빈 상태(19번): 시간표 없음 → 3번, 챌린지 없음 → 챌린지 탭. 고치기(10번 시트)는 토스트 '고치기' 또는 진행 카드 → 이번 주 기록 목록 → 한 줄. 타이머·조정안·쉬어가기는 ⑥·④.
+// 빈 상태(19번): 시간표 없음 → 3번, 챌린지 없음 → 챌린지 탭. 고치기(10번 시트)는 토스트 '고치기' 또는 진행 카드 → 이번 주 기록 목록 → 한 줄.
+// 타이머: 기록 카드 맨 아래 줄(▶ 타이머 / 진행 중 · 끝), 6시간 넘게 켜져 있으면 24번 시트. 켜져 있어도 +N분은 막지 않는다(10-26). 조정안·쉬어가기는 ④.
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RecordEditSheet } from '@/components/record-edit-sheet';
+import { TimerRow } from '@/components/timer-row';
+import { TimerStaleSheet } from '@/components/timer-stale-sheet';
 import { Button, Card, Chip, Empty, Loading, Pressable, ProgressBar, QuickAdd, Text, Toast } from '@/components/ui';
 import { ApiError } from '@/lib/api';
-import { createRecord, deleteRecord, getRecords, getToday, type RecordItem, type TodayChallenge } from '@/lib/records';
+import {
+  createRecord,
+  deleteRecord,
+  getRecords,
+  getToday,
+  startTimer,
+  stopTimer,
+  type RecordItem,
+  type TodayChallenge,
+} from '@/lib/records';
+import { elapsedMs, MIN_KEEP_MS, STALE_MS } from '@/lib/timer';
 import { clockKo, minutesKo } from '@/lib/time';
 import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -36,6 +49,8 @@ export default function TodayScreen() {
   const [openList, setOpenList] = useState<string | null>(null); // 기록 목록을 펼친 챌린지
   const [editing, setEditing] = useState<RecordItem | null>(null); // 10번 시트
   const [listKey, setListKey] = useState(0); // 저장·삭제 뒤 펼친 목록 다시
+  const [staleManual, setStaleManual] = useState<{ id: string; elapsed: number } | null>(null); // '끝'을 눌렀는데 6시간 넘음 → 24번
+  const [staleDismissed, setStaleDismissed] = useState<string | null>(null); // 열자마자 뜬 24번을 닫은 타이머(같은 타이머엔 다시 안 띄움)
 
   // 다른 탭에서 챌린지를 바꾸고 돌아오면 다시
   const focused = useRef(false);
@@ -65,11 +80,19 @@ export default function TodayScreen() {
         <View style={styles.pad}>
           <Text kind="title">{dateText(d.date)}</Text>
           {d.empty === 'no_timetable' ? (
-            <Empty title="시간표를 먼저 넣어요" body="시간표가 있어야 오늘 틈이 나와요" action={{ label: '시간표 넣기', onPress: () => router.push('/timetable') }} />
+            <Empty
+              title="시간표를 먼저 넣어요"
+              body="시간표가 있어야 오늘 틈이 나와요"
+              action={{ label: '시간표 넣기', onPress: () => router.push('/timetable') }}
+            />
           ) : (
             <Empty
               title="아직 정한 챌린지가 없어요"
-              body={d.todayGapMinutes !== null ? `오늘 틈 ${minutesKo(d.todayGapMinutes)}. 이 중 얼마를 쓸지 정해 보세요` : undefined}
+              body={
+                d.todayGapMinutes !== null
+                  ? `오늘 틈 ${minutesKo(d.todayGapMinutes)}. 이 중 얼마를 쓸지 정해 보세요`
+                  : undefined
+              }
               action={{ label: '챌린지 정하기', onPress: () => router.navigate('/challenges') }}
             />
           )}
@@ -93,7 +116,10 @@ export default function TodayScreen() {
       const late = res.warnings.some((w) => w.code === 'LATE_FOR_FINALIZED');
       const isCountNow = current.measure !== 'time' || current.isHabit;
       const label = isCountNow ? `${res.record.qty}회` : minutesKo(res.record.minutes); // 서버가 저장한 값으로(방금 끝 추정과 어긋나지 않게)
-      setToast({ text: `${current.name} ${label} 기록했어요${overlap ? ' · 겹치는 기록이 있어요' : ''}${late ? ' · 이미 확정된 기간이라 점수에는 안 들어가요' : ''}`, recordId: res.record.id });
+      setToast({
+        text: `${current.name} ${label} 기록했어요${overlap ? ' · 겹치는 기록이 있어요' : ''}${late ? ' · 이미 확정된 기간이라 점수에는 안 들어가요' : ''}`,
+        recordId: res.record.id,
+      });
       reload();
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : '기록하지 못했어요');
@@ -132,6 +158,93 @@ export default function TodayScreen() {
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : '되돌리지 못했어요');
     }
+  };
+
+  // 타이머 시작: 서버 시각으로. 다른 기기에서 켠 게 있으면 409 → 다시 불러와 그 '진행 중'을 보여 준다.
+  const start = async () => {
+    if (!current || busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setErr(null);
+    try {
+      await startTimer(current.id);
+    } catch (e) {
+      setErr(
+        e instanceof ApiError && e.code === 'TIMER_RUNNING'
+          ? '이미 켜진 타이머가 있어요'
+          : e instanceof ApiError
+            ? e.message
+            : '타이머를 켜지 못했어요',
+      );
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+      reload();
+    }
+  };
+  // 타이머 끝: 6시간 넘게 켜져 있었으면 바로 끄지 않고 24번(끄는 걸 잊었을 가능성이 커서)
+  const stop = async () => {
+    const t = d.timer;
+    if (!t || busyRef.current) return;
+    // 누르는 순간 다시 잰다 — 줄의 1초 갱신은 백그라운드·숨은 탭에서 멈춰 옛 값일 수 있음(리뷰 11-02: 2시간 타이머가 1분 미만으로 지워질 뻔)
+    const elapsed = elapsedMs(t.startedAt, d.offsetMs, Date.now());
+    if (elapsed >= STALE_MS) {
+      setStaleManual({ id: t.id, elapsed });
+      return;
+    }
+    busyRef.current = true;
+    setBusy(true);
+    setErr(null);
+    try {
+      // 1분 안 되게 켰다 끈 건 실수로 보고 지운다(폰만 판단 — 서버는 0분도 받음, 11-02)
+      if (elapsed < MIN_KEEP_MS) {
+        await deleteRecord(t.id);
+        setToast({ text: '1분 안 돼서 안 남겼어요', recordId: null });
+        return;
+      }
+      const res = await stopTimer(t.id);
+      if (res.duplicate) setToast({ text: '다른 기기에서 이미 껐어요', recordId: null });
+      else {
+        const overlap = res.warnings.some((w) => w.code === 'OVERLAP');
+        const late = res.warnings.some((w) => w.code === 'LATE_FOR_FINALIZED');
+        setToast({
+          text: `${t.challengeName} ${minutesKo(res.record.minutes)} 기록했어요${overlap ? ' · 겹치는 기록이 있어요' : ''}${late ? ' · 이미 확정된 기간이라 점수에는 안 들어가요' : ''}`,
+          recordId: res.record.id,
+        });
+      }
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'TIMER_TOO_LONG') setStaleManual({ id: t.id, elapsed });
+      else
+        setErr(
+          e instanceof ApiError && e.code === 'NOT_FOUND'
+            ? '다른 기기에서 지운 타이머예요'
+            : e instanceof ApiError
+              ? e.message
+              : '타이머를 끄지 못했어요',
+        );
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+      reload();
+    }
+  };
+  // 24번: 열었을 때 6시간 넘게 켜져 있으면 먼저 뜬다(닫으면 그 타이머엔 다시 안 뜸 — '끝'을 누르면 다시)
+  const loadedElapsed = d.timer ? elapsedMs(d.timer.startedAt, d.offsetMs, d.fetchedAt) : 0;
+  const stale =
+    d.timer && staleManual?.id === d.timer.id
+      ? { timer: d.timer, elapsed: staleManual.elapsed }
+      : d.timer && loadedElapsed >= STALE_MS && staleDismissed !== d.timer.id
+        ? { timer: d.timer, elapsed: loadedElapsed }
+        : null;
+  const closeStale = () => {
+    setStaleManual(null);
+    if (d.timer) setStaleDismissed(d.timer.id);
+  };
+  const afterStale = (text: string, recordId: string | null) => {
+    closeStale();
+    setToast({ text, recordId });
+    setListKey((k) => k + 1);
+    reload();
   };
 
   const isCount = current && (current.measure !== 'time' || current.isHabit);
@@ -180,8 +293,19 @@ export default function TodayScreen() {
         <Card>
           {top.map((ch) => (
             <View key={ch.id}>
-              <ProgressRow ch={ch} open={openList === ch.id} onPress={() => setOpenList(openList === ch.id ? null : ch.id)} />
-              {openList === ch.id ? <RecordsList challengeId={ch.id} listKey={listKey} isCount={ch.measure !== 'time' || ch.isHabit} onPick={setEditing} /> : null}
+              <ProgressRow
+                ch={ch}
+                open={openList === ch.id}
+                onPress={() => setOpenList(openList === ch.id ? null : ch.id)}
+              />
+              {openList === ch.id ? (
+                <RecordsList
+                  challengeId={ch.id}
+                  listKey={listKey}
+                  isCount={ch.measure !== 'time' || ch.isHabit}
+                  onPick={setEditing}
+                />
+              ) : null}
             </View>
           ))}
           {rest > 0 ? (
@@ -221,6 +345,14 @@ export default function TodayScreen() {
               ) : null}
             </>
           ) : null}
+          <TimerRow
+            timer={d.timer}
+            offsetMs={d.offsetMs}
+            canStart={!!current && current.measure !== 'count' && !current.isHabit}
+            busy={busy}
+            onStart={() => void start()}
+            onStop={() => void stop()}
+          />
           {err ? (
             <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
               {err}
@@ -238,7 +370,27 @@ export default function TodayScreen() {
         onDismiss={() => setToast(null)}
       />
       {editing ? (
-        <RecordEditSheet key={editing.id} record={editing} challenges={d.challenges} today={d.date} weekStart={d.weekStart} onClose={() => setEditing(null)} onSaved={afterEdit} onConflict={() => setListKey((k) => k + 1)} />
+        <RecordEditSheet
+          key={editing.id}
+          record={editing}
+          challenges={d.challenges}
+          today={d.date}
+          weekStart={d.weekStart}
+          onClose={() => setEditing(null)}
+          onSaved={afterEdit}
+          onConflict={() => setListKey((k) => k + 1)}
+        />
+      ) : null}
+      {stale ? (
+        <TimerStaleSheet
+          key={stale.timer.id}
+          timer={stale.timer}
+          elapsed={stale.elapsed}
+          today={d.date}
+          weekStart={d.weekStart}
+          onClose={closeStale}
+          onDone={afterStale}
+        />
       ) : null}
     </SafeAreaView>
   );
@@ -275,7 +427,17 @@ function ProgressRow({ ch, open, onPress }: { ch: TodayChallenge; open: boolean;
 }
 
 // 이번 주 그 챌린지 기록 목록 — "07:42–08:12 · 30분", 횟수는 "08:12 · 2회". 한 줄 누르면 10번 시트.
-function RecordsList({ challengeId, listKey, isCount, onPick }: { challengeId: string; listKey: number; isCount: boolean; onPick: (r: RecordItem) => void }) {
+function RecordsList({
+  challengeId,
+  listKey,
+  isCount,
+  onPick,
+}: {
+  challengeId: string;
+  listKey: number;
+  isCount: boolean;
+  onPick: (r: RecordItem) => void;
+}) {
   const c = usePalette();
   const list = useApi((signal) => getRecords('current', challengeId, signal), [challengeId, listKey]);
   if (!list.data) {
@@ -295,9 +457,17 @@ function RecordsList({ challengeId, listKey, isCount, onPick }: { challengeId: s
   return (
     <View style={[styles.listPad, { borderLeftColor: c.line }]}>
       {list.data.records.map((r) => (
-        <Pressable key={r.id} onPress={() => onPick(r)} accessibilityRole="button" accessibilityLabel={`${clockKo(r.endedAt)} 기록 고치기`} style={styles.recordRow}>
+        <Pressable
+          key={r.id}
+          onPress={() => onPick(r)}
+          accessibilityRole="button"
+          accessibilityLabel={`${clockKo(r.endedAt)} 기록 고치기`}
+          style={styles.recordRow}
+        >
           <Text kind="sub" num style={styles.grow}>
-            {isCount ? `${clockKo(r.endedAt)} · ${r.qty}회` : `${clockKo(r.startedAt)}–${clockKo(r.endedAt)} · ${minutesKo(r.minutes)}`}
+            {isCount
+              ? `${clockKo(r.endedAt)} · ${r.qty}회`
+              : `${clockKo(r.startedAt)}–${clockKo(r.endedAt)} · ${minutesKo(r.minutes)}`}
             {r.overlapIds.length ? ' · 겹침' : ''}
           </Text>
           <Text kind="xs" color="accent">
@@ -319,6 +489,14 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   listPad: { marginLeft: space.s, paddingLeft: space.m, borderLeftWidth: 2, gap: 2 },
   recordRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 40 },
-  prompt: { flexDirection: 'row', alignItems: 'center', gap: space.s, borderWidth: 1, borderRadius: 16, padding: space.l, minHeight: 56 },
+  prompt: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: space.l,
+    minHeight: 56,
+  },
   justEnded: { minHeight: 48, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

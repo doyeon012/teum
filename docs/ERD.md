@@ -339,7 +339,7 @@ erDiagram
 | 인덱스 | `idx_<테이블>_<칼럼들>` | `idx_records_member_id_started_at` |
 | CHECK | `ck_<테이블>_<뜻>` | `ck_records_ended_after_started` |
 
-- 에러 로그의 제약 이름만 보고 어떤 규칙에 걸렸는지 안다. 서버는 이 이름으로 DB 에러를 API 에러 코드로 바꾼다(예: `uq_records_active_user` → `TIMER_RUNNING`).
+- 에러 로그의 제약 이름만 보고 어떤 규칙에 걸렸는지 안다. 서버는 이 이름으로 DB 에러를 API 에러 코드로 바꾼다(예: `uq_records_running_timer` → `TIMER_RUNNING`).
 - PK uuid는 Postgres 내장 `gen_random_uuid()` (확장 없이).
 - ORM은 TypeORM 1.1 (인프라 문서). `synchronize`는 어디서든 끄고, 변경은 마이그레이션 파일로만.
 
