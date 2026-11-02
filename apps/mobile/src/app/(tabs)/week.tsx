@@ -107,6 +107,10 @@ export default function WeekScreen() {
                 </View>
               ))}
             </View>
+            {/* 묶음이 뭔지 한 줄(#97, 11-02 도연 "저녁 주말 그밖 이건 뭐야?") */}
+            <Text kind="xs" color="inkSub">
+              출퇴근 = 출퇴근으로 넣은 시간 · 저녁 = 평일 17시 뒤 · 주말 = 토·일 · 그 밖 = 나머지. 쉬는 날·쉬기는 틈에서 빼요(시간표에서 고름)
+            </Text>
           </Card>
         ) : null}
 

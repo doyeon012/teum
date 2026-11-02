@@ -37,6 +37,7 @@ import {
   PREP_LABEL,
   PREP_MIN,
   RESERVED_LABELS,
+  OFF_LABEL,
   REST_LABEL,
   type Rest,
   span,
@@ -100,7 +101,7 @@ function Editor({ current }: { current: Timetable | undefined }) {
   // 다음은 유형 안내, 없으면 고정 일정이 0개일 때만(grill Q11)
   const basicUntouched = !current && basic === init.basic;
   const hint = basicUntouched
-    ? '잠·식사·쉬기는 기본값이에요. 내 시간으로 고쳐 주세요'
+    ? '잠·식사·쉬기·쉬는 날은 기본값이에요. 내 시간으로 고쳐 주세요'
     : (notes[0] ?? (fixed.length === 0 ? '출퇴근은 틈이에요. 적어 두면 "출퇴근 틈"으로 묶여요' : null));
   const basicList = useMemo(() => basicBlocks(basic), [basic]);
 
@@ -477,31 +478,43 @@ function BasicSheet({
         <LifeRow
           label={REST_LABEL}
           value={restText(b.rest)}
-          dim={b.rest.weekday === null && b.rest.sunday === null}
+          dim={b.rest.evening.every((r) => r === null)}
           open={open === REST_LABEL}
           onPress={() => flip(REST_LABEL)}
         >
           <Text kind="xs" color="inkSub">
             이 시각부터 잠들 때까지는 틈에서 빼요. 안 채워도 되는 시간이에요
           </Text>
-          {b.rest.weekday !== null ? (
-            <TimeStepper label="평일 시작" value={b.rest.weekday} onChange={(v) => setRest({ weekday: v })} />
+          {/* 시작을 바꾸면 고른 요일 전부가 그 시각. 요일마다 다르면(예전 '일 18:00') 글자로 보여 주고 그대로 둔다 */}
+          <TimeStepper
+            label="시작"
+            value={mainEvening(b.rest)}
+            onChange={(v) => setRest({ evening: b.rest.evening.map((r) => (r === null ? null : v)) })}
+          />
+          <DayChips
+            days={ALL_DAYS.filter((d) => b.rest.evening[d] !== null)}
+            onChange={(days) =>
+              setRest({ evening: ALL_DAYS.map((d) => (days.includes(d) ? (b.rest.evening[d] ?? mainEvening(b.rest)) : null)) })
+            }
+          />
+        </LifeRow>
+        <LifeRow
+          label={OFF_LABEL}
+          value={offText(b.rest)}
+          dim={b.rest.offDays.length === 0}
+          open={open === OFF_LABEL}
+          onPress={() => flip(OFF_LABEL)}
+        >
+          <Text kind="xs" color="inkSub">
+            쉬는 날엔 낮에도 약속·외출로 비지 않는 시간이 많아요. 고른 날의 이 시간은 틈에서 빼요 — 주말이 아니어도 돼요
+          </Text>
+          <DayChips days={b.rest.offDays} onChange={(d) => setRest({ offDays: d })} />
+          {b.rest.offDays.length ? (
+            <>
+              <TimeStepper label="시작" value={b.rest.offStart} onChange={(v) => setRest({ offStart: v })} />
+              <TimeStepper label="끝" value={b.rest.offEnd} onChange={(v) => setRest({ offEnd: v })} />
+            </>
           ) : null}
-          {b.rest.sunday !== null ? (
-            <TimeStepper label="일요일 시작" value={b.rest.sunday} onChange={(v) => setRest({ sunday: v })} />
-          ) : null}
-          <View style={styles.days}>
-            <Chip
-              label="평일은 안 둬요"
-              on={b.rest.weekday === null}
-              onPress={() => setRest({ weekday: b.rest.weekday === null ? DEFAULT_BASIC.rest.weekday : null })}
-            />
-            <Chip
-              label="일요일은 안 둬요"
-              on={b.rest.sunday === null}
-              onPress={() => setRest({ sunday: b.rest.sunday === null ? DEFAULT_BASIC.rest.sunday : null })}
-            />
-          </View>
         </LifeRow>
         {DEFAULT_BASIC.meals.map((d) => {
           const m = b.meals.find((x) => x.label === d.label);
@@ -536,14 +549,52 @@ function BasicSheet({
   );
 }
 
-// "평일 22:00 · 일 18:00부터" / "안 둬요"
+// 요일 칩 7개(월~일) — 여러 개 고름
+function DayChips({ days, onChange }: { days: number[]; onChange: (d: number[]) => void }) {
+  return (
+    <View style={styles.days}>
+      {ALL_DAYS.map((d) => (
+        <Chip
+          key={d}
+          label={DAY_NAMES[d]}
+          on={days.includes(d)}
+          accessibilityLabel={`${DAY_NAMES[d]}요일`}
+          style={styles.day}
+          onPress={() => onChange(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort((a, b) => a - b))}
+        />
+      ))}
+    </View>
+  );
+}
+
+// "매일" · "월–금" · "월 수 금" — 요일 묶음 글자
+function daysText(days: number[]): string {
+  if (days.length === 7) return '매일';
+  if (days.join() === '0,1,2,3,4') return '월–금';
+  if (days.join() === '5,6') return '토·일';
+  return days.map((d) => DAY_NAMES[d]).join(' ');
+}
+
+// 저녁 쉬기에서 가장 많은 요일이 쓰는 시각(없으면 기본 22:00)
+function mainEvening(r: Rest): number {
+  const count = new Map<number, number>();
+  for (const v of r.evening) if (v !== null) count.set(v, (count.get(v) ?? 0) + 1);
+  return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? DEFAULT_BASIC.rest.evening[0]!;
+}
+
+// "매일 22:00부터" · "월–금 22:00 · 일 18:00부터" / "안 둬요"
 function restText(r: Rest): string {
-  const parts = [
-    r.weekday !== null ? `평일 ${clock(r.weekday)}` : '',
-    r.sunday !== null ? `일 ${clock(r.sunday)}` : '',
-  ];
-  const s = parts.filter(Boolean).join(' · ');
-  return s ? `${s}부터` : '안 둬요';
+  const byTime = new Map<number, number[]>();
+  r.evening.forEach((v, d) => {
+    if (v !== null) byTime.set(v, [...(byTime.get(v) ?? []), d]);
+  });
+  const parts = [...byTime.entries()].sort((a, b) => a[1][0]! - b[1][0]!).map(([v, days]) => `${daysText(days)} ${clock(v)}`);
+  return parts.length ? `${parts.join(' · ')}부터` : '안 둬요';
+}
+
+// "토·일 13:00–18:00" / "없어요"
+function offText(r: Rest): string {
+  return r.offDays.length ? `${daysText(r.offDays)} ${clock(r.offStart)}–${clock(r.offEnd)}` : '없어요';
 }
 
 // 기본 생활 시트의 한 줄. onPress 가 없으면 고칠 수 없는 줄(준비).
@@ -599,7 +650,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', gap: space.s, paddingHorizontal: space.l },
   hint: { paddingHorizontal: space.l, marginTop: space.s },
   grid: { flex: 1, marginTop: space.s, marginHorizontal: space.s, borderRadius: radius.m, overflow: 'hidden' },
-  days: { flexDirection: 'row', gap: space.xs },
+  days: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }, // 요일 7개가 320~390 폭에서 넘치지 않게 줄바꿈(#97)
   // 7칸이 320 폭에서도 한 줄에 (칸 높이 44는 유지)
   day: { flex: 1, paddingHorizontal: 0, alignItems: 'center' },
   rowBtn: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 44 },

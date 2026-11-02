@@ -13,6 +13,7 @@ export function Chip({
   disabled,
   fixed,
   style,
+  accessibilityLabel,
 }: {
   label: string;
   on?: boolean;
@@ -20,6 +21,7 @@ export function Chip({
   disabled?: boolean; // 켜진 채 잠금(시간표 '이미 있음' 요일) — 흐리게, 눌러도 안 바뀜
   fixed?: boolean; // 켜진 채 고정(고치는 요일) — 흐리지 않게, 스크린 리더엔 못 바꿈으로
   style?: StyleProp<ViewStyle>; // 줄 맞춤(요일 7칸)만. 색·크기는 바꾸지 않는다
+  accessibilityLabel?: string; // 글자만으로 뜻이 모자랄 때('월' → '월요일')
 }) {
   const c = usePalette();
   return (
@@ -27,6 +29,7 @@ export function Chip({
       onPress={onPress}
       disabled={disabled || fixed}
       accessibilityRole="checkbox"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: !!on, disabled: !!(disabled || fixed) }}
       style={[
         styles.chip,

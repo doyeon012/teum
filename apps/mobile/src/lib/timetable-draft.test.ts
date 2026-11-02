@@ -31,18 +31,17 @@ const asTimetable = (blocks: BlockInput[]): Timetable => ({
 const WORK = [0, 1, 2, 3, 4].map((d) => fixed(d, 540, 1080));
 
 describe('basicBlocks — 기본 생활 펼치기', () => {
-  it('7일 × (잠 · 준비 · 식사 3) + 쉬기 6개(평일·일) = 41개, 자정 넘는 잠은 1행(end 1860)', () => {
+  it('7일 × (잠 · 준비 · 식사 3) + 저녁 쉬기 7 + 쉬는 날 2(토·일 낮) = 44개, 자정 넘는 잠은 1행(end 1860)', () => {
     const b = basicBlocks(DEFAULT_BASIC);
-    assert.equal(b.length, 41);
+    assert.equal(b.length, 44);
     assert.deepEqual(
-      b.filter((x) => x.kind === 'rest').map((x) => [x.weekday, x.startMin, x.endMin]),
+      b.filter((x) => x.kind === 'rest').map((x) => [x.weekday, x.startMin, x.endMin, x.label]),
       [
-        [0, 1320, 1410],
-        [1, 1320, 1410],
-        [2, 1320, 1410],
-        [3, 1320, 1410],
-        [4, 1320, 1410],
-        [6, 1080, 1410],
+        ...[0, 1, 2, 3, 4].map((d) => [d, 1320, 1410, '쉬기']),
+        [5, 1320, 1410, '쉬기'],
+        [5, 780, 1080, '쉬는 날'],
+        [6, 1320, 1410, '쉬기'],
+        [6, 780, 1080, '쉬는 날'],
       ],
     );
     const sleep = b.filter((x) => x.kind === 'sleep');
@@ -139,5 +138,31 @@ describe('표시', () => {
   it('자정 넘김은 "다음 날"', () => {
     assert.equal(span(1410, 1860), '23:30–다음 날 07:00');
     assert.equal(span(540, 1080), '09:00–18:00');
+  });
+});
+
+describe('쉬는 날 — 요일은 각자(#97)', () => {
+  it('평일에 쉬는 사람: 화·수를 고르면 그날 낮만 빠진다', () => {
+    const b = basicBlocks({ ...DEFAULT_BASIC, rest: { ...DEFAULT_BASIC.rest, offDays: [1, 2] } });
+    assert.deepEqual(
+      b.filter((x) => x.label === '쉬는 날').map((x) => x.weekday),
+      [1, 2],
+    );
+  });
+  it('저장했다 다시 열어도 같은 모양(쉬기 요일·시각, 쉬는 날)', () => {
+    const basic = { ...DEFAULT_BASIC, rest: { evening: [1260, null, 1260, null, 1260, null, 1080], offDays: [3], offStart: 600, offEnd: 900 } };
+    const again = splitTimetable(asTimetable(basicBlocks(basic)));
+    assert.deepEqual(again.basic.rest, basic.rest);
+    assert.deepEqual(again.fixed, []);
+  });
+  it('예전 시간표(평일 22:00 · 일 18:00, 쉬는 날 없음)를 그대로 읽는다 — 일요일 18:00 도 쉬기로 보이고 고칠 수 있게(리뷰 11-02)', () => {
+    const old = basicBlocks({ ...DEFAULT_BASIC, rest: { evening: [1320, 1320, 1320, 1320, 1320, null, 1080], offDays: [], offStart: 780, offEnd: 1080 } });
+    const { basic, fixed } = splitTimetable(asTimetable(old));
+    assert.deepEqual(basic.rest.evening, [1320, 1320, 1320, 1320, 1320, null, 1080]);
+    assert.deepEqual(basic.rest.offDays, []);
+    assert.deepEqual(fixed, []);
+  });
+  it('쉬는 날 끝이 시작보다 앞이면 막는다', () => {
+    assert.match(basicProblem({ ...DEFAULT_BASIC, rest: { ...DEFAULT_BASIC.rest, offStart: 900, offEnd: 800 } }) ?? '', /쉬는 날/);
   });
 });
