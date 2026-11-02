@@ -20,3 +20,14 @@ export function clockKo(iso: string): string {
   const d = new Date(iso);
   return new Intl.DateTimeFormat('ko-KR', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' }).format(d);
 }
+
+const KST_MS = 9 * 3_600_000;
+const DAY_KO = ['일', '월', '화', '수', '목', '금', '토'];
+
+// 기록 한 줄의 시각: 같은 날이면 "오후 11:00–오후 11:30", 자정을 넘으면 요일을 붙여 "일 오후 11:30–월 오전 12:30"(#26)
+export function spanKo(startIso: string, endIso: string): string {
+  const s = new Date(Date.parse(startIso) + KST_MS);
+  const e = new Date(Date.parse(endIso) + KST_MS);
+  if (s.toISOString().slice(0, 10) === e.toISOString().slice(0, 10)) return `${clockKo(startIso)}–${clockKo(endIso)}`;
+  return `${DAY_KO[s.getUTCDay()]} ${clockKo(startIso)}–${DAY_KO[e.getUTCDay()]} ${clockKo(endIso)}`;
+}

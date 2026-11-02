@@ -23,7 +23,7 @@ import {
   type TodayChallenge,
 } from '@/lib/records';
 import { elapsedMs, MIN_KEEP_MS, STALE_MS } from '@/lib/timer';
-import { clockKo, minutesKo } from '@/lib/time';
+import { clockKo, minutesKo, spanKo } from '@/lib/time';
 import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
@@ -467,7 +467,7 @@ function RecordsList({
           <Text kind="sub" num style={styles.grow}>
             {isCount
               ? `${clockKo(r.endedAt)} · ${r.qty}회`
-              : `${clockKo(r.startedAt)}–${clockKo(r.endedAt)} · ${minutesKo(r.minutes)}`}
+              : `${spanKo(r.startedAt, r.endedAt)} · ${minutesKo(r.minutes)}`}
             {r.overlapIds.length ? ' · 겹침' : ''}
           </Text>
           <Text kind="xs" color="accent">
