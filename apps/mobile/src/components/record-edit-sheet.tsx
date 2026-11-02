@@ -67,6 +67,10 @@ export function RecordEditSheet({
   const isCount = !!ch && (ch.measure !== 'time' || ch.isHabit);
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, -i)).filter((d) => d >= addDays(weekStart, -7));
   const overlap = (base?.overlapIds.length ?? 0) > 0;
+  // 끝을 지금보다 뒤로 옮기면 서버가 미래 시각이라 거절하고 시트가 안 닫힌 채 '시계가 서버보다 앞서 있어요'만 떴다(11-02 도연 QA).
+  // 저장 전에 막고 이유를 크게 — 2분 여유는 서버(FUTURE_SLACK)와 같게
+  const [openedAt] = useState(() => Date.now()); // 시트를 연 시각 기준(렌더 중 Date.now() 금지). 열어 둔 사이 흐른 시간은 서버가 다시 거름
+  const future = Date.parse(joinKst(date, endMin)) > openedAt + 2 * 60_000;
 
   const save = async () => {
     if (!base || !ch || busy) return;
@@ -108,7 +112,14 @@ export function RecordEditSheet({
         }
         onConflict();
         setErr('다른 기기에서 먼저 고쳤어요. 최신 내용으로 바꿨으니 확인하고 다시 저장해 주세요');
-      } else setErr(e instanceof ApiError ? e.message : '저장하지 못했어요');
+      } else
+        setErr(
+          e instanceof ApiError && e.code === 'FUTURE_TIME'
+            ? '끝 시각은 지금보다 뒤로 옮길 수 없어요'
+            : e instanceof ApiError
+              ? e.message
+              : '저장하지 못했어요',
+        );
     } finally {
       setBusy(false);
     }
@@ -146,7 +157,7 @@ export function RecordEditSheet({
               <Button kind="text" onPress={() => setConfirmDel(true)} disabled={busy}>
                 삭제
               </Button>
-              <Button onPress={() => void save()} busy={busy} disabled={!ch || (!isCount && minutes === 0 && !ch.isHabit)} style={styles.grow}>
+              <Button onPress={() => void save()} busy={busy} disabled={!ch || future || (!isCount && minutes === 0 && !ch.isHabit)} style={styles.grow}>
                 저장
               </Button>
             </>
@@ -174,6 +185,7 @@ export function RecordEditSheet({
         ))}
       </View>
       <TimeStepper label="끝 시각" value={endMin} onChange={setEndMin} minuteStep={5} />
+      {future ? <Warn>끝 시각은 지금보다 뒤로 옮길 수 없어요</Warn> : null}
       {isCount ? (
         <Stepper label="개수" text={`${qty}회`} onDec={() => setQty((v) => Math.max(1, v - 1))} onInc={() => setQty((v) => Math.min(99, v + 1))} />
       ) : null}
