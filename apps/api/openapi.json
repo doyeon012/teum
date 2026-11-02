@@ -3835,6 +3835,38 @@
           "isMe"
         ]
       },
+      "GroupMemberProgressDto": {
+        "type": "object",
+        "properties": {
+          "nickname": {
+            "type": "string",
+            "description": "탈퇴한 사람은 \"나간 사람\""
+          },
+          "isMe": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "rest",
+              "noTarget"
+            ],
+            "description": "ok = 달성률 있음 · rest = 그 주 쉬어가기('—') · noTarget = 이번 기간 목표 전"
+          },
+          "rate": {
+            "type": "number",
+            "nullable": true,
+            "description": "이번 기간 달성률 0~1(100%에서 멈춤). ok 일 때만"
+          }
+        },
+        "required": [
+          "nickname",
+          "isMe",
+          "state",
+          "rate"
+        ]
+      },
       "GroupChallengeDto": {
         "type": "object",
         "properties": {
@@ -3870,6 +3902,18 @@
           "joined": {
             "type": "boolean",
             "description": "내가 참여 중"
+          },
+          "members": {
+            "description": "참여 중인 멤버의 이번 기간 진행. 이름순(순위 없음)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupMemberProgressDto"
+            }
+          },
+          "average": {
+            "type": "number",
+            "nullable": true,
+            "description": "평균 달성률 0~1. 'ok' 인 사람이 2명 이상일 때만"
           }
         },
         "required": [
@@ -3879,7 +3923,9 @@
           "period",
           "isHabit",
           "repeats",
-          "joined"
+          "joined",
+          "members",
+          "average"
         ]
       },
       "GroupDto": {

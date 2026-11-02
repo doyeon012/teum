@@ -24,6 +24,15 @@ export class GroupMemberDto {
   @ApiProperty({ description: '나' }) isMe: boolean;
 }
 
+// 그룹 진행률 한 줄(#39). 공개 범위: 닉네임·상태·달성률만 — 목표 숫자·기록 시각·시간표는 안 나감.
+export class GroupMemberProgressDto {
+  @ApiProperty({ description: '탈퇴한 사람은 "나간 사람"' }) nickname: string;
+  @ApiProperty() isMe: boolean;
+  @ApiProperty({ enum: ['ok', 'rest', 'noTarget'], description: "ok = 달성률 있음 · rest = 그 주 쉬어가기('—') · noTarget = 이번 기간 목표 전" })
+  state: 'ok' | 'rest' | 'noTarget';
+  @ApiProperty({ nullable: true, type: Number, description: '이번 기간 달성률 0~1(100%에서 멈춤). ok 일 때만' }) rate: number | null;
+}
+
 export class GroupChallengeDto {
   @ApiProperty() id: string;
   @ApiProperty() name: string;
@@ -32,6 +41,8 @@ export class GroupChallengeDto {
   @ApiProperty() isHabit: boolean;
   @ApiProperty({ description: '다음에도 이어하기' }) repeats: boolean;
   @ApiProperty({ description: '내가 참여 중' }) joined: boolean;
+  @ApiProperty({ type: [GroupMemberProgressDto], description: '참여 중인 멤버의 이번 기간 진행. 이름순(순위 없음)' }) members: GroupMemberProgressDto[];
+  @ApiProperty({ nullable: true, type: Number, description: "평균 달성률 0~1. 'ok' 인 사람이 2명 이상일 때만" }) average: number | null;
 }
 
 export class GroupDto {
