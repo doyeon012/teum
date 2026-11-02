@@ -19,6 +19,12 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   if (!Number.isInteger(port) || port <= 0) throw new Error(`PORT가 숫자가 아닙니다: ${String(raw.PORT)}`);
   const jwtSecret = String(raw.JWT_SECRET);
   if (jwtSecret.length < 32) throw new Error('JWT_SECRET이 너무 짧습니다 (32자 이상, openssl rand -base64 48)');
+  // 운영에서 .env.example 예시 값(change-me…)이면 시작 거부 — 레포를 본 사람이 토큰을 만들 수 있다(보안 점검 #90, 11-02)
+  if (raw.NODE_ENV === 'production') {
+    for (const k of ['JWT_SECRET', 'CRON_SECRET'] as const) {
+      if (String(raw[k]).startsWith('change-me')) throw new Error(`${k}가 예시 값입니다 — 운영 비밀로 바꾸세요`);
+    }
+  }
   const clientIds = String(raw.GOOGLE_CLIENT_IDS)
     .split(',')
     .map((s) => s.trim())
