@@ -1,11 +1,22 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
-import { ApiBearerAuth, ApiConflictResponse, ApiCreatedResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { isUUID } from 'class-validator';
 import type { AuthedRequest } from '../auth/auth.guard.js';
 import { Public } from '../auth/public.decorator.js';
 import { apiError } from '../common/errors.js';
 import { AcceptInviteDto, AcceptInviteResultDto, CreateGroupDto, GroupDto, GroupListDto, InviteCodeDto, InvitePreviewDto } from './groups.dto.js';
+import { AccountService } from './account.service.js';
 import { GroupsService } from './groups.service.js';
 
 // 초대 코드 모양이 아니면 DB 를 보지 않고 404(base32 10자, 소문자로 와도 받는다).
@@ -41,6 +52,29 @@ export class GroupsController {
   @ApiNotFoundResponse({ description: '내 그룹이 아님' })
   regenerate(@Req() req: AuthedRequest, @Param('id', new ParseUUIDPipe()) id: string): Promise<InviteCodeDto> {
     return this.groups.regenerateCode(req.user, id);
+  }
+
+  @Delete(':id/members/me')
+  @HttpCode(204)
+  @ApiNoContentResponse({ description: '그룹 나가기 — 그 그룹 챌린지 참여도 끊김(기록은 남음). 주인이면 넘기고, 마지막이면 그룹 닫힘' })
+  @ApiNotFoundResponse({ description: '내 그룹이 아님(이미 나감·닫힘)' })
+  leave(@Req() req: AuthedRequest, @Param('id', new ParseUUIDPipe()) id: string): Promise<void> {
+    return this.groups.leave(req.user, id);
+  }
+}
+
+// DELETE /v1/me — 탈퇴. 경로는 me 지만 그룹 정리와 한 트랜잭션이라 여기(users 는 맨 아래라 groups 를 못 부름, #41).
+@ApiTags('me')
+@ApiBearerAuth()
+@Controller('me')
+export class AccountController {
+  constructor(private readonly account: AccountService) {}
+
+  @Delete()
+  @HttpCode(204)
+  @ApiNoContentResponse({ description: '탈퇴. 이름·이메일 삭제, 토큰 전부 무효, 그룹은 전부 나감(주인이면 넘김·마지막이면 닫힘)' })
+  withdraw(@Req() req: AuthedRequest): Promise<void> {
+    return this.account.withdraw(req.user.id);
   }
 }
 

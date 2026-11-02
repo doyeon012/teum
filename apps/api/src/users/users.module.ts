@@ -9,6 +9,6 @@ import { User } from './user.entity.js';
   imports: [TypeOrmModule.forFeature([User])],
   controllers: [MeController],
   providers: [MeService],
-  exports: [TypeOrmModule],
+  exports: [TypeOrmModule, MeService], // MeService.withdrawTx — 탈퇴 진입점(groups AccountService, #41)
 })
 export class UsersModule {}

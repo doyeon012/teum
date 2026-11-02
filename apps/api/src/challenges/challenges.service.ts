@@ -371,6 +371,17 @@ export class ChallengesService {
     return { ...result(challenge, period, plan.gap, userId), joined: fresh };
   }
 
+  // 그룹 나가기·탈퇴(#41)의 챌린지 몫 — groups 트랜잭션(em) 안에서. 그 그룹 챌린지 참여를 끊고(기록·지난 기간은 남음),
+  // 내가 만든 그룹 챌린지는 새 그룹 주인에게 넘긴다(아무도 이름·끝내기를 못 하는 챌린지가 남지 않게). 그룹이 닫히면 넘길 사람 없음(null).
+  async leaveGroupChallenges(em: EntityManager, userId: string, groupId: string, newOwnerId: string | null): Promise<void> {
+    await em.query(
+      `UPDATE challenge_members cm SET left_at = now() FROM challenges c
+        WHERE c.id = cm.challenge_id AND c.group_id = $2 AND cm.user_id = $1 AND cm.left_at IS NULL`,
+      [userId, groupId],
+    );
+    if (newOwnerId) await em.query(`UPDATE challenges SET owner_id = $3 WHERE group_id = $2 AND owner_id = $1`, [userId, groupId, newOwnerId]);
+  }
+
   // groups 모듈용 조회(groups → challenges 방향, 코드설계 2-1). 그 그룹들의 끝나지 않은 그룹 챌린지 + 내가 참여 중인지. 만든 순서.
   async groupChallenges(userId: string, groupIds: string[]): Promise<GroupChallenge[]> {
     if (groupIds.length === 0) return [];

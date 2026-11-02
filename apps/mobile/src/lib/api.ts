@@ -213,6 +213,10 @@ export async function getGroups(signal?: AbortSignal): Promise<Group[]> {
 export function createGroup(name: string): Promise<Group> {
   return call<Group>('/v1/groups', { method: 'POST', body: JSON.stringify({ name }) });
 }
+// 그룹 나가기(#41) — 그 그룹 챌린지 참여도 끊김(기록은 남음). 주인이면 넘기고, 마지막이면 그룹이 닫힘.
+export function leaveGroup(groupId: string): Promise<void> {
+  return call<void>(`/v1/groups/${groupId}/members/me`, { method: 'DELETE' });
+}
 export async function regenerateInviteCode(groupId: string): Promise<string> {
   return (await call<components['schemas']['InviteCodeDto']>(`/v1/groups/${groupId}/invite-code`, { method: 'POST' })).inviteCode;
 }

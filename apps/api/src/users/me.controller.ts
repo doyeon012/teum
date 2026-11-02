@@ -1,10 +1,10 @@
-import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { AuthedRequest } from '../auth/auth.guard.js';
 import { MeDto, UpdateMeDto } from './me.dto.js';
 import { MeService } from './me.service.js';
 
-// API me(4): GET·PATCH + DELETE(탈퇴)·logout-all(설정 18번). 알림 설정·개수는 그 테이블이 생길 때 더한다.
+// API me(4): GET·PATCH·logout-all(설정 18번). DELETE(탈퇴)는 그룹 정리와 한 트랜잭션이라 groups 의 AccountController(#41). 알림 설정·개수는 그 테이블이 생길 때 더한다.
 @ApiTags('me')
 @ApiBearerAuth()
 @Controller('me')
@@ -30,10 +30,4 @@ export class MeController {
     return this.me.logoutAll(req.user);
   }
 
-  @Delete()
-  @HttpCode(204)
-  @ApiNoContentResponse({ description: '탈퇴. 이름·이메일 삭제, 토큰 전부 무효' })
-  withdraw(@Req() req: AuthedRequest): Promise<void> {
-    return this.me.withdraw(req.user);
-  }
 }
