@@ -1253,6 +1253,18 @@ export interface components {
             /** @description 나 */
             isMe: boolean;
         };
+        GroupMemberProgressDto: {
+            /** @description 탈퇴한 사람은 "나간 사람" */
+            nickname: string;
+            isMe: boolean;
+            /**
+             * @description ok = 달성률 있음 · rest = 그 주 쉬어가기('—') · noTarget = 이번 기간 목표 전
+             * @enum {string}
+             */
+            state: "ok" | "rest" | "noTarget";
+            /** @description 이번 기간 달성률 0~1(100%에서 멈춤). ok 일 때만 */
+            rate: number | null;
+        };
         GroupChallengeDto: {
             id: string;
             name: string;
@@ -1268,6 +1280,10 @@ export interface components {
             repeats: boolean;
             /** @description 내가 참여 중 */
             joined: boolean;
+            /** @description 참여 중인 멤버의 이번 기간 진행. 이름순(순위 없음) */
+            members: components["schemas"]["GroupMemberProgressDto"][];
+            /** @description 평균 달성률 0~1. 'ok' 인 사람이 2명 이상일 때만 */
+            average: number | null;
         };
         GroupDto: {
             id: string;

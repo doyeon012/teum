@@ -13,7 +13,7 @@
 3. 브랜치 `feat/<이슈번호>-<slug>`, PR 하나, Squash. 커밋·push·머지는 도연 OK 뒤에.
 
 ## 지킬 것 (짧은 판 — 상세는 코드설계.md)
-- api: 모듈 14개, 의존은 코드설계 2장 표의 **한 방향만**(위가 아래를 부름). 쓰기는 소유 모듈 서비스만, 읽기는 조회 메서드. 예외는 코드설계 2-1 — 읽기: 집계 모듈 admin·rankings·review + notifications 타이머 확인의 읽기 SQL, users 행 잠금 / 쓰기: admin 이 users 를 직접 UPDATE(막기·role), 확정 크론이 확정 칸(user_weeks·member_periods 의 확정값, users.best_streak)을 직접 UPDATE. challenges 의 그룹 멤버 확인은 group_members 읽기 SQL(groups 가 위, #38). 모듈 안은 controller(검증·응답) · service(로직·트랜잭션) · entity · e2e. 에러는 `apiError('CODE')` — 코드는 `common/errors.ts` 상수 표(= API.md 1-3)만.
+- api: 모듈 14개, 의존은 코드설계 2장 표의 **한 방향만**(위가 아래를 부름). 쓰기는 소유 모듈 서비스만, 읽기는 조회 메서드. 예외는 코드설계 2-1 — 읽기: 집계 모듈 admin·rankings·review + notifications 타이머 확인 + groups 의 그룹 진행률(#39)의 읽기 SQL, users 행 잠금 / 쓰기: admin 이 users 를 직접 UPDATE(막기·role), 확정 크론이 확정 칸(user_weeks·member_periods 의 확정값, users.best_streak)을 직접 UPDATE. challenges 의 그룹 멤버 확인은 group_members 읽기 SQL(groups 가 위, #38). 모듈 안은 controller(검증·응답) · service(로직·트랜잭션) · entity · e2e. 에러는 `apiError('CODE')` — 코드는 `common/errors.ts` 상수 표(= API.md 1-3)만.
 - 테이블 변경은 `npm run migration:generate` 가 기본, **추가만**(서버 시작 때 자동 실행). generate 가 표현 못 하는 것(CHECK 식만 바뀜·부분 유니크·손 복합 FK)은 손으로 쓰거나 고쳐도 되고 이유를 주석에 — 손 FK 를 DROP 하자는 줄은 버린다(코드설계 2-6). 새 엔티티는 `db/options.ts` entities 에 추가.
 - mobile: 서버 호출은 `lib/api.ts` + `useApi` 훅만, 타입은 `api/schema.d.ts`(생성) 만, UI 는 `components/ui/` 키트와 `theme.ts` 토큰만. 세션은 루트 Context 하나. 상태·폼 라이브러리 없음. 오프라인은 기록만 — `lib/records.ts`(쓰기 한 곳, 큐 → `/records/sync`) · `lib/sync-queue.ts` · `lib/queue-store.ts`(+`.native.ts`).
 - 계산은 서버에만: 틈 = `weeks/gap.ts`, 집계 = `review/aggregate.ts` 순수 함수 하나씩. 앱은 미리보기 API 를 부른다.

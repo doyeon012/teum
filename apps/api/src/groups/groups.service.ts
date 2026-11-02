@@ -2,7 +2,10 @@ import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager, QueryFailedError } from 'typeorm';
-import { ChallengesService, type Requester } from '../challenges/challenges.service.js';
+import { currentPeriod } from '../challenges/period.js';
+import { ChallengesService, type GroupChallenge, type Requester } from '../challenges/challenges.service.js';
+import { msRange, type Rec } from '../review/aggregate.js';
+import { type ChallengeProgress, type MemberInput, summarize } from './group-progress.js';
 import { apiError } from '../common/errors.js';
 import { type AcceptInviteDto, type AcceptInviteResultDto, GROUP_MAX, type GroupDto, type GroupListDto, type InvitePreviewDto } from './groups.dto.js';
 
@@ -16,6 +19,7 @@ type MemberRow = { group_id: string; user_id: string; nickname: string; deleted_
 
 // groups·group_members 소유(#38). groups → challenges 방향: 그룹 챌린지 조회·참여는 ChallengesService 를 부른다(코드설계 2-1).
 // 닉네임은 users 를 읽기만 한다(UsersModule 이 저장소를 export — 다른 모듈과 같은 방식).
+// 그룹 진행률(#39)은 집계라 challenge_members·member_periods·records·user_weeks 를 읽기 전용 SQL 로 직접 읽는다 — 코드설계 2-1 예외 (1).
 @Injectable()
 export class GroupsService {
   constructor(
@@ -128,6 +132,7 @@ export class GroupsService {
       [ids],
     )) as MemberRow[];
     const challenges = await this.challenges.groupChallenges(userId, ids);
+    const progress = await this.progressOf(em, userId, challenges);
     return groups.map((g) => ({
       id: g.id,
       name: g.name,
@@ -136,8 +141,61 @@ export class GroupsService {
       members: members
         .filter((m) => m.group_id === g.id)
         .map((m) => ({ nickname: m.deleted_at ? '나간 사람' : m.nickname, isOwner: m.user_id === g.owner_id, isMe: m.user_id === userId })),
-      challenges: challenges.filter((c) => c.groupId === g.id).map(({ groupId: _g, ...c }) => c),
+      challenges: challenges
+        .filter((c) => c.groupId === g.id)
+        .map(({ groupId: _g, ...c }) => ({ ...c, ...(progress.get(c.id) ?? { members: [], average: null }) })),
     }));
+  }
+
+  // 그룹 챌린지마다 이번 기간 멤버 진행(#39). 쿼리 셋(참여+목표 / 기록 / 쉬어가기) → 계산은 group-progress.ts.
+  // 멤버 = 그 챌린지에 참여 중이고 그 그룹에도 지금 있는 사람(그룹만 나간 사람이 남아 보이지 않게 — 둘을 묶는 건 #41).
+  private async progressOf(em: EntityManager, userId: string, challenges: GroupChallenge[], now = new Date()): Promise<Map<string, ChallengeProgress>> {
+    const out = new Map<string, ChallengeProgress>();
+    if (challenges.length === 0) return out;
+    const week = currentPeriod('week', now);
+    const month = currentPeriod('month', now);
+    const rows = (await em.query(
+      `SELECT cm.id AS member_id, cm.challenge_id, cm.user_id, u.nickname, u.deleted_at, p.target, p.min_session_minutes
+         FROM challenge_members cm
+         JOIN challenges c ON c.id = cm.challenge_id
+         JOIN users u ON u.id = cm.user_id
+         JOIN group_members gm ON gm.group_id = c.group_id AND gm.user_id = cm.user_id AND gm.left_at IS NULL
+         LEFT JOIN member_periods p ON p.member_id = cm.id AND p.period_start = CASE WHEN c.period = 'week' THEN $2::date ELSE $3::date END
+        WHERE cm.challenge_id = ANY($1::uuid[]) AND cm.left_at IS NULL`,
+      [challenges.map((c) => c.id), week.start, month.start],
+    )) as { member_id: string; challenge_id: string; user_id: string; nickname: string; deleted_at: Date | null; target: number | null; min_session_minutes: number | null }[];
+    if (rows.length === 0) return out;
+    // 기록은 두 기간을 다 덮는 창으로 한 번 — 기간별로 자르고 세는 건 progressOf(자정·기간 경계는 aggregate.ts 규칙 그대로)
+    const ranges = { week: msRange(week.start, week.end), month: msRange(month.start, month.end) };
+    const from = new Date(Math.min(ranges.week.startMs, ranges.month.startMs));
+    const to = new Date(Math.max(ranges.week.endMs, ranges.month.endMs));
+    const recs = (await em.query(
+      `SELECT member_id, started_at, ended_at, qty FROM records
+        WHERE member_id = ANY($1::uuid[]) AND deleted_at IS NULL AND ended_at IS NOT NULL AND started_at < $3 AND ended_at > $2`,
+      [rows.map((r) => r.member_id), from, to],
+    )) as { member_id: string; started_at: Date; ended_at: Date; qty: number }[];
+    const byMember = new Map<string, Rec[]>();
+    for (const r of recs) byMember.set(r.member_id, [...(byMember.get(r.member_id) ?? []), { startedAt: r.started_at, endedAt: r.ended_at, qty: r.qty }]);
+    const resting = new Set(
+      ((await em.query(`SELECT user_id FROM user_weeks WHERE user_id = ANY($1::uuid[]) AND week_start = $2 AND is_rest`, [
+        [...new Set(rows.map((r) => r.user_id))],
+        week.start,
+      ])) as { user_id: string }[]).map((r) => r.user_id),
+    );
+    for (const c of challenges) {
+      const inputs: MemberInput[] = rows
+        .filter((r) => r.challenge_id === c.id)
+        .map((r) => ({
+          nickname: r.deleted_at ? '나간 사람' : r.nickname,
+          isMe: r.user_id === userId,
+          resting: c.period === 'week' && resting.has(r.user_id),
+          target: r.target,
+          minSessionMinutes: r.min_session_minutes,
+          records: byMember.get(r.member_id) ?? [],
+        }));
+      out.set(c.id, summarize(c.measure, c.isHabit, ranges[c.period], inputs));
+    }
+    return out;
   }
 
   // 내가 지금 멤버인 열린 그룹. 아니면 404(남의 그룹은 있는지도 알리지 않음).

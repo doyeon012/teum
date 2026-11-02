@@ -1,11 +1,12 @@
 // 12번 챌린지 탭의 '내 그룹'(#38): 그룹마다 이름·멤버·초대 링크 복사, 아직 안 들어간 그룹 챌린지 '같이 하기', 이 그룹 챌린지 만들기.
-// 진행률·평균(#39)·나가기(#41)·응원은 뒤 이슈. 링크 다시 만들기는 주인만(그룹 카드 안 — 그룹 일은 한곳에, 11-02 결정).
+// #39: 그룹 챌린지마다 멤버 진행(이름순, 순위 없음)과 평균. 쉬는 사람 '—', 목표 전 '목표 전'. 나가기(#41)·응원은 뒤 이슈. 링크 다시 만들기는 주인만(그룹 카드 안 — 그룹 일은 한곳에, 11-02 결정).
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Card, Pressable, Text } from '@/components/ui';
-import { ApiError, createGroup, type Group, regenerateInviteCode } from '@/lib/api';
+import { Button, Card, ProgressBar, Pressable, Text } from '@/components/ui';
+import { ApiError, createGroup, type Group, type GroupChallenge, regenerateInviteCode } from '@/lib/api';
+import { PERIOD_LABEL } from '@/lib/challenge-draft';
 import { inviteUrl, shareInvite } from '@/lib/invite';
 import { radius, space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
@@ -91,12 +92,10 @@ export function CreateGroup({ onCreated }: { onCreated: () => void }) {
 }
 
 function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }) {
-  const c = usePalette();
   const [note, setNote] = useState<string | null>(null); // 복사 결과 한 줄
   const [shownUrl, setShownUrl] = useState<string | null>(null); // 복사 실패 땐 링크 글자를 보여 줌
   const [confirmNew, setConfirmNew] = useState(false);
   const [busy, setBusy] = useState(false);
-  const notJoined = group.challenges.filter((ch) => !ch.joined);
   const members = group.members.map((m) => (m.isMe ? `${m.nickname}(나)` : m.nickname)).join(' · ');
 
   const copy = async () => {
@@ -135,21 +134,8 @@ function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }
         {members}
       </Text>
 
-      {notJoined.map((ch) => (
-        <Pressable
-          key={ch.id}
-          onPress={() => router.push({ pathname: '/challenges/new', params: { join: ch.id } })}
-          accessibilityRole="button"
-          accessibilityLabel={`${ch.name} 같이 하기`}
-          style={[styles.joinRow, { backgroundColor: c.soft }]}
-        >
-          <Text kind="body2" style={styles.grow}>
-            {ch.name}
-          </Text>
-          <Text kind="sub" color="accent">
-            같이 하기 ›
-          </Text>
-        </Pressable>
+      {group.challenges.map((ch) => (
+        <ChallengeProgress key={ch.id} ch={ch} />
       ))}
 
       <Button kind="secondary" onPress={() => void copy()}>
@@ -193,12 +179,72 @@ function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }
   );
 }
 
+// 그룹 챌린지 하나: 이름·기간·평균 + 멤버 줄. 안 들어갔으면 '같이 하기 ›'(누르면 13번 참여 모드)
+function ChallengeProgress({ ch }: { ch: GroupChallenge }) {
+  const c = usePalette();
+  const pct = (r: number) => `${Math.round(r * 100)}%`;
+  return (
+    <View style={[styles.block, { borderColor: c.line }]}>
+      <View style={styles.head}>
+        <Text kind="body2" style={styles.grow}>
+          {ch.name}
+          <Text kind="xs" color="inkSub">
+            {`  ${PERIOD_LABEL[ch.period]}`}
+          </Text>
+        </Text>
+        {ch.average !== null ? (
+          <Text kind="xs" color="inkSub" num>
+            평균 {pct(ch.average)}
+          </Text>
+        ) : null}
+      </View>
+      {ch.members.map((m) => (
+        <View key={`${m.nickname}-${m.isMe}`} style={styles.memberRow} accessible accessibilityLabel={`${m.nickname} ${m.state === 'ok' && m.rate !== null ? pct(m.rate) : m.state === 'rest' ? '쉬는 중' : '목표 전'}`}>
+          <Text kind="sub" style={styles.name} numberOfLines={1}>
+            {m.isMe ? `${m.nickname}(나)` : m.nickname}
+          </Text>
+          {m.state === 'ok' && m.rate !== null ? (
+            <>
+              <View style={styles.grow}>
+                <ProgressBar ratio={m.rate} />
+              </View>
+              <Text kind="xs" num style={styles.pct}>
+                {pct(m.rate)}
+              </Text>
+            </>
+          ) : (
+            <Text kind="xs" color="inkSub" style={styles.grow}>
+              {m.state === 'rest' ? '—' : '목표 전'}
+            </Text>
+          )}
+        </View>
+      ))}
+      {!ch.joined ? (
+        <Pressable
+          onPress={() => router.push({ pathname: '/challenges/new', params: { join: ch.id } })}
+          accessibilityRole="button"
+          accessibilityLabel={`${ch.name} 같이 하기`}
+          style={[styles.joinRow, { backgroundColor: c.soft }]}
+        >
+          <Text kind="sub" color="accent">
+            나도 같이 하기 ›
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   list: { gap: space.s },
   head: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   grow: { flex: 1 },
   input: { borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.s, minHeight: 44 },
-  joinRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, borderRadius: radius.m, paddingHorizontal: space.m, minHeight: 44 },
+  joinRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, borderRadius: radius.m, paddingHorizontal: space.m, minHeight: 44 },
+  block: { gap: space.s, borderTopWidth: 1, paddingTop: space.m },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 24 },
+  name: { width: 104 },
+  pct: { width: 40, textAlign: 'right' },
   rowEnd: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.s },
   rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   confirm: { gap: space.s },
