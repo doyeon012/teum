@@ -30,7 +30,7 @@ import { currentPeriod, daysIn, gapUse, isCurrentOrNextWeek, parsePeriodStart, p
 export type Requester = { id: string; mealsAsGap: boolean };
 
 // groups 모듈에 넘기는 그룹 챌린지 한 줄 — 참여 화면이 목표 칸(분·회·1회 최소)을 고르려고 측정·기간·습관도.
-export type GroupChallenge = { id: string; groupId: string; name: string; measure: Measure; period: Period; isHabit: boolean; joined: boolean };
+export type GroupChallenge = { id: string; groupId: string; name: string; measure: Measure; period: Period; isHabit: boolean; repeats: boolean; joined: boolean };
 
 // 참여 1단계 결과(planJoin → applyJoin). 트랜잭션 밖에서 읽어 둔 것.
 export type JoinPlan = { userId: string; challenge: Challenge; target: number; minSession: number | null; range: PeriodRange; gap: number | null };
@@ -375,14 +375,14 @@ export class ChallengesService {
   async groupChallenges(userId: string, groupIds: string[]): Promise<GroupChallenge[]> {
     if (groupIds.length === 0) return [];
     const rows = (await this.db.query(
-      `SELECT c.id, c.group_id, c.name, c.measure, c.period, c.is_habit, (m.id IS NOT NULL) AS joined
+      `SELECT c.id, c.group_id, c.name, c.measure, c.period, c.is_habit, c.repeats, (m.id IS NOT NULL) AS joined
          FROM challenges c
          LEFT JOIN challenge_members m ON m.challenge_id = c.id AND m.user_id = $1 AND m.left_at IS NULL
         WHERE c.group_id = ANY($2::uuid[]) AND c.archived_at IS NULL
         ORDER BY c.created_at`,
       [userId, groupIds],
-    )) as { id: string; group_id: string; name: string; measure: Measure; period: Period; is_habit: boolean; joined: boolean }[];
-    return rows.map((r) => ({ id: r.id, groupId: r.group_id, name: r.name, measure: r.measure, period: r.period, isHabit: r.is_habit, joined: r.joined }));
+    )) as { id: string; group_id: string; name: string; measure: Measure; period: Period; is_habit: boolean; repeats: boolean; joined: boolean }[];
+    return rows.map((r) => ({ id: r.id, groupId: r.group_id, name: r.name, measure: r.measure, period: r.period, isHabit: r.is_habit, repeats: r.repeats, joined: r.joined }));
   }
 
   // 초대 미리보기·수락용: 그 그룹의 끝나지 않은 챌린지면 이름, 아니면 null(남의 그룹 챌린지 id 로 이름을 캐내지 못하게).

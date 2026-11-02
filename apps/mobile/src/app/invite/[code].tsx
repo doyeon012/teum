@@ -81,9 +81,8 @@ export default function InviteScreen() {
           {p.challenge ? <Text kind="body2">같이 할 챌린지 · {p.challenge.name}</Text> : null}
         </Card>
 
-        {p.full ? (
-          <Warn>그룹이 가득 찼어요(10명). 보낸 사람에게 알려 주세요</Warn>
-        ) : status === 'checking' ? (
+        {p.full ? <Warn>그룹이 가득 찼어요(10명). 이미 멤버가 아니면 못 들어가요</Warn> : null}
+        {status === 'checking' ? (
           <Text color="inkSub">확인하는 중…</Text>
         ) : status === 'out' ? (
           <Card>

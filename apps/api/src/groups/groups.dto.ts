@@ -30,6 +30,7 @@ export class GroupChallengeDto {
   @ApiProperty({ enum: MEASURES, description: '참여 화면 목표 칸 고르기용' }) measure: Measure;
   @ApiProperty({ enum: PERIODS }) period: Period;
   @ApiProperty() isHabit: boolean;
+  @ApiProperty({ description: '다음에도 이어하기' }) repeats: boolean;
   @ApiProperty({ description: '내가 참여 중' }) joined: boolean;
 }
 

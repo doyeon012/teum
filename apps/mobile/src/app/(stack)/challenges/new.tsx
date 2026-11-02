@@ -71,10 +71,13 @@ export default function NewChallengeScreen() {
   // 수정 모드: 카드 한 장은 정하기 응답에서 찾는다(목록 API 하나로 충분, 10-25)
   const list = useApi(async (signal) => (editId ? (await getChallenges('current', signal)).challenges.find((x) => x.id === editId) ?? null : null), [editId]);
 
+  const { me, hasTimetable } = useSession();
   const authErr = [cats.error, week.error, list.error, groups.error].some((e) => e instanceof ApiError && e.status === 401);
   if (authErr) return <Redirect href="/" />;
-  if (!cats.data || !groups.data || week.loading || week.error || list.loading || list.error) {
-    const err = cats.error ?? groups.error ?? week.error ?? list.error;
+  // 그룹 목록은 참여 모드에만 꼭 필요 — 다른 모드는 실패해도 '혼자'로 만들고 고치게(리뷰 11-02)
+  const groupsBlock = joinId ? !groups.data : groups.loading;
+  if (!cats.data || groupsBlock || week.loading || week.error || list.loading || list.error) {
+    const err = cats.error ?? (joinId ? groups.error : null) ?? week.error ?? list.error;
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={styles.pad}>
@@ -85,15 +88,16 @@ export default function NewChallengeScreen() {
   }
   if (editId && !list.data) return <Redirect href="/challenges" />; // 끝냈거나 남의 것
   // 참여 모드: 내 그룹들의 챌린지 중 그것(그룹 이름과 함께). 없으면(그룹 밖·끝난 챌린지) 챌린지 탭으로
-  const joinTarget = joinId ? findGroupChallenge(groups.data, joinId) : null;
-  if (joinId && !joinTarget) return <Redirect href="/challenges" />;
-  const groupId = typeof params.groupId === 'string' && groups.data.some((g) => g.id === params.groupId) ? params.groupId : null;
+  const myGroups = groups.data ?? [];
+  const joinTarget = joinId ? findGroupChallenge(myGroups, joinId) : null;
+  if (joinId && !joinTarget) return <Redirect href={me?.types === null || hasTimetable === false ? ('/' as Href) : '/challenges'} />;
+  const groupId = typeof params.groupId === 'string' && myGroups.some((g) => g.id === params.groupId) ? params.groupId : null;
   return (
     <ChallengeForm
       cats={cats.data}
       week={week.data}
       initial={list.data}
-      groups={groups.data}
+      groups={myGroups}
       joinTarget={joinTarget}
       initGroupId={groupId}
       prefillName={typeof params.name === 'string' ? params.name : ''}
@@ -143,7 +147,7 @@ function ChallengeForm({
   const [groupId, setGroupId] = useState<string | null>(initGroupId); // 만들기에서 '누구랑' — null 이면 혼자
   const [measure, setMeasure] = useState<Measure>(shape?.measure ?? 'time');
   const [period, setPeriod] = useState<Period>(shape?.period ?? 'week');
-  const [repeats, setRepeats] = useState(initial?.repeats ?? true);
+  const [repeats, setRepeats] = useState(joinTarget?.repeats ?? initial?.repeats ?? true);
   const [isHabit, setIsHabit] = useState(shape?.isHabit ?? false);
   const [minutes, setMinutes] = useState(init && initial?.measure === 'time' ? init.target : 180); // time 목표(분)
   const [count, setCount] = useState(init && initial?.measure !== 'time' ? init.target : 3); // count·count_min 목표(회)
@@ -163,10 +167,10 @@ function ChallengeForm({
   const overGap = periodGap !== null && use > periodGap;
   const range = periodGap === null ? null : recommendRange(periodGap);
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/challenges'));
-  // 초대로 처음 온 사람은 참여 뒤 유형·시간표부터(1번이 갈래를 나눔, 11-02 결정) — 아니면 챌린지 탭
+  // 초대로 처음 온 사람은 참여 뒤(또는 참여 화면에서 나가도) 유형·시간표부터(1번이 갈래를 나눔, 11-02 결정·리뷰) — 아니면 챌린지 탭
   const needsOnboarding = me?.types === null || hasTimetable === false;
-  const afterDone = () => (join && needsOnboarding ? router.replace('/' as Href) : join ? router.replace('/challenges') : goBack());
+  const goBack = () => (join && needsOnboarding ? router.replace('/' as Href) : router.canGoBack() ? router.back() : router.replace('/challenges'));
+  const afterDone = () => (join && !needsOnboarding ? router.replace('/challenges') : goBack());
 
   const submit = async () => {
     const trimmed = name.trim();
@@ -238,7 +242,9 @@ function ChallengeForm({
           <Card tone="ok" style={styles.doneCard}>
             <Text kind="title2">‘{done.challenge.name}’ {join ? '같이 해요' : edit ? '저장했어요' : '만들었어요'}</Text>
             <Text kind="sub" color="inkSub">
-              {PERIOD_LABEL[done.challenge.period]} 목표 {targetText(done.challenge.measure, p?.target ?? 0, p?.minSessionMinutes ?? null)}
+              {p
+                ? `${PERIOD_LABEL[done.challenge.period]} 목표 ${targetText(done.challenge.measure, p.target, p.minSessionMinutes)}`
+                : '이미 같이 하고 있어요. 이번 목표는 챌린지 탭에서 정해요'}
             </Text>
             {donePct !== null && !done.challenge.isHabit && done.challenge.measure !== 'count' ? <TeumRatio percent={donePct} /> : null}
             {done.warnings.some((w) => w.code === 'OVER_GAP') ? <Warn>틈보다 큰 목표예요. 그대로 두어도 되고, 정하기 화면에서 줄일 수 있어요</Warn> : null}

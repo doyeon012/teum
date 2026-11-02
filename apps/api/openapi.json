@@ -3863,6 +3863,10 @@
           "isHabit": {
             "type": "boolean"
           },
+          "repeats": {
+            "type": "boolean",
+            "description": "다음에도 이어하기"
+          },
           "joined": {
             "type": "boolean",
             "description": "내가 참여 중"
@@ -3874,6 +3878,7 @@
           "measure",
           "period",
           "isHabit",
+          "repeats",
           "joined"
         ]
       },

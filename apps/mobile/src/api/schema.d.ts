@@ -1264,6 +1264,8 @@ export interface components {
             /** @enum {string} */
             period: "week" | "month";
             isHabit: boolean;
+            /** @description 다음에도 이어하기 */
+            repeats: boolean;
             /** @description 내가 참여 중 */
             joined: boolean;
         };

@@ -90,7 +90,7 @@ describe('/v1/groups · /v1/invites', () => {
     const c = (await http().post('/v1/challenges').set(auth(owner)).send({ ...CH, scope: 'group', groupId: g.id }).expect(201)).body.challenge.id;
     const first = await accept(mate, g.inviteCode).expect(200);
     expect(first.body.group.members.map((m: { nickname: string; isMe: boolean }) => m.isMe)).toEqual([false, true]);
-    expect(first.body.group.challenges).toEqual([{ id: c, name: '같이 걷기', measure: 'count', period: 'week', isHabit: false, joined: false }]);
+    expect(first.body.group.challenges).toEqual([{ id: c, name: '같이 걷기', measure: 'count', period: 'week', isHabit: false, repeats: true, joined: false }]);
     expect(first.body.challenge).toBeNull();
     await accept(mate, g.inviteCode).expect(200);
     const [{ n }] = await db.query('SELECT count(*)::int AS n FROM group_members WHERE group_id = $1', [g.id]);
