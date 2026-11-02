@@ -243,6 +243,8 @@
                 · 서버 기록 R 을 두 번 고침 → update 하나로(처음 baseRev 유지, 바꾼 칸만 최신 값으로)
               보냈는데 응답을 못 받은 A(서버 id 모름)를 고치거나 지우면 → {op:update|delete, targetClientEventId:A}
               켜진 타이머 "끝" → {op:timer_stop, recordId:R, endedAt:누른 시각}
+              누른 시각 = 폰 시각 + 마지막 /today 의 server_now 차이(폰 시계가 틀려도 FUTURE_TIME·'끝이 시작보다 앞' 안 나게)
+              보냄 표시: 보내기 전에 sent, 서버에 닿지도 못한 실패(오프라인)면 되돌림 — 합치기는 안 보낸 것끼리만
 연결/앱 열기  POST /v1/records/sync {events:[…]}  (최대 100건, 순서대로)
 서버          항목마다 기존 함수를 따로 부름(각자 트랜잭션 — 하나 거절돼도 나머지 진행)
                 ├ 칸 검사: 항목마다. 틀리면 그 항목만 rejected(VALIDATION), 모르는 칸은 버림(옛 앱 큐 하위 호환)
@@ -255,7 +257,7 @@
                 ├ timer_stop: 3-2 조건부 UPDATE. 이미 꺼졌으면 duplicate
                 └ 겹침 검사 → warnings(OVERLAP), 확정된 주면 저장 + warnings(LATE_FOR_FINALIZED)
               4xx·제약 위반·행 없음 → 그 항목 rejected. 연결 끊김 같은 5xx → 요청 전체 실패
-폰            created·duplicate·updated·deleted → 큐에서 지움 · conflict → 서버본으로 교체 + 안내
+폰            created·duplicate·updated·deleted → 큐에서 지움 · conflict → 서버본으로 교체 + 안내(뒤에서 올라간 것은 보낸 칸이 서버본과 같으면 — 응답만 못 받고 다시 보낸 내 수정 — 조용히, 다르면 '다른 기기에서 고친 내용으로 바뀐 기록 n개')
               rejected → 큐에서 지우고 "올리지 못한 기록 n개"(이유) — 다시 넣기 화면은 써보고(11-02)
               요청 전체 실패(5xx·네트워크·401·429) → 큐 그대로, 다음 기회에 다시. 100건 넘으면 100건씩 나눠서
 ```

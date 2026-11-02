@@ -3,7 +3,7 @@
 // 빈 상태(19번): 시간표 없음 → 3번, 챌린지 없음 → 챌린지 탭. 고치기(10번 시트)는 토스트 '고치기' 또는 진행 카드 → 이번 주 기록 목록 → 한 줄.
 // 타이머: 기록 카드 맨 아래 줄(▶ 타이머 / 진행 중 · 끝), 6시간 넘게 켜져 있으면 24번 시트. 켜져 있어도 +N분은 막지 않는다(10-26). 조정안·쉬어가기는 ④.
 import { Redirect, router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -17,8 +17,11 @@ import {
   deleteRecord,
   getRecords,
   getToday,
+  pendingRecords,
   startTimer,
   stopTimer,
+  subscribeQueue,
+  takeRejectedNotice,
   type RecordItem,
   type TodayChallenge,
 } from '@/lib/records';
@@ -44,7 +47,7 @@ export default function TodayScreen() {
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false); // 두 번 탭이 같은 렌더 안에 들어와도 한 번만(리뷰 10-26)
-  const [toast, setToast] = useState<{ text: string; recordId: string | null } | null>(null);
+  const [toast, setToast] = useState<{ text: string; recordId: string | null; pendingId?: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [openList, setOpenList] = useState<string | null>(null); // 기록 목록을 펼친 챌린지
   const [editing, setEditing] = useState<RecordItem | null>(null); // 10번 시트
@@ -55,6 +58,21 @@ export default function TodayScreen() {
   // 다른 탭에서 챌린지를 바꾸고 돌아오면 다시
   const focused = useRef(false);
   const { reload } = today;
+  // 올리기 전 기록 수(⏳). 다 올라가 0 이 되면 서버 숫자로 다시. 뒤에서 거절된 기록은 한 줄로 알림(23번, #25)
+  const pending = useSyncExternalStore(subscribeQueue, pendingRecords, pendingRecords);
+  const wasPending = useRef(pending);
+  useEffect(() => {
+    if (wasPending.current > 0 && pending === 0) reload();
+    wasPending.current = pending;
+  }, [pending, reload]);
+  useEffect(
+    () =>
+      subscribeQueue(() => {
+        const n = takeRejectedNotice();
+        if (n) setErr(n.message);
+      }),
+    [],
+  );
   useFocusEffect(
     useCallback(() => {
       if (focused.current) reload();
@@ -111,7 +129,13 @@ export default function TodayScreen() {
     setBusy(true);
     setErr(null);
     try {
-      const res = await createRecord({ challengeId: current.id, ...body });
+      const out = await createRecord({ challengeId: current.id, ...body });
+      if (out.kind === 'queued') {
+        setToast({ text: `${current.name} 저장했어요 · 연결되면 올릴게요`, recordId: null, pendingId: out.clientEventId });
+        reload();
+        return;
+      }
+      const res = out.result;
       const overlap = res.warnings.some((w) => w.code === 'OVERLAP');
       const late = res.warnings.some((w) => w.code === 'LATE_FOR_FINALIZED');
       const isCountNow = current.measure !== 'time' || current.isHabit;
@@ -150,10 +174,11 @@ export default function TodayScreen() {
   };
   const undo = async () => {
     const id = toast?.recordId;
+    const pendingId = toast?.pendingId;
     setToast(null);
-    if (!id) return;
+    if (!id && !pendingId) return;
     try {
-      await deleteRecord(id);
+      await deleteRecord(id ?? { clientEventId: pendingId! });
       reload();
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : '되돌리지 못했어요');
@@ -174,7 +199,7 @@ export default function TodayScreen() {
           ? '이미 켜진 타이머가 있어요'
           : e instanceof ApiError
             ? e.message
-            : '타이머를 켜지 못했어요',
+            : '연결되면 켤 수 있어요', // 타이머 시작만은 온라인에서(코드설계 2-2)
       );
     } finally {
       busyRef.current = false;
@@ -202,7 +227,13 @@ export default function TodayScreen() {
         setToast({ text: '1분 안 돼서 안 남겼어요', recordId: null });
         return;
       }
-      const res = await stopTimer(t.id);
+      const out = await stopTimer(t.id);
+      if (out.kind === 'queued') {
+        setToast({ text: `${t.challengeName} 끝냈어요 · 연결되면 올릴게요`, recordId: null });
+        reload();
+        return;
+      }
+      const res = out.result;
       if (res.duplicate) setToast({ text: '다른 기기에서 이미 껐어요', recordId: null });
       else {
         const overlap = res.warnings.some((w) => w.code === 'OVERLAP');
@@ -262,6 +293,13 @@ export default function TodayScreen() {
           {d.streakWeeks > 0 ? (
             <Text kind="xs" color="accent" num>
               {d.streakWeeks}주 연속 이어가는 중
+            </Text>
+          ) : null}
+          {d.offline || pending > 0 ? (
+            <Text kind="xs" color="inkSub" num accessibilityLiveRegion="polite">
+              {d.offline ? '연결 안 됨 · 마지막으로 본 화면이에요' : ''}
+              {d.offline && pending > 0 ? ' · ' : ''}
+              {pending > 0 ? `⏳ 올리기 전 기록 ${pending}개 · 연결되면 올릴게요` : ''}
             </Text>
           ) : null}
         </View>
@@ -362,8 +400,8 @@ export default function TodayScreen() {
       </ScrollView>
       <Toast
         message={toast?.text ?? null}
-        nonce={toast?.recordId ?? null}
-        action={toast?.recordId ? '되돌리기' : undefined}
+        nonce={toast?.recordId ?? toast?.pendingId ?? null}
+        action={toast?.recordId || toast?.pendingId ? '되돌리기' : undefined}
         onAction={() => void undo()}
         action2={toast?.recordId ? '고치기' : undefined}
         onAction2={() => void editLast()}
