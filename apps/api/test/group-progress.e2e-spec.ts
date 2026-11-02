@@ -107,6 +107,32 @@ describe('그룹 진행률 · 공개 범위', () => {
     expect(deleted_at).toBeNull();
   });
 
+  it('횟수+최소: 월 00:00 정각에 끝난 기록도 이번 주, 1회 최소보다 짧은 것·지운 것은 안 셈', async () => {
+    const id = (
+      await http()
+        .post('/v1/challenges')
+        .set(auth(owner))
+        .send({ name: '같이 운동', measure: 'count_min', period: 'week', repeats: true, target: 2, minSessionMinutes: 20, scope: 'group', groupId })
+        .expect(201)
+    ).body.challenge.id as string;
+    const [{ id: memberId, user_id }] = await db.query(
+      `SELECT cm.id, cm.user_id FROM challenge_members cm JOIN users u ON u.id = cm.user_id WHERE cm.challenge_id = $1 AND u.google_sub = 'pg-owner'`,
+      [id],
+    );
+    const ins = (start: string, minutes: number, deleted = false) =>
+      db.query(
+        `INSERT INTO records (user_id, member_id, client_event_id, started_at, ended_at, source, deleted_at)
+         VALUES ($1, $2, gen_random_uuid(), $3::timestamptz, $3::timestamptz + ($4 || ' minutes')::interval, 'tap', $5)`,
+        [user_id, memberId, start, String(minutes), deleted ? new Date() : null],
+      );
+    const mondayStart = new Date(`${monday}T00:00:00+09:00`);
+    await ins(new Date(mondayStart.getTime() - 30 * 60_000).toISOString(), 30); // 일 23:30 ~ 월 00:00 정각 → 이번 주 1회
+    await ins(`${monday}T02:00:00+09:00`, 10); // 1회 최소 20분보다 짧음 → 안 셈
+    await ins(`${monday}T03:00:00+09:00`, 30, true); // 지운 기록 → 안 셈
+    const ch = (await groupView(owner)).groups[0].challenges.find((c: { id: string }) => c.id === id);
+    expect(ch.members).toEqual([{ nickname: '하늘', isMe: true, state: 'ok', rate: 0.5 }]);
+  });
+
   it('목표 전 멤버는 noTarget, 숫자 있는 사람이 1명이면 평균 숨김, 그룹을 나간 사람은 안 보임', async () => {
     await db.query(
       `DELETE FROM member_periods WHERE member_id = (SELECT cm.id FROM challenge_members cm JOIN users u ON u.id = cm.user_id WHERE cm.challenge_id = $1 AND u.google_sub = 'pg-mate')`,

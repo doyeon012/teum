@@ -182,7 +182,7 @@ function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }
 // 그룹 챌린지 하나: 이름·기간·평균 + 멤버 줄. 안 들어갔으면 '같이 하기 ›'(누르면 13번 참여 모드)
 function ChallengeProgress({ ch }: { ch: GroupChallenge }) {
   const c = usePalette();
-  const pct = (r: number) => `${Math.round(r * 100)}%`;
+  const pct = (r: number) => `${Math.floor(r * 100 + 1e-9)}%`; // 서버가 이미 내림(다 채우기 전엔 100% 아님)
   return (
     <View style={[styles.block, { borderColor: c.line }]}>
       <View style={styles.head}>
@@ -198,8 +198,8 @@ function ChallengeProgress({ ch }: { ch: GroupChallenge }) {
           </Text>
         ) : null}
       </View>
-      {ch.members.map((m) => (
-        <View key={`${m.nickname}-${m.isMe}`} style={styles.memberRow} accessible accessibilityLabel={`${m.nickname} ${m.state === 'ok' && m.rate !== null ? pct(m.rate) : m.state === 'rest' ? '쉬는 중' : '목표 전'}`}>
+      {ch.members.map((m, i) => (
+        <View key={`${i}-${m.nickname}`} style={styles.memberRow} accessible accessibilityLabel={`${m.nickname} ${m.state === 'ok' && m.rate !== null ? pct(m.rate) : m.state === 'rest' ? '쉬는 중' : '목표 전'}`}>
           <Text kind="sub" style={styles.name} numberOfLines={1}>
             {m.isMe ? `${m.nickname}(나)` : m.nickname}
           </Text>

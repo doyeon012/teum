@@ -16,7 +16,7 @@ describe('그룹 진행률', () => {
       ['가람', 1],
       ['하늘', 0.33],
     ]);
-    expect(r.average).toBe(0.67);
+    expect(r.average).toBe(0.66); // (1 + 0.333…)/2 = 0.666… → 내림
   });
 
   it('쉬는 사람·목표 전은 평균에서 빠지고, 숫자 있는 사람이 1명이면 평균 숨김', () => {
@@ -27,8 +27,13 @@ describe('그룹 진행률', () => {
       m({ nickname: '라', target: 0 }), // 목표 0(습관 0분 등)도 목표 전처럼
     ]);
     expect(r.members.map((x) => x.state)).toEqual(['ok', 'rest', 'noTarget', 'noTarget']);
-    expect(r.members[0].rate).toBe(0.67);
+    expect(r.members[0].rate).toBe(0.66); // 2/3 내림
     expect(r.average).toBeNull();
+  });
+
+  it('다 채우기 전엔 100% 가 아님(299/300 → 0.99)', () => {
+    const r = summarize('time', false, week, [m({ nickname: '가', target: 300, records: [rec('2026-10-20T07:00:00+09:00', '2026-10-20T11:59:00+09:00')] })]);
+    expect(r.members[0].rate).toBe(0.99);
   });
 
   it('밖으로 나가는 칸은 닉네임·나·상태·달성률뿐(목표·기록 시각 없음)', () => {

@@ -155,15 +155,16 @@ export class GroupsService {
     const week = currentPeriod('week', now);
     const month = currentPeriod('month', now);
     const rows = (await em.query(
-      `SELECT cm.id AS member_id, cm.challenge_id, cm.user_id, u.nickname, u.deleted_at, p.target, p.min_session_minutes
+      `SELECT cm.id AS member_id, cm.challenge_id, cm.user_id, u.nickname, p.target, p.min_session_minutes
          FROM challenge_members cm
          JOIN challenges c ON c.id = cm.challenge_id
          JOIN users u ON u.id = cm.user_id
          JOIN group_members gm ON gm.group_id = c.group_id AND gm.user_id = cm.user_id AND gm.left_at IS NULL
          LEFT JOIN member_periods p ON p.member_id = cm.id AND p.period_start = CASE WHEN c.period = 'week' THEN $2::date ELSE $3::date END
-        WHERE cm.challenge_id = ANY($1::uuid[]) AND cm.left_at IS NULL`,
+        WHERE cm.challenge_id = ANY($1::uuid[]) AND cm.left_at IS NULL AND u.deleted_at IS NULL
+        ORDER BY cm.joined_at, cm.id`, // 탈퇴한 사람은 빼고(정리는 #41), 이름이 같아도 순서가 흔들리지 않게(리뷰 11-02)
       [challenges.map((c) => c.id), week.start, month.start],
-    )) as { member_id: string; challenge_id: string; user_id: string; nickname: string; deleted_at: Date | null; target: number | null; min_session_minutes: number | null }[];
+    )) as { member_id: string; challenge_id: string; user_id: string; nickname: string; target: number | null; min_session_minutes: number | null }[];
     if (rows.length === 0) return out;
     // 기록은 두 기간을 다 덮는 창으로 한 번 — 기간별로 자르고 세는 건 progressOf(자정·기간 경계는 aggregate.ts 규칙 그대로)
     const ranges = { week: msRange(week.start, week.end), month: msRange(month.start, month.end) };
@@ -171,7 +172,7 @@ export class GroupsService {
     const to = new Date(Math.max(ranges.week.endMs, ranges.month.endMs));
     const recs = (await em.query(
       `SELECT member_id, started_at, ended_at, qty FROM records
-        WHERE member_id = ANY($1::uuid[]) AND deleted_at IS NULL AND ended_at IS NOT NULL AND started_at < $3 AND ended_at > $2`,
+        WHERE member_id = ANY($1::uuid[]) AND deleted_at IS NULL AND ended_at IS NOT NULL AND started_at < $3 AND ended_at >= $2`, // 월 00:00 정각에 끝난 횟수 기록도 — 회고·확정과 같게(리뷰 11-02)
       [rows.map((r) => r.member_id), from, to],
     )) as { member_id: string; started_at: Date; ended_at: Date; qty: number }[];
     const byMember = new Map<string, Rec[]>();
@@ -186,7 +187,7 @@ export class GroupsService {
       const inputs: MemberInput[] = rows
         .filter((r) => r.challenge_id === c.id)
         .map((r) => ({
-          nickname: r.deleted_at ? '나간 사람' : r.nickname,
+          nickname: r.nickname,
           isMe: r.user_id === userId,
           resting: c.period === 'week' && resting.has(r.user_id),
           target: r.target,
