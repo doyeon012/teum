@@ -11,6 +11,7 @@ import { loggerParams } from './common/logger.js';
 import { RateLimitGuard } from './common/rate-limit.guard.js';
 import { validateEnv } from './config/env.js';
 import { DbModule } from './db/db.module.js';
+import { GroupsModule } from './groups/groups.module.js';
 import { HealthModule } from './health/health.module.js';
 import { InternalModule } from './internal/internal.module.js';
 import { RecordsModule } from './records/records.module.js';
@@ -34,6 +35,7 @@ import { WeeksModule } from './weeks/weeks.module.js';
     WeeksModule,
     ChallengesModule,
     RecordsModule,
+    GroupsModule,
     ReviewModule,
     HealthModule,
     InternalModule,

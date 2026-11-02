@@ -8,6 +8,8 @@ import { MemberPeriod } from '../challenges/member-period.entity.js';
 import { CronRun } from '../internal/cron-run.entity.js';
 import { Inquiry } from '../admin/inquiry.entity.js';
 import { WeekException } from '../weeks/week-exception.entity.js';
+import { Group } from '../groups/group.entity.js';
+import { GroupMember } from '../groups/group-member.entity.js';
 import { Record } from '../records/record.entity.js';
 import { LoginEvent } from '../auth/login-event.entity.js';
 import { TimetableBlock } from '../timetables/timetable-block.entity.js';
@@ -27,7 +29,7 @@ export function dbOptions(url: string): DataSourceOptions {
     url,
     namingStrategy: new TeumNamingStrategy(),
     // 경로 패턴(dist/**/*.entity.js)으로 찾으면 테스트(src)와 빌드(dist)의 클래스가 달라 메타데이터를 못 찾는다 → 직접 나열
-    entities: [User, Timetable, TimetableBlock, UserWeek, AdminAction, LoginEvent, Category, Challenge, ChallengeMember, MemberPeriod, Record, CronRun, Inquiry, WeekException],
+    entities: [User, Timetable, TimetableBlock, UserWeek, AdminAction, LoginEvent, Category, Challenge, ChallengeMember, MemberPeriod, Record, CronRun, Inquiry, WeekException, Group, GroupMember],
     migrations: [`${here}../migrations/*.js`],
     migrationsTableName: 'typeorm_migrations',
     synchronize: false, // 어디서든 끈다. 변경은 마이그레이션 파일로만 (ERD 이름 규칙)

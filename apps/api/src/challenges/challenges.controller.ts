@@ -1,12 +1,13 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiConflictResponse, ApiCreatedResponse, ApiNoContentResponse, ApiNotFoundResponse, ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { apiError } from '../common/errors.js';
 import { parseWeek } from '../common/kst.js';
 import type { AuthedRequest } from '../auth/auth.guard.js';
-import { ChallengeDto, ChallengeResultDto, ChallengesWeekDto, CreateChallengeDto, SetTargetDto, UpdateChallengeDto } from './challenges.dto.js';
+import { ChallengeDto, ChallengeResultDto, ChallengesWeekDto, CreateChallengeDto, JoinChallengeDto, SetTargetDto, UpdateChallengeDto } from './challenges.dto.js';
 import { ChallengesService } from './challenges.service.js';
 
-// API challenges(7) 중 목록·만들기·고치기·끝내기·기간 목표·이어하기(6). 참여는 ⑤.
+// API challenges(7) — 목록·만들기·고치기·끝내기·기간 목표·이어하기·참여(#38).
 const WEEK_MSG = "주는 'current' 또는 지난 52주~다음 주 월요일 날짜예요";
 @ApiTags('challenges')
 @ApiBearerAuth()
@@ -53,6 +54,20 @@ export class ChallengesController {
     @Body() body: SetTargetDto,
   ): Promise<ChallengeResultDto> {
     return this.challenges.setTarget(req.user, id, start, body);
+  }
+
+  @Post(':id/members')
+  @ApiCreatedResponse({ type: ChallengeResultDto, description: '그룹 챌린지 참여 + 이번 기간 내 목표. 이미 참여 중이면 200(아무것도 안 바꿈 — 목표는 PUT …/target)' })
+  @ApiNotFoundResponse({ description: '그룹 챌린지가 아님·끝남·그 그룹 멤버가 아님' })
+  async join(
+    @Req() req: AuthedRequest,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: JoinChallengeDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<ChallengeResultDto> {
+    const { joined, ...out } = await this.challenges.join(req.user, id, body);
+    res.status(joined ? 201 : 200);
+    return out;
   }
 }
 
