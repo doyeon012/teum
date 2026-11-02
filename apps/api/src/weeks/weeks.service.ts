@@ -75,7 +75,7 @@ export class WeeksService {
         throw apiError('VALIDATION', '그 주 날짜만 넣을 수 있어요');
       if (x.endMin <= x.startMin) throw apiError('VALIDATION', '끝은 시작보다 뒤여야 해요');
       x.label = x.label.trim();
-      if (!x.label || x.label.length > 20 || /[\u0000-\u001f\u007f]/.test(x.label)) throw apiError('VALIDATION', '이름은 1~20자예요');
+      if (!x.label || x.label.length > 20 || /\p{Cc}/u.test(x.label)) throw apiError('VALIDATION', '이름은 1~20자예요');
     }
     await this.db.transaction(async (em) => {
       await em.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);

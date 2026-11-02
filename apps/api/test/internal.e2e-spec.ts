@@ -18,8 +18,8 @@ describe('/v1/internal/* (크론)', () => {
     await app.close();
   });
 
-  it.each(['notifications/dispatch', 'periods/finalize', 'cleanup'])('%s: 비밀 키 맞으면 200', (path) => {
-    return request(app.getHttpServer())
+  it.each(['notifications/dispatch', 'periods/finalize', 'cleanup'])('%s: 비밀 키 맞으면 200', async (path) => {
+    await request(app.getHttpServer())
       .post(`/v1/internal/${path}`)
       .set('X-Cron-Secret', 'e2e-cron-secret')
       .expect(200)
