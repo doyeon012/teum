@@ -924,6 +924,84 @@
         ]
       }
     },
+    "/v1/timer": {
+      "post": {
+        "operationId": "TimerController_start_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartTimerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "멱등(clientEventId). 시작 시각은 서버 지금",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartTimerResultDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "TIMER_RUNNING — 이미 켜진 타이머가 있음. details.timer 에 그 타이머"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "records"
+        ]
+      }
+    },
+    "/v1/timer/stop": {
+      "post": {
+        "operationId": "TimerController_stop_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopTimerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "끝난 기록. 이미 꺼져 있었으면 duplicate=true + 그 행",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordResultDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "TIMER_TOO_LONG — 24시간 넘음(24번 시트에서 끝 시각을 고쳐 다시) · FUTURE_TIME"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "records"
+        ]
+      }
+    },
     "/v1/weeks/{week}/review": {
       "get": {
         "operationId": "ReviewController_get_v1",
@@ -2871,6 +2949,49 @@
           "lastRecordedAt"
         ]
       },
+      "TimerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "challengeId": {
+            "type": "string"
+          },
+          "challengeName": {
+            "type": "string"
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "time",
+              "count",
+              "count_min"
+            ]
+          },
+          "isHabit": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "서버 시각으로 저장한 시작"
+          },
+          "estimateMinutes": {
+            "type": "number",
+            "description": "\"방금 끝\"과 같은 추정 길이(분) — 24번 시트가 끝 시각을 미리 채울 때"
+          }
+        },
+        "required": [
+          "id",
+          "challengeId",
+          "challengeName",
+          "measure",
+          "isHabit",
+          "startedAt",
+          "estimateMinutes"
+        ]
+      },
       "TodayDto": {
         "type": "object",
         "properties": {
@@ -2936,6 +3057,16 @@
             "items": {
               "$ref": "#/components/schemas/TodayChallengeDto"
             }
+          },
+          "timer": {
+            "nullable": true,
+            "description": "켜진 타이머(어느 기기에서 켰든 같다). 없으면 null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TimerDto"
+              }
+            ]
           }
         },
         "required": [
@@ -2949,7 +3080,66 @@
           "lastChallengeId",
           "suggestion",
           "empty",
-          "challenges"
+          "challenges",
+          "timer"
+        ]
+      },
+      "StartTimerDto": {
+        "type": "object",
+        "properties": {
+          "clientEventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "기기가 만든 ID — 같은 값이면 한 번만(멱등)"
+          },
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "clientEventId",
+          "challengeId"
+        ]
+      },
+      "StartTimerResultDto": {
+        "type": "object",
+        "properties": {
+          "timer": {
+            "nullable": true,
+            "description": "켜진 타이머. 같은 ID 로 다시 보냈는데 그사이 꺼졌으면 null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TimerDto"
+              }
+            ]
+          },
+          "duplicate": {
+            "type": "boolean",
+            "description": "같은 clientEventId 로 이미 만든 것"
+          }
+        },
+        "required": [
+          "timer",
+          "duplicate"
+        ]
+      },
+      "StopTimerDto": {
+        "type": "object",
+        "properties": {
+          "recordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "끝난 시각. 없으면 서버 지금. 24번 시트에서 고친 시각. 24시간 넘으면 422 TIMER_TOO_LONG"
+          }
+        },
+        "required": [
+          "recordId"
         ]
       },
       "ReviewCategoryDto": {

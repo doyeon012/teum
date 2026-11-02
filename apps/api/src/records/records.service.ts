@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, type EntityManager, IsNull } from 'typeorm';
+import { DataSource, type EntityManager, IsNull, QueryFailedError } from 'typeorm';
 import { ChallengeMember } from '../challenges/challenge-member.entity.js';
 import { Challenge } from '../challenges/challenge.entity.js';
 import type { Requester } from '../challenges/challenges.service.js';
@@ -9,11 +9,34 @@ import { MemberPeriod } from '../challenges/member-period.entity.js';
 import { periodForWeek } from '../challenges/period.js';
 import { apiError } from '../common/errors.js';
 import { addDays, kstDate, kstWeekStart } from '../common/kst.js';
-import { deadlineOf, estimateMinutes, mergedMinutes, msRange, progressOf, streakWeeks, type Rec } from '../review/aggregate.js';
+import {
+  deadlineOf,
+  estimateMinutes,
+  mergedMinutes,
+  msRange,
+  progressOf,
+  streakWeeks,
+  type Rec,
+} from '../review/aggregate.js';
 import type { WeekDto } from '../weeks/weeks.dto.js';
 import { WeeksService } from '../weeks/weeks.service.js';
 import { Record as Rec0 } from './record.entity.js';
-import type { CreateRecordDto, RecordDto, RecordItemDto, RecordListDto, RecordResultDto, RecordWarningDto, ReviewPromptDto, TodayChallengeDto, TodayDto, UpdateRecordDto } from './records.dto.js';
+import type {
+  CreateRecordDto,
+  RecordDto,
+  RecordItemDto,
+  RecordListDto,
+  RecordResultDto,
+  RecordWarningDto,
+  ReviewPromptDto,
+  StartTimerDto,
+  StartTimerResultDto,
+  StopTimerDto,
+  TimerDto,
+  TodayChallengeDto,
+  TodayDto,
+  UpdateRecordDto,
+} from './records.dto.js';
 
 const BUNDLE_KO = { commute: '출퇴근', evening: '저녁', weekend: '주말', other: '지금' } as const;
 const FUTURE_SLACK_MS = 2 * 60_000;
@@ -39,14 +62,19 @@ export class RecordsService {
     if (endedAt.getTime() > now.getTime() + FUTURE_SLACK_MS) throw apiError('FUTURE_TIME');
     const weekOfEnd = kstWeekStart(endedAt);
     const thisWeek = kstWeekStart(now);
-    if (weekOfEnd !== thisWeek && weekOfEnd !== addDays(thisWeek, -7)) throw apiError('VALIDATION', '지난 주까지만 기록할 수 있어요');
-    if (dto.startedAt !== undefined && dto.minutes !== undefined) throw apiError('VALIDATION', '시작 시각과 분은 하나만 보내요');
+    if (weekOfEnd !== thisWeek && weekOfEnd !== addDays(thisWeek, -7))
+      throw apiError('VALIDATION', '지난 주까지만 기록할 수 있어요');
+    if (dto.startedAt !== undefined && dto.minutes !== undefined)
+      throw apiError('VALIDATION', '시작 시각과 분은 하나만 보내요');
 
-    const ch = await this.db.getRepository(Challenge).findOneBy({ id: dto.challengeId, ownerId: me.id, archivedAt: IsNull() });
+    const ch = await this.db
+      .getRepository(Challenge)
+      .findOneBy({ id: dto.challengeId, ownerId: me.id, archivedAt: IsNull() });
     if (!ch) throw apiError('NOT_FOUND');
     const member = await this.db.getRepository(ChallengeMember).findOneByOrFail({ challengeId: ch.id, userId: me.id });
     const qty = dto.qty ?? 1;
-    if (ch.measure === 'time' && !ch.isHabit && qty !== 1) throw apiError('VALIDATION', '시간 챌린지는 개수를 세지 않아요');
+    if (ch.measure === 'time' && !ch.isHabit && qty !== 1)
+      throw apiError('VALIDATION', '시간 챌린지는 개수를 세지 않아요');
 
     // 이 기록이 속한 기간(끝난 시각 기준) — 목표 행이 없으면 만든다(get-or-create). 목표는 바로 앞 기간이 '이어하기'면 그 값, 아니면 0(목표 없음).
     const period = await this.ensurePeriod(this.db.manager, ch, member.id, weekOfEnd, now);
@@ -57,7 +85,9 @@ export class RecordsService {
     else if (dto.minutes !== undefined) startedAt = new Date(endedAt.getTime() - dto.minutes * 60_000);
     else {
       const recent = await this.recentDurations(member.id, 3);
-      startedAt = new Date(endedAt.getTime() - estimateMinutes(ch.measure, ch.isHabit, period.minSessionMinutes, recent) * 60_000);
+      startedAt = new Date(
+        endedAt.getTime() - estimateMinutes(ch.measure, ch.isHabit, period.minSessionMinutes, recent) * 60_000,
+      );
     }
     if (startedAt.getTime() > endedAt.getTime()) throw apiError('VALIDATION', '시작이 끝보다 뒤예요');
     if (endedAt.getTime() - startedAt.getTime() > 24 * 3_600_000) throw apiError('TIMER_TOO_LONG');
@@ -66,13 +96,24 @@ export class RecordsService {
     const inserted = await repo
       .createQueryBuilder()
       .insert()
-      .values({ userId: me.id, memberId: member.id, clientEventId: dto.clientEventId, startedAt, endedAt, qty, source: dto.source ?? 'tap' })
+      .values({
+        userId: me.id,
+        memberId: member.id,
+        clientEventId: dto.clientEventId,
+        startedAt,
+        endedAt,
+        qty,
+        source: dto.source ?? 'tap',
+      })
       .orIgnore()
       .execute();
     const row = await repo.findOneByOrFail({ userId: me.id, clientEventId: dto.clientEventId });
     const duplicate = (inserted.raw as unknown[]).length === 0; // ON CONFLICT DO NOTHING 이면 RETURNING 이 비어 온다(identifiers 는 채워져서 못 씀)
     // 같은 ID 로 다른 챌린지를 보냈어도 저장된 행의 챌린지를 돌려준다
-    const rowChallengeId = duplicate && row.memberId !== member.id ? (await this.db.getRepository(ChallengeMember).findOneByOrFail({ id: row.memberId })).challengeId : ch.id;
+    const rowChallengeId =
+      duplicate && row.memberId !== member.id
+        ? (await this.db.getRepository(ChallengeMember).findOneByOrFail({ id: row.memberId })).challengeId
+        : ch.id;
 
     return {
       record: toDto(row, rowChallengeId),
@@ -94,7 +135,12 @@ export class RecordsService {
           AND r.ended_at >= $2::timestamptz AND r.ended_at < $3::timestamptz
           AND ($4::uuid IS NULL OR m.challenge_id = $4::uuid)
         ORDER BY r.ended_at DESC LIMIT 500`,
-      [me.id, new Date(msRange(range.start, range.end).startMs), new Date(msRange(range.start, range.end).endMs), challengeId ?? null],
+      [
+        me.id,
+        new Date(msRange(range.start, range.end).startMs),
+        new Date(msRange(range.start, range.end).endMs),
+        challengeId ?? null,
+      ],
     )) as {
       id: string;
       started_at: Date;
@@ -123,13 +169,23 @@ export class RecordsService {
 
   // 고치기: 시작·끝·qty·챌린지. baseRev 가 서버 rev 와 같을 때만 반영하고 rev+1(API 1장). 겹침은 OVERLAP. 확정된 주로 옮기거나 그 주 것을 고쳐도 확정 숫자는 그대로(LATE_FOR_FINALIZED).
   async update(me: Requester, id: string, dto: UpdateRecordDto, now = new Date()): Promise<RecordResultDto> {
-    if (dto.startedAt !== undefined && dto.minutes !== undefined) throw apiError('VALIDATION', '시작 시각과 분은 하나만 보내요');
-    const nothing = dto.challengeId === undefined && dto.endedAt === undefined && dto.startedAt === undefined && dto.minutes === undefined && dto.qty === undefined;
+    if (dto.startedAt !== undefined && dto.minutes !== undefined)
+      throw apiError('VALIDATION', '시작 시각과 분은 하나만 보내요');
+    const nothing =
+      dto.challengeId === undefined &&
+      dto.endedAt === undefined &&
+      dto.startedAt === undefined &&
+      dto.minutes === undefined &&
+      dto.qty === undefined;
     const result = await this.db.transaction(async (em) => {
       const repo = em.getRepository(Rec0);
-      const cur = await repo.findOne({ where: { id, userId: me.id, deletedAt: IsNull() }, lock: { mode: 'pessimistic_write' } });
+      const cur = await repo.findOne({
+        where: { id, userId: me.id, deletedAt: IsNull() },
+        lock: { mode: 'pessimistic_write' },
+      });
       if (!cur || cur.endedAt === null) throw apiError('NOT_FOUND');
-      const curChallengeId = (await em.getRepository(ChallengeMember).findOneByOrFail({ id: cur.memberId })).challengeId;
+      const curChallengeId = (await em.getRepository(ChallengeMember).findOneByOrFail({ id: cur.memberId }))
+        .challengeId;
       if (cur.rev !== dto.baseRev) {
         const ch = await em.getRepository(Challenge).findOneByOrFail({ id: curChallengeId });
         return { conflict: true as const, row: cur, ch };
@@ -140,7 +196,9 @@ export class RecordsService {
         return { conflict: false as const, row: cur, ch: ch0 };
       }
       // 챌린지 바꾸기 → 그 참여로. 끝낸·남의 챌린지는 404
-      let ch = await em.getRepository(Challenge).findOneBy({ id: dto.challengeId ?? curChallengeId, ownerId: me.id, archivedAt: IsNull() });
+      let ch = await em
+        .getRepository(Challenge)
+        .findOneBy({ id: dto.challengeId ?? curChallengeId, ownerId: me.id, archivedAt: IsNull() });
       if (!ch) throw apiError('NOT_FOUND', '그 챌린지를 찾을 수 없어요');
       const member = await em.getRepository(ChallengeMember).findOneByOrFail({ challengeId: ch.id, userId: me.id });
 
@@ -149,16 +207,21 @@ export class RecordsService {
       const weekOfEnd = kstWeekStart(endedAt);
       const thisWeek = kstWeekStart(now);
       if (weekOfEnd !== thisWeek && weekOfEnd !== addDays(thisWeek, -7)) {
-        throw apiError('VALIDATION', dto.endedAt !== undefined ? '지난 주까지만 기록할 수 있어요' : '지난 주보다 옛날 기록은 고칠 수 없어요');
+        throw apiError(
+          'VALIDATION',
+          dto.endedAt !== undefined ? '지난 주까지만 기록할 수 있어요' : '지난 주보다 옛날 기록은 고칠 수 없어요',
+        );
       }
       let startedAt = cur.startedAt;
       if (dto.startedAt !== undefined) startedAt = parseTime(dto.startedAt);
       else if (dto.minutes !== undefined) startedAt = new Date(endedAt.getTime() - dto.minutes * 60_000);
-      else if (dto.endedAt !== undefined) startedAt = new Date(endedAt.getTime() - (cur.endedAt.getTime() - cur.startedAt.getTime())); // 끝만 옮기면 길이 유지
+      else if (dto.endedAt !== undefined)
+        startedAt = new Date(endedAt.getTime() - (cur.endedAt.getTime() - cur.startedAt.getTime())); // 끝만 옮기면 길이 유지
       if (startedAt.getTime() > endedAt.getTime()) throw apiError('VALIDATION', '시작이 끝보다 뒤예요');
       if (endedAt.getTime() - startedAt.getTime() > 24 * 3_600_000) throw apiError('TIMER_TOO_LONG');
       const qty = dto.qty ?? cur.qty;
-      if (ch.measure === 'time' && !ch.isHabit && qty !== 1) throw apiError('VALIDATION', '시간 챌린지는 개수를 세지 않아요');
+      if (ch.measure === 'time' && !ch.isHabit && qty !== 1)
+        throw apiError('VALIDATION', '시간 챌린지는 개수를 세지 않아요');
 
       await this.ensurePeriod(em, ch, member.id, weekOfEnd, now);
       cur.memberId = member.id;
@@ -173,7 +236,107 @@ export class RecordsService {
     if (result.conflict) {
       throw apiError('RECORD_CONFLICT', undefined, { record: toDto(result.row, result.ch.id) });
     }
-    return { record: toDto(result.row, result.ch.id), warnings: await this.warningsOf(result.row, now), duplicate: false };
+    return {
+      record: toDto(result.row, result.ch.id),
+      warnings: await this.warningsOf(result.row, now),
+      duplicate: false,
+    };
+  }
+
+  // 타이머 시작(API 3-2). 시작 시각은 서버 지금. 멱등(client_event_id). 켜진 게 있으면 409 TIMER_RUNNING + 그 타이머 — 한 사람당 하나는 부분 UNIQUE(uq_records_running_timer)가 지킨다.
+  // 켜져 있어도 +N분·방금 끝은 막지 않는다(겹침 경고만, 10-26 결정). 2·4시간 알림 예약은 ③ 알림에서.
+  async startTimer(me: Requester, dto: StartTimerDto, now = new Date()): Promise<StartTimerResultDto> {
+    const ch = await this.db
+      .getRepository(Challenge)
+      .findOneBy({ id: dto.challengeId, ownerId: me.id, archivedAt: IsNull() });
+    if (!ch) throw apiError('NOT_FOUND');
+    // 타이머는 시간을 재는 챌린지만(시간·횟수+최소). 폰은 버튼을 숨기지만 판단은 서버(11-02 리뷰)
+    if (ch.measure === 'count' || ch.isHabit) throw apiError('VALIDATION', '이 챌린지는 타이머를 쓰지 않아요');
+    const member = await this.db.getRepository(ChallengeMember).findOneByOrFail({ challengeId: ch.id, userId: me.id });
+    await this.ensurePeriod(this.db.manager, ch, member.id, kstWeekStart(now), now);
+    let inserted: unknown[];
+    try {
+      // 멱등 충돌만 조용히 넘긴다(대상 없는 ON CONFLICT 는 켜진 타이머 충돌까지 삼켜서 안 씀)
+      inserted = (await this.db.query(
+        `INSERT INTO records (user_id, member_id, client_event_id, started_at, ended_at, qty, source)
+         VALUES ($1, $2, $3, $4, NULL, 1, 'timer') ON CONFLICT ON CONSTRAINT uq_records_user_id_client_event_id DO NOTHING RETURNING id`,
+        [me.id, member.id, dto.clientEventId, now],
+      )) as unknown[];
+    } catch (e) {
+      if (!isConstraint(e, 'uq_records_running_timer')) throw e;
+      throw apiError('TIMER_RUNNING', undefined, { timer: await this.runningTimer(me.id) });
+    }
+    const row = await this.db.getRepository(Rec0).findOneByOrFail({ userId: me.id, clientEventId: dto.clientEventId });
+    const running = row.endedAt === null && row.deletedAt === null;
+    return { timer: running ? await this.runningTimer(me.id) : null, duplicate: inserted.length === 0 };
+  }
+
+  // 타이머 끝(API 3-2). 조건부 UPDATE(ended_at IS NULL) — 두 기기가 같이 꺼도 먼저 온 쪽만. 이미 꺼졌으면 200 + 그 행(duplicate=true).
+  // endedAt 은 없으면 서버 지금, 24번 시트면 고친 시각. 24시간 넘으면 422 TIMER_TOO_LONG — 서버가 혼자 자르지 않는다(사용자가 정함).
+  async stopTimer(me: Requester, dto: StopTimerDto, now = new Date()): Promise<RecordResultDto> {
+    const repo = this.db.getRepository(Rec0);
+    const cur = await repo.findOneBy({ id: dto.recordId, userId: me.id, deletedAt: IsNull() });
+    if (!cur) throw apiError('NOT_FOUND');
+    const member = await this.db.getRepository(ChallengeMember).findOneByOrFail({ id: cur.memberId });
+    if (cur.endedAt !== null) return { record: toDto(cur, member.challengeId), warnings: [], duplicate: true };
+
+    const endedAt = dto.endedAt ? parseTime(dto.endedAt) : now;
+    if (endedAt.getTime() > now.getTime() + FUTURE_SLACK_MS) throw apiError('FUTURE_TIME');
+    if (endedAt.getTime() < cur.startedAt.getTime()) throw apiError('VALIDATION', '끝이 시작보다 앞이에요');
+    if (endedAt.getTime() - cur.startedAt.getTime() > 24 * 3_600_000) throw apiError('TIMER_TOO_LONG');
+    const weekOfEnd = kstWeekStart(endedAt);
+    const thisWeek = kstWeekStart(now);
+    if (weekOfEnd !== thisWeek && weekOfEnd !== addDays(thisWeek, -7))
+      throw apiError('VALIDATION', '지난 주까지만 기록할 수 있어요');
+    // 끝낸 챌린지의 타이머도 끌 수는 있게(보관 여부 안 봄)
+    const ch = await this.db.getRepository(Challenge).findOneByOrFail({ id: member.challengeId });
+    await this.ensurePeriod(this.db.manager, ch, member.id, weekOfEnd, now);
+
+    const res = await repo
+      .createQueryBuilder()
+      .update()
+      .set({ endedAt })
+      .where('id = :id AND user_id = :u AND ended_at IS NULL AND deleted_at IS NULL', { id: cur.id, u: me.id })
+      .execute();
+    const row = await repo.findOneBy({ id: cur.id, deletedAt: IsNull() });
+    if (!row || row.endedAt === null) throw apiError('NOT_FOUND'); // 그사이 다른 기기가 '안 했어요'(삭제)
+    if (!res.affected) return { record: toDto(row, member.challengeId), warnings: [], duplicate: true }; // 그사이 다른 기기가 먼저 끔
+    return { record: toDto(row, member.challengeId), warnings: await this.warningsOf(row, now), duplicate: false };
+  }
+
+  // 켜진 타이머 하나(없으면 null). /today · 409 TIMER_RUNNING details 에 같이 쓴다.
+  async runningTimer(userId: string): Promise<TimerDto | null> {
+    const [r] = (await this.db.query(
+      `SELECT r.id, r.member_id, r.started_at, c.id AS challenge_id, c.name, c.measure, c.is_habit,
+              (SELECT p.min_session_minutes FROM member_periods p WHERE p.member_id = r.member_id ORDER BY p.period_start DESC LIMIT 1) AS min_session
+         FROM records r JOIN challenge_members m ON m.id = r.member_id JOIN challenges c ON c.id = m.challenge_id
+        WHERE r.user_id = $1 AND r.ended_at IS NULL AND r.deleted_at IS NULL`,
+      [userId],
+    )) as {
+      id: string;
+      member_id: string;
+      started_at: Date;
+      challenge_id: string;
+      name: string;
+      measure: Challenge['measure'];
+      is_habit: boolean;
+      min_session: number | null;
+    }[];
+    if (!r) return null;
+    return {
+      id: r.id,
+      challengeId: r.challenge_id,
+      challengeName: r.name,
+      measure: r.measure,
+      isHabit: r.is_habit,
+      startedAt: r.started_at,
+      estimateMinutes: estimateMinutes(
+        r.measure,
+        r.is_habit,
+        r.min_session,
+        await this.recentDurations(r.member_id, 3),
+      ),
+    };
   }
 
   // 되돌리기·삭제. 내 것만, 두 번 눌러도 204.
@@ -189,7 +352,12 @@ export class RecordsService {
     try {
       week = await this.weeks.get(me.id, weekStart, me.mealsAsGap);
     } catch (e) {
-      if (!(e instanceof Object && 'getResponse' in e && (e as { getResponse(): { error?: { code?: string } } }).getResponse()?.error?.code === 'NO_TIMETABLE')) throw e;
+      if (!(
+        e instanceof Object &&
+        'getResponse' in e &&
+        (e as { getResponse(): { error?: { code?: string } } }).getResponse()?.error?.code === 'NO_TIMETABLE'
+      ))
+        throw e;
     }
     const plan = await this.challenges.week(me, weekStart, now);
     const members = await this.db.getRepository(ChallengeMember).findBy({ userId: me.id });
@@ -207,7 +375,10 @@ export class RecordsService {
       take: 500,
     });
     const span = msRange(addDays(from, -1), addDays(to, 1));
-    const recs = rows.filter((r): r is Rec0 & { endedAt: Date } => r.endedAt !== null && r.endedAt.getTime() >= span.startMs && r.startedAt.getTime() < span.endMs);
+    const recs = rows.filter(
+      (r): r is Rec0 & { endedAt: Date } =>
+        r.endedAt !== null && r.endedAt.getTime() >= span.startMs && r.startedAt.getTime() < span.endMs,
+    );
     const byMember = new Map<string, Rec[]>();
     for (const r of recs) {
       const list = byMember.get(r.memberId) ?? [];
@@ -243,7 +414,9 @@ export class RecordsService {
     // 남은 비율 큰 순(목표 없는 건 뒤) — 위 3개가 '오늘 할 만한 것'
     cards.sort((a, b) => remainRatio(b) - remainRatio(a));
 
-    const weekRecs = recs.filter((r) => r.endedAt.getTime() >= wk.startMs - 86_400_000 && r.startedAt.getTime() < wk.endMs);
+    const weekRecs = recs.filter(
+      (r) => r.endedAt.getTime() >= wk.startMs - 86_400_000 && r.startedAt.getTime() < wk.endMs,
+    );
     const used = mergedMinutes(weekRecs, wk);
     const last = rows.find((r) => r.endedAt !== null);
     const facts = await this.weeks.streakFacts(me.id);
@@ -266,13 +439,20 @@ export class RecordsService {
       suggestion: week ? suggestionOf(week, now, plan.challenges) : null,
       empty: !week ? 'no_timetable' : cards.length === 0 ? 'no_challenges' : null,
       challenges: cards,
+      timer: await this.runningTimer(me.id),
     };
   }
 
   // 그 기록이 속한 기간의 목표 행이 없으면 만든다. 목표는 반복 챌린지면 바로 앞 기간 값, 아니면 0.
   // 회고의 '여기까지'(stop)는 못 채운 양을 안 넘긴다는 뜻이지 챌린지를 끝내는 게 아니다 — 끝내기는 archive(리뷰 10-26).
   // 마감이 지난 기간에 늦게 적으면 목표 0으로 — 확정 때 0% 로 남지 않고 '기록만' 남게(리뷰 10-26).
-  private async ensurePeriod(em: EntityManager, ch: Challenge, memberId: string, weekOfEnd: string, now: Date): Promise<MemberPeriod> {
+  private async ensurePeriod(
+    em: EntityManager,
+    ch: Challenge,
+    memberId: string,
+    weekOfEnd: string,
+    now: Date,
+  ): Promise<MemberPeriod> {
     const range = periodForWeek(ch.period, weekOfEnd);
     const periodRepo = em.getRepository(MemberPeriod);
     const found = await periodRepo.findOneBy({ memberId, periodStart: range.start });
@@ -292,7 +472,8 @@ export class RecordsService {
         periodStart: range.start,
         periodEnd: range.end,
         target: carry?.target ?? 0,
-        minSessionMinutes: carry?.minSessionMinutes ?? (ch.measure === 'count_min' ? (last?.minSessionMinutes ?? 30) : null),
+        minSessionMinutes:
+          carry?.minSessionMinutes ?? (ch.measure === 'count_min' ? (last?.minSessionMinutes ?? 30) : null),
       })
       .orIgnore()
       .execute();
@@ -304,10 +485,17 @@ export class RecordsService {
     const last = addDays(weekStart, -7);
     const reviewed = await this.weeks.reviewedAt(userId, [weekStart, last]);
     const kst = new Date(now.getTime() + 9 * 3_600_000);
-    if (kst.getUTCDay() === 0 && kst.getUTCHours() >= 18 && reviewed.has(weekStart) && !reviewed.get(weekStart) && (await this.challenges.hadWeek(userId, weekStart))) {
+    if (
+      kst.getUTCDay() === 0 &&
+      kst.getUTCHours() >= 18 &&
+      reviewed.has(weekStart) &&
+      !reviewed.get(weekStart) &&
+      (await this.challenges.hadWeek(userId, weekStart))
+    ) {
       return { week: weekStart, kind: 'this' };
     }
-    if (reviewed.has(last) && !reviewed.get(last) && (await this.challenges.hadWeek(userId, last))) return { week: last, kind: 'last' };
+    if (reviewed.has(last) && !reviewed.get(last) && (await this.challenges.hadWeek(userId, last)))
+      return { week: last, kind: 'last' };
     return null;
   }
 
@@ -343,8 +531,18 @@ export class RecordsService {
       order: { endedAt: 'DESC' },
       take: n + 2,
     });
-    return rows.filter((r) => r.endedAt).slice(0, n).map((r) => Math.round(((r.endedAt as Date).getTime() - r.startedAt.getTime()) / 60_000));
+    return rows
+      .filter((r) => r.endedAt)
+      .slice(0, n)
+      .map((r) => Math.round(((r.endedAt as Date).getTime() - r.startedAt.getTime()) / 60_000));
   }
+}
+
+function isConstraint(e: unknown, name: string): boolean {
+  return (
+    e instanceof QueryFailedError &&
+    (e as QueryFailedError & { driverError?: { constraint?: string } }).driverError?.constraint === name
+  );
 }
 
 function remainRatio(c: TodayChallengeDto): number {
