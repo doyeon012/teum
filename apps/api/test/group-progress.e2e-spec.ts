@@ -24,7 +24,13 @@ describe('그룹 진행률 · 공개 범위', () => {
   let app: INestApplication;
   let db: DataSource;
   const http = () => request(app.getHttpServer());
-  const tokenOf = async (sub: string) => (await http().post('/v1/auth/google').send({ idToken: `google:${sub}` }).expect(200)).body.token as string;
+  const tokenOf = async (sub: string) =>
+    (
+      await http()
+        .post('/v1/auth/google')
+        .send({ idToken: `google:${sub}` })
+        .expect(200)
+    ).body.token as string;
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
   const monday = kstWeekStart(new Date());
   let owner: string;
@@ -61,16 +67,36 @@ describe('그룹 진행률 · 공개 범위', () => {
     mate = await tokenOf('pg-mate');
     await db.query(`UPDATE users SET nickname = '하늘' WHERE google_sub = 'pg-owner'`);
     await db.query(`UPDATE users SET nickname = '가람' WHERE google_sub = 'pg-mate'`);
-    await http().post('/v1/timetables').set(auth(owner)).send({ blocks: [SLEEP, MEETING] }).expect(201);
+    await http()
+      .post('/v1/timetables')
+      .set(auth(owner))
+      .send({ blocks: [SLEEP, MEETING] })
+      .expect(201);
     const g = (await http().post('/v1/groups').set(auth(owner)).send({ name: '아침반' }).expect(201)).body;
     groupId = g.id;
     await http().post(`/v1/invites/${g.inviteCode}/accept`).set(auth(mate)).send({}).expect(200);
     challengeId = (
-      await http().post('/v1/challenges').set(auth(owner)).send({ name: '같이 걷기', measure: 'time', period: 'week', repeats: true, target: 60, scope: 'group', groupId }).expect(201)
+      await http()
+        .post('/v1/challenges')
+        .set(auth(owner))
+        .send({
+          name: '같이 걷기',
+          measure: 'time',
+          period: 'week',
+          repeats: true,
+          target: 60,
+          scope: 'group',
+          groupId,
+        })
+        .expect(201)
     ).body.challenge.id;
     await http().post(`/v1/challenges/${challengeId}/members`).set(auth(mate)).send({ target: 30 }).expect(201);
     // 그룹 밖에 둔 내 것들 — 멤버에게 보이면 안 됨
-    await http().post('/v1/challenges').set(auth(owner)).send({ name: '비밀 독서', measure: 'time', period: 'week', repeats: true, target: 120 }).expect(201);
+    await http()
+      .post('/v1/challenges')
+      .set(auth(owner))
+      .send({ name: '비밀 독서', measure: 'time', period: 'week', repeats: true, target: 120 })
+      .expect(201);
     ownerRecordId = await recordAt('pg-owner', 30, '11111111-1111-4111-8111-111111111111'); // 30/60
     await recordAt('pg-mate', 45, '22222222-2222-4222-8222-222222222222'); // 45/30 → 100% 에서 멈춤
   });
@@ -82,9 +108,12 @@ describe('그룹 진행률 · 공개 범위', () => {
   it('멤버마다 이번 기간 달성률(이름순, 100%에서 멈춤)과 평균', async () => {
     const body = await groupView(mate);
     const ch = body.groups[0].challenges.find((c: { id: string }) => c.id === challengeId);
-    expect(ch.members).toEqual([
-      { nickname: '가람', isMe: true, state: 'ok', rate: 1 },
-      { nickname: '하늘', isMe: false, state: 'ok', rate: 0.5 },
+    // 나가는 칸 그대로 — memberId 는 응원 대상(#40) 불투명 id 라 값만 빼고 비교
+    expect(
+      ch.members.map(({ memberId, ...m }: { memberId: string }) => (expect(memberId).toMatch(/^[0-9a-f-]{36}$/), m)),
+    ).toEqual([
+      { nickname: '가람', isMe: true, state: 'ok', rate: 1, cheeredToday: [] },
+      { nickname: '하늘', isMe: false, state: 'ok', rate: 0.5, cheeredToday: [] },
     ]);
     expect(ch.average).toBe(0.75);
   });
@@ -92,7 +121,16 @@ describe('그룹 진행률 · 공개 범위', () => {
   it('공개 범위: 멤버가 받는 응답에 내 시간표·그룹 밖 챌린지·기록 시각·목표 숫자가 없다', async () => {
     const text = JSON.stringify(await groupView(mate));
     const startIso = new Date(`${monday}T01:00:00+09:00`).toISOString(); // 기록 시작 시각(server_now 는 오늘 날짜라 날짜 글자로는 못 봄)
-    for (const secret of ['비밀 회의', '비밀 잠', '비밀 독서', ownerRecordId, startIso, '"target"', 'startedAt', 'endedAt']) {
+    for (const secret of [
+      '비밀 회의',
+      '비밀 잠',
+      '비밀 독서',
+      ownerRecordId,
+      startIso,
+      '"target"',
+      'startedAt',
+      'endedAt',
+    ]) {
       expect(text).not.toContain(secret);
     }
   });
@@ -112,7 +150,16 @@ describe('그룹 진행률 · 공개 범위', () => {
       await http()
         .post('/v1/challenges')
         .set(auth(owner))
-        .send({ name: '같이 운동', measure: 'count_min', period: 'week', repeats: true, target: 2, minSessionMinutes: 20, scope: 'group', groupId })
+        .send({
+          name: '같이 운동',
+          measure: 'count_min',
+          period: 'week',
+          repeats: true,
+          target: 2,
+          minSessionMinutes: 20,
+          scope: 'group',
+          groupId,
+        })
         .expect(201)
     ).body.challenge.id as string;
     const [{ id: memberId, user_id }] = await db.query(
@@ -130,7 +177,9 @@ describe('그룹 진행률 · 공개 범위', () => {
     await ins(`${monday}T02:00:00+09:00`, 10); // 1회 최소 20분보다 짧음 → 안 셈
     await ins(`${monday}T03:00:00+09:00`, 30, true); // 지운 기록 → 안 셈
     const ch = (await groupView(owner)).groups[0].challenges.find((c: { id: string }) => c.id === id);
-    expect(ch.members).toEqual([{ nickname: '하늘', isMe: true, state: 'ok', rate: 0.5 }]);
+    expect(ch.members.map(({ memberId: _id, ...m }: { memberId: string }) => m)).toEqual([
+      { nickname: '하늘', isMe: true, state: 'ok', rate: 0.5, cheeredToday: [] },
+    ]);
   });
 
   it('목표 전 멤버는 noTarget, 숫자 있는 사람이 1명이면 평균 숨김, 그룹을 나간 사람은 안 보임', async () => {
@@ -141,7 +190,10 @@ describe('그룹 진행률 · 공개 범위', () => {
     let ch = (await groupView(owner)).groups[0].challenges.find((c: { id: string }) => c.id === challengeId);
     expect(ch.members.map((m: { state: string }) => m.state)).toEqual(['noTarget', 'ok']);
     expect(ch.average).toBeNull();
-    await db.query(`UPDATE group_members SET left_at = now() WHERE group_id = $1 AND user_id = (SELECT id FROM users WHERE google_sub = 'pg-mate')`, [groupId]);
+    await db.query(
+      `UPDATE group_members SET left_at = now() WHERE group_id = $1 AND user_id = (SELECT id FROM users WHERE google_sub = 'pg-mate')`,
+      [groupId],
+    );
     ch = (await groupView(owner)).groups[0].challenges.find((c: { id: string }) => c.id === challengeId);
     expect(ch.members.map((m: { nickname: string }) => m.nickname)).toEqual(['하늘']);
   });

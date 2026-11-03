@@ -532,6 +532,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cheers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CheersController_cheer_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/weeks/{week}/review": {
         parameters: {
             query?: never;
@@ -1508,6 +1524,8 @@ export interface components {
             isMe: boolean;
         };
         GroupMemberProgressDto: {
+            /** @description 응원 대상(#40) — POST /cheers 의 memberId */
+            memberId: string;
             /** @description 탈퇴한 사람은 "나간 사람" */
             nickname: string;
             isMe: boolean;
@@ -1518,6 +1536,8 @@ export interface components {
             state: "ok" | "rest" | "noTarget";
             /** @description 이번 기간 달성률 0~1(100%에서 멈춤). ok 일 때만 */
             rate: number | null;
+            /** @description 오늘 내가 이 사람에게 보낸 이모지(같은 것 하루 한 번 — 앱이 눌린 상태로) */
+            cheeredToday: string[];
         };
         GroupChallengeDto: {
             id: string;
@@ -1539,6 +1559,18 @@ export interface components {
             /** @description 평균 달성률 0~1. 'ok' 인 사람이 2명 이상일 때만 */
             average: number | null;
         };
+        ReceivedCheerDto: {
+            /** @enum {string} */
+            emoji: "👏" | "🔥" | "💪" | "❤️";
+            /** @description 보낸 사람 닉네임(탈퇴했으면 "나간 사람") */
+            fromNickname: string;
+            challengeName: string;
+            /**
+             * @description KST 날짜
+             * @example 2026-11-03
+             */
+            onDate: string;
+        };
         GroupDto: {
             id: string;
             name: string;
@@ -1549,6 +1581,8 @@ export interface components {
             members: components["schemas"]["GroupMemberDto"][];
             /** @description 끝나지 않은 그룹 챌린지. 만든 순서 */
             challenges: components["schemas"]["GroupChallengeDto"][];
+            /** @description 받은 응원 최근 것(#40) */
+            cheers: components["schemas"]["ReceivedCheerDto"][];
         };
         GroupListDto: {
             /** @description 내가 지금 멤버인 그룹. 들어온 순서 */
@@ -1586,6 +1620,21 @@ export interface components {
             group: components["schemas"]["GroupDto"];
             /** @description challengeId 를 줬을 때 그 참여 결과 */
             challenge: components["schemas"]["ChallengeResultDto"] | null;
+        };
+        SendCheerDto: {
+            /**
+             * Format: uuid
+             * @description 그룹 진행률 멤버 줄의 memberId
+             */
+            memberId: string;
+            /** @enum {string} */
+            emoji: "👏" | "🔥" | "💪" | "❤️";
+        };
+        CheerResultDto: {
+            /** @enum {string} */
+            emoji: "👏" | "🔥" | "💪" | "❤️";
+            /** @description false = 오늘 이미 같은 이모지를 보냄(에러 아님) */
+            sent: boolean;
         };
         ReviewCategoryDto: {
             /** @description 대분류 id. 카테고리 없는 챌린지는 null */
@@ -3021,6 +3070,36 @@ export interface operations {
             };
             /** @description GROUP_FULL — 10명 */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CheersController_cheer_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendCheerDto"];
+            };
+        };
+        responses: {
+            /** @description 같은 사람·챌린지에 같은 이모지는 하루(KST) 한 번 — 두 번째는 sent=false(에러 아님). 같은 그룹 사람 아니면 404, 나에게는 400 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheerResultDto"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

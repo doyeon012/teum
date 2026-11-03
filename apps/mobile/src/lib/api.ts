@@ -74,7 +74,12 @@ export async function call<T>(path: string, init: RequestInit = {}): Promise<T> 
   if (renewed) saveToken(renewed);
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    const err = new ApiError(res.status, body?.error?.code ?? 'UNKNOWN', body?.error?.message ?? `요청 실패 (${res.status})`, body?.error?.details);
+    const err = new ApiError(
+      res.status,
+      body?.error?.code ?? 'UNKNOWN',
+      body?.error?.message ?? `요청 실패 (${res.status})`,
+      body?.error?.details,
+    );
     // 토큰이 끝났거나(401) 관리자가 막았으면(403 LOGIN_BLOCKED, 다음 요청부터 바로) 이 기기 로그인을 끝낸다
     // 토큰을 붙여 보낸 요청만. 그 사이 토큰이 바뀌었으면(모든 기기 로그아웃 → 바로 재로그인) 늦게 온 401 은 무시(리뷰 10-25)
     if ((res.status === 401 || err.code === 'LOGIN_BLOCKED') && token && loadToken() === token) {
@@ -168,7 +173,9 @@ export function putWeekRest(week: string, on: boolean): Promise<Week> {
 }
 
 // 목표 조정(#33) — 맞추기(고른 것만) 또는 그대로(그 주엔 다시 안 물음). 204, 화면은 /today 를 다시 읽는다
-export function postAdjustment(body: { action: 'apply'; targets: { challengeId: string; target: number }[] } | { action: 'keep' }): Promise<void> {
+export function postAdjustment(
+  body: { action: 'apply'; targets: { challengeId: string; target: number }[] } | { action: 'keep' },
+): Promise<void> {
   return call<void>('/v1/weeks/current/adjustment', { method: 'POST', body: JSON.stringify(body) });
 }
 
@@ -185,7 +192,10 @@ export function createMonthlyGoal(body: components['schemas']['CreateMonthlyGoal
   return call<MonthlyGoal>('/v1/monthly-goals', { method: 'POST', body: JSON.stringify(body) });
 }
 
-export function patchMonthlyGoal(id: string, body: components['schemas']['UpdateMonthlyGoalDto']): Promise<MonthlyGoal> {
+export function patchMonthlyGoal(
+  id: string,
+  body: components['schemas']['UpdateMonthlyGoalDto'],
+): Promise<MonthlyGoal> {
   return call<MonthlyGoal>(`/v1/monthly-goals/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
 }
 
@@ -215,7 +225,11 @@ export function getLoginEvents(
 
 // 카테고리(설정 18번 · 챌린지 만들기 13번). 대분류는 기본 11개, 소분류는 내가 만든 것.
 export async function getCategories(includeHidden: boolean, signal?: AbortSignal): Promise<TopCategory[]> {
-  return (await call<components['schemas']['CategoriesDto']>(`/v1/categories${includeHidden ? '?includeHidden=true' : ''}`, { signal })).categories;
+  return (
+    await call<components['schemas']['CategoriesDto']>(`/v1/categories${includeHidden ? '?includeHidden=true' : ''}`, {
+      signal,
+    })
+  ).categories;
 }
 
 export function createCategory(body: { parentId: string; name: string }): Promise<Category> {
@@ -254,19 +268,35 @@ export function createGroup(name: string): Promise<Group> {
   return call<Group>('/v1/groups', { method: 'POST', body: JSON.stringify({ name }) });
 }
 // 그룹 나가기(#41) — 그 그룹 챌린지 참여도 끊김(기록은 남음). 주인이면 넘기고, 마지막이면 그룹이 닫힘.
+// 응원 이모지(#40) — 같은 이모지는 하루 한 번, 두 번째는 sent=false(에러 아님)
+export const CHEER_EMOJIS = ['👏', '🔥', '💪', '❤️'] as const;
+export type CheerEmoji = (typeof CHEER_EMOJIS)[number];
+export function sendCheer(memberId: string, emoji: CheerEmoji): Promise<components['schemas']['CheerResultDto']> {
+  return call('/v1/cheers', { method: 'POST', body: JSON.stringify({ memberId, emoji }) });
+}
+
 export function leaveGroup(groupId: string): Promise<void> {
   return call<void>(`/v1/groups/${groupId}/members/me`, { method: 'DELETE' });
 }
 export async function regenerateInviteCode(groupId: string): Promise<string> {
-  return (await call<components['schemas']['InviteCodeDto']>(`/v1/groups/${groupId}/invite-code`, { method: 'POST' })).inviteCode;
+  return (await call<components['schemas']['InviteCodeDto']>(`/v1/groups/${groupId}/invite-code`, { method: 'POST' }))
+    .inviteCode;
 }
 
 // 초대 미리보기(공개 — 토큰 없어도 됨)·수락. code 는 링크의 base32 10자, c 는 같이 하자는 그룹 챌린지.
 export function getInvite(code: string, c: string | null, signal?: AbortSignal): Promise<InvitePreview> {
-  return call<InvitePreview>(`/v1/invites/${encodeURIComponent(code)}${c ? `?c=${encodeURIComponent(c)}` : ''}`, { signal });
+  return call<InvitePreview>(`/v1/invites/${encodeURIComponent(code)}${c ? `?c=${encodeURIComponent(c)}` : ''}`, {
+    signal,
+  });
 }
-export function acceptInvite(code: string, body: components['schemas']['AcceptInviteDto'] = {}): Promise<AcceptInviteResult> {
-  return call<AcceptInviteResult>(`/v1/invites/${encodeURIComponent(code)}/accept`, { method: 'POST', body: JSON.stringify(body) });
+export function acceptInvite(
+  code: string,
+  body: components['schemas']['AcceptInviteDto'] = {},
+): Promise<AcceptInviteResult> {
+  return call<AcceptInviteResult>(`/v1/invites/${encodeURIComponent(code)}/accept`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
 }
 
 // 13번 수정 모드. 이름·카테고리·반복만(측정·기간은 못 바꿈).
@@ -274,8 +304,15 @@ export function patchChallenge(id: string, body: components['schemas']['UpdateCh
   return call<Challenge>(`/v1/challenges/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
 }
 
-export function setChallengeTarget(id: string, start: string, body: components['schemas']['SetTargetDto']): Promise<ChallengeResult> {
-  return call<ChallengeResult>(`/v1/challenges/${id}/periods/${start}/target`, { method: 'PUT', body: JSON.stringify(body) });
+export function setChallengeTarget(
+  id: string,
+  start: string,
+  body: components['schemas']['SetTargetDto'],
+): Promise<ChallengeResult> {
+  return call<ChallengeResult>(`/v1/challenges/${id}/periods/${start}/target`, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
 }
 
 // 끝내기(archived_at). 기록은 남는다.
@@ -304,7 +341,11 @@ export function getInquiries(cursor: string | null, signal?: AbortSignal): Promi
 }
 
 // 관리자 27번. 상태별(커서).
-export function getAdminInquiries(status: 'open' | 'answered' | 'closed', cursor: string | null, signal?: AbortSignal): Promise<AdminInquiriesPage> {
+export function getAdminInquiries(
+  status: 'open' | 'answered' | 'closed',
+  cursor: string | null,
+  signal?: AbortSignal,
+): Promise<AdminInquiriesPage> {
   const qs = new URLSearchParams({ status });
   if (cursor) qs.set('cursor', cursor);
   return call<AdminInquiriesPage>(`/v1/admin/inquiries?${qs}`, { signal });
@@ -325,7 +366,10 @@ export function getAdminUsers(q: string, cursor: string | null, signal?: AbortSi
 }
 
 // 로그인 막기/풀기 · role. reason 은 admin_actions 에 남는다. 내 계정은 409 ADMIN_SELF.
-export function patchAdminUser(id: string, body: components['schemas']['UpdateAdminUserDto']): Promise<components['schemas']['AdminUserDto']> {
+export function patchAdminUser(
+  id: string,
+  body: components['schemas']['UpdateAdminUserDto'],
+): Promise<components['schemas']['AdminUserDto']> {
   return call(`/v1/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
 }
 

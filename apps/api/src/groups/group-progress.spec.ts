@@ -4,7 +4,15 @@ import { type MemberInput, summarize } from './group-progress.js';
 
 const week = msRange('2026-10-19', '2026-10-25');
 const rec = (s: string, e: string, qty = 1) => ({ startedAt: new Date(s), endedAt: new Date(e), qty });
-const m = (o: Partial<MemberInput> & { nickname: string }): MemberInput => ({ isMe: false, resting: false, target: 60, minSessionMinutes: null, records: [], ...o });
+const m = (o: Partial<MemberInput> & { nickname: string }): MemberInput => ({
+  memberId: `m-${o.nickname}`,
+  isMe: false,
+  resting: false,
+  target: 60,
+  minSessionMinutes: null,
+  records: [],
+  ...o,
+});
 
 describe('그룹 진행률', () => {
   it('이름순, 달성률은 100% 에서 멈추고 소수 둘째 자리', () => {
@@ -32,12 +40,16 @@ describe('그룹 진행률', () => {
   });
 
   it('다 채우기 전엔 100% 가 아님(299/300 → 0.99)', () => {
-    const r = summarize('time', false, week, [m({ nickname: '가', target: 300, records: [rec('2026-10-20T07:00:00+09:00', '2026-10-20T11:59:00+09:00')] })]);
+    const r = summarize('time', false, week, [
+      m({ nickname: '가', target: 300, records: [rec('2026-10-20T07:00:00+09:00', '2026-10-20T11:59:00+09:00')] }),
+    ]);
     expect(r.members[0].rate).toBe(0.99);
   });
 
-  it('밖으로 나가는 칸은 닉네임·나·상태·달성률뿐(목표·기록 시각 없음)', () => {
-    const r = summarize('time', false, week, [m({ nickname: '가', records: [rec('2026-10-20T07:00:00+09:00', '2026-10-20T07:30:00+09:00')] })]);
-    expect(Object.keys(r.members[0]).sort()).toEqual(['isMe', 'nickname', 'rate', 'state']);
+  it('밖으로 나가는 칸은 닉네임·나·상태·달성률 + 응원용 참여 id·오늘 내가 보낸 이모지뿐(목표·기록 시각 없음, #40)', () => {
+    const r = summarize('time', false, week, [
+      m({ nickname: '가', records: [rec('2026-10-20T07:00:00+09:00', '2026-10-20T07:30:00+09:00')] }),
+    ]);
+    expect(Object.keys(r.members[0]).sort()).toEqual(['cheeredToday', 'isMe', 'memberId', 'nickname', 'rate', 'state']);
   });
 });

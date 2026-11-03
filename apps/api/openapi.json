@@ -1625,6 +1625,45 @@
         ]
       }
     },
+    "/v1/cheers": {
+      "post": {
+        "operationId": "CheersController_cheer_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendCheerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "같은 사람·챌린지에 같은 이모지는 하루(KST) 한 번 — 두 번째는 sent=false(에러 아님). 같은 그룹 사람 아니면 404, 나에게는 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheerResultDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "groups"
+        ]
+      }
+    },
     "/v1/weeks/{week}/review": {
       "get": {
         "operationId": "ReviewController_get_v1",
@@ -4545,6 +4584,10 @@
       "GroupMemberProgressDto": {
         "type": "object",
         "properties": {
+          "memberId": {
+            "type": "string",
+            "description": "응원 대상(#40) — POST /cheers 의 memberId"
+          },
           "nickname": {
             "type": "string",
             "description": "탈퇴한 사람은 \"나간 사람\""
@@ -4565,13 +4608,22 @@
             "type": "number",
             "nullable": true,
             "description": "이번 기간 달성률 0~1(100%에서 멈춤). ok 일 때만"
+          },
+          "cheeredToday": {
+            "description": "오늘 내가 이 사람에게 보낸 이모지(같은 것 하루 한 번 — 앱이 눌린 상태로)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
+          "memberId",
           "nickname",
           "isMe",
           "state",
-          "rate"
+          "rate",
+          "cheeredToday"
         ]
       },
       "GroupChallengeDto": {
@@ -4635,6 +4687,38 @@
           "average"
         ]
       },
+      "ReceivedCheerDto": {
+        "type": "object",
+        "properties": {
+          "emoji": {
+            "type": "string",
+            "enum": [
+              "👏",
+              "🔥",
+              "💪",
+              "❤️"
+            ]
+          },
+          "fromNickname": {
+            "type": "string",
+            "description": "보낸 사람 닉네임(탈퇴했으면 \"나간 사람\")"
+          },
+          "challengeName": {
+            "type": "string"
+          },
+          "onDate": {
+            "type": "string",
+            "example": "2026-11-03",
+            "description": "KST 날짜"
+          }
+        },
+        "required": [
+          "emoji",
+          "fromNickname",
+          "challengeName",
+          "onDate"
+        ]
+      },
       "GroupDto": {
         "type": "object",
         "properties": {
@@ -4664,6 +4748,13 @@
             "items": {
               "$ref": "#/components/schemas/GroupChallengeDto"
             }
+          },
+          "cheers": {
+            "description": "받은 응원 최근 것(#40)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceivedCheerDto"
+            }
           }
         },
         "required": [
@@ -4672,7 +4763,8 @@
           "inviteCode",
           "isOwner",
           "members",
-          "challenges"
+          "challenges",
+          "cheers"
         ]
       },
       "GroupListDto": {
@@ -4794,6 +4886,51 @@
         "required": [
           "group",
           "challenge"
+        ]
+      },
+      "SendCheerDto": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "그룹 진행률 멤버 줄의 memberId"
+          },
+          "emoji": {
+            "type": "string",
+            "enum": [
+              "👏",
+              "🔥",
+              "💪",
+              "❤️"
+            ]
+          }
+        },
+        "required": [
+          "memberId",
+          "emoji"
+        ]
+      },
+      "CheerResultDto": {
+        "type": "object",
+        "properties": {
+          "emoji": {
+            "type": "string",
+            "enum": [
+              "👏",
+              "🔥",
+              "💪",
+              "❤️"
+            ]
+          },
+          "sent": {
+            "type": "boolean",
+            "description": "false = 오늘 이미 같은 이모지를 보냄(에러 아님)"
+          }
+        },
+        "required": [
+          "emoji",
+          "sent"
         ]
       },
       "ReviewCategoryDto": {
