@@ -19,6 +19,7 @@ import {
   getCategories,
   getChallenges,
   getGroups,
+  getMonthlyGoals,
   getWeek,
   type Group,
   type GroupChallenge,
@@ -27,6 +28,7 @@ import {
   setChallengeTarget,
   type TopCategory,
   type Week,
+  type MonthlyGoal,
 } from '@/lib/api';
 import {
   gapUse,
@@ -59,6 +61,7 @@ export default function NewChallengeScreen() {
   const joinId = !editId && typeof params.join === 'string' ? params.join : null;
   const cats = useApi((signal) => getCategories(false, signal));
   const groups = useApi((signal) => getGroups(signal));
+  const goals = useApi((signal) => getMonthlyGoals('current', signal)); // 이번 달 목표 연결(#37) — 실패하면 칸만 숨김
   // 시간표가 없으면(409) 틈 없이 만들 수 있게 — 틈 줄만 숨긴다
   const week = useApi(async (signal) => {
     try {
@@ -101,6 +104,7 @@ export default function NewChallengeScreen() {
       joinTarget={joinTarget}
       initGroupId={groupId}
       prefillName={typeof params.name === 'string' ? params.name : ''}
+      monthGoals={goals.data?.goals ?? []}
     />
   );
 }
@@ -123,6 +127,7 @@ function ChallengeForm({
   joinTarget,
   initGroupId,
   prefillName,
+  monthGoals,
 }: {
   cats: TopCategory[];
   week: Week | null;
@@ -131,6 +136,7 @@ function ChallengeForm({
   joinTarget: JoinTarget | null;
   initGroupId: string | null;
   prefillName: string;
+  monthGoals: MonthlyGoal[];
 }) {
   const c = usePalette();
   const { me, hasTimetable } = useSession();
@@ -156,7 +162,8 @@ function ChallengeForm({
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<ChallengeResult | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
-  const [shared, setShared] = useState<string | null>(null); // 완료 화면 '이 챌린지로 초대' 결과 한 줄
+  const [shared, setShared] = useState<string | null>(null);
+  const [goalId, setGoalId] = useState<string | null>(init?.monthlyGoalId ?? null); // 이번 달 목표 연결(#37, 선택) // 완료 화면 '이 챌린지로 초대' 결과 한 줄
 
   const today = useMemo(() => kstToday(), []);
   const weekGap = week?.gap.gapMinutes ?? null;
@@ -190,11 +197,12 @@ function ChallengeForm({
         if (repeats !== initial.repeats) patch.repeats = repeats;
         const ch = Object.keys(patch).length ? await patchChallenge(initial.id, patch) : initial;
         const minArg = measure === 'count_min' ? minSession : null;
-        const changed = !init || init.target !== target || (init.minSessionMinutes ?? null) !== minArg;
+        const goalChanged = (init?.monthlyGoalId ?? null) !== goalId;
+        const changed = !init || init.target !== target || (init.minSessionMinutes ?? null) !== minArg || goalChanged;
         if (changed) {
           const monday = week?.weekStart ?? kstMondayOf(today);
           const start = period === 'week' ? monday : monthStartOfWeek(monday); // 목록·서버와 같은 '이번 달' 규칙
-          setDone(await setChallengeTarget(initial.id, start, { target, ...(minArg !== null ? { minSessionMinutes: minArg } : {}) }));
+          setDone(await setChallengeTarget(initial.id, start, { target, ...(minArg !== null ? { minSessionMinutes: minArg } : {}), ...(goalChanged ? { monthlyGoalId: goalId } : {}) }));
         } else {
           setDone({ challenge: { ...ch, myPeriod: init }, warnings: [], gapMinutes: periodGap });
         }
@@ -210,6 +218,7 @@ function ChallengeForm({
         target,
         ...(groupId ? { scope: 'group' as const, groupId } : {}),
         ...(measure === 'count_min' ? { minSessionMinutes: minSession } : {}),
+        ...(goalId ? { monthlyGoalId: goalId } : {}),
       });
       setDone(res);
     } catch (e) {
@@ -357,6 +366,22 @@ function ChallengeForm({
               없어도 돼요. 소분류가 있으면 대분류를 누르면 보여요.
             </Text>
             <CategoryPicker tops={cats} value={categoryId} onChange={setCategoryId} openTop={openTop} setOpenTop={setOpenTop} />
+          </Card>
+        ) : null}
+
+        {/* 이번 달 목표에 연결(#37, 선택) — 연결하면 이 챌린지 기록이 월 회고에서 그 목표 아래 쌓인다. 참여 화면은 다음 주부터 카드에서 */}
+        {monthGoals.length && !join ? (
+          <Card>
+            <Text kind="strong">이번 달 목표에 연결</Text>
+            <Text kind="xs" color="inkSub">
+              선택이에요. 연결하면 이 챌린지 시간이 월 목표 아래 쌓여요
+            </Text>
+            <View style={styles.chips}>
+              <Chip label="연결 안 함" on={goalId === null} onPress={() => setGoalId(null)} />
+              {monthGoals.map((g) => (
+                <Chip key={g.id} label={g.sentence} on={goalId === g.id} onPress={() => setGoalId(g.id)} />
+              ))}
+            </View>
           </Card>
         ) : null}
 
