@@ -69,7 +69,7 @@ export class ReviewService {
     const countedMonth = all.filter((r) => r.createdAt.getTime() <= monthDeadline.getTime());
 
     const periods = (await this.db.query(
-      `SELECT c.id, c.name, c.measure, c.period, c.is_habit, c.archived_at, p.member_id, p.target, p.min_session_minutes, p.outcome, p.achieved_rate, p.finalized_at
+      `SELECT c.id, c.name, c.measure, c.period, c.is_habit, c.archived_at, p.member_id, p.target, p.original_target, p.min_session_minutes, p.outcome, p.achieved_rate, p.finalized_at
          FROM member_periods p JOIN challenge_members m ON m.id = p.member_id AND m.user_id = $1
          JOIN challenges c ON c.id = m.challenge_id
         WHERE (c.period = 'week' AND p.period_start = $2) OR (c.period = 'month' AND p.period_start = $3)
@@ -84,6 +84,7 @@ export class ReviewService {
       archived_at: Date | null;
       member_id: string;
       target: number;
+      original_target: number | null;
       min_session_minutes: number | null;
       outcome: Outcome | null;
       achieved_rate: string | null;
@@ -115,6 +116,7 @@ export class ReviewService {
         period: p.period,
         isHabit: p.is_habit,
         target,
+        originalTarget: p.original_target, // 목표 조정(#33) 전 — 조정 안 했으면 null
         minSessionMinutes: p.min_session_minutes,
         progress,
         achievedRate: rate,

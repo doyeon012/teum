@@ -883,6 +883,44 @@
         ]
       }
     },
+    "/v1/weeks/{week}/adjustment": {
+      "post": {
+        "operationId": "ContinueController_adjust_v1",
+        "parameters": [
+          {
+            "name": "week",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustmentActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "목표 조정(#33): apply = 고른 주 챌린지 목표를 줄임(처음이면 원래 목표·조정 시각·그때 틈을 남김), keep = '그대로'(그 주엔 다시 안 물음). 이번 주만(400), 늘리기·남의·달 챌린지·없는 것 400/404, 확정된 주 409. 앱은 /today 를 다시 읽는다"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "challenges"
+        ]
+      }
+    },
     "/v1/records/sync": {
       "post": {
         "operationId": "RecordsController_sync_v1",
@@ -2544,6 +2582,14 @@
             "type": "boolean",
             "description": "쉬어가는 주"
           },
+          "adjustDismissed": {
+            "type": "boolean",
+            "description": "목표 조정 제안에 '그대로'를 골랐음(#33) — 그 주엔 다시 안 묻는다"
+          },
+          "plainGapMinutes": {
+            "type": "number",
+            "description": "이번 주만 다른 일정을 빼고 계산한 틈(분) — 조정 제안의 기준(#33)"
+          },
           "finalizedAt": {
             "type": "string",
             "nullable": true,
@@ -2569,6 +2615,8 @@
           "weekStart",
           "timetableName",
           "isRest",
+          "adjustDismissed",
+          "plainGapMinutes",
           "finalizedAt",
           "gap",
           "exceptions"
@@ -2648,6 +2696,16 @@
             "nullable": true,
             "format": "date-time",
             "description": "있으면 확정된 기간 — 목표 못 바꿈"
+          },
+          "originalTarget": {
+            "type": "number",
+            "nullable": true,
+            "description": "목표 조정(#33) 전 목표 — 조정 안 했으면 null"
+          },
+          "gapAtAdjust": {
+            "type": "number",
+            "nullable": true,
+            "description": "조정할 때 그 주 틈(분)"
           }
         },
         "required": [
@@ -2655,7 +2713,9 @@
           "periodEnd",
           "target",
           "minSessionMinutes",
-          "finalizedAt"
+          "finalizedAt",
+          "originalTarget",
+          "gapAtAdjust"
         ]
       },
       "ChallengeCardDto": {
@@ -3153,6 +3213,46 @@
         },
         "required": [
           "target"
+        ]
+      },
+      "AdjustTargetDto": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target": {
+            "type": "number",
+            "description": "새 목표(분 또는 회). 지금 목표보다 클 수 없음 — 조정은 줄이기만"
+          }
+        },
+        "required": [
+          "challengeId",
+          "target"
+        ]
+      },
+      "AdjustmentActionDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "apply",
+              "keep"
+            ]
+          },
+          "targets": {
+            "maxItems": 50,
+            "description": "apply 일 때 필수(1개 이상)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdjustTargetDto"
+            }
+          }
+        },
+        "required": [
+          "action"
         ]
       },
       "SyncEventDto": {
@@ -3731,6 +3831,113 @@
           "estimateMinutes"
         ]
       },
+      "AdjustItemDto": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "time",
+              "count",
+              "count_min"
+            ]
+          },
+          "isGroup": {
+            "type": "boolean",
+            "description": "그룹 챌린지 — '내 목표만 바뀌어요'"
+          },
+          "minSessionMinutes": {
+            "type": "number",
+            "nullable": true
+          },
+          "progress": {
+            "type": "number",
+            "description": "이번 주 진행(분 또는 회)"
+          },
+          "from": {
+            "type": "number",
+            "description": "지금 목표"
+          },
+          "to": {
+            "type": "number",
+            "description": "제안 목표 — from 과 같으면 '그대로'"
+          },
+          "remainFromMinutes": {
+            "type": "number",
+            "description": "지금 목표로 남은 분"
+          },
+          "remainToMinutes": {
+            "type": "number",
+            "description": "제안 목표로 남은 분 — 앱은 켜고 끌 때 이 둘을 더하기만"
+          }
+        },
+        "required": [
+          "challengeId",
+          "name",
+          "measure",
+          "isGroup",
+          "minSessionMinutes",
+          "progress",
+          "from",
+          "to",
+          "remainFromMinutes",
+          "remainToMinutes"
+        ]
+      },
+      "AdjustmentDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "gap_cut",
+              "behind"
+            ],
+            "description": "gap_cut = 이번 주만 다른 일정으로 틈이 줄었음 · behind = 목요일부터 남은 목표가 남은 틈보다 큼"
+          },
+          "cutMinutes": {
+            "type": "number",
+            "description": "줄어든 틈(분). behind 면 0"
+          },
+          "label": {
+            "type": "string",
+            "nullable": true,
+            "description": "바빠요 이름(첫 번째) — '야근으로'"
+          },
+          "moreLabels": {
+            "type": "boolean",
+            "description": "이름이 둘 이상"
+          },
+          "gapMinutes": {
+            "type": "number"
+          },
+          "futureGapMinutes": {
+            "type": "number",
+            "description": "지금부터 일요일 끝까지 남은 틈(분)"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdjustItemDto"
+            }
+          }
+        },
+        "required": [
+          "reason",
+          "cutMinutes",
+          "label",
+          "moreLabels",
+          "gapMinutes",
+          "futureGapMinutes",
+          "items"
+        ]
+      },
       "TodayDto": {
         "type": "object",
         "properties": {
@@ -3817,6 +4024,16 @@
                 "$ref": "#/components/schemas/TimerDto"
               }
             ]
+          },
+          "adjustment": {
+            "nullable": true,
+            "description": "목표 조정 제안(#33). 쉬는 주·'그대로' 고른 주·확정된 주·줄일 게 없으면 null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdjustmentDto"
+              }
+            ]
           }
         },
         "required": [
@@ -3833,7 +4050,8 @@
           "suggestion",
           "empty",
           "challenges",
-          "timer"
+          "timer",
+          "adjustment"
         ]
       },
       "StartTimerDto": {
@@ -4236,6 +4454,11 @@
             "type": "number",
             "description": "그 기간 목표(분 또는 회). 0 = 정하지 않음"
           },
+          "originalTarget": {
+            "type": "number",
+            "nullable": true,
+            "description": "목표 조정(#33) 전 목표 — '3h → 2h 30m 조정'. 조정 안 했으면 null"
+          },
           "minSessionMinutes": {
             "type": "number",
             "nullable": true
@@ -4278,6 +4501,7 @@
           "period",
           "isHabit",
           "target",
+          "originalTarget",
           "minSessionMinutes",
           "progress",
           "achievedRate",

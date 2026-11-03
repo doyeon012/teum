@@ -145,6 +145,8 @@ export class ChallengesService {
       .addSelect('p.target', 'p_target')
       .addSelect('p.min_session_minutes', 'p_min')
       .addSelect('p.finalized_at', 'p_finalized')
+      .addSelect('p.original_target', 'p_original')
+      .addSelect('p.gap_at_adjust', 'p_gap_adjust')
       .addSelect('last.target', 'last_target')
       .addSelect('last.min_session_minutes', 'last_min')
       .addSelect('last.outcome', 'last_outcome')
@@ -165,6 +167,8 @@ export class ChallengesService {
               target: r.p_target as number,
               minSessionMinutes: (r.p_min as number | null) ?? null,
               finalizedAt: (r.p_finalized as Date | null) ?? null,
+              originalTarget: (r.p_original as number | null) ?? null,
+              gapAtAdjust: (r.p_gap_adjust as number | null) ?? null,
             }
           : null;
       const use = myPeriod ? gapUse(c.measure, c.isHabit, myPeriod.target, myPeriod.minSessionMinutes) : 0;
@@ -461,6 +465,37 @@ export class ChallengesService {
       .getOne();
     return row ? toPeriodDto(row) : null;
   }
+  // 목표 조정(#33). targets 가 null 이면 '그대로'. 그룹 챌린지도 내 기간 행만 바뀌고 아무에게도 안 알린다.
+  // 같은 사람 동시 쓰기는 users 행 잠금(코드설계 2-1). 확정된 주는 409, 줄이기만(늘리면 400 — 목표를 올리는 건 정하기 화면에서).
+  async adjustWeek(me: Requester, weekStart: string, targets: { challengeId: string; target: number }[] | null, now = new Date()): Promise<void> {
+    const week = await this.weeks.get(me.id, weekStart, me.mealsAsGap);
+    if (week.finalizedAt) throw apiError('PERIOD_FINALIZED');
+    if (!targets) {
+      await this.weeks.dismissAdjust(me.id, weekStart);
+      return;
+    }
+    if (new Set(targets.map((t) => t.challengeId)).size !== targets.length) throw apiError('VALIDATION', '같은 챌린지가 두 번 있어요');
+    await this.db.transaction(async (em) => {
+      await em.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [me.id]);
+      for (const t of targets) {
+        const [p] = (await em.query(
+          `SELECT p.id, p.target, p.finalized_at FROM member_periods p
+             JOIN challenge_members m ON m.id = p.member_id AND m.user_id = $1 AND m.left_at IS NULL
+             JOIN challenges c ON c.id = m.challenge_id AND c.archived_at IS NULL AND c.period = 'week'
+            WHERE m.challenge_id = $2 AND p.period_start = $3`,
+          [me.id, t.challengeId, weekStart],
+        )) as { id: string; target: number; finalized_at: Date | null }[];
+        if (!p) throw apiError('NOT_FOUND', '이번 주 목표가 없는 챌린지예요');
+        if (p.finalized_at) throw apiError('PERIOD_FINALIZED');
+        if (t.target > p.target) throw apiError('VALIDATION', '조정은 목표를 줄이기만 해요');
+        await em.query(
+          `UPDATE member_periods SET original_target = COALESCE(original_target, target), target = $2, adjusted_at = $3, gap_at_adjust = $4 WHERE id = $1`,
+          [p.id, t.target, now, week.gap.gapMinutes],
+        );
+      }
+    });
+  }
+
   // 탈퇴(#90 A안, 11-03) — admin AccountService 가 한 트랜잭션(em)에서 부른다. 정책: 확정 숫자(user_weeks·member_periods)만 남기고 개인 내용은 지운다.
   // 혼자 챌린지는 이름을 가리고 끝냄(지우면 member_periods 확정 달성률도 지워져서). 그룹 챌린지는 나가기에서 주인이 넘어갔고 이름은 그룹 것이라 그대로 —
   // 단 마지막 멤버로 나가 그룹이 닫혀 넘길 사람이 없었던 것은 여전히 내 것이라 같이 가림(#90 리뷰). leaveAllTx 뒤에 부른다.
@@ -490,7 +525,15 @@ function result(challenge: Challenge, period: MemberPeriod, gap: number | null, 
 }
 
 function toPeriodDto(p: MemberPeriod): PeriodTargetDto {
-  return { periodStart: p.periodStart, periodEnd: p.periodEnd, target: p.target, minSessionMinutes: p.minSessionMinutes, finalizedAt: p.finalizedAt };
+  return {
+    periodStart: p.periodStart,
+    periodEnd: p.periodEnd,
+    target: p.target,
+    minSessionMinutes: p.minSessionMinutes,
+    finalizedAt: p.finalizedAt,
+    originalTarget: p.originalTarget,
+    gapAtAdjust: p.gapAtAdjust,
+  };
 }
 
 // userId = 요청한 사람 — 그룹 챌린지는 만든 사람만 이름·끝내기를 하니 화면이 칸을 잠그려고 isOwner 를 같이 준다(#38)

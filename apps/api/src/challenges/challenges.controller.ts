@@ -2,9 +2,9 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiConflictResponse, ApiCreatedResponse, ApiNoContentResponse, ApiNotFoundResponse, ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { apiError } from '../common/errors.js';
-import { parseWeek } from '../common/kst.js';
+import { kstWeekStart, parseWeek } from '../common/kst.js';
 import type { AuthedRequest } from '../auth/auth.guard.js';
-import { ChallengeDto, ChallengeResultDto, ChallengesWeekDto, CreateChallengeDto, JoinChallengeDto, SetTargetDto, UpdateChallengeDto } from './challenges.dto.js';
+import { AdjustmentActionDto, ChallengeDto, ChallengeResultDto, ChallengesWeekDto, CreateChallengeDto, JoinChallengeDto, SetTargetDto, UpdateChallengeDto } from './challenges.dto.js';
 import { ChallengesService } from './challenges.service.js';
 
 // API challenges(7) — 목록·만들기·고치기·끝내기·기간 목표·이어하기·참여(#38).
@@ -71,7 +71,7 @@ export class ChallengesController {
   }
 }
 
-// POST /v1/weeks/{week}/continue — 경로는 weeks 밑이지만 member_periods 를 쓰므로 challenges 모듈 소유(코드설계 2장).
+// POST /v1/weeks/{week}/continue · /adjustment(#33) — 경로는 weeks 밑이지만 member_periods 를 쓰므로 challenges 모듈 소유(코드설계 2장).
 @ApiTags('challenges')
 @ApiBearerAuth()
 @Controller('weeks')
@@ -85,5 +85,19 @@ export class ContinueController {
     const weekStart = parseWeek(raw, new Date());
     if (!weekStart) throw apiError('VALIDATION', WEEK_MSG);
     return this.challenges.continueWeek(req.user, weekStart);
+  }
+
+  @Post(':week/adjustment')
+  @HttpCode(204)
+  @ApiNoContentResponse({
+    description:
+      "목표 조정(#33): apply = 고른 주 챌린지 목표를 줄임(처음이면 원래 목표·조정 시각·그때 틈을 남김), keep = '그대로'(그 주엔 다시 안 물음). 이번 주만(400), 늘리기·남의·달 챌린지·없는 것 400/404, 확정된 주 409. 앱은 /today 를 다시 읽는다",
+  })
+  async adjust(@Req() req: AuthedRequest, @Param('week') raw: string, @Body() body: AdjustmentActionDto): Promise<void> {
+    const now = new Date();
+    const weekStart = parseWeek(raw, now);
+    if (!weekStart || weekStart !== kstWeekStart(now)) throw apiError('VALIDATION', '이번 주만 조정할 수 있어요');
+    if (body.action === 'apply' && !body.targets?.length) throw apiError('VALIDATION', '바꿀 목표를 골라 주세요');
+    await this.challenges.adjustWeek(req.user, weekStart, body.action === 'apply' ? (body.targets ?? []) : null);
   }
 }

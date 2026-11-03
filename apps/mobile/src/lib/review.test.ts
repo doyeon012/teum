@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { addDaysIso, initialChoices, resultLine, streakLine, weekRangeKo } from './review.ts';
+import { addDaysIso, adjustLine, initialChoices, resultLine, streakLine, weekRangeKo } from './review.ts';
 
 const mk = (o: Partial<Parameters<typeof resultLine>[0]>) =>
   ({ id: 'a', name: '독서', measure: 'time', period: 'week', isHabit: false, target: 180, minSessionMinutes: null, progress: 120, achievedRate: 0.67, shortfall: 60, outcome: null, archived: false, choosable: true, ...o }) as Parameters<typeof resultLine>[0];
@@ -33,5 +33,12 @@ describe('review 표시', () => {
     assert.equal(streakLine(0, 4, false), '최고 4주 연속');
     assert.equal(streakLine(3, 5, false), '3주 연속 · 최고 5주');
     assert.equal(streakLine(5, 5, false), '5주 연속 · 최고 기록이에요');
+  });
+
+  it('목표 조정 이력 한 줄 — 조정 안 했으면 없음', () => {
+    const km = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? `${m % 60}m` : ''}`;
+    assert.equal(adjustLine({ measure: 'time', isHabit: false, target: 150, originalTarget: 180 }, km), '3h → 2h30m 조정');
+    assert.equal(adjustLine({ measure: 'count_min', isHabit: false, target: 3, originalTarget: 4 }, km), '4회 → 3회 조정');
+    assert.equal(adjustLine({ measure: 'time', isHabit: false, target: 180, originalTarget: null }, km), null);
   });
 });

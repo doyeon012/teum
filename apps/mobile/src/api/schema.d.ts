@@ -292,6 +292,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/weeks/{week}/adjustment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ContinueController_adjust_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/records/sync": {
         parameters: {
             query?: never;
@@ -808,6 +824,10 @@ export interface components {
             timetableName: string;
             /** @description 쉬어가는 주 */
             isRest: boolean;
+            /** @description 목표 조정 제안에 '그대로'를 골랐음(#33) — 그 주엔 다시 안 묻는다 */
+            adjustDismissed: boolean;
+            /** @description 이번 주만 다른 일정을 빼고 계산한 틈(분) — 조정 제안의 기준(#33) */
+            plainGapMinutes: number;
             /** Format: date-time */
             finalizedAt: string | null;
             /** @description 이번 주만 다른 일정까지 반영한 틈(#30) */
@@ -845,6 +865,10 @@ export interface components {
              * @description 있으면 확정된 기간 — 목표 못 바꿈
              */
             finalizedAt: string | null;
+            /** @description 목표 조정(#33) 전 목표 — 조정 안 했으면 null */
+            originalTarget: number | null;
+            /** @description 조정할 때 그 주 틈(분) */
+            gapAtAdjust: number | null;
         };
         ChallengeCardDto: {
             id: string;
@@ -1012,6 +1036,18 @@ export interface components {
             target: number;
             /** @description count_min 일 때만, 필수 */
             minSessionMinutes?: number | null;
+        };
+        AdjustTargetDto: {
+            /** Format: uuid */
+            challengeId: string;
+            /** @description 새 목표(분 또는 회). 지금 목표보다 클 수 없음 — 조정은 줄이기만 */
+            target: number;
+        };
+        AdjustmentActionDto: {
+            /** @enum {string} */
+            action: "apply" | "keep";
+            /** @description apply 일 때 필수(1개 이상) */
+            targets?: components["schemas"]["AdjustTargetDto"][];
         };
         SyncEventDto: {
             /** @enum {string} */
@@ -1222,6 +1258,42 @@ export interface components {
             /** @description "방금 끝"과 같은 추정 길이(분) — 24번 시트가 끝 시각을 미리 채울 때 */
             estimateMinutes: number;
         };
+        AdjustItemDto: {
+            challengeId: string;
+            name: string;
+            /** @enum {string} */
+            measure: "time" | "count" | "count_min";
+            /** @description 그룹 챌린지 — '내 목표만 바뀌어요' */
+            isGroup: boolean;
+            minSessionMinutes: number | null;
+            /** @description 이번 주 진행(분 또는 회) */
+            progress: number;
+            /** @description 지금 목표 */
+            from: number;
+            /** @description 제안 목표 — from 과 같으면 '그대로' */
+            to: number;
+            /** @description 지금 목표로 남은 분 */
+            remainFromMinutes: number;
+            /** @description 제안 목표로 남은 분 — 앱은 켜고 끌 때 이 둘을 더하기만 */
+            remainToMinutes: number;
+        };
+        AdjustmentDto: {
+            /**
+             * @description gap_cut = 이번 주만 다른 일정으로 틈이 줄었음 · behind = 목요일부터 남은 목표가 남은 틈보다 큼
+             * @enum {string}
+             */
+            reason: "gap_cut" | "behind";
+            /** @description 줄어든 틈(분). behind 면 0 */
+            cutMinutes: number;
+            /** @description 바빠요 이름(첫 번째) — '야근으로' */
+            label: string | null;
+            /** @description 이름이 둘 이상 */
+            moreLabels: boolean;
+            gapMinutes: number;
+            /** @description 지금부터 일요일 끝까지 남은 틈(분) */
+            futureGapMinutes: number;
+            items: components["schemas"]["AdjustItemDto"][];
+        };
         TodayDto: {
             /**
              * @description KST 오늘
@@ -1256,6 +1328,8 @@ export interface components {
             challenges: components["schemas"]["TodayChallengeDto"][];
             /** @description 켜진 타이머(어느 기기에서 켰든 같다). 없으면 null */
             timer: components["schemas"]["TimerDto"] | null;
+            /** @description 목표 조정 제안(#33). 쉬는 주·'그대로' 고른 주·확정된 주·줄일 게 없으면 null */
+            adjustment: components["schemas"]["AdjustmentDto"] | null;
         };
         StartTimerDto: {
             /**
@@ -1389,6 +1463,8 @@ export interface components {
             isHabit: boolean;
             /** @description 그 기간 목표(분 또는 회). 0 = 정하지 않음 */
             target: number;
+            /** @description 목표 조정(#33) 전 목표 — '3h → 2h 30m 조정'. 조정 안 했으면 null */
+            originalTarget: number | null;
             minSessionMinutes: number | null;
             /** @description 그 기간 진행(분 또는 회). 마감 뒤 올라온 기록은 안 셈. 확정 뒤엔 저장 달성률 × 목표. 달 챌린지는 그 달 지금까지 */
             progress: number;
@@ -2240,6 +2316,30 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChallengesWeekDto"];
                 };
+            };
+        };
+    };
+    ContinueController_adjust_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjustmentActionDto"];
+            };
+        };
+        responses: {
+            /** @description 목표 조정(#33): apply = 고른 주 챌린지 목표를 줄임(처음이면 원래 목표·조정 시각·그때 틈을 남김), keep = '그대로'(그 주엔 다시 안 물음). 이번 주만(400), 늘리기·남의·달 챌린지·없는 것 400/404, 확정된 주 409. 앱은 /today 를 다시 읽는다 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
