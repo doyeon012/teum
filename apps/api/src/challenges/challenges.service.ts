@@ -68,6 +68,8 @@ export class ChallengesService {
     const range = currentPeriod(dto.period, now);
     const gap = await this.gapFor(me, dto.period, range, now); // 새 행과 무관하니 트랜잭션 앞에서 — 여기서 실패해도 챌린지가 반만 생기지 않게(리뷰 10-25)
     const { challenge, period } = await this.db.transaction(async (em) => {
+      // 앞의 확인은 빠른 404 용. 같은 사람이 동시에 나가면 그 사이 멤버가 아닐 수 있어 그룹 행을 잡고 다시 본다(리뷰 11-02 #41)
+      if (dto.groupId) await this.checkGroupMember(em, me.id, dto.groupId, undefined, true);
       const challenge = await em.getRepository(Challenge).save(
         em.getRepository(Challenge).create({
           ownerId: me.id,
@@ -348,7 +350,7 @@ export class ChallengesService {
   // 참여 2단계 — 부르는 쪽 트랜잭션(em) 안에서 쓰기만. 초대 수락은 그룹 참여와 같은 em 으로 불러 하나라도 실패하면 함께 되돌린다.
   async applyJoin(em: EntityManager, plan: JoinPlan): Promise<ChallengeResultDto & { joined: boolean }> {
     const { userId, challenge, range } = plan;
-    await this.checkGroupMember(em, userId, challenge.groupId as string, JOIN_NOT_FOUND);
+    await this.checkGroupMember(em, userId, challenge.groupId as string, JOIN_NOT_FOUND, true);
     const members = em.getRepository(ChallengeMember);
     // 같은 사람 두 요청이 겹쳐도 행 하나(UNIQUE challenge_id·user_id) — 진 쪽은 아래에서 이미 참여로 읽힌다
     const ins = await members.createQueryBuilder().insert().values({ challengeId: challenge.id, userId }).orIgnore().returning('id').execute();
@@ -369,6 +371,17 @@ export class ChallengesService {
     const period = await periods.findOneBy({ memberId: member.id, periodStart: range.start });
     if (!period) return { challenge: toDto(challenge, null, userId), warnings: [], gapMinutes: plan.gap, joined: fresh }; // 이미 참여 중인데 이번 기간 목표가 없음(이어하기 대기)
     return { ...result(challenge, period, plan.gap, userId), joined: fresh };
+  }
+
+  // 그룹 나가기·탈퇴(#41)의 챌린지 몫 — groups 트랜잭션(em) 안에서. 그 그룹 챌린지 참여를 끊고(기록·지난 기간은 남음),
+  // 내가 만든 그룹 챌린지는 새 그룹 주인에게 넘긴다(아무도 이름·끝내기를 못 하는 챌린지가 남지 않게). 그룹이 닫히면 넘길 사람 없음(null).
+  async leaveGroupChallenges(em: EntityManager, userId: string, groupId: string, newOwnerId: string | null): Promise<void> {
+    await em.query(
+      `UPDATE challenge_members cm SET left_at = now() FROM challenges c
+        WHERE c.id = cm.challenge_id AND c.group_id = $2 AND cm.user_id = $1 AND cm.left_at IS NULL`,
+      [userId, groupId],
+    );
+    if (newOwnerId) await em.query(`UPDATE challenges SET owner_id = $3 WHERE group_id = $2 AND owner_id = $1`, [userId, groupId, newOwnerId]);
   }
 
   // groups 모듈용 조회(groups → challenges 방향, 코드설계 2-1). 그 그룹들의 끝나지 않은 그룹 챌린지 + 내가 참여 중인지. 만든 순서.
@@ -425,10 +438,11 @@ export class ChallengesService {
 
   // 그 그룹의 지금 멤버인지(닫힌 그룹·나간 멤버는 아님). group_members 는 groups 모듈 소유지만 groups → challenges 방향이라
   // groups 서비스를 부를 수 없어 읽기 전용 SQL 한 줄로 본다 — 코드설계 2-1 예외 (5). 남의 그룹은 있는지도 알리지 않게 404.
-  private async checkGroupMember(em: EntityManager, userId: string, groupId: string, message = '그 그룹을 찾을 수 없어요'): Promise<void> {
+  // lock = 트랜잭션 안에서 그룹 행을 FOR SHARE 로 잡고 본다 — 나가기·탈퇴(그룹 행 FOR UPDATE)와 차례를 세워, 나간 그룹에 참여 행이 남지 않게(#41 리뷰)
+  private async checkGroupMember(em: EntityManager, userId: string, groupId: string, message = '그 그룹을 찾을 수 없어요', lock = false): Promise<void> {
     const rows = (await em.query(
       `SELECT 1 FROM group_members gm JOIN groups g ON g.id = gm.group_id
-        WHERE gm.group_id = $1 AND gm.user_id = $2 AND gm.left_at IS NULL AND g.closed_at IS NULL`,
+        WHERE gm.group_id = $1 AND gm.user_id = $2 AND gm.left_at IS NULL AND g.closed_at IS NULL${lock ? ' FOR SHARE OF g' : ''}`,
       [groupId, userId],
     )) as unknown[];
     if (rows.length === 0) throw apiError('NOT_FOUND', message);

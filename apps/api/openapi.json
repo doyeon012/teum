@@ -61,11 +61,11 @@
         ]
       },
       "delete": {
-        "operationId": "MeController_withdraw_v1",
+        "operationId": "AccountController_withdraw_v1",
         "parameters": [],
         "responses": {
           "204": {
-            "description": "탈퇴. 이름·이메일 삭제, 토큰 전부 무효"
+            "description": "탈퇴. 이름·이메일 삭제, 토큰 전부 무효, 그룹은 전부 나감(주인이면 넘김·마지막이면 닫힘)"
           }
         },
         "security": [
@@ -1220,6 +1220,37 @@
           },
           "404": {
             "description": "내 그룹이 아님"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/v1/groups/{id}/members/me": {
+      "delete": {
+        "operationId": "GroupsController_leave_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "그룹 나가기 — 그 그룹 챌린지 참여도 끊김(기록은 남음). 주인이면 넘기고, 마지막이면 그룹 닫힘"
+          },
+          "404": {
+            "description": "내 그룹이 아님(이미 나감·닫힘)"
           }
         },
         "security": [

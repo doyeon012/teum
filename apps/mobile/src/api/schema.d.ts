@@ -14,7 +14,7 @@ export interface paths {
         get: operations["MeController_get_v1"];
         put?: never;
         post?: never;
-        delete: operations["MeController_withdraw_v1"];
+        delete: operations["AccountController_withdraw_v1"];
         options?: never;
         head?: never;
         patch: operations["MeController_update_v1"];
@@ -399,6 +399,22 @@ export interface paths {
         put?: never;
         post: operations["GroupsController_regenerate_v1"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{id}/members/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["GroupsController_leave_v1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1617,7 +1633,7 @@ export interface operations {
             };
         };
     };
-    MeController_withdraw_v1: {
+    AccountController_withdraw_v1: {
         parameters: {
             query?: never;
             header?: never;
@@ -1626,7 +1642,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 탈퇴. 이름·이메일 삭제, 토큰 전부 무효 */
+            /** @description 탈퇴. 이름·이메일 삭제, 토큰 전부 무효, 그룹은 전부 나감(주인이면 넘김·마지막이면 닫힘) */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -2458,6 +2474,33 @@ export interface operations {
                 content?: never;
             };
             /** @description 내 그룹이 아님 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GroupsController_leave_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 그룹 나가기 — 그 그룹 챌린지 참여도 끊김(기록은 남음). 주인이면 넘기고, 마지막이면 그룹 닫힘 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 내 그룹이 아님(이미 나감·닫힘) */
             404: {
                 headers: {
                     [name: string]: unknown;

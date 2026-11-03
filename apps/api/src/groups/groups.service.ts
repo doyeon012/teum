@@ -108,6 +108,56 @@ export class GroupsService {
     return { group: await this.one(me.id, found.id), challenge };
   }
 
+  // 그룹 나가기(#41) — 멤버가 아니면 404. 한 트랜잭션: 내 group_members.left_at + 그 그룹 챌린지 참여 끊기 + 주인 넘기기/마지막이면 닫기.
+  // 지난 기록·확정 숫자는 그대로(기록은 참여 행에 매달려 있고 행을 지우지 않음).
+  async leave(me: Requester, groupId: string): Promise<void> {
+    await this.db.transaction(async (em) => {
+      if (!(await this.leaveTx(em, me.id, groupId))) throw apiError('NOT_FOUND');
+    });
+  }
+
+  // 탈퇴(#41)의 그룹 몫 — AccountService 가 users 탈퇴와 같은 트랜잭션에서 부른다. 내가 지금 있는 그룹을 전부 나간다.
+  async leaveAllTx(em: EntityManager, userId: string): Promise<void> {
+    const rows = (await em.query(`SELECT group_id FROM group_members WHERE user_id = $1 AND left_at IS NULL ORDER BY group_id`, [userId])) as { group_id: string }[];
+    for (const r of rows) await this.leaveTx(em, userId, r.group_id); // group_id 순서로 잠가 두 탈퇴가 엇갈려도 교착이 덜 나게
+  }
+
+  // 나간 뒤 남은 사람(탈퇴 안 한, 들어온 순서) 중 첫 사람이 주인. 아무도 없으면 닫는다(초대 링크도 끝남). 멤버가 아니었으면 false.
+  private async leaveTx(em: EntityManager, userId: string, groupId: string): Promise<boolean> {
+    const [g] = (await em.query(`SELECT owner_id FROM groups WHERE id = $1 AND closed_at IS NULL FOR UPDATE`, [groupId])) as { owner_id: string }[];
+    if (!g) return false;
+    const left = (await em.query(
+      `UPDATE group_members SET left_at = now() WHERE group_id = $1 AND user_id = $2 AND left_at IS NULL RETURNING user_id`,
+      [groupId, userId],
+    )) as [unknown[], number] | unknown[];
+    const changed = Array.isArray(left[0]) ? (left[0] as unknown[]).length : (left as unknown[]).length;
+    if (changed === 0) return false;
+    const next = await this.nextOwner(em, groupId);
+    if (!next) await em.query(`UPDATE groups SET closed_at = now() WHERE id = $1`, [groupId]);
+    else if (g.owner_id === userId) await em.query(`UPDATE groups SET owner_id = $2 WHERE id = $1`, [groupId, next]);
+    // 내가 만든 그룹 챌린지는 (바뀐 뒤의) 그룹 주인에게 — 닫히면 넘길 사람 없음
+    const groupOwner = !next ? null : g.owner_id === userId ? next : g.owner_id;
+    await this.challenges.leaveGroupChallenges(em, userId, groupId, groupOwner);
+    return true;
+  }
+
+  // 남은 사람(탈퇴 안 한, 들어온 순서) 첫 사람. 탈퇴 중인 사람(users 행을 FOR UPDATE 로 잡고 있음)은 SKIP LOCKED 로 건너뛴다 —
+  // 그 사람에게 넘기면 owner_id FK 검사가 그 행을 기다려 동시 탈퇴끼리 교착(리뷰 11-02 #41). 다 건너뛰었으면 정말 아무도 없는지
+  // 잠금 없이 한 번 더 봐서(다른 이유로 잠깐 잠긴 사람만 있을 때) 그룹을 잘못 닫지 않는다.
+  private async nextOwner(em: EntityManager, groupId: string): Promise<string | null> {
+    const pick = (lock: string) =>
+      em.query(
+        `SELECT gm.user_id FROM group_members gm JOIN users u ON u.id = gm.user_id
+          WHERE gm.group_id = $1 AND gm.left_at IS NULL AND u.deleted_at IS NULL
+          ORDER BY gm.joined_at, gm.user_id LIMIT 1${lock}`,
+        [groupId],
+      ) as Promise<{ user_id: string }[]>;
+    const [free] = await pick(' FOR KEY SHARE OF u SKIP LOCKED');
+    if (free) return free.user_id;
+    const [any] = await pick('');
+    return any?.user_id ?? null;
+  }
+
   private async one(userId: string, groupId: string): Promise<GroupDto> {
     const [g] = await this.groupsOf(this.db.manager, userId, groupId);
     if (!g) throw apiError('NOT_FOUND');

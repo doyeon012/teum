@@ -378,7 +378,7 @@ erDiagram
 - **개인 순위**: 채움률 = 채운 시간(겹침 합침, `range_agg`) ÷ `user_weeks.gap_minutes`, 100%에서 멈춤. 친구 = **지금** 같은 그룹(`left_at IS NULL`)에 있는 사람. `hide_from_ranking`은 목록·인원 수 모두에서 뺀다. 순위 테이블은 따로 두지 않는다.
 - **그룹 = 모임.** 그 안에서 각자 자기 챌린지를 걸 수도 있고(챌린지 여러 개 → 같은 group_id, 참여 1명씩), 하나를 같이 할 수도 있다(챌린지 1개 → 참여 여러 명). 친구 테이블은 따로 두지 않는다(관계는 그룹으로만).
 - 그룹 챌린지 참여자는 그 그룹 멤버여야 한다 — 앱에서 검사 + 테스트(DB 복합 FK는 구조가 무거워져서 안 씀).
-- 그룹 나가기는 한 트랜잭션: `group_members.left_at` + 그 그룹 챌린지들의 `challenge_members.left_at`.
+- 그룹 나가기는 한 트랜잭션: `group_members.left_at` + 그 그룹 챌린지들의 `challenge_members.left_at`. 주인이 나가면 남은 사람(탈퇴 안 한, `joined_at` 순) 첫 사람이 `owner_id` — 내가 만든 그 그룹 챌린지의 `challenges.owner_id` 도 같이. 아무도 안 남으면 `closed_at`. 탈퇴도 같은 정리를 한 트랜잭션에서(#41, 11-02). 새 주인을 고를 때 탈퇴 중인 사람은 `FOR KEY SHARE … SKIP LOCKED` 로 건너뜀(동시 탈퇴 교착 방지), 그룹 챌린지 만들기·참여는 그룹 행 `FOR SHARE` 로 나가기와 차례를 세움. #41 전 탈퇴자는 마이그레이션 `CleanupWithdrawnGroupMembers` 로 정리.
 - 대결 초대: `battles.invite_code` 링크 → 상대 그룹 주인이 수락하면 다음 주부터. 초대 중 행은 `group_b`·`week_start`·`challenge_b`가 null.
 - **대결은 매주 이어진다**: 확정 크론이 `done`이 된 대결마다 같은 조합(그룹·mode·챌린지)으로 다음 주 행을 `accepted`로 만든다. 단 `stopped_at`이 있으면 안 만든다(그만두기 = 이번 주까지). "3승 1패"·월 순위는 같은 조합의 행을 모아 계산.
 - **챌린지 단위 초대**: 그룹 초대 링크에 `?c=<challenge_id>`를 붙인다(저장 안 함). 가입 후 그 챌린지 참여 화면으로 보냄. 그룹 초대 = 챌린지 초대로 통일.

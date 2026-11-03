@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError, Repository } from 'typeorm';
+import { type EntityManager, QueryFailedError, Repository } from 'typeorm';
 import { apiError } from '../common/errors.js';
 import { User } from './user.entity.js';
 import type { MeDto, UpdateMeDto } from './me.dto.js';
@@ -48,19 +48,19 @@ export class MeService {
 
   // 탈퇴(API me · 기획노트 정책 '탈퇴'): 이름·이메일 null, 닉네임 "나간 사람", deleted_at. 토큰도 전부 끊는다.
   // 같은 구글 계정으로 다시 로그인하면 403 LOGIN_BLOCKED '탈퇴한 계정'(auth.service). 시간표·확정 숫자(user_weeks)는 남긴다.
-  // 푸시 구독·알림·그룹 정리는 그 테이블이 생기는 단계(③·⑤)에서 같은 트랜잭션에 더한다.
-  async withdraw(user: User): Promise<void> {
-    await this.users.manager.transaction(async (em) => {
-      const repo = em.getRepository(User);
-      const cur = await repo.findOne({ where: { id: user.id }, lock: { mode: 'pessimistic_write' } });
-      if (!cur || cur.deletedAt) return; // 두 기기에서 동시에 눌러도 한 번만
-      await repo.update(cur.id, {
-        name: null,
-        email: null,
-        nickname: `나간 사람 ${cur.id}`, // 닉네임은 unique 라 id 를 붙인다(조각이면 겹칠 수 있음). 화면엔 "나간 사람"으로만
-        deletedAt: new Date(),
-        tokenVersion: cur.tokenVersion + 1,
-      });
+  // 진입점은 위 모듈(groups 의 AccountService, #41) — 그룹 정리와 한 트랜잭션이어야 하는데 users 는 맨 아래라 groups 를 못 불러서.
+  // 이미 탈퇴했으면 false(두 기기에서 동시에 눌러도 한 번만).
+  async withdrawTx(em: EntityManager, userId: string): Promise<boolean> {
+    const repo = em.getRepository(User);
+    const cur = await repo.findOne({ where: { id: userId }, lock: { mode: 'pessimistic_write' } });
+    if (!cur || cur.deletedAt) return false;
+    await repo.update(cur.id, {
+      name: null,
+      email: null,
+      nickname: `나간 사람 ${cur.id}`, // 닉네임은 unique 라 id 를 붙인다(조각이면 겹칠 수 있음). 화면엔 "나간 사람"으로만
+      deletedAt: new Date(),
+      tokenVersion: cur.tokenVersion + 1,
     });
+    return true;
   }
 }

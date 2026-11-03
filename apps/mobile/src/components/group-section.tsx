@@ -1,11 +1,12 @@
 // 12번 챌린지 탭의 '내 그룹'(#38): 그룹마다 이름·멤버·초대 링크 복사, 아직 안 들어간 그룹 챌린지 '같이 하기', 이 그룹 챌린지 만들기.
-// #39: 그룹 챌린지마다 멤버 진행(이름순, 순위 없음)과 평균. 쉬는 사람 '—', 목표 전 '목표 전'. 나가기(#41)·응원은 뒤 이슈. 링크 다시 만들기는 주인만(그룹 카드 안 — 그룹 일은 한곳에, 11-02 결정).
+// #39: 그룹 챌린지마다 멤버 진행(이름순, 순위 없음)과 평균. 쉬는 사람 '—', 목표 전 '목표 전'.
+// #41: 카드 아래 '그룹 나가기'(확인 한 번) — 그룹 일은 카드 한곳에(설정 화면 대신, 11-02). 응원은 뒤 이슈. 링크 다시 만들기는 주인만(그룹 카드 안 — 그룹 일은 한곳에, 11-02 결정).
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, ProgressBar, Pressable, Text } from '@/components/ui';
-import { ApiError, createGroup, type Group, type GroupChallenge, regenerateInviteCode } from '@/lib/api';
+import { ApiError, createGroup, type Group, type GroupChallenge, leaveGroup, regenerateInviteCode } from '@/lib/api';
 import { PERIOD_LABEL } from '@/lib/challenge-draft';
 import { inviteUrl, shareInvite } from '@/lib/invite';
 import { radius, space } from '@/lib/theme';
@@ -95,6 +96,7 @@ function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }
   const [note, setNote] = useState<string | null>(null); // 복사 결과 한 줄
   const [shownUrl, setShownUrl] = useState<string | null>(null); // 복사 실패 땐 링크 글자를 보여 줌
   const [confirmNew, setConfirmNew] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [busy, setBusy] = useState(false);
   const members = group.members.map((m) => (m.isMe ? `${m.nickname}(나)` : m.nickname)).join(' · ');
 
@@ -119,6 +121,19 @@ function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }
       setBusy(false);
     }
   };
+
+  const leave = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await leaveGroup(group.id);
+      onChanged(); // 카드가 목록에서 빠지고, 정하기 카드에서도 그 그룹 챌린지가 빠짐
+    } catch (e) {
+      setNote(e instanceof ApiError ? e.message : '나가지 못했어요');
+      setBusy(false);
+    }
+  };
+  const alone = group.members.length === 1;
 
   return (
     <Card>
@@ -161,7 +176,29 @@ function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }
             링크 다시 만들기
           </Button>
         ) : null}
+        {!confirmLeave ? (
+          <Button kind="text" onPress={() => setConfirmLeave(true)}>
+            그룹 나가기
+          </Button>
+        ) : null}
       </View>
+      {confirmLeave ? (
+        <View style={styles.confirm}>
+          <Text kind="sub">
+            {alone
+              ? '혼자 남은 그룹이라 나가면 그룹이 닫히고 초대 링크도 끝나요. 기록은 남아요'
+              : `같이 하던 챌린지에서도 빠져요. 기록은 남고, 이어 하려면 혼자 챌린지를 새로 만들어요${group.isOwner ? '. 주인은 먼저 들어온 사람에게 넘어가요' : ''}`}
+          </Text>
+          <View style={styles.rowEnd}>
+            <Button kind="text" onPress={() => setConfirmLeave(false)} disabled={busy}>
+              취소
+            </Button>
+            <Button kind="secondary" onPress={() => void leave()} busy={busy}>
+              나가기
+            </Button>
+          </View>
+        </View>
+      ) : null}
       {confirmNew ? (
         <View style={styles.confirm}>
           <Text kind="sub">링크가 엉뚱한 데 퍼졌을 때 써요. 예전 링크는 바로 막혀요</Text>
