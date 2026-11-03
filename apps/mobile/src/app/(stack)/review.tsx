@@ -1,6 +1,6 @@
 // 15 주말 회고 · 20 첫 주 회고 — GET /weeks/{w}/review 한 장(화면별데이터 15·20). 첫 주는 같은 화면에서 칸만 숨긴다.
 // 의도대로 쓴 시간 · 기록 안 된 시간 → 카테고리 막대 → 챌린지 결과(다음 주로 / 여기까지) → 쌓인 것 · 연속 → '다음 주 틈 보기'(6번).
-// 문구 원칙: "흘려보낸"·"실패"·빨강 없음. 확정 전(월 12:00 전)엔 '바뀔 수 있어요'. 팀 결과(⑥)·월 회고(④)는 그 이슈에서.
+// 문구 원칙: "흘려보낸"·"실패"·빨강 없음. 확정 전(월 12:00 전)엔 '바뀔 수 있어요'. 팀 결과(⑥)는 그 이슈에서. 월 마지막 주면 월 회고 + 다음 달 목표(17번) 카드(#37).
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -10,8 +10,9 @@ import { Button, Card, Chip, Loading, Pressable, ProgressBar, Text } from '@/com
 import { ApiError, getReview, type ReviewChallenge, submitReview } from '@/lib/api';
 import { kstMondayOf, kstToday } from '@/lib/challenge-draft';
 import { adjustLine, initialChoices, resultLine, streakLine, weekRangeKo } from '@/lib/review';
+import { isLastWeekOfMonth, monthLabel, monthOfWeek, shiftMonth } from '@/lib/month';
 import { minutesKo } from '@/lib/time';
-import { space } from '@/lib/theme';
+import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 
@@ -160,6 +161,22 @@ export default function ReviewScreen() {
           ) : null}
         </Card>
 
+        {/* 월 마지막 주(다음 주 목요일이 다른 달)면 월 회고 + 다음 달 목표(17번, #37) */}
+        {isLastWeekOfMonth(d.weekStart) ? (
+          <Pressable
+            onPress={() => router.push({ pathname: '/month', params: { month: shiftMonth(monthOfWeek(d.weekStart), 1) } })}
+            accessibilityRole="button"
+            style={[styles.monthCard, { backgroundColor: c.soft }]}
+          >
+            <Text kind="strong" color="accent" style={styles.grow}>
+              {monthLabel(monthOfWeek(d.weekStart))} 돌아보기 · {monthLabel(shiftMonth(monthOfWeek(d.weekStart), 1))} 목표
+            </Text>
+            <Text kind="sub" color="accent">
+              ›
+            </Text>
+          </Pressable>
+        ) : null}
+
         <Button onPress={() => void finish()} busy={busy}>
           {d.reviewedAt ? '다시 저장하고 다음 주 틈 보기' : '다음 주 틈 보기'}
         </Button>
@@ -211,6 +228,7 @@ function ResultRow({ ch, choice, onChoose }: { ch: ReviewChallenge; choice?: Out
 }
 
 const styles = StyleSheet.create({
+  monthCard: { flexDirection: 'row', alignItems: 'center', gap: space.s, borderRadius: radius.m, padding: space.m, minHeight: 44 },
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m, paddingBottom: 96 },
   head: { gap: space.xs },

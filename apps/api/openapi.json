@@ -645,6 +645,147 @@
         ]
       }
     },
+    "/v1/monthly-goals": {
+      "get": {
+        "operationId": "MonthlyGoalsController_list_v1",
+        "parameters": [
+          {
+            "name": "month",
+            "required": false,
+            "in": "query",
+            "description": "'current'(기본, 이번 주 목요일이 든 달) · 'next' · 'YYYY-MM'",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyGoalsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "monthly-goals"
+        ]
+      },
+      "post": {
+        "operationId": "MonthlyGoalsController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMonthlyGoalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "이번 달·다음 달만(400). copyFrom 이면 그 목표를 복사(지난달 불러오기). 한 달 10개까지",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyGoalDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "monthly-goals"
+        ]
+      }
+    },
+    "/v1/monthly-goals/{id}": {
+      "patch": {
+        "operationId": "MonthlyGoalsController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMonthlyGoalDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "문장·숫자·카테고리·'끝냈어요'(done). 지난달까지만, 더 옛날은 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyGoalDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "monthly-goals"
+        ]
+      },
+      "delete": {
+        "operationId": "MonthlyGoalsController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "지우기 — 연결된 기간 목표는 연결만 풀림. 지난달까지만"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "monthly-goals"
+        ]
+      }
+    },
     "/v1/challenges": {
       "get": {
         "operationId": "ChallengesController_week_v1",
@@ -1547,6 +1688,41 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReviewDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "review"
+        ]
+      }
+    },
+    "/v1/months/{month}/review": {
+      "get": {
+        "operationId": "MonthReviewController_get_v1",
+        "parameters": [
+          {
+            "name": "month",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "'current'(이번 주 목요일이 든 달) · 'last' · 'YYYY-MM'(이번 달까지 — 다음 달은 400)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthReviewDto"
                 }
               }
             }
@@ -2733,6 +2909,145 @@
           "mealsAsGap"
         ]
       },
+      "MonthlyGoalDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "example": "2026-11",
+            "description": "YYYY-MM"
+          },
+          "sentence": {
+            "type": "string",
+            "example": "이직 서류 넣기"
+          },
+          "target": {
+            "type": "number",
+            "nullable": true,
+            "description": "선택 — 분 또는 회"
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "minutes",
+              "count"
+            ]
+          },
+          "categoryId": {
+            "type": "string",
+            "nullable": true
+          },
+          "doneAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "'끝냈어요'"
+          }
+        },
+        "required": [
+          "id",
+          "month",
+          "sentence",
+          "target",
+          "unit",
+          "categoryId",
+          "doneAt"
+        ]
+      },
+      "MonthlyGoalsDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-11"
+          },
+          "goals": {
+            "description": "만든 순서",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthlyGoalDto"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "goals"
+        ]
+      },
+      "CreateMonthlyGoalDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-12",
+            "description": "YYYY-MM — 이번 달 또는 다음 달(그 주 목요일 기준)"
+          },
+          "sentence": {
+            "type": "string",
+            "description": "1~60자. copyFrom 이 없으면 필수"
+          },
+          "target": {
+            "type": "number",
+            "nullable": true,
+            "description": "선택. 있으면 unit 도"
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "minutes",
+              "count"
+            ]
+          },
+          "categoryId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "copyFrom": {
+            "type": "string",
+            "format": "uuid",
+            "description": "지난달 목표 불러오기 — 그 목표의 문장·숫자·카테고리를 복사('끝냈어요'는 안 옮김)"
+          }
+        },
+        "required": [
+          "month"
+        ]
+      },
+      "UpdateMonthlyGoalDto": {
+        "type": "object",
+        "properties": {
+          "sentence": {
+            "type": "string"
+          },
+          "target": {
+            "type": "number",
+            "nullable": true,
+            "description": "null 이면 숫자 없앰(unit 도)"
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "minutes",
+              "count"
+            ]
+          },
+          "categoryId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "done": {
+            "type": "boolean",
+            "description": "true = '끝냈어요', false = 되돌리기"
+          }
+        }
+      },
       "PeriodTargetDto": {
         "type": "object",
         "properties": {
@@ -2769,6 +3084,11 @@
             "type": "number",
             "nullable": true,
             "description": "조정할 때 그 주 틈(분)"
+          },
+          "monthlyGoalId": {
+            "type": "string",
+            "nullable": true,
+            "description": "연결된 월 목표(#37)"
           }
         },
         "required": [
@@ -2778,7 +3098,8 @@
           "minSessionMinutes",
           "finalizedAt",
           "originalTarget",
-          "gapAtAdjust"
+          "gapAtAdjust",
+          "monthlyGoalId"
         ]
       },
       "ChallengeCardDto": {
@@ -3002,6 +3323,12 @@
             "maximum": 1440,
             "nullable": true,
             "description": "count_min 일 때만, 필수"
+          },
+          "monthlyGoalId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "월 목표 연결(#37) — 그 기간이 속한 달(주는 목요일 기준)의 내 목표. null 이면 연결 풀기, 안 보내면 그대로"
           },
           "name": {
             "type": "string",
@@ -3252,6 +3579,12 @@
             "maximum": 1440,
             "nullable": true,
             "description": "count_min 일 때만, 필수"
+          },
+          "monthlyGoalId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "월 목표 연결(#37) — 그 기간이 속한 달(주는 목요일 기준)의 내 목표. null 이면 연결 풀기, 안 보내면 그대로"
           }
         },
         "required": [
@@ -4707,6 +5040,135 @@
         },
         "required": [
           "choices"
+        ]
+      },
+      "MonthGoalResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sentence": {
+            "type": "string"
+          },
+          "target": {
+            "type": "number",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "minutes",
+              "count"
+            ]
+          },
+          "doneAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "'끝냈어요'"
+          },
+          "minutes": {
+            "type": "number",
+            "description": "연결된 시간 챌린지에서 그 달에 쌓인 분"
+          },
+          "count": {
+            "type": "number",
+            "description": "연결된 횟수·습관 챌린지에서 그 달에 쌓인 회"
+          },
+          "challenges": {
+            "description": "연결된 챌린지 이름(만든 순서)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "sentence",
+          "target",
+          "unit",
+          "doneAt",
+          "minutes",
+          "count",
+          "challenges"
+        ]
+      },
+      "MonthChallengeResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "time",
+              "count",
+              "count_min"
+            ]
+          },
+          "isHabit": {
+            "type": "boolean"
+          },
+          "target": {
+            "type": "number",
+            "description": "그 달 목표 — 쉬어간 주만큼 줄인 값(#34)"
+          },
+          "progress": {
+            "type": "number"
+          },
+          "achievedRate": {
+            "type": "number",
+            "nullable": true,
+            "description": "0~1. 목표 0 이면 null. 확정 뒤엔 저장값"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "measure",
+          "isHabit",
+          "target",
+          "progress",
+          "achievedRate"
+        ]
+      },
+      "MonthReviewDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-11"
+          },
+          "finalized": {
+            "type": "boolean",
+            "description": "달 확정(다음 달 1일 12:00) 전이면 false — 바뀔 수 있어요"
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthGoalResultDto"
+            }
+          },
+          "challenges": {
+            "description": "그 달 달 챌린지 결과",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthChallengeResultDto"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "finalized",
+          "goals",
+          "challenges"
         ]
       },
       "HealthDto": {

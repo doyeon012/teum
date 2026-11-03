@@ -129,7 +129,7 @@ erDiagram
     int original_target "조정 전 — 처음 조정 때만 (#33)"
     timestamptz adjusted_at
     int gap_at_adjust "조정할 때 틈(분) — 이보다 더 줄어야 다시 묻는다"
-    uuid monthly_goal_id FK "월 목표 연결(개인). ④에서 칼럼 추가"
+    uuid monthly_goal_id FK "월 목표 연결(개인, #37) — 지우면 null, 같은 달이면 다음 기간이 이어받음"
     text outcome "carry·stop·null"
     numeric achieved_rate "numeric(5,4) 확정 달성률(0~1)"
     timestamptz finalized_at
@@ -216,7 +216,7 @@ erDiagram
     uuid id PK
     uuid user_id FK
     date month
-    text sentence
+    text sentence "1~60자"
     int target "선택"
     text unit "minutes·count·null"
     uuid category_id FK

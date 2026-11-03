@@ -21,6 +21,7 @@ import {
 } from '../review/aggregate.js';
 import type { WeekDto } from '../weeks/weeks.dto.js';
 import { proposeAdjustment } from '../challenges/adjust.js';
+import { inheritMonthlyGoal } from '../challenges/challenges.service.js';
 import { WeeksService } from '../weeks/weeks.service.js';
 import { Record as Rec0 } from './record.entity.js';
 import type {
@@ -503,6 +504,7 @@ export class RecordsService {
       })
       .orIgnore()
       .execute();
+    await inheritMonthlyGoal(em, memberId, ch.period, range.start); // 같은 달 월 목표 연결 이어받기(#37)
     return periodRepo.findOneByOrFail({ memberId, periodStart: range.start });
   }
 

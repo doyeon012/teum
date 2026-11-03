@@ -228,6 +228,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/monthly-goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MonthlyGoalsController_list_v1"];
+        put?: never;
+        post: operations["MonthlyGoalsController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/monthly-goals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["MonthlyGoalsController_remove_v1"];
+        options?: never;
+        head?: never;
+        patch: operations["MonthlyGoalsController_update_v1"];
+        trace?: never;
+    };
     "/v1/challenges": {
         parameters: {
             query?: never;
@@ -510,6 +542,22 @@ export interface paths {
         get: operations["ReviewController_get_v1"];
         put?: never;
         post: operations["ReviewController_submit_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/months/{month}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MonthReviewController_get_v1"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -873,6 +921,63 @@ export interface components {
             /** @description 식사 시간도 틈으로 칠지 */
             mealsAsGap: boolean;
         };
+        MonthlyGoalDto: {
+            id: string;
+            /**
+             * @description YYYY-MM
+             * @example 2026-11
+             */
+            month: string;
+            /** @example 이직 서류 넣기 */
+            sentence: string;
+            /** @description 선택 — 분 또는 회 */
+            target: number | null;
+            /** @enum {string|null} */
+            unit: "minutes" | "count" | null;
+            categoryId: string | null;
+            /**
+             * Format: date-time
+             * @description '끝냈어요'
+             */
+            doneAt: string | null;
+        };
+        MonthlyGoalsDto: {
+            /** @example 2026-11 */
+            month: string;
+            /** @description 만든 순서 */
+            goals: components["schemas"]["MonthlyGoalDto"][];
+        };
+        CreateMonthlyGoalDto: {
+            /**
+             * @description YYYY-MM — 이번 달 또는 다음 달(그 주 목요일 기준)
+             * @example 2026-12
+             */
+            month: string;
+            /** @description 1~60자. copyFrom 이 없으면 필수 */
+            sentence?: string;
+            /** @description 선택. 있으면 unit 도 */
+            target?: number | null;
+            /** @enum {string|null} */
+            unit?: "minutes" | "count" | null;
+            /** Format: uuid */
+            categoryId?: string | null;
+            /**
+             * Format: uuid
+             * @description 지난달 목표 불러오기 — 그 목표의 문장·숫자·카테고리를 복사('끝냈어요'는 안 옮김)
+             */
+            copyFrom?: string;
+        };
+        UpdateMonthlyGoalDto: {
+            sentence?: string;
+            /** @description null 이면 숫자 없앰(unit 도) */
+            target?: number | null;
+            /** @enum {string|null} */
+            unit?: "minutes" | "count" | null;
+            /** Format: uuid */
+            categoryId?: string | null;
+            /** @description true = '끝냈어요', false = 되돌리기 */
+            done?: boolean;
+        };
         PeriodTargetDto: {
             /**
              * @description 주 = KST 월요일, 달 = 1일
@@ -894,6 +999,8 @@ export interface components {
             originalTarget: number | null;
             /** @description 조정할 때 그 주 틈(분) */
             gapAtAdjust: number | null;
+            /** @description 연결된 월 목표(#37) */
+            monthlyGoalId: string | null;
         };
         ChallengeCardDto: {
             id: string;
@@ -966,6 +1073,11 @@ export interface components {
             target: number;
             /** @description count_min 일 때만, 필수 */
             minSessionMinutes?: number | null;
+            /**
+             * Format: uuid
+             * @description 월 목표 연결(#37) — 그 기간이 속한 달(주는 목요일 기준)의 내 목표. null 이면 연결 풀기, 안 보내면 그대로
+             */
+            monthlyGoalId?: string | null;
             name: string;
             /**
              * Format: uuid
@@ -1055,6 +1167,11 @@ export interface components {
             target: number;
             /** @description count_min 일 때만, 필수 */
             minSessionMinutes?: number | null;
+            /**
+             * Format: uuid
+             * @description 월 목표 연결(#37) — 그 기간이 속한 달(주는 목요일 기준)의 내 목표. null 이면 연결 풀기, 안 보내면 그대로
+             */
+            monthlyGoalId?: string | null;
         };
         JoinChallengeDto: {
             /** @description 분(time, ≤44640) 또는 회(count·count_min, ≤1000) */
@@ -1554,6 +1671,45 @@ export interface components {
         };
         SubmitReviewDto: {
             choices: components["schemas"]["ReviewChoiceDto"][];
+        };
+        MonthGoalResultDto: {
+            id: string;
+            sentence: string;
+            target: number | null;
+            /** @enum {string|null} */
+            unit: "minutes" | "count" | null;
+            /**
+             * Format: date-time
+             * @description '끝냈어요'
+             */
+            doneAt: string | null;
+            /** @description 연결된 시간 챌린지에서 그 달에 쌓인 분 */
+            minutes: number;
+            /** @description 연결된 횟수·습관 챌린지에서 그 달에 쌓인 회 */
+            count: number;
+            /** @description 연결된 챌린지 이름(만든 순서) */
+            challenges: string[];
+        };
+        MonthChallengeResultDto: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            measure: "time" | "count" | "count_min";
+            isHabit: boolean;
+            /** @description 그 달 목표 — 쉬어간 주만큼 줄인 값(#34) */
+            target: number;
+            progress: number;
+            /** @description 0~1. 목표 0 이면 null. 확정 뒤엔 저장값 */
+            achievedRate: number | null;
+        };
+        MonthReviewDto: {
+            /** @example 2026-11 */
+            month: string;
+            /** @description 달 확정(다음 달 1일 12:00) 전이면 false — 바뀔 수 있어요 */
+            finalized: boolean;
+            goals: components["schemas"]["MonthGoalResultDto"][];
+            /** @description 그 달 달 챌린지 결과 */
+            challenges: components["schemas"]["MonthChallengeResultDto"][];
         };
         HealthDto: {
             /** @example true */
@@ -2177,6 +2333,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GapDto"];
+                };
+            };
+        };
+    };
+    MonthlyGoalsController_list_v1: {
+        parameters: {
+            query?: {
+                /** @description 'current'(기본, 이번 주 목요일이 든 달) · 'next' · 'YYYY-MM' */
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyGoalsDto"];
+                };
+            };
+        };
+    };
+    MonthlyGoalsController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMonthlyGoalDto"];
+            };
+        };
+        responses: {
+            /** @description 이번 달·다음 달만(400). copyFrom 이면 그 목표를 복사(지난달 불러오기). 한 달 10개까지 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyGoalDto"];
+                };
+            };
+        };
+    };
+    MonthlyGoalsController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 지우기 — 연결된 기간 목표는 연결만 풀림. 지난달까지만 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MonthlyGoalsController_update_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMonthlyGoalDto"];
+            };
+        };
+        responses: {
+            /** @description 문장·숫자·카테고리·'끝냈어요'(done). 지난달까지만, 더 옛날은 400 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyGoalDto"];
                 };
             };
         };
@@ -2824,6 +3072,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewDto"];
+                };
+            };
+        };
+    };
+    MonthReviewController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 'current'(이번 주 목요일이 든 달) · 'last' · 'YYYY-MM'(이번 달까지 — 다음 달은 400) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthReviewDto"];
                 };
             };
         };

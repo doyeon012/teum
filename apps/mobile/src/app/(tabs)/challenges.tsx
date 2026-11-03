@@ -1,4 +1,4 @@
-// 8 내 챌린지 정하기 — 챌린지 탭(①에선 혼자뿐이라 탭 = 정하기, 10-25 결정). #38: 그룹이 있으면 맨 위에 '내 그룹'(링크 복사·같이 하기), 없으면 아래 '+ 그룹 만들기'.
+// 8 내 챌린지 정하기 — 챌린지 탭(①에선 혼자뿐이라 탭 = 정하기, 10-25 결정). #37: 맨 위 이번 달 목표(→ 17번), 카드에 연결된 목표. #38: 그룹이 있으면 맨 위에 '내 그룹'(링크 복사·같이 하기), 없으면 아래 '+ 그룹 만들기'.
 // GET /challenges?week=current 한 장: 틈 사용량 바 → 이어하기 띠 → 카드 → 첫 주 추천 → + 챌린지 · 이번 주 시작.
 // 지난주 것은 '이어하기' 버튼 한 번으로 들어오고, 대부분 숫자만 보고 시작한다(스토리보드 8번). 회고에서 '다음 주로' 넘긴 못 채운 양은 카드에 표시만(목표엔 안 더함, 10-26).
 import { Redirect, router, useFocusEffect } from 'expo-router';
@@ -8,7 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, Chip, Empty, Loading, Pressable, ProgressBar, TeumRatio, Text, Warn } from '@/components/ui';
 import { CreateGroup, GroupSection } from '@/components/group-section';
-import { ApiError, type ChallengeCard, continueWeek, getChallenges, getGroups } from '@/lib/api';
+import { ApiError, type ChallengeCard, continueWeek, getChallenges, getGroups, getMonthlyGoals } from '@/lib/api';
+import { monthLabel } from '@/lib/month';
 import { MEASURE_LABEL, PERIOD_LABEL, percentOfGap } from '@/lib/challenge-draft';
 import { useSession } from '@/lib/session';
 import { addDaysIso } from '@/lib/review';
@@ -23,6 +24,7 @@ export default function ChallengesScreen() {
   const { me } = useSession();
   const week = useApi((signal) => getChallenges('current', signal));
   const groups = useApi((signal) => getGroups(signal)); // 실패해도 정하기는 보이게 — 그룹 칸만 숨김
+  const goals = useApi((signal) => getMonthlyGoals('current', signal)); // 6 이번 달 목표(#37) — 실패하면 칸만 숨김
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -30,14 +32,16 @@ export default function ChallengesScreen() {
   const focused = useRef(false);
   const { reload } = week;
   const reloadGroups = groups.reload;
+  const reloadGoals = goals.reload;
   useFocusEffect(
     useCallback(() => {
       if (focused.current) {
         reload();
         reloadGroups();
+        reloadGoals();
       }
       focused.current = true;
-    }, [reload, reloadGroups]),
+    }, [reload, reloadGroups, reloadGoals]),
   );
 
   if (week.error instanceof ApiError && week.error.status === 401) return <Redirect href="/" />;
@@ -75,6 +79,32 @@ export default function ChallengesScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
         <Text kind="title">이번 주 챌린지</Text>
+
+        {/* 6 이번 달 목표(17번에서 정한 것, #37). 없으면 한 줄로만 묻는다 — 월 목표는 선택 */}
+        {goals.data ? (
+          goals.data.goals.length ? (
+            <Pressable
+              onPress={() => router.push({ pathname: '/month', params: { month: goals.data?.month } })}
+              accessibilityRole="button"
+              accessibilityLabel={`${monthLabel(goals.data.month)} 목표 ${goals.data.goals.length}개, 고치기`}
+              style={[styles.row, { backgroundColor: c.surface, borderColor: c.cardBorder }]}
+            >
+              <View style={styles.rowHead}>
+                <Text kind="sub" color="inkSub" style={styles.grow}>
+                  {monthLabel(goals.data.month)} 목표
+                </Text>
+                <Text kind="sub" color="accent">
+                  고치기 ›
+                </Text>
+              </View>
+              <Text kind="body2">{goals.data.goals.map((g) => (g.doneAt ? `${g.sentence} ✓` : g.sentence)).join(' · ')}</Text>
+            </Pressable>
+          ) : (
+            <Button kind="text" onPress={() => router.push({ pathname: '/month', params: { month: goals.data?.month } })}>
+              {`${monthLabel(goals.data.month)} 목표도 정할래요? ›`}
+            </Button>
+          )
+        ) : null}
 
         {groups.data?.length ? (
           <GroupSection
@@ -128,7 +158,7 @@ export default function ChallengesScreen() {
         {d.challenges.length ? (
           <View style={styles.list}>
             {d.challenges.map((ch) => (
-              <ChallengeRow key={ch.id} ch={ch} gap={gap} />
+              <ChallengeRow key={ch.id} ch={ch} gap={gap} goalName={goals.data?.goals.find((g) => g.id === ch.myPeriod?.monthlyGoalId)?.sentence} />
             ))}
           </View>
         ) : recs.length ? (
@@ -168,7 +198,7 @@ function targetShort(target: number, period: 'week' | 'month'): string {
 }
 
 // 카드 한 줄: 이름 · 측정·기간·반복 · 카테고리 · 목표 · '틈의 n%'. 습관은 '틈 0분'. 목표 없으면 '이번 주 목표 정하기'
-function ChallengeRow({ ch, gap }: { ch: ChallengeCard; gap: number | null }) {
+function ChallengeRow({ ch, gap, goalName }: { ch: ChallengeCard; gap: number | null; goalName?: string }) {
   const c = usePalette();
   const p = ch.myPeriod;
   const target = p
@@ -198,6 +228,11 @@ function ChallengeRow({ ch, gap }: { ch: ChallengeCard; gap: number | null }) {
         {meta}
         {ch.categoryName ? ` · ${ch.categoryName}` : ''}
       </Text>
+      {goalName ? (
+        <Text kind="xs" color="accent" numberOfLines={1}>
+          월 목표 · {goalName}
+        </Text>
+      ) : null}
       <Text kind="sub" color={target ? 'ink' : 'accent'} num>
         {target ? `목표 ${target}` : '이번 주 목표 정하기 ›'}
         {ch.carried ? ` · 지난주에서 +${ch.measure === 'time' && !ch.isHabit ? minutesKo(ch.carried) : `${ch.carried}회`} 넘어옴` : ''}

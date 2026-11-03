@@ -8,6 +8,7 @@ import { RecordsService } from '../records/records.service.js';
 import { TimetablesService } from '../timetables/timetables.service.js';
 import { MeService } from '../users/me.service.js';
 import { WeeksService } from '../weeks/weeks.service.js';
+import { MonthlyGoalsService } from '../monthly-goals/monthly-goals.service.js';
 import { InquiriesService } from './inquiries.service.js';
 
 // 탈퇴 진입점(DELETE /me, #41·#90). 정책(기획노트 '탈퇴'): 확정된 집계 숫자(user_weeks·member_periods)만 남기고 개인 내용은 지운다.
@@ -25,6 +26,7 @@ export class AccountService {
     private readonly timetables: TimetablesService,
     private readonly weeks: WeeksService,
     private readonly inquiries: InquiriesService,
+    private readonly monthlyGoals: MonthlyGoalsService,
   ) {}
 
   async withdraw(userId: string): Promise<void> {
@@ -33,6 +35,7 @@ export class AccountService {
       await this.groups.leaveAllTx(em, userId); // 그룹·그룹 챌린지 참여 끊기, 주인 넘김
       await this.records.purgeForWithdraw(em, userId);
       await this.challenges.anonymizeForWithdraw(em, userId);
+      await this.monthlyGoals.purgeForWithdraw(em, userId); // 월 목표 문장(#37) — 기간 목표의 연결은 FK 가 null 로
       await this.categories.purgeForWithdraw(em, userId);
       await this.timetables.purgeForWithdraw(em, userId);
       await this.weeks.purgeForWithdraw(em, userId);

@@ -16,6 +16,7 @@ export class PeriodTargetDto {
   finalizedAt: Date | null;
   @ApiProperty({ nullable: true, type: Number, description: '목표 조정(#33) 전 목표 — 조정 안 했으면 null' }) originalTarget: number | null;
   @ApiProperty({ nullable: true, type: Number, description: '조정할 때 그 주 틈(분)' }) gapAtAdjust: number | null;
+  @ApiProperty({ nullable: true, type: String, description: '연결된 월 목표(#37)' }) monthlyGoalId: string | null;
 }
 
 export class ChallengeDto {
@@ -66,6 +67,10 @@ class TargetFields {
 
 // POST /v1/challenges — 만들기 + 내 참여 + 이번 기간 목표. 그룹이면 그 그룹 멤버만(#38).
 export class CreateChallengeDto extends TargetFields {
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true, description: '월 목표 연결(#37) — 그 기간이 속한 달(주는 목요일 기준)의 내 목표. null 이면 연결 풀기, 안 보내면 그대로' })
+  @IsOptional()
+  @IsUUID()
+  monthlyGoalId?: string | null;
   @ApiProperty({ minLength: NAME.min, maxLength: NAME.max })
   @Transform(normalize)
   @IsString()
@@ -138,7 +143,12 @@ export class UpdateChallengeDto {
 }
 
 // PUT /v1/challenges/{id}/periods/{start}/target
-export class SetTargetDto extends TargetFields {}
+export class SetTargetDto extends TargetFields {
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true, description: '월 목표 연결(#37) — 그 기간이 속한 달(주는 목요일 기준)의 내 목표. null 이면 연결 풀기, 안 보내면 그대로' })
+  @IsOptional()
+  @IsUUID()
+  monthlyGoalId?: string | null;
+}
 
 // POST /v1/challenges/{id}/members — 그룹 챌린지 참여 + 이번 기간 내 목표(목표는 그룹이어도 각자).
 export class JoinChallengeDto extends TargetFields {}

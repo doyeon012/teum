@@ -172,6 +172,31 @@ export function postAdjustment(body: { action: 'apply'; targets: { challengeId: 
   return call<void>('/v1/weeks/current/adjustment', { method: 'POST', body: JSON.stringify(body) });
 }
 
+// 월간 목표(#37) — 17번 · 8번 위 · 13번 연결
+export type MonthlyGoal = components['schemas']['MonthlyGoalDto'];
+export type MonthlyGoals = components['schemas']['MonthlyGoalsDto'];
+export type MonthReview = components['schemas']['MonthReviewDto'];
+
+export function getMonthlyGoals(month: string, signal?: AbortSignal): Promise<MonthlyGoals> {
+  return call<MonthlyGoals>(`/v1/monthly-goals?month=${encodeURIComponent(month)}`, { signal });
+}
+
+export function createMonthlyGoal(body: components['schemas']['CreateMonthlyGoalDto']): Promise<MonthlyGoal> {
+  return call<MonthlyGoal>('/v1/monthly-goals', { method: 'POST', body: JSON.stringify(body) });
+}
+
+export function patchMonthlyGoal(id: string, body: components['schemas']['UpdateMonthlyGoalDto']): Promise<MonthlyGoal> {
+  return call<MonthlyGoal>(`/v1/monthly-goals/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
+}
+
+export function deleteMonthlyGoal(id: string): Promise<void> {
+  return call<void>(`/v1/monthly-goals/${id}`, { method: 'DELETE' });
+}
+
+export function getMonthReview(month: string, signal?: AbortSignal): Promise<MonthReview> {
+  return call<MonthReview>(`/v1/months/${encodeURIComponent(month)}/review`, { signal });
+}
+
 export const apiBaseUrl = BASE_URL;
 
 // 관리자 29번. 커서 방식(API 1장): 앞 응답의 nextCursor 를 넘기면 다음 장.

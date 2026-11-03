@@ -5,6 +5,8 @@ import { CategoriesService } from '../categories/categories.service.js';
 import { apiError } from '../common/errors.js';
 import { addDays, kstDate } from '../common/kst.js';
 import { WeeksService } from '../weeks/weeks.service.js';
+import { MonthlyGoalsService } from '../monthly-goals/monthly-goals.service.js';
+import { monthOfWeek } from '../monthly-goals/month.js';
 import { ChallengeMember } from './challenge-member.entity.js';
 import { Challenge, type Measure, type Period } from './challenge.entity.js';
 import {
@@ -53,6 +55,7 @@ export class ChallengesService {
   constructor(
     @InjectDataSource() private readonly db: DataSource,
     private readonly weeks: WeeksService,
+    private readonly monthlyGoals: MonthlyGoalsService,
     private readonly categories: CategoriesService,
   ) {}
 
@@ -66,6 +69,7 @@ export class ChallengesService {
     if (dto.groupId) await this.checkGroupMember(this.db.manager, me.id, dto.groupId);
     await this.checkCategory(me.id, dto.categoryId ?? null);
     const range = currentPeriod(dto.period, now);
+    if (dto.monthlyGoalId) await this.checkGoal(me.id, dto.monthlyGoalId, dto.period, range.start);
     const gap = await this.gapFor(me, dto.period, range, now); // 새 행과 무관하니 트랜잭션 앞에서 — 여기서 실패해도 챌린지가 반만 생기지 않게(리뷰 10-25)
     const { challenge, period } = await this.db.transaction(async (em) => {
       // 앞의 확인은 빠른 404 용. 같은 사람이 동시에 나가면 그 사이 멤버가 아닐 수 있어 그룹 행을 잡고 다시 본다(리뷰 11-02 #41)
@@ -92,6 +96,7 @@ export class ChallengesService {
           periodEnd: range.end,
           target: dto.target,
           minSessionMinutes: minSession,
+          monthlyGoalId: dto.monthlyGoalId ?? null,
         }),
       );
       return { challenge, period };
@@ -147,6 +152,7 @@ export class ChallengesService {
       .addSelect('p.finalized_at', 'p_finalized')
       .addSelect('p.original_target', 'p_original')
       .addSelect('p.gap_at_adjust', 'p_gap_adjust')
+      .addSelect('p.monthly_goal_id', 'p_goal')
       .addSelect('last.target', 'last_target')
       .addSelect('last.min_session_minutes', 'last_min')
       .addSelect('last.outcome', 'last_outcome')
@@ -169,6 +175,7 @@ export class ChallengesService {
               finalizedAt: (r.p_finalized as Date | null) ?? null,
               originalTarget: (r.p_original as number | null) ?? null,
               gapAtAdjust: (r.p_gap_adjust as number | null) ?? null,
+              monthlyGoalId: (r.p_goal as string | null) ?? null,
             }
           : null;
       const use = myPeriod ? gapUse(c.measure, c.isHabit, myPeriod.target, myPeriod.minSessionMinutes) : 0;
@@ -216,6 +223,7 @@ export class ChallengesService {
             .values({ memberId: member.id, periodStart: range.start, periodEnd: range.end, target: p.lastTarget, minSessionMinutes: p.lastMinSessionMinutes })
             .orIgnore()
             .execute();
+          await inheritMonthlyGoal(em, member.id, p.period, range.start);
         }
       });
     }
@@ -261,6 +269,7 @@ export class ChallengesService {
           .orIgnore()
           .execute();
         await repo.update({ memberId: r.member_id, periodStart: next, target: 0, finalizedAt: IsNull() }, { target: r.target, minSessionMinutes: r.min_session_minutes });
+        await inheritMonthlyGoal(em, r.member_id, 'week', next);
       }
     });
   }
@@ -297,6 +306,8 @@ export class ChallengesService {
     }
     const minSession = checkTarget(challenge.measure, challenge.isHabit, dto.target, dto.minSessionMinutes);
     const range = periodOf(challenge.period, start);
+    if (dto.monthlyGoalId) await this.checkGoal(me.id, dto.monthlyGoalId, challenge.period, start);
+    const goal = dto.monthlyGoalId === undefined ? {} : { monthlyGoalId: dto.monthlyGoalId };
     const gap = await this.gapFor(me, challenge.period, range, now);
     const period = await this.db.transaction(async (em) => {
       const member = await em.getRepository(ChallengeMember).findOneByOrFail({ challengeId: challenge.id, userId: me.id });
@@ -307,19 +318,22 @@ export class ChallengesService {
       if (cur) {
         cur.target = dto.target;
         cur.minSessionMinutes = minSession;
+        Object.assign(cur, goal);
         return repo.save(cur);
       }
       await repo
         .createQueryBuilder()
         .insert()
-        .values({ memberId: member.id, periodStart: start, periodEnd: range.end, target: dto.target, minSessionMinutes: minSession })
+        .values({ memberId: member.id, periodStart: start, periodEnd: range.end, target: dto.target, minSessionMinutes: minSession, ...goal })
         .orIgnore()
         .execute();
+      if (dto.monthlyGoalId === undefined) await inheritMonthlyGoal(em, member.id, challenge.period, start);
       const row = await repo.findOneByOrFail({ memberId: member.id, periodStart: start });
       if (row.target !== dto.target || row.minSessionMinutes !== minSession) {
         // 동시에 들어온 다른 요청이 먼저 만들었다 — 내 값으로 덮는다
         row.target = dto.target;
         row.minSessionMinutes = minSession;
+        Object.assign(row, goal);
         return repo.save(row);
       }
       return row;
@@ -465,6 +479,13 @@ export class ChallengesService {
       .getOne();
     return row ? toPeriodDto(row) : null;
   }
+  // 월 목표 연결(#37): 내 목표이고, 그 기간이 속한 달(주 = 목요일이 든 달, 달 = 그 달)의 것이어야 한다.
+  private async checkGoal(userId: string, goalId: string, period: Period, periodStart: string): Promise<void> {
+    const month = await this.monthlyGoals.monthOfMine(userId, goalId);
+    if (!month) throw apiError('NOT_FOUND');
+    if (month !== periodMonth(period, periodStart)) throw apiError('VALIDATION', '그 기간이 속한 달의 목표만 연결할 수 있어요');
+  }
+
   // 목표 조정(#33). targets 가 null 이면 '그대로'. 그룹 챌린지도 내 기간 행만 바뀌고 아무에게도 안 알린다.
   // 같은 사람 동시 쓰기는 users 행 잠금(코드설계 2-1). 확정된 주는 409, 줄이기만(늘리면 400 — 목표를 올리는 건 정하기 화면에서).
   async adjustWeek(me: Requester, weekStart: string, targets: { challengeId: string; target: number }[] | null, now = new Date()): Promise<void> {
@@ -524,6 +545,24 @@ function result(challenge: Challenge, period: MemberPeriod, gap: number | null, 
   return { challenge: toDto(challenge, toPeriodDto(period), userId), warnings, gapMinutes: gap };
 }
 
+// 기간이 속한 달 'YYYY-MM' — 주는 목요일 기준(monthAnchorOf 와 같음), 달은 그 달
+export function periodMonth(period: Period, periodStart: string): string {
+  return period === 'week' ? monthOfWeek(periodStart) : periodStart.slice(0, 7);
+}
+
+// 새 기간 행이 월 목표 연결을 이어받는다(#37): 바로 앞 기간이 같은 달 목표에 연결돼 있었으면 그대로 — 매주 다시 고르지 않게.
+// 달이 바뀌면 안 이어받는다(목표는 달마다). 이미 연결이 있으면 그대로. 기간 행을 새로 까는 곳(이어하기·회고 carry·목표 정하기·기록)이 부른다.
+export async function inheritMonthlyGoal(em: EntityManager, memberId: string, period: Period, periodStart: string): Promise<void> {
+  await em.query(
+    `UPDATE member_periods p SET monthly_goal_id = prev.goal FROM (
+        SELECT lp.monthly_goal_id AS goal FROM member_periods lp JOIN monthly_goals g ON g.id = lp.monthly_goal_id
+         WHERE lp.member_id = $1 AND lp.period_start < $2::date AND g.month = $3::date
+         ORDER BY lp.period_start DESC LIMIT 1) prev
+      WHERE p.member_id = $1 AND p.period_start = $2::date AND p.monthly_goal_id IS NULL`,
+    [memberId, periodStart, `${periodMonth(period, periodStart)}-01`],
+  );
+}
+
 function toPeriodDto(p: MemberPeriod): PeriodTargetDto {
   return {
     periodStart: p.periodStart,
@@ -533,6 +572,7 @@ function toPeriodDto(p: MemberPeriod): PeriodTargetDto {
     finalizedAt: p.finalizedAt,
     originalTarget: p.originalTarget,
     gapAtAdjust: p.gapAtAdjust,
+    monthlyGoalId: p.monthlyGoalId,
   };
 }
 
