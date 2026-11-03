@@ -19,6 +19,7 @@ export class ReviewChallengeDto {
   @ApiProperty({ enum: PERIODS }) period: Period;
   @ApiProperty() isHabit: boolean;
   @ApiProperty({ description: '그 기간 목표(분 또는 회). 0 = 정하지 않음' }) target: number;
+  @ApiProperty({ nullable: true, type: Number, description: "목표 조정(#33) 전 목표 — '3h → 2h 30m 조정'. 조정 안 했으면 null" }) originalTarget: number | null;
   @ApiProperty({ nullable: true, type: Number }) minSessionMinutes: number | null;
   @ApiProperty({ description: '그 기간 진행(분 또는 회). 마감 뒤 올라온 기록은 안 셈. 확정 뒤엔 저장 달성률 × 목표. 달 챌린지는 그 달 지금까지' }) progress: number;
   @ApiProperty({ nullable: true, type: Number, description: '달성률 0~1. 확정 뒤엔 저장값. 목표 0이면 null(✓·숫자 없이 사실만)' }) achievedRate: number | null;

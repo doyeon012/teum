@@ -162,6 +162,11 @@ export function putWeekRest(week: string, on: boolean): Promise<Week> {
   return call<Week>(`/v1/weeks/${week}/rest`, { method: 'PUT', body: JSON.stringify({ on }) });
 }
 
+// 목표 조정(#33) — 맞추기(고른 것만) 또는 그대로(그 주엔 다시 안 물음). 204, 화면은 /today 를 다시 읽는다
+export function postAdjustment(body: { action: 'apply'; targets: { challengeId: string; target: number }[] } | { action: 'keep' }): Promise<void> {
+  return call<void>('/v1/weeks/current/adjustment', { method: 'POST', body: JSON.stringify(body) });
+}
+
 export const apiBaseUrl = BASE_URL;
 
 // 관리자 29번. 커서 방식(API 1장): 앞 응답의 nextCursor 를 넘기면 다음 장.

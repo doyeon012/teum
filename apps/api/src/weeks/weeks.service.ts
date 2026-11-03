@@ -46,6 +46,8 @@ export class WeeksService {
       weekStart: row.weekStart,
       timetableName: t.name,
       isRest: row.isRest,
+      adjustDismissed: row.adjustDismissed,
+      plainGapMinutes: exceptions.length ? computeGap(t.blocks ?? [], row.mealsAsGap).gapMinutes : gap.gapMinutes,
       finalizedAt: row.finalizedAt,
       gap: { ...gap, gapMinutes: row.gapMinutes },
       exceptions,
@@ -123,6 +125,11 @@ export class WeeksService {
       await em.query('UPDATE user_weeks SET is_rest = $3 WHERE user_id = $1 AND week_start = $2', [userId, weekStart, on]);
     });
     return this.get(userId, weekStart, mealsAsGap);
+  }
+
+  // 목표 조정 제안에 '그대로'(#33) — 그 주엔 다시 안 묻는다. 행은 /today 가 이미 만들어 둔 상태.
+  async dismissAdjust(userId: string, weekStart: string): Promise<void> {
+    await this.db.getRepository(UserWeek).update({ userId, weekStart }, { adjustDismissed: true });
   }
 
   // 회고 끝내기. 행이 없으면(시간표 없음) 아무것도 안 함 — 회고 자체는 막지 않는다.

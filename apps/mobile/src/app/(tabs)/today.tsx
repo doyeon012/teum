@@ -1,13 +1,15 @@
 // 9 오늘(홈) — GET /today 한 장(화면별데이터 9번). 앱을 열면 바로 여기, 3초 안에 기록하고 닫는다.
 // 오늘 틈 + 남은 틈 + 연속 → 제안 한 줄 → 진행 3개(+접힘) → 챌린지 고르기 → +5/+15/+30/+60 · 방금 끝(횟수면 +1/+2/+3) → 토스트 되돌리기.
 // 빈 상태(19번): 시간표 없음 → 3번, 챌린지 없음 → 챌린지 탭. 고치기(10번 시트)는 토스트 '고치기' 또는 진행 카드 → 이번 주 기록 목록 → 한 줄.
-// 타이머: 기록 카드 맨 아래 줄(▶ 타이머 / 진행 중 · 끝), 6시간 넘게 켜져 있으면 24번 시트. 켜져 있어도 +N분은 막지 않는다(10-26). 조정안은 ④.
+// 타이머: 기록 카드 맨 아래 줄(▶ 타이머 / 진행 중 · 끝), 6시간 넘게 켜져 있으면 24번 시트. 켜져 있어도 +N분은 막지 않는다(10-26).
+// 목표 조정(11번, #33): /today 의 adjustment 가 있으면 그 제안마다 한 번 시트가 뜨고, 닫으면 '목표 맞춰볼까요?' 카드로 남는다.
 // 쉬어가는 주(#34): 진행 카드 맨 위에 '이번 주는 쉬어가요 · 다시 시작', 주 챌린지 진행은 숨김(달 챌린지는 줄인 목표로 그대로). 기록은 그대로.
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AdjustSheet } from '@/components/adjust-sheet';
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { RestBanner } from '@/components/rest-week';
 import { TimerRow } from '@/components/timer-row';
@@ -38,6 +40,9 @@ const TIME_OPTIONS = [5, 15, 30, 60].map((v) => ({ label: `+${v}분`, value: v }
 const COUNT_OPTIONS = [1, 2, 3].map((v) => ({ label: `+${v}회`, value: v }));
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 
+// 조정 제안(주 + 그때 틈 + 이유) — 탭을 오가도 같은 제안은 한 번만 저절로 뜬다
+const shownAdjust = new Set<string>(); // 이미 닫은 조정 제안
+
 function dateText(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
   return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${WEEKDAY[d.getUTCDay()]}요일`;
@@ -58,6 +63,7 @@ export default function TodayScreen() {
   const [staleManual, setStaleManual] = useState<{ id: string; elapsed: number } | null>(null); // '끝'을 눌렀는데 6시간 넘음 → 24번
   const [staleDismissed, setStaleDismissed] = useState<string | null>(null); // 열자마자 뜬 24번을 닫은 타이머(같은 타이머엔 다시 안 띄움)
 
+  const [adjOpen, setAdjOpen] = useState(false);
   // 다른 탭에서 챌린지를 바꾸고 돌아오면 다시
   const focused = useRef(false);
   const { reload } = today;
@@ -76,6 +82,14 @@ export default function TodayScreen() {
       }),
     [],
   );
+  const adj = today.data && !today.data.offline ? (today.data.adjustment ?? null) : null;
+  const adjKey = adj ? `${today.data?.weekStart}:${adj.gapMinutes}:${adj.reason}` : null;
+  // 처음 보는 제안이면 저절로 열림. 닫으면 그 제안은 '본 것'(탭을 오가도 다시 안 뜨고 카드로 남음)
+  const adjShown = adjOpen || (adjKey !== null && !shownAdjust.has(adjKey));
+  const closeAdj = () => {
+    if (adjKey) shownAdjust.add(adjKey);
+    setAdjOpen(false);
+  };
   useFocusEffect(
     useCallback(() => {
       if (focused.current) reload();
@@ -328,6 +342,22 @@ export default function TodayScreen() {
           </Pressable>
         ) : null}
 
+        {/* 11 목표 조정 — 시트를 닫았으면 여기서 다시 */}
+        {adj && !adjShown ? (
+          <Pressable
+            onPress={() => setAdjOpen(true)}
+            accessibilityRole="button"
+            style={[styles.prompt, { backgroundColor: c.surface, borderColor: c.cardBorder }]}
+          >
+            <Text kind="strong" style={styles.grow}>
+              이번 주 목표 맞춰볼까요?
+            </Text>
+            <Text kind="sub" color="accent">
+              보기 ›
+            </Text>
+          </Pressable>
+        ) : null}
+
         {/* 2 제안 한 줄 — 지금 틈 구간에 '언제'로 걸린 챌린지가 있을 때만 */}
         {d.suggestion ? (
           <Text kind="sub" color="inkSub">
@@ -416,6 +446,17 @@ export default function TodayScreen() {
         onAction2={() => void editLast()}
         onDismiss={() => setToast(null)}
       />
+      {adj && adjShown ? (
+        <AdjustSheet
+          adjustment={adj}
+          onClose={closeAdj}
+          onDone={(note) => {
+            closeAdj();
+            setToast({ text: note, recordId: null });
+            today.reload();
+          }}
+        />
+      ) : null}
       {editing ? (
         <RecordEditSheet
           key={editing.id}

@@ -5,11 +5,13 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AdjustSheet } from '@/components/adjust-sheet';
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { RestBanner, RestToggle } from '@/components/rest-week';
 import { Button, Card, Chip, Loading, Pressable, Text } from '@/components/ui';
 import { WeekExceptionsSheet } from '@/components/week-exceptions-sheet';
 import { WeekTimeline } from '@/components/week-timeline';
+import type { Adjustment } from '@/lib/adjust';
 import { ApiError, type GapPiece, getWeek } from '@/lib/api';
 import { radius, space } from '@/lib/theme';
 import { clock, DAY_NAMES, gapText } from '@/lib/timetable-draft';
@@ -34,6 +36,8 @@ export default function WeekScreen() {
   const [openDay, setOpenDay] = useState<number | null>(null);
   const [mode, setMode] = useState<'summary' | 'timeline'>('summary'); // 요약 ↔ 타임라인(16번, #36)
   const [exOpen, setExOpen] = useState(false); // 7 이번 주만 다른 일정(#30)
+  const [adj, setAdj] = useState<Adjustment | null>(null); // 11 — 일정을 저장해 틈이 줄었으면 바로(#33)
+  const [note, setNote] = useState<string | null>(null);
 
   // 웹에서 로그아웃 상태로 /week 를 바로 열거나(401), 시간표가 없어졌으면(409) 분기 화면으로(리뷰 10-23)
   if (week.error instanceof ApiError && week.error.status === 401) return <Redirect href="/" />;
@@ -62,6 +66,11 @@ export default function WeekScreen() {
           <Card>
             <RestBanner onChanged={week.reload} />
           </Card>
+        ) : null}
+        {note ? (
+          <Text kind="sub" color="accent" accessibilityLiveRegion="polite">
+            {note}
+          </Text>
         ) : null}
         <View style={styles.modes}>
           <Chip label="요약" on={mode === 'summary'} onPress={() => setMode('summary')} />
@@ -156,6 +165,21 @@ export default function WeekScreen() {
           onClose={() => setExOpen(false)}
           onSaved={() => {
             setExOpen(false);
+            week.reload();
+            // 조정안은 기록 진행이 필요해 /today 가 만든다 — 저장 뒤 한 번 읽어 있으면 바로 띄움(실패해도 오늘 탭 카드로 남음)
+            getToday()
+              .then((t) => setAdj(t.offline ? null : (t.adjustment ?? null)))
+              .catch(() => undefined);
+          }}
+        />
+      ) : null}
+      {adj ? (
+        <AdjustSheet
+          adjustment={adj}
+          onClose={() => setAdj(null)}
+          onDone={(text) => {
+            setAdj(null);
+            setNote(text);
             week.reload();
           }}
         />

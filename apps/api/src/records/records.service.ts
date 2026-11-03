@@ -20,6 +20,7 @@ import {
   type Rec,
 } from '../review/aggregate.js';
 import type { WeekDto } from '../weeks/weeks.dto.js';
+import { proposeAdjustment } from '../challenges/adjust.js';
 import { WeeksService } from '../weeks/weeks.service.js';
 import { Record as Rec0 } from './record.entity.js';
 import type {
@@ -451,6 +452,7 @@ export class RecordsService {
       empty: !week ? 'no_timetable' : cards.length === 0 ? 'no_challenges' : null,
       challenges: cards,
       timer: await this.runningTimer(me.id),
+      adjustment: week ? adjustmentOf(week, plan.challenges, cards, todayIdx, now) : null,
     };
   }
 
@@ -571,6 +573,47 @@ function isConstraint(e: unknown, name: string): boolean {
   return (
     e instanceof QueryFailedError &&
     (e as QueryFailedError & { driverError?: { constraint?: string } }).driverError?.constraint === name
+  );
+}
+
+// 목표 조정 제안(#33) — 이번 주 주 챌린지만. 쉬는 주·'그대로'·확정된 주는 안 묻는다. 계산은 challenges/adjust.ts.
+function adjustmentOf(
+  week: WeekDto,
+  plan: { id: string; groupId: string | null; myPeriod: { gapAtAdjust: number | null; finalizedAt: Date | null } | null }[],
+  cards: TodayChallengeDto[],
+  todayIdx: number,
+  now: Date,
+) {
+  if (week.isRest || week.adjustDismissed || week.finalizedAt) return null;
+  const meta = new Map(plan.map((c) => [c.id, c]));
+  const weekly = cards.filter((c) => c.period === 'week' && c.target !== null && !meta.get(c.id)?.myPeriod?.finalizedAt);
+  const adjusted = weekly.map((c) => meta.get(c.id)?.myPeriod?.gapAtAdjust).filter((g): g is number => g != null);
+  // 남은 틈 = 내일부터 일요일까지 요일별 틈 + 오늘 구간 중 지금 뒤
+  const kst = new Date(now.getTime() + 9 * 3_600_000);
+  const nowMin = kst.getUTCHours() * 60 + kst.getUTCMinutes();
+  const todayLeft = week.gap.pieces
+    .filter((p) => p.weekday === todayIdx)
+    .reduce((a, p) => a + Math.max(0, p.endMin - Math.max(p.startMin, nowMin)), 0);
+  const future = week.gap.days.slice(todayIdx + 1).reduce((a, b) => a + b, 0) + todayLeft;
+  return proposeAdjustment(
+    weekly.map((c) => ({
+      challengeId: c.id,
+      name: c.name,
+      measure: c.measure,
+      isHabit: c.isHabit,
+      isGroup: meta.get(c.id)?.groupId != null,
+      target: c.target as number,
+      minSessionMinutes: c.minSessionMinutes,
+      progress: c.progress,
+    })),
+    {
+      gapMinutes: week.gap.gapMinutes,
+      plainGapMinutes: week.plainGapMinutes,
+      lastGapAtAdjust: adjusted.length ? Math.min(...adjusted) : null,
+      futureGapMinutes: future,
+      weekday: todayIdx,
+      busyLabels: week.exceptions.filter((x) => !x.removes).map((x) => x.label),
+    },
   );
 }
 

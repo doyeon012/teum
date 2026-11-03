@@ -2,7 +2,7 @@ import { Check, Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, U
 import { ChallengeMember } from './challenge-member.entity.js';
 
 // docs/ERD.md member_periods — 참여자 한 명의 한 기간(주·달) 목표. 만들 때·기록 때 get-or-create.
-// 조정 칸(original_target·adjusted_at·gap_at_adjust)·월 목표 연결은 ④에서 더한다. 확정 칸(outcome·achieved_rate·finalized_at)은 회고·확정 이슈가 채운다.
+// 조정 칸(original_target·adjusted_at·gap_at_adjust)은 목표 조정(#33). 월 목표 연결은 ④ 월간에서 더한다. 확정 칸(outcome·achieved_rate·finalized_at)은 회고·확정 이슈가 채운다.
 @Entity('member_periods')
 @Unique('uq_member_periods_member_id_period_start', ['memberId', 'periodStart'])
 @Check('ck_member_periods_target', `"target" >= 0`)
@@ -30,6 +30,15 @@ export class MemberPeriod {
 
   @Column({ type: 'smallint', nullable: true, comment: 'count_min 일 때 1회 최소 분 — 그 기간 스냅샷' })
   minSessionMinutes: number | null;
+
+  @Column({ type: 'int', nullable: true, comment: '조정 전 목표 — 처음 조정 때만 채움(#33)' })
+  originalTarget: number | null;
+
+  @Column({ type: 'timestamptz', nullable: true, comment: '마지막 조정 시각' })
+  adjustedAt: Date | null;
+
+  @Column({ type: 'int', nullable: true, comment: '조정할 때 그 주 틈(분) — 틈이 더 줄어야 다시 묻는다' })
+  gapAtAdjust: number | null;
 
   @Column({ type: 'text', nullable: true, comment: '회고 결과 carry · stop' })
   outcome: 'carry' | 'stop' | null;

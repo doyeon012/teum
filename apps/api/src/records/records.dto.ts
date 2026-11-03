@@ -223,6 +223,31 @@ export class TodayGapPieceDto {
   @ApiProperty({ description: '이 구간에 이미 채운 분 — 끝난 기록만(켜진 타이머는 끌 때 들어감), 겹침은 한 번만' }) filledMinutes: number;
 }
 
+// 목표 조정 제안(#33, 화면 11) — challenges/adjust.ts 가 만든 것 그대로
+export class AdjustItemDto {
+  @ApiProperty() challengeId: string;
+  @ApiProperty() name: string;
+  @ApiProperty({ enum: MEASURES }) measure: Measure;
+  @ApiProperty({ description: "그룹 챌린지 — '내 목표만 바뀌어요'" }) isGroup: boolean;
+  @ApiProperty({ nullable: true, type: Number }) minSessionMinutes: number | null;
+  @ApiProperty({ description: '이번 주 진행(분 또는 회)' }) progress: number;
+  @ApiProperty({ description: '지금 목표' }) from: number;
+  @ApiProperty({ description: "제안 목표 — from 과 같으면 '그대로'" }) to: number;
+  @ApiProperty({ description: '지금 목표로 남은 분' }) remainFromMinutes: number;
+  @ApiProperty({ description: '제안 목표로 남은 분 — 앱은 켜고 끌 때 이 둘을 더하기만' }) remainToMinutes: number;
+}
+
+export class AdjustmentDto {
+  @ApiProperty({ enum: ['gap_cut', 'behind'], description: 'gap_cut = 이번 주만 다른 일정으로 틈이 줄었음 · behind = 목요일부터 남은 목표가 남은 틈보다 큼' })
+  reason: 'gap_cut' | 'behind';
+  @ApiProperty({ description: '줄어든 틈(분). behind 면 0' }) cutMinutes: number;
+  @ApiProperty({ nullable: true, type: String, description: "바빠요 이름(첫 번째) — '야근으로'" }) label: string | null;
+  @ApiProperty({ description: '이름이 둘 이상' }) moreLabels: boolean;
+  @ApiProperty() gapMinutes: number;
+  @ApiProperty({ description: '지금부터 일요일 끝까지 남은 틈(분)' }) futureGapMinutes: number;
+  @ApiProperty({ type: [AdjustItemDto] }) items: AdjustItemDto[];
+}
+
 export class TodayDto {
   @ApiProperty({ example: '2026-10-22', description: 'KST 오늘' }) date: string;
   @ApiProperty({ example: '2026-10-19' }) weekStart: string;
@@ -256,4 +281,6 @@ export class TodayDto {
   challenges: TodayChallengeDto[];
   @ApiProperty({ type: TimerDto, nullable: true, description: '켜진 타이머(어느 기기에서 켰든 같다). 없으면 null' })
   timer: TimerDto | null;
+  @ApiProperty({ type: AdjustmentDto, nullable: true, description: "목표 조정 제안(#33). 쉬는 주·'그대로' 고른 주·확정된 주·줄일 게 없으면 null" })
+  adjustment: AdjustmentDto | null;
 }

@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, Chip, Loading, Pressable, ProgressBar, Text } from '@/components/ui';
 import { ApiError, getReview, type ReviewChallenge, submitReview } from '@/lib/api';
 import { kstMondayOf, kstToday } from '@/lib/challenge-draft';
-import { initialChoices, resultLine, streakLine, weekRangeKo } from '@/lib/review';
+import { adjustLine, initialChoices, resultLine, streakLine, weekRangeKo } from '@/lib/review';
 import { minutesKo } from '@/lib/time';
 import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -189,6 +189,11 @@ function ResultRow({ ch, choice, onChoose }: { ch: ReviewChallenge; choice?: Out
         <View accessible={false} importantForAccessibility="no-hide-descendants">
           <ProgressBar ratio={ch.achievedRate} />
         </View>
+      ) : null}
+      {adjustLine(ch, minutesKo) ? (
+        <Text kind="xs" color="inkSub" num>
+          {adjustLine(ch, minutesKo)}
+        </Text>
       ) : null}
       {ch.archived ? (
         <Text kind="xs" color="inkSub">

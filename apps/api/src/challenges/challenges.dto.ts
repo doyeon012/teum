@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, ValidateIf } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
 import { MEASURES, type Measure, PERIODS, type Period, SCOPES, type Scope, WHEN_HINTS, type WhenHint } from './challenge.entity.js';
 
 const NAME = { min: 1, max: 30 };
@@ -14,6 +14,8 @@ export class PeriodTargetDto {
   @ApiProperty({ nullable: true, type: Number, description: 'count_min 일 때 1회 최소 분' }) minSessionMinutes: number | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time', description: '있으면 확정된 기간 — 목표 못 바꿈' })
   finalizedAt: Date | null;
+  @ApiProperty({ nullable: true, type: Number, description: '목표 조정(#33) 전 목표 — 조정 안 했으면 null' }) originalTarget: number | null;
+  @ApiProperty({ nullable: true, type: Number, description: '조정할 때 그 주 틈(분)' }) gapAtAdjust: number | null;
 }
 
 export class ChallengeDto {
@@ -167,4 +169,21 @@ export class ChallengesWeekDto {
   @ApiProperty({ type: [ChallengeCardDto], description: '끝내지 않은, 내가 참여 중인 챌린지(내가 만든 것 + 그룹에서 참여한 것). 만든 순서' }) challenges: ChallengeCardDto[];
   @ApiProperty({ type: [PendingChallengeDto], description: '이어하기 대기' }) pending: PendingChallengeDto[];
   @ApiProperty({ description: '그 주 전에 목표를 둔 적이 한 번도 없음 → 유형 추천 3개' }) firstWeek: boolean;
+}
+
+// POST /v1/weeks/{week}/adjustment(#33) — 맞추기(고른 것만 목표 줄임) 또는 그대로(그 주엔 다시 안 물음)
+export class AdjustTargetDto {
+  @ApiProperty({ format: 'uuid' }) @IsUUID() challengeId: string;
+  @ApiProperty({ description: '새 목표(분 또는 회). 지금 목표보다 클 수 없음 — 조정은 줄이기만' }) @IsInt() @Min(0) @Max(100000) target: number;
+}
+
+export class AdjustmentActionDto {
+  @ApiProperty({ enum: ['apply', 'keep'] }) @IsIn(['apply', 'keep']) action: 'apply' | 'keep';
+  @ApiPropertyOptional({ type: [AdjustTargetDto], maxItems: 50, description: 'apply 일 때 필수(1개 이상)' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => AdjustTargetDto)
+  targets?: AdjustTargetDto[];
 }

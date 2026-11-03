@@ -126,9 +126,9 @@ erDiagram
     date period_end
     int target "분 또는 회"
     smallint min_session_minutes "횟수+최소일 때 1회 최소, 그 기간 스냅샷"
-    int original_target "조정 전 (④에서 칼럼 추가)"
+    int original_target "조정 전 — 처음 조정 때만 (#33)"
     timestamptz adjusted_at
-    int gap_at_adjust "조정할 때 틈(분)"
+    int gap_at_adjust "조정할 때 틈(분) — 이보다 더 줄어야 다시 묻는다"
     uuid monthly_goal_id FK "월 목표 연결(개인). ④에서 칼럼 추가"
     text outcome "carry·stop·null"
     numeric achieved_rate "numeric(5,4) 확정 달성률(0~1)"

@@ -91,6 +91,8 @@ export class WeekDto {
   @ApiProperty({ example: '2026-10-19', description: 'KST 월요일' }) weekStart: string;
   @ApiProperty({ example: '평소' }) timetableName: string;
   @ApiProperty({ description: '쉬어가는 주' }) isRest: boolean;
+  @ApiProperty({ description: "목표 조정 제안에 '그대로'를 골랐음(#33) — 그 주엔 다시 안 묻는다" }) adjustDismissed: boolean;
+  @ApiProperty({ description: '이번 주만 다른 일정을 빼고 계산한 틈(분) — 조정 제안의 기준(#33)' }) plainGapMinutes: number;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) finalizedAt: Date | null;
   @ApiProperty({ type: GapDto, description: '이번 주만 다른 일정까지 반영한 틈(#30)' }) gap: GapDto;
   @ApiProperty({ type: [WeekExceptionDto], description: '그 주 이번 주만 다른 일정(날짜·시각 순)' })
