@@ -51,6 +51,11 @@ export class TimetablesService {
     return this.db.getRepository(Timetable).findOne({ where: { id }, relations: { blocks: true } });
   }
 
+  // 다른 모듈(weeks)용 조회. 내 것이고 보관 안 된 시간표 하나(이번 주 시간표 바꾸기, #32). 없으면 null.
+  async getMineActive(userId: string, id: string): Promise<Timetable | null> {
+    return this.db.getRepository(Timetable).findOne({ where: { id, userId, archivedAt: IsNull() } });
+  }
+
   // 다른 모듈(weeks)용 조회. 보관 안 된 시간표가 하나라도 있는지.
   async hasAny(userId: string): Promise<boolean> {
     return this.db.getRepository(Timetable).exists({ where: { userId, archivedAt: IsNull() } });

@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsString, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsString, IsUUID, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
 import { BlockInput } from '../timetables/timetables.dto.js';
 import { BUNDLES, type Bundle } from './gap.js';
 
@@ -80,6 +80,13 @@ export class PutWeekExceptionsDto {
   exceptions: WeekExceptionDto[];
 }
 
+// PUT /v1/weeks/{week}/timetable 입력(#32)
+export class PutWeekTimetableDto {
+  @ApiProperty({ format: 'uuid', description: '이번 주에 쓸 내 시간표(보관 안 된 것)' })
+  @IsUUID()
+  timetableId: string;
+}
+
 // PUT /v1/weeks/{week}/rest 입력(#34)
 export class PutWeekRestDto {
   @ApiProperty({ description: 'true = 이번 주 쉬어가기, false = 다시 시작' })
@@ -89,6 +96,7 @@ export class PutWeekRestDto {
 
 export class WeekDto {
   @ApiProperty({ example: '2026-10-19', description: 'KST 월요일' }) weekStart: string;
+  @ApiProperty({ description: '그 주가 쓰는 시간표(보관된 옛 행일 수 있음 — 고치면 새 행이라)' }) timetableId: string;
   @ApiProperty({ example: '평소' }) timetableName: string;
   @ApiProperty({ description: '쉬어가는 주' }) isRest: boolean;
   @ApiProperty({ description: "목표 조정 제안에 '그대로'를 골랐음(#33) — 그 주엔 다시 안 묻는다" }) adjustDismissed: boolean;

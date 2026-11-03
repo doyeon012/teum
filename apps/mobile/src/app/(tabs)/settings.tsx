@@ -1,5 +1,5 @@
 // 18 설정 — 처음 한 번 정한 것(유형·시간표)을 나중에 고치는 곳. 자주 오지 않아 목록 하나로 끝낸다(스토리보드 18번).
-// GET /me(세션) + GET /timetables. 알림·카테고리·그룹 칸은 그 이슈(③·⑤·'카테고리')에서 채운다.
+// GET /me(세션) + GET /timetables. 알림·카테고리·그룹 칸은 그 이슈(③·⑤·'카테고리')에서 채운다. 시간표 여러 개 관리는 3번 목록(#32).
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -58,6 +58,7 @@ export default function SettingsScreen() {
           .join(' · ')
       : '유형을 안 골랐어요';
   const current = timetables.data?.find((t) => t.isDefault) ?? timetables.data?.[0];
+  const count = timetables.data?.length ?? 0;
 
   const leave = () => {
     signOut();
@@ -107,15 +108,16 @@ export default function SettingsScreen() {
         {/* 2 내 시간표 → 3번. 바꾸면 다음 주부터 */}
         <Section title="내 시간표">
           <Row
-            label="지금"
-            value={current ? current.name : '없음'}
+            label="기본"
+            value={current ? `${current.name}${count > 1 ? ` · 저장된 시간표 ${count}개` : ''}` : '없음'}
             onPress={() => router.push('/timetable')}
-            hint="시간표 고치기"
+            hint="시간표 고치기·여러 개 관리"
           />
           <Text kind="xs" color="inkSub">
-            바꾸면 다음 주부터 반영돼요. 이번 주 틈은 그대로예요.
+            바꾸면 다음 주부터 반영돼요. 이번 주만 바꾸려면 이번 주 탭에서요.
           </Text>
-          {current ? (
+          {/* 하나뿐일 때만 여기서 지움 — 여러 개면 기본은 못 지워서(서버 409) 내 시간표 목록에서 다른 걸 지운다(#32) */}
+          {current && count === 1 ? (
             confirm === 'timetable' ? (
               <ConfirmBox
                 text="시간표를 지우면 이번 주 틈만 남고, 바로 새 시간표를 넣는 화면으로 가요"

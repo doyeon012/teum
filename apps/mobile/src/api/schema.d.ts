@@ -180,6 +180,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/weeks/{week}/timetable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["WeeksController_putTimetable_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/weeks/{week}/rest": {
         parameters: {
             query?: never;
@@ -820,6 +836,8 @@ export interface components {
              * @example 2026-10-19
              */
             weekStart: string;
+            /** @description 그 주가 쓰는 시간표(보관된 옛 행일 수 있음 — 고치면 새 행이라) */
+            timetableId: string;
             /** @example 평소 */
             timetableName: string;
             /** @description 쉬어가는 주 */
@@ -838,6 +856,13 @@ export interface components {
         PutWeekExceptionsDto: {
             /** @description 그 주 예외 전체(통째로 바꿈). 빈 배열이면 다 지움 */
             exceptions: components["schemas"]["WeekExceptionDto"][];
+        };
+        PutWeekTimetableDto: {
+            /**
+             * Format: uuid
+             * @description 이번 주에 쓸 내 시간표(보관 안 된 것)
+             */
+            timetableId: string;
         };
         PutWeekRestDto: {
             /** @description true = 이번 주 쉬어가기, false = 다시 시작 */
@@ -2070,6 +2095,32 @@ export interface operations {
         };
         responses: {
             /** @description 이번 주만 다른 일정 통째로 바꿈 → 다시 계산한 그 주 묶음. 이번 주만(다음 주는 400), 확정된 주는 409 PERIOD_FINALIZED */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekDto"];
+                };
+            };
+        };
+    };
+    WeeksController_putTimetable_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutWeekTimetableDto"];
+            };
+        };
+        responses: {
+            /** @description 이번 주에 쓸 시간표 바꾸기(학기 → 방학 같은) → 다시 계산한 그 주 묶음. 이번 주만(400), 내 시간표가 아니거나 보관됐으면 404, 확정된 주 409. 기본 시간표는 그대로(다음 주부터는 기본) */
             200: {
                 headers: {
                     [name: string]: unknown;

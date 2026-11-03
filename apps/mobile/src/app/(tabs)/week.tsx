@@ -11,6 +11,7 @@ import { RestBanner, RestToggle } from '@/components/rest-week';
 import { Button, Card, Chip, Loading, Pressable, Text } from '@/components/ui';
 import { WeekExceptionsSheet } from '@/components/week-exceptions-sheet';
 import { WeekTimeline } from '@/components/week-timeline';
+import { WeekTimetableSheet } from '@/components/week-timetable-sheet';
 import type { Adjustment } from '@/lib/adjust';
 import { ApiError, type GapPiece, getWeek } from '@/lib/api';
 import { radius, space } from '@/lib/theme';
@@ -38,6 +39,7 @@ export default function WeekScreen() {
   const [exOpen, setExOpen] = useState(false); // 7 이번 주만 다른 일정(#30)
   const [adj, setAdj] = useState<Adjustment | null>(null); // 11 — 일정을 저장해 틈이 줄었으면 바로(#33)
   const [note, setNote] = useState<string | null>(null);
+  const [ttOpen, setTtOpen] = useState(false); // 이번 주 시간표 바꾸기(#32)
 
   // 웹에서 로그아웃 상태로 /week 를 바로 열거나(401), 시간표가 없어졌으면(409) 분기 화면으로(리뷰 10-23)
   if (week.error instanceof ApiError && week.error.status === 401) return <Redirect href="/" />;
@@ -59,9 +61,18 @@ export default function WeekScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
         <Text kind="title">이번 주 틈</Text>
-        <Text kind="sub" color="inkSub">
-          {weekText(week.data.weekStart)} · 시간표: {week.data.timetableName}
-        </Text>
+        <View style={styles.subRow}>
+          <Text kind="sub" color="inkSub">
+            {weekText(week.data.weekStart)} · 시간표: {week.data.timetableName}
+          </Text>
+          {!week.data.finalizedAt ? (
+            <Pressable onPress={() => setTtOpen(true)} accessibilityRole="button" accessibilityLabel="이번 주 시간표 바꾸기" hitSlop={8}>
+              <Text kind="sub" color="accent">
+                바꾸기
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
         {week.data.isRest ? (
           <Card>
             <RestBanner onChanged={week.reload} />
@@ -173,6 +184,17 @@ export default function WeekScreen() {
           }}
         />
       ) : null}
+      {ttOpen ? (
+        <WeekTimetableSheet
+          currentId={week.data.timetableId}
+          onClose={() => setTtOpen(false)}
+          onSaved={() => {
+            setTtOpen(false);
+            setNote('이번 주 시간표를 바꿨어요');
+            week.reload();
+          }}
+        />
+      ) : null}
       {adj ? (
         <AdjustSheet
           adjustment={adj}
@@ -278,4 +300,5 @@ const styles = StyleSheet.create({
   bundle: { borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.s, gap: 2 },
   actions: { gap: space.s, marginTop: space.s },
   modes: { flexDirection: 'row', gap: space.xs },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, flexWrap: 'wrap' },
 });
