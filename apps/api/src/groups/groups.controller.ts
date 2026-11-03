@@ -16,7 +16,6 @@ import type { AuthedRequest } from '../auth/auth.guard.js';
 import { Public } from '../auth/public.decorator.js';
 import { apiError } from '../common/errors.js';
 import { AcceptInviteDto, AcceptInviteResultDto, CreateGroupDto, GroupDto, GroupListDto, InviteCodeDto, InvitePreviewDto } from './groups.dto.js';
-import { AccountService } from './account.service.js';
 import { GroupsService } from './groups.service.js';
 
 // 초대 코드 모양이 아니면 DB 를 보지 않고 404(base32 10자, 소문자로 와도 받는다).
@@ -63,20 +62,7 @@ export class GroupsController {
   }
 }
 
-// DELETE /v1/me — 탈퇴. 경로는 me 지만 그룹 정리와 한 트랜잭션이라 여기(users 는 맨 아래라 groups 를 못 부름, #41).
-@ApiTags('me')
-@ApiBearerAuth()
-@Controller('me')
-export class AccountController {
-  constructor(private readonly account: AccountService) {}
 
-  @Delete()
-  @HttpCode(204)
-  @ApiNoContentResponse({ description: '탈퇴. 이름·이메일 삭제, 토큰 전부 무효, 그룹은 전부 나감(주인이면 넘김·마지막이면 닫힘)' })
-  withdraw(@Req() req: AuthedRequest): Promise<void> {
-    return this.account.withdraw(req.user.id);
-  }
-}
 
 @ApiTags('groups')
 @Controller('invites')

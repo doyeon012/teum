@@ -1642,7 +1642,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 탈퇴. 이름·이메일 삭제, 토큰 전부 무효, 그룹은 전부 나감(주인이면 넘김·마지막이면 닫힘) */
+            /** @description 탈퇴. 이름·이메일·기록·시간표 일정·카테고리·이번 주만 다른 일정을 지우고, 혼자 챌린지 이름·문의 본문은 가림. 그룹은 전부 나감(주인이면 넘김). 확정 숫자만 남음. 토큰 전부 무효 */
             204: {
                 headers: {
                     [name: string]: unknown;

@@ -556,6 +556,11 @@ export class RecordsService {
       .slice(0, n)
       .map((r) => Math.round(((r.endedAt as Date).getTime() - r.startedAt.getTime()) / 60_000));
   }
+  // 탈퇴(#90 A안, 11-03) — admin AccountService 가 한 트랜잭션(em)에서 부른다. 정책: 확정 숫자(user_weeks·member_periods)만 남기고 개인 내용은 지운다.
+  async purgeForWithdraw(em: EntityManager, userId: string): Promise<void> {
+    await em.query(`DELETE FROM records WHERE user_id = $1`, [userId]); // 켜진 타이머 포함. 확정 숫자는 user_weeks·member_periods 에 이미 있음
+  }
+
 }
 
 function isConstraint(e: unknown, name: string): boolean {

@@ -174,7 +174,7 @@ export default function SettingsScreen() {
           )}
           {confirm === 'withdraw' ? (
             <ConfirmBox
-              text="이름·이메일과 개인 기록이 지워지고, 같은 구글 계정으로는 다시 못 들어와요. 확정된 집계 숫자만 남아요"
+              text="이름·이메일, 기록, 시간표 일정, 카테고리가 지워지고 그룹에서도 나가요. 같은 구글 계정으로는 다시 못 들어와요. 지난 주들의 확정된 숫자만 이름 없이 남고, 로그인 기록은 90일 뒤 지워져요"
               yes="탈퇴하기"
               busy={busy}
               onYes={() => void run('withdraw')}

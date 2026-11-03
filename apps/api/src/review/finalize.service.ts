@@ -42,14 +42,17 @@ export class FinalizeService {
     const createdWeeks = await this.createMissingWeeks(lastWeek, attempt);
 
     const weeks = (await this.db.query(
-      `SELECT user_id, week_start::text AS w FROM user_weeks WHERE finalized_at IS NULL AND week_start <= $1::date ORDER BY week_start, user_id LIMIT ${MAX_ROWS}`,
+      // 탈퇴한 사람은 건너뜀 — 기록을 지웠으니 지금 확정하면 0 이 '확정 숫자'로 남는다(확정 안 된 기간은 숫자 없이 둠, #90 리뷰)
+      `SELECT w.user_id, w.week_start::text AS w FROM user_weeks w JOIN users u ON u.id = w.user_id
+        WHERE w.finalized_at IS NULL AND w.week_start <= $1::date AND u.deleted_at IS NULL ORDER BY w.week_start, w.user_id LIMIT ${MAX_ROWS}`,
       [lastWeek],
     )) as { user_id: string; w: string }[];
     let doneWeeks = 0;
     for (const r of weeks) if (await attempt(`week ${r.w}`, () => this.finalizeWeek(r.user_id, r.w, now))) doneWeeks++; // 주 오름차순 — 앞 주의 저장 연속을 다음 주가 쓴다
 
     const periods = (await this.db.query(
-      `SELECT id FROM member_periods WHERE finalized_at IS NULL AND period_end <= $1::date ORDER BY period_end LIMIT ${MAX_ROWS}`,
+      `SELECT p.id FROM member_periods p JOIN challenge_members m ON m.id = p.member_id JOIN users u ON u.id = m.user_id
+        WHERE p.finalized_at IS NULL AND p.period_end <= $1::date AND u.deleted_at IS NULL ORDER BY p.period_end LIMIT ${MAX_ROWS}`,
       [lastEnd],
     )) as { id: string }[];
     let donePeriods = 0;

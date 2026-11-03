@@ -461,6 +461,17 @@ export class ChallengesService {
       .getOne();
     return row ? toPeriodDto(row) : null;
   }
+  // 탈퇴(#90 A안, 11-03) — admin AccountService 가 한 트랜잭션(em)에서 부른다. 정책: 확정 숫자(user_weeks·member_periods)만 남기고 개인 내용은 지운다.
+  // 혼자 챌린지는 이름을 가리고 끝냄(지우면 member_periods 확정 달성률도 지워져서). 그룹 챌린지는 나가기에서 주인이 넘어갔고 이름은 그룹 것이라 그대로 —
+  // 단 마지막 멤버로 나가 그룹이 닫혀 넘길 사람이 없었던 것은 여전히 내 것이라 같이 가림(#90 리뷰). leaveAllTx 뒤에 부른다.
+  async anonymizeForWithdraw(em: EntityManager, userId: string): Promise<void> {
+    await em.query(
+      `UPDATE challenges SET name = '(탈퇴)', category_id = NULL, archived_at = COALESCE(archived_at, now())
+        WHERE owner_id = $1 AND (scope = 'solo' OR group_id IN (SELECT id FROM groups WHERE closed_at IS NOT NULL))`,
+      [userId],
+    );
+  }
+
 }
 
 // 넘어온 양: 바로 앞 기간(끝난 날 = 이번 기간 시작 전날)이 '다음 주로'였고 확정돼 못 채운 게 있을 때만.

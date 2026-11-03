@@ -72,6 +72,11 @@ export class CategoriesService {
     }
     return toDto(await repo.findOneByOrFail({ id: cur.id }));
   }
+  // 탈퇴(#90 A안, 11-03) — admin AccountService 가 한 트랜잭션(em)에서 부른다. 정책: 확정 숫자(user_weeks·member_periods)만 남기고 개인 내용은 지운다.
+  async purgeForWithdraw(em: EntityManager, userId: string): Promise<void> {
+    await em.query(`DELETE FROM categories WHERE user_id = $1`, [userId]); // 부모·자식 한 문장 — challenges.category_id 는 SET NULL
+  }
+
 }
 
 function toDto(c: Pick<Category, 'id' | 'name' | 'hidden'>): CategoryDto {
