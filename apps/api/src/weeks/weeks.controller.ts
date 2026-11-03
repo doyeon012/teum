@@ -5,10 +5,10 @@ import { apiError } from '../common/errors.js';
 import { kstWeekStart, parseWeek } from '../common/kst.js';
 import { checkBlocks } from '../timetables/timetables.service.js';
 import { computeGap } from './gap.js';
-import { GapDto, GapPreviewDto, PutWeekExceptionsDto, PutWeekRestDto, WeekDto } from './weeks.dto.js';
+import { GapDto, GapPreviewDto, PutWeekExceptionsDto, PutWeekRestDto, PutWeekTimetableDto, WeekDto } from './weeks.dto.js';
 import { WeeksService } from './weeks.service.js';
 
-// API weeks 중 미리보기 + 이번 주 묶음 + 이번 주만 다른 일정(#30) + 쉬어가기(#34). 조정은 #33.
+// API weeks 중 미리보기 + 이번 주 묶음 + 이번 주만 다른 일정(#30) + 쉬어가기(#34) + 이번 주 시간표 바꾸기(#32). 조정 저장은 challenges(#33).
 @ApiTags('weeks')
 @ApiBearerAuth()
 @Controller('weeks')
@@ -38,6 +38,18 @@ export class WeeksController {
     // 다음 주는 막는다 — 다음 주 행을 지금 시간표로 굳히면 그 뒤 시간표를 고쳐도 다음 주에 안 들어가서(리뷰 11-02)
     if (!weekStart || weekStart !== thisWeek) throw apiError('VALIDATION', '이번 주만 바꿀 수 있어요');
     return this.weeks.putExceptions(req.user.id, weekStart, req.user.mealsAsGap, body.exceptions);
+  }
+
+  @Put(':week/timetable')
+  @ApiOkResponse({
+    type: WeekDto,
+    description: '이번 주에 쓸 시간표 바꾸기(학기 → 방학 같은) → 다시 계산한 그 주 묶음. 이번 주만(400), 내 시간표가 아니거나 보관됐으면 404, 확정된 주 409. 기본 시간표는 그대로(다음 주부터는 기본)',
+  })
+  putTimetable(@Req() req: AuthedRequest, @Param('week') raw: string, @Body() body: PutWeekTimetableDto): Promise<WeekDto> {
+    const now = new Date();
+    const weekStart = parseWeek(raw, now);
+    if (!weekStart || weekStart !== kstWeekStart(now)) throw apiError('VALIDATION', '이번 주만 바꿀 수 있어요');
+    return this.weeks.setTimetable(req.user.id, weekStart, req.user.mealsAsGap, body.timetableId);
   }
 
   @Put(':week/rest')

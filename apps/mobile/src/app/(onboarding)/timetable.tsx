@@ -1,11 +1,12 @@
 // 3 내 시간표 — GET·POST·PUT /v1/timetables + PATCH /me { mealsAsGap } (화면별데이터 3번, 설계 10-21).
 // 위쪽(기본 생활 한 줄 · 칩 한 줄 · 안내 한 줄)은 고정, 그 아래 요일×시간 그리드만 스크롤, 저장은 맨 아래(grill 10-21).
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TimetableGrid } from '@/components/timetable-grid';
+import { TimetableListSheet } from '@/components/timetable-list-sheet';
 import { Button, Chip, Loading, Pressable, Sheet, Text, TimeStepper, Warn } from '@/components/ui';
 import {
   ApiError,
@@ -52,6 +53,10 @@ export default function TimetableScreen() {
   const c = usePalette();
   const { me } = useSession();
   const list = useApi((signal) => getTimetables(signal));
+  // 고치는 시간표(#32) — ?id= 로 고름, 없으면 기본. 목록 시트에서 고르면 그 시간표로 다시 그린다
+  const params = useLocalSearchParams<{ id?: string }>();
+  const [pickedId, setPickedId] = useState<string | undefined>(params.id);
+  const [listOpen, setListOpen] = useState(false);
   // 세션(/me)도 기다린다 — 새로고침으로 바로 열면 목록이 먼저 와서, 식사 설정이 false 로 시작해 저장 때 조용히 꺼지던 버그(10-21 ego-lite)
   if (!list.data || !me) {
     return (
@@ -60,8 +65,28 @@ export default function TimetableScreen() {
       </SafeAreaView>
     );
   }
-  // ①은 시간표 하나(기본). 여러 개 ▾ 는 ④.
-  return <Editor current={list.data.find((t) => t.isDefault)} />;
+  const all = list.data;
+  const current = all.find((t) => t.id === pickedId) ?? all.find((t) => t.isDefault);
+  return (
+    <>
+      <Editor key={current?.id ?? 'new'} current={current} onOpenList={all.length ? () => setListOpen(true) : undefined} />
+      {listOpen ? (
+        <TimetableListSheet
+          timetables={all}
+          currentId={current?.id}
+          onPick={(id) => {
+            setPickedId(id);
+            setListOpen(false);
+          }}
+          onChanged={(id) => {
+            if (id) setPickedId(id);
+            list.reload();
+          }}
+          onClose={() => setListOpen(false)}
+        />
+      ) : null}
+    </>
+  );
 }
 
 // 시트에 띄우는 내용. index 가 있으면 그 한 줄(그 요일만) 고치기, 없으면 새로 넣기.
@@ -77,7 +102,7 @@ type Seed = {
   hint?: string;
 };
 
-function Editor({ current }: { current: Timetable | undefined }) {
+function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpenList?: () => void }) {
   const c = usePalette();
   const { me, refresh } = useSession();
   const [init] = useState(() => splitTimetable(current));
@@ -190,7 +215,26 @@ function Editor({ current }: { current: Timetable | undefined }) {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <View style={styles.top}>
-        <Text kind="title">내 시간표</Text>
+        <View style={styles.titleRow}>
+          <Text kind="title" style={styles.grow}>
+            내 시간표
+          </Text>
+          {onOpenList && current ? (
+            <Pressable
+              onPress={onOpenList}
+              accessibilityRole="button"
+              accessibilityLabel={`지금 ${current.name}${current.isDefault ? '(기본)' : ''}, 시간표 목록 열기`}
+              style={[styles.rowBtn, styles.pick, { backgroundColor: c.surface }]}
+            >
+              <Text kind="strong" numberOfLines={1} style={styles.pickName}>
+                {current.name}
+              </Text>
+              <Text kind="sub" color="accent">
+                ▾
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
         <Pressable
           onPress={() => setBasicOpen(true)}
           accessibilityRole="button"
@@ -646,6 +690,9 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: space.xl - 4, paddingTop: space.xl },
   top: { paddingHorizontal: space.l, paddingTop: space.l, gap: space.s },
   basicRow: { borderRadius: radius.m, paddingHorizontal: space.m },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  pick: { borderRadius: radius.pill, paddingHorizontal: space.m, gap: space.xs, maxWidth: 180 },
+  pickName: { flexShrink: 1 },
   chipRow: { flexGrow: 0, marginTop: space.s },
   chips: { flexDirection: 'row', gap: space.s, paddingHorizontal: space.l },
   hint: { paddingHorizontal: space.l, marginTop: space.s },

@@ -44,6 +44,7 @@ export class WeeksService {
     }
     return {
       weekStart: row.weekStart,
+      timetableId: t.id,
       timetableName: t.name,
       isRest: row.isRest,
       adjustDismissed: row.adjustDismissed,
@@ -108,6 +109,23 @@ export class WeeksService {
           gap.gapMinutes,
         ]);
       }
+    });
+    return this.get(userId, weekStart, mealsAsGap);
+  }
+
+  // 이번 주 시간표 바꾸기(#32). 행이 없으면 get 이 기본으로 먼저 만들고, 바꾼 뒤 get 이 틈을 다시 계산해 저장 틈도 맞춘다(확정 전만).
+  // 식사 설정은 그 주 행의 스냅샷 그대로. 같은 사람 동시 쓰기는 users 행 잠금.
+  async setTimetable(userId: string, weekStart: string, mealsAsGap: boolean, timetableId: string): Promise<WeekDto> {
+    const t = await this.timetables.getMineActive(userId, timetableId);
+    if (!t) throw apiError('NOT_FOUND', '시간표를 찾을 수 없어요');
+    await this.get(userId, weekStart, mealsAsGap);
+    await this.db.transaction(async (em) => {
+      await em.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
+      const [w] = (await em.query('SELECT finalized_at FROM user_weeks WHERE user_id = $1 AND week_start = $2', [userId, weekStart])) as {
+        finalized_at: Date | null;
+      }[];
+      if (w?.finalized_at) throw apiError('PERIOD_FINALIZED');
+      await em.query('UPDATE user_weeks SET timetable_id = $3 WHERE user_id = $1 AND week_start = $2', [userId, weekStart, t.id]);
     });
     return this.get(userId, weekStart, mealsAsGap);
   }
