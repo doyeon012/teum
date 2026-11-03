@@ -226,6 +226,8 @@ export class TodayGapPieceDto {
 export class TodayDto {
   @ApiProperty({ example: '2026-10-22', description: 'KST 오늘' }) date: string;
   @ApiProperty({ example: '2026-10-19' }) weekStart: string;
+  @ApiProperty({ description: "이번 주 쉬어가기(#34) — 앱은 주 챌린지 진행 대신 '이번 주는 쉬어가요 · 다시 시작'. 기록은 그대로 됨" })
+  isRest: boolean;
   @ApiProperty({ nullable: true, type: Number, description: '오늘 틈 몫(요일별 틈). 시간표 없으면 null' })
   todayGapMinutes: number | null;
   @ApiProperty({

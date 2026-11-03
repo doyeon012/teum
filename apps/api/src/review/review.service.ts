@@ -8,7 +8,7 @@ import { periodForWeek } from '../challenges/period.js';
 import { apiError } from '../common/errors.js';
 import { addDays, kstWeekStart } from '../common/kst.js';
 import { WeeksService } from '../weeks/weeks.service.js';
-import { achievedRate, clippedMinutes, deadlineOf, finalStreak, mergedMinutes, msRange, progressOf, type Rec } from './aggregate.js';
+import { achievedRate, clippedMinutes, deadlineOf, finalStreak, mergedMinutes, msRange, progressOf, restAdjustedTarget, type Rec } from './aggregate.js';
 import { weekFacts } from './facts.js';
 import type { Outcome, ReviewCategoryDto, ReviewChallengeDto, ReviewDto } from './review.dto.js';
 
@@ -91,24 +91,34 @@ export class ReviewService {
     }[];
     const cur = kstWeekStart(now);
     const canSubmit = canSubmitWeek(weekStart, now);
+    // 쉬어가기(#34): 이 주를 쉬었으면 주 챌린지는 보류(달성률 없음·못 채운 양 0), 달 챌린지는 그 달 쉰 주만큼 줄인 목표 — 확정 크론과 같은 규칙
+    const resting = week?.is_rest ?? false;
+    const monthRest = new Set(
+      ((await this.db.query(
+        `SELECT week_start::text AS w FROM user_weeks WHERE user_id = $1 AND is_rest AND week_start BETWEEN $2::date - 6 AND $3::date`,
+        [me.id, month.start, month.end],
+      )) as { w: string }[]).map((r) => r.w),
+    );
     const challenges: ReviewChallengeDto[] = periods.map((p) => {
       const isWeek = p.period === 'week';
+      const held = isWeek && resting;
+      const target = isWeek ? p.target : restAdjustedTarget(p.target, month.start, month.end, monthRest);
       const mine = (isWeek ? counted : countedMonth).filter((r) => r.memberId === p.member_id);
       const live = progressOf(p.measure, p.is_habit, p.min_session_minutes, mine, isWeek ? wk : mo);
-      const rate = p.finalized_at ? (p.achieved_rate === null ? null : Number(p.achieved_rate)) : achievedRate(live, p.target);
+      const rate = p.finalized_at ? (p.achieved_rate === null ? null : Number(p.achieved_rate)) : held ? null : achievedRate(live, target);
       // 확정 뒤엔 진행도 저장 달성률에서 — 확정 뒤 지운 기록에 진행만 흔들려 막대·숫자·넘어온 양이 어긋나지 않게(리뷰 10-26). 100% 넘게 한 건 라이브 값이 더 크다
-      const progress = p.finalized_at && rate !== null ? (rate >= 1 ? Math.max(live, p.target) : Math.round(rate * p.target)) : live;
+      const progress = p.finalized_at && rate !== null ? (rate >= 1 ? Math.max(live, target) : Math.round(rate * target)) : live;
       return {
         id: p.id,
         name: p.name,
         measure: p.measure,
         period: p.period,
         isHabit: p.is_habit,
-        target: p.target,
+        target,
         minSessionMinutes: p.min_session_minutes,
         progress,
         achievedRate: rate,
-        shortfall: p.target > 0 ? Math.max(0, p.target - progress) : 0,
+        shortfall: !held && target > 0 ? Math.max(0, target - progress) : 0,
         outcome: p.outcome,
         archived: p.archived_at !== null,
         choosable: isWeek && p.archived_at === null && canSubmit,

@@ -1,13 +1,15 @@
 // 9 오늘(홈) — GET /today 한 장(화면별데이터 9번). 앱을 열면 바로 여기, 3초 안에 기록하고 닫는다.
 // 오늘 틈 + 남은 틈 + 연속 → 제안 한 줄 → 진행 3개(+접힘) → 챌린지 고르기 → +5/+15/+30/+60 · 방금 끝(횟수면 +1/+2/+3) → 토스트 되돌리기.
 // 빈 상태(19번): 시간표 없음 → 3번, 챌린지 없음 → 챌린지 탭. 고치기(10번 시트)는 토스트 '고치기' 또는 진행 카드 → 이번 주 기록 목록 → 한 줄.
-// 타이머: 기록 카드 맨 아래 줄(▶ 타이머 / 진행 중 · 끝), 6시간 넘게 켜져 있으면 24번 시트. 켜져 있어도 +N분은 막지 않는다(10-26). 조정안·쉬어가기는 ④.
+// 타이머: 기록 카드 맨 아래 줄(▶ 타이머 / 진행 중 · 끝), 6시간 넘게 켜져 있으면 24번 시트. 켜져 있어도 +N분은 막지 않는다(10-26). 조정안은 ④.
+// 쉬어가는 주(#34): 진행 카드 맨 위에 '이번 주는 쉬어가요 · 다시 시작', 주 챌린지 진행은 숨김(달 챌린지는 줄인 목표로 그대로). 기록은 그대로.
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RecordEditSheet } from '@/components/record-edit-sheet';
+import { RestBanner } from '@/components/rest-week';
 import { TimerRow } from '@/components/timer-row';
 import { TodayGaps } from '@/components/today-gaps';
 import { TimerStaleSheet } from '@/components/timer-stale-sheet';
@@ -121,8 +123,10 @@ export default function TodayScreen() {
   }
 
   const current = d.challenges.find((x) => x.id === (picked ?? d.lastChallengeId)) ?? d.challenges[0];
-  const top = showAll ? d.challenges : d.challenges.slice(0, 3);
-  const rest = d.challenges.length - 3;
+  const resting = d.isRest === true; // 옛 캐시(오프라인)엔 칸이 없을 수 있어서
+  const shown = resting ? d.challenges.filter((x) => x.period !== 'week') : d.challenges;
+  const top = showAll ? shown : shown.slice(0, 3);
+  const rest = shown.length - 3;
 
   const record = async (body: { minutes?: number; qty?: number }) => {
     if (!current || busyRef.current) return;
@@ -331,8 +335,9 @@ export default function TodayScreen() {
           </Text>
         ) : null}
 
-        {/* 3 진행률 — 오늘 할 만한 것 3개, 나머지 접힘 */}
+        {/* 3 진행률 — 오늘 할 만한 것 3개, 나머지 접힘. 쉬는 주면 맨 위에 한 줄 + 주 챌린지는 숨김 */}
         <Card>
+          {resting ? <RestBanner onChanged={today.reload} /> : null}
           {top.map((ch) => (
             <View key={ch.id}>
               <ProgressRow

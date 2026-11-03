@@ -5,10 +5,10 @@ import { apiError } from '../common/errors.js';
 import { kstWeekStart, parseWeek } from '../common/kst.js';
 import { checkBlocks } from '../timetables/timetables.service.js';
 import { computeGap } from './gap.js';
-import { GapDto, GapPreviewDto, PutWeekExceptionsDto, WeekDto } from './weeks.dto.js';
+import { GapDto, GapPreviewDto, PutWeekExceptionsDto, PutWeekRestDto, WeekDto } from './weeks.dto.js';
 import { WeeksService } from './weeks.service.js';
 
-// API weeks 중 미리보기 + 이번 주 묶음 + 이번 주만 다른 일정(#30). 쉬어가기·조정은 ④.
+// API weeks 중 미리보기 + 이번 주 묶음 + 이번 주만 다른 일정(#30) + 쉬어가기(#34). 조정은 #33.
 @ApiTags('weeks')
 @ApiBearerAuth()
 @Controller('weeks')
@@ -38,6 +38,18 @@ export class WeeksController {
     // 다음 주는 막는다 — 다음 주 행을 지금 시간표로 굳히면 그 뒤 시간표를 고쳐도 다음 주에 안 들어가서(리뷰 11-02)
     if (!weekStart || weekStart !== thisWeek) throw apiError('VALIDATION', '이번 주만 바꿀 수 있어요');
     return this.weeks.putExceptions(req.user.id, weekStart, req.user.mealsAsGap, body.exceptions);
+  }
+
+  @Put(':week/rest')
+  @ApiOkResponse({
+    type: WeekDto,
+    description: '이번 주 쉬어가기 켜기/끄기 → 그 주 묶음. 이번 주만(지난 주·다음 주는 400 — 지나간 주를 뒤늦게 쉬어 연속을 살리지 못하게), 확정된 주는 409 PERIOD_FINALIZED',
+  })
+  putRest(@Req() req: AuthedRequest, @Param('week') raw: string, @Body() body: PutWeekRestDto): Promise<WeekDto> {
+    const now = new Date();
+    const weekStart = parseWeek(raw, now);
+    if (!weekStart || weekStart !== kstWeekStart(now)) throw apiError('VALIDATION', '이번 주만 쉬어갈 수 있어요');
+    return this.weeks.setRest(req.user.id, weekStart, req.user.mealsAsGap, body.on);
   }
 
   @Post('preview')

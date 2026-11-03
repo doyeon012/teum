@@ -519,6 +519,51 @@
         ]
       }
     },
+    "/v1/weeks/{week}/rest": {
+      "put": {
+        "operationId": "WeeksController_putRest_v1",
+        "parameters": [
+          {
+            "name": "week",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutWeekRestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "이번 주 쉬어가기 켜기/끄기 → 그 주 묶음. 이번 주만(지난 주·다음 주는 400 — 지나간 주를 뒤늦게 쉬어 연속을 살리지 못하게), 확정된 주는 409 PERIOD_FINALIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "weeks"
+        ]
+      }
+    },
     "/v1/weeks/preview": {
       "post": {
         "operationId": "WeeksController_preview_v1",
@@ -2545,6 +2590,18 @@
           "exceptions"
         ]
       },
+      "PutWeekRestDto": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "description": "true = 이번 주 쉬어가기, false = 다시 시작"
+          }
+        },
+        "required": [
+          "on"
+        ]
+      },
       "GapPreviewDto": {
         "type": "object",
         "properties": {
@@ -3686,6 +3743,10 @@
             "type": "string",
             "example": "2026-10-19"
           },
+          "isRest": {
+            "type": "boolean",
+            "description": "이번 주 쉬어가기(#34) — 앱은 주 챌린지 진행 대신 '이번 주는 쉬어가요 · 다시 시작'. 기록은 그대로 됨"
+          },
           "todayGapMinutes": {
             "type": "number",
             "nullable": true,
@@ -3761,6 +3822,7 @@
         "required": [
           "date",
           "weekStart",
+          "isRest",
           "todayGapMinutes",
           "todayPieces",
           "weekGapMinutes",

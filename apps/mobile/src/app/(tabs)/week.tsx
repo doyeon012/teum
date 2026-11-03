@@ -1,11 +1,12 @@
 // 6 이번 주 틈 — GET /v1/weeks/current (화면별데이터 6번, grill 10-23). 틈이 엔진이라는 게 드러나는 첫 화면.
-// 숫자 + 계산식 · 요일별 막대(누르면 그날 틈 목록이 아래에 펼쳐짐, 화면 하나 더 안 만듦) · 묶음 · 다음 화면 버튼 자리(7·8번은 ④·① 다음 이슈).
+// 숫자 + 계산식 · 요일별 막대(누르면 그날 틈 목록이 아래에 펼쳐짐, 화면 하나 더 안 만듦) · 묶음 · 7번 예외 · 8번 챌린지 · 쉬어가기(#34).
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RecordEditSheet } from '@/components/record-edit-sheet';
+import { RestBanner, RestToggle } from '@/components/rest-week';
 import { Button, Card, Chip, Loading, Pressable, Text } from '@/components/ui';
 import { WeekExceptionsSheet } from '@/components/week-exceptions-sheet';
 import { WeekTimeline } from '@/components/week-timeline';
@@ -57,6 +58,11 @@ export default function WeekScreen() {
         <Text kind="sub" color="inkSub">
           {weekText(week.data.weekStart)} · 시간표: {week.data.timetableName}
         </Text>
+        {week.data.isRest ? (
+          <Card>
+            <RestBanner onChanged={week.reload} />
+          </Card>
+        ) : null}
         <View style={styles.modes}>
           <Chip label="요약" on={mode === 'summary'} onPress={() => setMode('summary')} />
           <Chip label="타임라인" on={mode === 'timeline'} onPress={() => setMode('timeline')} />
@@ -129,7 +135,7 @@ export default function WeekScreen() {
           </Card>
         ) : null}
 
-        {/* 4·5·6 다음 화면 자리 — 7번 예외(④) · 8번 챌린지 · 쉬어가기(④)는 아직 */}
+        {/* 4 이번 주만 다른 일정(7번) · 5 챌린지(8번) · 6 쉬어가기(#34 — 쉬는 중이면 위 한 줄에 '다시 시작') */}
         <View style={styles.actions}>
           <Button kind="secondary" onPress={() => setExOpen(true)}>
             {`이번 주만 다른 일정${week.data.exceptions?.length ? ` · ${week.data.exceptions.length}개` : ''}`}
@@ -138,6 +144,7 @@ export default function WeekScreen() {
           <Button kind="text" onPress={() => router.push('/timetable')}>
             시간표 고치기 (다음 주부터)
           </Button>
+          {!week.data.isRest ? <RestToggle onChanged={week.reload} /> : null}
         </View>
         </>
         )}

@@ -157,6 +157,11 @@ export function putWeekExceptions(week: string, exceptions: WeekException[]): Pr
   return call<Week>(`/v1/weeks/${week}/exceptions`, { method: 'PUT', body: JSON.stringify({ exceptions }) });
 }
 
+// 쉬어가기 켜기/끄기(#34) — 이번 주만. 다음 주는 자동으로 돌아옴
+export function putWeekRest(week: string, on: boolean): Promise<Week> {
+  return call<Week>(`/v1/weeks/${week}/rest`, { method: 'PUT', body: JSON.stringify({ on }) });
+}
+
 export const apiBaseUrl = BASE_URL;
 
 // 관리자 29번. 커서 방식(API 1장): 앞 응답의 nextCursor 를 넘기면 다음 장.

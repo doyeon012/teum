@@ -1,7 +1,7 @@
 // 집계의 유일한 정의(코드설계 2-5). 기록 목록 → 진행(달성) · 채운 시간(겹침 합침) · 연속. DB 를 모르는 순수 함수.
 // 확정 전 화면(/today · 회고)도 확정 크론도 전부 여기를 부른다 — 틈이 weeks/gap.ts 하나인 것과 같은 원칙.
 // 규칙(기획노트 10-21): 기간 경계로 자름 · 횟수는 끝난 시각 쪽에 · 5분 단위 · 습관은 0분 1회.
-import { addDays } from '../common/kst.js';
+import { addDays, weekStartOf } from '../common/kst.js';
 import type { Measure } from '../challenges/challenge.entity.js';
 
 export type Rec = { startedAt: Date; endedAt: Date; qty: number };
@@ -77,7 +77,7 @@ export function achievedRate(progress: number, target: number): number | null {
 }
 
 // 그 주에서 끝나는 연속(그 주 포함). 확정된 주를 만나면 그 저장값에 더하고 멈춘다 — 확정 뒤 숫자가 늦은 기록에 흔들리지 않게.
-// 쉬어간 주는 건너뛴다(끊기지 않고 멈춤 — is_rest 는 ④에서 켠다). 기록 있는 주 = 끝난 시각이 그 주 안인 기록이 하나라도.
+// 쉬어간 주는 건너뛴다(끊기지 않고 멈춤 — is_rest 는 PUT /weeks/{w}/rest, #34). 기록 있는 주 = 끝난 시각이 그 주 안인 기록이 하나라도.
 export function streakEndingAt(weekStart: string, weeksWithRecords: Set<string>, restWeeks: Set<string> = new Set(), stored: Map<string, number> = new Map()): number {
   let week = weekStart;
   let n = 0;
@@ -106,4 +106,22 @@ export function finalStreak(weekStart: string, weeksWithRecords: Set<string>, re
   const prev = streakEndingAt(addDays(weekStart, -7), weeksWithRecords, restWeeks, stored);
   if (restWeeks.has(weekStart)) return prev;
   return weeksWithRecords.has(weekStart) ? prev + 1 : 0;
+}
+
+// 그 달에 속한 주(월요일들) — 목요일이 그 달에 든 주(challenges/period.ts monthAnchorOf 와 같은 규칙). 달은 4주 또는 5주.
+export function weeksOfMonth(monthStart: string, monthEnd: string): string[] {
+  let w = weekStartOf(monthStart);
+  if (addDays(w, 3) < monthStart) w = addDays(w, 7);
+  const out: string[] = [];
+  for (; addDays(w, 3) <= monthEnd; w = addDays(w, 7)) out.push(w);
+  return out;
+}
+
+// 쉬어가기(#34): 주 챌린지는 그 주 보류(달성률 없음 — 여기 말고 부르는 쪽이 null), 달 챌린지는 그 달 주 중 쉰 주만큼 목표를 줄인다(4주 중 1주 → 75%).
+// 다 쉬면 0 → 달성률 null(목표 없음과 같게). 반올림은 정수(분·회). 확정 크론·회고·오늘·그룹이 전부 이걸로.
+export function restAdjustedTarget(target: number, monthStart: string, monthEnd: string, restWeeks: Set<string>): number {
+  const weeks = weeksOfMonth(monthStart, monthEnd);
+  const rest = weeks.filter((w) => restWeeks.has(w)).length;
+  if (rest === 0 || weeks.length === 0) return target;
+  return Math.round((target * (weeks.length - rest)) / weeks.length);
 }
