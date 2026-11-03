@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, type EntityManager } from 'typeorm';
 import type { ClientInfo } from '../common/client.js';
 import { decodeCursor, encodeCursor } from '../common/cursor.js';
 import { apiError } from '../common/errors.js';
@@ -120,6 +120,12 @@ export class InquiriesService {
     const last = page[page.length - 1];
     return { rows: page, nextCursor: rows.length > limit && last ? encodeCursor({ createdAt: last.created_at_raw, id: last.id }) : null };
   }
+  // 탈퇴(#90 A안, 11-03) — admin AccountService 가 한 트랜잭션(em)에서 부른다. 정책: 확정 숫자(user_weeks·member_periods)만 남기고 개인 내용은 지운다.
+  // 문의 행은 남기고(관리자 답변 기록) 본문만 가린다 — 11-03 도연 결정
+  async anonymizeForWithdraw(em: EntityManager, userId: string): Promise<void> {
+    await em.query(`UPDATE inquiries SET body = '(탈퇴)' WHERE user_id = $1`, [userId]);
+  }
+
 }
 
 function toDto(i: Pick<Inquiry, 'id' | 'kind' | 'body' | 'status' | 'answer' | 'answeredAt' | 'createdAt'>): InquiryDto {

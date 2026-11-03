@@ -124,6 +124,13 @@ export class TimetablesService {
       : [];
     return toDto({ ...t, blocks: saved });
   }
+  // 탈퇴(#90 A안, 11-03) — admin AccountService 가 한 트랜잭션(em)에서 부른다. 정책: 확정 숫자(user_weeks·member_periods)만 남기고 개인 내용은 지운다.
+  // 시간표 행은 user_weeks.timetable_id 가 가리켜(NO ACTION) 못 지운다 — 블록(실제 일정)만 지우고 이름은 가린다.
+  async purgeForWithdraw(em: EntityManager, userId: string): Promise<void> {
+    await em.query(`DELETE FROM timetable_blocks WHERE timetable_id IN (SELECT id FROM timetables WHERE user_id = $1)`, [userId]);
+    await em.query(`UPDATE timetables SET name = '(탈퇴 ' || left(id::text, 8) || ')' WHERE user_id = $1`, [userId]);
+  }
+
 }
 
 function toDto(t: Timetable): TimetableDto {

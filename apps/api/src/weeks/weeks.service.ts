@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, IsNull } from 'typeorm';
+import { DataSource, IsNull, type EntityManager } from 'typeorm';
 import { apiError } from '../common/errors.js';
 import { TimetablesService } from '../timetables/timetables.service.js';
 import { addDays } from '../common/kst.js';
@@ -135,6 +135,11 @@ export class WeeksService {
     ])) as { w: string; reviewed_at: Date | null }[];
     return new Map(rows.map((r) => [r.w, r.reviewed_at]));
   }
+  // 탈퇴(#90 A안, 11-03) — admin AccountService 가 한 트랜잭션(em)에서 부른다. 정책: 확정 숫자(user_weeks·member_periods)만 남기고 개인 내용은 지운다.
+  async purgeForWithdraw(em: EntityManager, userId: string): Promise<void> {
+    await em.query(`DELETE FROM week_exceptions WHERE user_id = $1`, [userId]); // '병원' 같은 일정 이름. user_weeks(확정 숫자)는 남김
+  }
+
 }
 
 // 날짜 예외 → 그 주 요일 기준(gap.ts 입력)
