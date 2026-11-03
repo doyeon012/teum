@@ -6,6 +6,7 @@ import { achievedRate, type MsRange, progressOf, type Rec } from '../review/aggr
 
 export type MemberState = 'ok' | 'rest' | 'noTarget';
 export type MemberInput = {
+  memberId: string; // 응원 대상(#40) — challenge_members.id
   nickname: string;
   isMe: boolean;
   resting: boolean; // 그 주 쉬어가기(주 챌린지만 — 달은 한 주 쉬어도 달이 끝나지 않아서)
@@ -13,18 +14,43 @@ export type MemberInput = {
   minSessionMinutes: number | null;
   records: Rec[];
 };
-export type MemberProgress = { nickname: string; isMe: boolean; state: MemberState; rate: number | null };
+export type MemberProgress = {
+  memberId: string;
+  nickname: string;
+  isMe: boolean;
+  state: MemberState;
+  rate: number | null;
+  cheeredToday: string[];
+};
 export type ChallengeProgress = { members: MemberProgress[]; average: number | null };
 
 // 내림 — 다 채우기 전엔 100% 로 안 보이게(299/300 이 '100%' 가 되지 않게, 리뷰 11-02)
 const floor2 = (x: number) => Math.floor(x * 100 + 1e-9) / 100;
 
-export function summarize(measure: Measure, isHabit: boolean, range: MsRange, inputs: MemberInput[]): ChallengeProgress {
+export function summarize(
+  measure: Measure,
+  isHabit: boolean,
+  range: MsRange,
+  inputs: MemberInput[],
+): ChallengeProgress {
   const members = inputs
     .map((m): MemberProgress => {
-      if (m.resting) return { nickname: m.nickname, isMe: m.isMe, state: 'rest', rate: null };
-      const rate = m.target == null ? null : achievedRate(progressOf(measure, isHabit, m.minSessionMinutes, m.records, range), m.target);
-      return rate == null ? { nickname: m.nickname, isMe: m.isMe, state: 'noTarget', rate: null } : { nickname: m.nickname, isMe: m.isMe, state: 'ok', rate };
+      if (m.resting)
+        return {
+          memberId: m.memberId,
+          nickname: m.nickname,
+          isMe: m.isMe,
+          state: 'rest',
+          rate: null,
+          cheeredToday: [],
+        };
+      const rate =
+        m.target == null
+          ? null
+          : achievedRate(progressOf(measure, isHabit, m.minSessionMinutes, m.records, range), m.target);
+      return rate == null
+        ? { memberId: m.memberId, nickname: m.nickname, isMe: m.isMe, state: 'noTarget', rate: null, cheeredToday: [] }
+        : { memberId: m.memberId, nickname: m.nickname, isMe: m.isMe, state: 'ok', rate, cheeredToday: [] };
     })
     .sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko')); // 이름순 — 팀 안 순위 없음(기획노트). 같은 이름은 들어온 순서(SQL ORDER BY, sort 는 안정)
   const counted = members.filter((m) => m.state === 'ok').map((m) => m.rate as number);

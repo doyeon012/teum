@@ -7,7 +7,18 @@ import { ChallengesService, type GroupChallenge, type Requester } from '../chall
 import { msRange, restAdjustedTarget, type Rec } from '../review/aggregate.js';
 import { type ChallengeProgress, type MemberInput, summarize } from './group-progress.js';
 import { apiError } from '../common/errors.js';
-import { type AcceptInviteDto, type AcceptInviteResultDto, GROUP_MAX, type GroupDto, type GroupListDto, type InvitePreviewDto } from './groups.dto.js';
+import { addDays, kstDate } from '../common/kst.js';
+import type { CheerEmoji } from './cheer.entity.js';
+import {
+  type AcceptInviteDto,
+  type AcceptInviteResultDto,
+  type CheerResultDto,
+  GROUP_MAX,
+  type GroupDto,
+  type GroupListDto,
+  type InvitePreviewDto,
+  type SendCheerDto,
+} from './groups.dto.js';
 
 // RFC 4648 base32(헷갈리는 0·1·8·9 없음). 10자 = 50비트 — 맞히기는 공개 미리보기 1분 30회 제한과 함께 막는다.
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -31,7 +42,10 @@ export class GroupsService {
   async create(me: Requester, name: string): Promise<GroupDto> {
     const id = await this.withFreshCode(async (code) => {
       return this.db.transaction(async (em) => {
-        const [{ id }] = (await em.query(`INSERT INTO groups (owner_id, name, invite_code) VALUES ($1, $2, $3) RETURNING id`, [me.id, name, code])) as [{ id: string }];
+        const [{ id }] = (await em.query(
+          `INSERT INTO groups (owner_id, name, invite_code) VALUES ($1, $2, $3) RETURNING id`,
+          [me.id, name, code],
+        )) as [{ id: string }];
         await em.query(`INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)`, [id, me.id]);
         return id;
       });
@@ -84,21 +98,42 @@ export class GroupsService {
     if (dto.challengeId === undefined && (dto.target !== undefined || dto.minSessionMinutes != null)) {
       throw apiError('VALIDATION', '목표는 챌린지와 함께 보내요');
     }
-    const [found] = (await this.db.query(`SELECT id FROM groups WHERE invite_code = $1 AND closed_at IS NULL`, [code])) as { id: string }[];
+    const [found] = (await this.db.query(`SELECT id FROM groups WHERE invite_code = $1 AND closed_at IS NULL`, [
+      code,
+    ])) as { id: string }[];
     if (!found) throw apiError('NOT_FOUND', '끝난 초대예요');
     const plan =
       dto.challengeId === undefined
         ? null
-        : await this.challenges.planJoin(me, dto.challengeId, { target: dto.target as number, minSessionMinutes: dto.minSessionMinutes }, now, found.id);
+        : await this.challenges.planJoin(
+            me,
+            dto.challengeId,
+            { target: dto.target as number, minSessionMinutes: dto.minSessionMinutes },
+            now,
+            found.id,
+          );
     const challenge = await this.db.transaction(async (em) => {
       // 잠그면서 코드를 다시 본다 — 그 사이 링크를 다시 만들었거나 닫혔으면 끝난 초대
-      const [g] = (await em.query(`SELECT id FROM groups WHERE id = $1 AND invite_code = $2 AND closed_at IS NULL FOR UPDATE`, [found.id, code])) as { id: string }[];
+      const [g] = (await em.query(
+        `SELECT id FROM groups WHERE id = $1 AND invite_code = $2 AND closed_at IS NULL FOR UPDATE`,
+        [found.id, code],
+      )) as { id: string }[];
       if (!g) throw apiError('NOT_FOUND', '끝난 초대예요');
-      const [cur] = (await em.query(`SELECT left_at FROM group_members WHERE group_id = $1 AND user_id = $2`, [g.id, me.id])) as { left_at: Date | null }[];
+      const [cur] = (await em.query(`SELECT left_at FROM group_members WHERE group_id = $1 AND user_id = $2`, [
+        g.id,
+        me.id,
+      ])) as { left_at: Date | null }[];
       if (!cur || cur.left_at !== null) {
-        const [{ n }] = (await em.query(`SELECT count(*)::int AS n FROM group_members WHERE group_id = $1 AND left_at IS NULL`, [g.id])) as [{ n: number }];
+        const [{ n }] = (await em.query(
+          `SELECT count(*)::int AS n FROM group_members WHERE group_id = $1 AND left_at IS NULL`,
+          [g.id],
+        )) as [{ n: number }];
         if (n >= GROUP_MAX) throw apiError('GROUP_FULL');
-        if (cur) await em.query(`UPDATE group_members SET left_at = NULL, joined_at = now() WHERE group_id = $1 AND user_id = $2`, [g.id, me.id]);
+        if (cur)
+          await em.query(
+            `UPDATE group_members SET left_at = NULL, joined_at = now() WHERE group_id = $1 AND user_id = $2`,
+            [g.id, me.id],
+          );
         else await em.query(`INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)`, [g.id, me.id]);
       }
       if (!plan) return null;
@@ -118,13 +153,19 @@ export class GroupsService {
 
   // 탈퇴(#41)의 그룹 몫 — AccountService 가 users 탈퇴와 같은 트랜잭션에서 부른다. 내가 지금 있는 그룹을 전부 나간다.
   async leaveAllTx(em: EntityManager, userId: string): Promise<void> {
-    const rows = (await em.query(`SELECT group_id FROM group_members WHERE user_id = $1 AND left_at IS NULL ORDER BY group_id`, [userId])) as { group_id: string }[];
+    await em.query('DELETE FROM cheers WHERE from_user = $1 OR to_user = $1', [userId]); // 응원(#40)도 개인 흔적이라 같이(#90 A안)
+    const rows = (await em.query(
+      `SELECT group_id FROM group_members WHERE user_id = $1 AND left_at IS NULL ORDER BY group_id`,
+      [userId],
+    )) as { group_id: string }[];
     for (const r of rows) await this.leaveTx(em, userId, r.group_id); // group_id 순서로 잠가 두 탈퇴가 엇갈려도 교착이 덜 나게
   }
 
   // 나간 뒤 남은 사람(탈퇴 안 한, 들어온 순서) 중 첫 사람이 주인. 아무도 없으면 닫는다(초대 링크도 끝남). 멤버가 아니었으면 false.
   private async leaveTx(em: EntityManager, userId: string, groupId: string): Promise<boolean> {
-    const [g] = (await em.query(`SELECT owner_id FROM groups WHERE id = $1 AND closed_at IS NULL FOR UPDATE`, [groupId])) as { owner_id: string }[];
+    const [g] = (await em.query(`SELECT owner_id FROM groups WHERE id = $1 AND closed_at IS NULL FOR UPDATE`, [
+      groupId,
+    ])) as { owner_id: string }[];
     if (!g) return false;
     const left = (await em.query(
       `UPDATE group_members SET left_at = now() WHERE group_id = $1 AND user_id = $2 AND left_at IS NULL RETURNING user_id`,
@@ -183,6 +224,22 @@ export class GroupsService {
     )) as MemberRow[];
     const challenges = await this.challenges.groupChallenges(userId, ids);
     const progress = await this.progressOf(em, userId, challenges);
+    // 받은 응원(#40): 이 그룹 챌린지에서 나에게 온 것, 최근 7일(KST) 새것부터 — 그룹마다 10개
+    const received = (await em.query(
+      `SELECT c.group_id, ch.emoji, ch.on_date::text AS on_date, c.name AS challenge_name, u.nickname, u.deleted_at
+         FROM cheers ch JOIN challenge_members cm ON cm.id = ch.to_member JOIN challenges c ON c.id = cm.challenge_id
+         JOIN users u ON u.id = ch.from_user
+        WHERE ch.to_user = $1 AND c.group_id = ANY($2::uuid[]) AND ch.on_date >= $3::date
+        ORDER BY ch.created_at DESC`,
+      [userId, ids, addDays(kstDate(new Date()), -6)],
+    )) as {
+      group_id: string;
+      emoji: CheerEmoji;
+      on_date: string;
+      challenge_name: string;
+      nickname: string;
+      deleted_at: Date | null;
+    }[];
     return groups.map((g) => ({
       id: g.id,
       name: g.name,
@@ -190,16 +247,34 @@ export class GroupsService {
       isOwner: g.owner_id === userId,
       members: members
         .filter((m) => m.group_id === g.id)
-        .map((m) => ({ nickname: m.deleted_at ? '나간 사람' : m.nickname, isOwner: m.user_id === g.owner_id, isMe: m.user_id === userId })),
+        .map((m) => ({
+          nickname: m.deleted_at ? '나간 사람' : m.nickname,
+          isOwner: m.user_id === g.owner_id,
+          isMe: m.user_id === userId,
+        })),
       challenges: challenges
         .filter((c) => c.groupId === g.id)
         .map(({ groupId: _g, ...c }) => ({ ...c, ...(progress.get(c.id) ?? { members: [], average: null }) })),
+      cheers: received
+        .filter((r) => r.group_id === g.id)
+        .slice(0, 10)
+        .map((r) => ({
+          emoji: r.emoji,
+          fromNickname: r.deleted_at ? '나간 사람' : r.nickname,
+          challengeName: r.challenge_name,
+          onDate: r.on_date,
+        })),
     }));
   }
 
   // 그룹 챌린지마다 이번 기간 멤버 진행(#39). 쿼리 셋(참여+목표 / 기록 / 쉬어가기) → 계산은 group-progress.ts.
   // 멤버 = 그 챌린지에 참여 중이고 그 그룹에도 지금 있는 사람(그룹만 나간 사람이 남아 보이지 않게 — 둘을 묶는 건 #41).
-  private async progressOf(em: EntityManager, userId: string, challenges: GroupChallenge[], now = new Date()): Promise<Map<string, ChallengeProgress>> {
+  private async progressOf(
+    em: EntityManager,
+    userId: string,
+    challenges: GroupChallenge[],
+    now = new Date(),
+  ): Promise<Map<string, ChallengeProgress>> {
     const out = new Map<string, ChallengeProgress>();
     if (challenges.length === 0) return out;
     const week = currentPeriod('week', now);
@@ -214,7 +289,14 @@ export class GroupsService {
         WHERE cm.challenge_id = ANY($1::uuid[]) AND cm.left_at IS NULL AND u.deleted_at IS NULL
         ORDER BY cm.joined_at, cm.id`, // 탈퇴한 사람은 빼고(정리는 #41), 이름이 같아도 순서가 흔들리지 않게(리뷰 11-02)
       [challenges.map((c) => c.id), week.start, month.start],
-    )) as { member_id: string; challenge_id: string; user_id: string; nickname: string; target: number | null; min_session_minutes: number | null }[];
+    )) as {
+      member_id: string;
+      challenge_id: string;
+      user_id: string;
+      nickname: string;
+      target: number | null;
+      min_session_minutes: number | null;
+    }[];
     if (rows.length === 0) return out;
     // 기록은 두 기간을 다 덮는 창으로 한 번 — 기간별로 자르고 세는 건 progressOf(자정·기간 경계는 aggregate.ts 규칙 그대로)
     const ranges = { week: msRange(week.start, week.end), month: msRange(month.start, month.end) };
@@ -226,11 +308,19 @@ export class GroupsService {
       [rows.map((r) => r.member_id), from, to],
     )) as { member_id: string; started_at: Date; ended_at: Date; qty: number }[];
     const byMember = new Map<string, Rec[]>();
-    for (const r of recs) byMember.set(r.member_id, [...(byMember.get(r.member_id) ?? []), { startedAt: r.started_at, endedAt: r.ended_at, qty: r.qty }]);
+    for (const r of recs)
+      byMember.set(r.member_id, [
+        ...(byMember.get(r.member_id) ?? []),
+        { startedAt: r.started_at, endedAt: r.ended_at, qty: r.qty },
+      ]);
     // 쉬어간 주(#34): 이번 주 쉬면 주 챌린지는 '—', 달 챌린지는 그 달 쉰 주만큼 줄인 목표(aggregate.restAdjustedTarget — 회고·확정과 같게)
     const restRows = (await em.query(
       `SELECT user_id, week_start::text AS w FROM user_weeks WHERE user_id = ANY($1::uuid[]) AND is_rest AND week_start BETWEEN $2::date - 6 AND $3::date`,
-      [[...new Set(rows.map((r) => r.user_id))], month.start < week.start ? month.start : week.start, month.end > week.end ? month.end : week.end],
+      [
+        [...new Set(rows.map((r) => r.user_id))],
+        month.start < week.start ? month.start : week.start,
+        month.end > week.end ? month.end : week.end,
+      ],
     )) as { user_id: string; w: string }[];
     const restOf = new Map<string, Set<string>>();
     for (const r of restRows) restOf.set(r.user_id, (restOf.get(r.user_id) ?? new Set()).add(r.w));
@@ -238,20 +328,61 @@ export class GroupsService {
       const inputs: MemberInput[] = rows
         .filter((r) => r.challenge_id === c.id)
         .map((r) => ({
+          memberId: r.member_id,
           nickname: r.nickname,
           isMe: r.user_id === userId,
           resting: c.period === 'week' && (restOf.get(r.user_id)?.has(week.start) ?? false),
-          target: r.target == null || c.period === 'week' ? r.target : restAdjustedTarget(r.target, month.start, month.end, restOf.get(r.user_id) ?? new Set()),
+          target:
+            r.target == null || c.period === 'week'
+              ? r.target
+              : restAdjustedTarget(r.target, month.start, month.end, restOf.get(r.user_id) ?? new Set()),
           minSessionMinutes: r.min_session_minutes,
           records: byMember.get(r.member_id) ?? [],
         }));
       out.set(c.id, summarize(c.measure, c.isHabit, ranges[c.period], inputs));
     }
+    // 오늘 내가 보낸 응원(#40) — 앱이 눌린 이모지로 보이게(같은 것 하루 한 번)
+    const sent = (await em.query(
+      `SELECT to_member, emoji FROM cheers WHERE from_user = $1 AND on_date = $2::date AND to_member = ANY($3::uuid[])`,
+      [userId, kstDate(now), rows.map((r) => r.member_id)],
+    )) as { to_member: string; emoji: string }[];
+    for (const p of out.values()) {
+      p.members = p.members.map((m) => ({
+        ...m,
+        cheeredToday: m.isMe ? [] : sent.filter((x) => x.to_member === m.memberId).map((x) => x.emoji),
+      }));
+    }
     return out;
   }
 
+  // 응원 보내기(#40). 그룹 진행률 멤버 줄(memberId)에서 — 그 그룹 챌린지에 지금 참여 중이고 그룹에도 있는 사람에게만, 나는 그 그룹의 지금 멤버.
+  // 못 보내는 대상(남의 그룹·나간 사람·끝난 챌린지·혼자 챌린지)은 있는지도 알리지 않게 404, 나에게는 400. 같은 날 같은 이모지는 에러 없이 sent=false.
+  async cheer(me: Requester, dto: SendCheerDto, now = new Date()): Promise<CheerResultDto> {
+    const [t] = (await this.db.query(
+      `SELECT cm.user_id, c.group_id FROM challenge_members cm
+         JOIN challenges c ON c.id = cm.challenge_id AND c.archived_at IS NULL AND c.group_id IS NOT NULL
+         JOIN groups g ON g.id = c.group_id AND g.closed_at IS NULL
+         JOIN group_members them ON them.group_id = c.group_id AND them.user_id = cm.user_id AND them.left_at IS NULL
+         JOIN group_members mine ON mine.group_id = c.group_id AND mine.user_id = $2 AND mine.left_at IS NULL
+         JOIN users u ON u.id = cm.user_id AND u.deleted_at IS NULL
+        WHERE cm.id = $1 AND cm.left_at IS NULL`,
+      [dto.memberId, me.id],
+    )) as { user_id: string; group_id: string }[];
+    if (!t) throw apiError('NOT_FOUND');
+    if (t.user_id === me.id) throw apiError('VALIDATION', '나에게는 응원을 못 보내요');
+    const ins = (await this.db.query(
+      `INSERT INTO cheers (from_user, to_user, to_member, emoji, on_date) VALUES ($1, $2, $3, $4, $5::date) ON CONFLICT DO NOTHING RETURNING id`,
+      [me.id, t.user_id, dto.memberId, dto.emoji, kstDate(now)],
+    )) as unknown[];
+    return { emoji: dto.emoji, sent: ins.length > 0 };
+  }
+
   // 내가 지금 멤버인 열린 그룹. 아니면 404(남의 그룹은 있는지도 알리지 않음).
-  private async activeGroupOf(em: EntityManager, userId: string, groupId: string): Promise<{ id: string; owner_id: string }> {
+  private async activeGroupOf(
+    em: EntityManager,
+    userId: string,
+    groupId: string,
+  ): Promise<{ id: string; owner_id: string }> {
     const [g] = (await em.query(
       `SELECT g.id, g.owner_id FROM groups g JOIN group_members gm ON gm.group_id = g.id AND gm.user_id = $1 AND gm.left_at IS NULL
         WHERE g.id = $2 AND g.closed_at IS NULL`,
@@ -267,7 +398,9 @@ export class GroupsService {
       try {
         return await run(newInviteCode());
       } catch (e) {
-        const dup = e instanceof QueryFailedError && (e.driverError as { constraint?: string })?.constraint === 'uq_groups_invite_code';
+        const dup =
+          e instanceof QueryFailedError &&
+          (e.driverError as { constraint?: string })?.constraint === 'uq_groups_invite_code';
         if (!dup || i >= 2) throw e;
       }
     }

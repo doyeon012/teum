@@ -19,6 +19,7 @@ import { User } from '../users/user.entity.js';
 import { UserWeek } from '../weeks/user-week.entity.js';
 import { TeumNamingStrategy } from './naming-strategy.js';
 import { MonthlyGoal } from '../monthly-goals/monthly-goal.entity.js';
+import { Cheer } from '../groups/cheer.entity.js';
 
 // 앱(Nest)과 마이그레이션 CLI가 같은 설정을 쓴다. dist에서 실행되므로 경로는 이 파일 기준 .js.
 // URL.pathname 은 한글 경로(사이드프로젝트)를 %EC… 로 남겨 glob이 조용히 0개를 찾는다 → fileURLToPath.
@@ -30,7 +31,26 @@ export function dbOptions(url: string): DataSourceOptions {
     url,
     namingStrategy: new TeumNamingStrategy(),
     // 경로 패턴(dist/**/*.entity.js)으로 찾으면 테스트(src)와 빌드(dist)의 클래스가 달라 메타데이터를 못 찾는다 → 직접 나열
-    entities: [User, Timetable, TimetableBlock, UserWeek, AdminAction, LoginEvent, Category, Challenge, ChallengeMember, MemberPeriod, Record, CronRun, Inquiry, WeekException, Group, GroupMember, MonthlyGoal],
+    entities: [
+      User,
+      Timetable,
+      TimetableBlock,
+      UserWeek,
+      AdminAction,
+      LoginEvent,
+      Category,
+      Challenge,
+      ChallengeMember,
+      MemberPeriod,
+      Record,
+      CronRun,
+      Inquiry,
+      WeekException,
+      Group,
+      GroupMember,
+      MonthlyGoal,
+      Cheer,
+    ],
     migrations: [`${here}../migrations/*.js`],
     migrationsTableName: 'typeorm_migrations',
     synchronize: false, // 어디서든 끈다. 변경은 마이그레이션 파일로만 (ERD 이름 규칙)

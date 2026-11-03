@@ -1,12 +1,23 @@
 // 12번 챌린지 탭의 '내 그룹'(#38): 그룹마다 이름·멤버·초대 링크 복사, 아직 안 들어간 그룹 챌린지 '같이 하기', 이 그룹 챌린지 만들기.
 // #39: 그룹 챌린지마다 멤버 진행(이름순, 순위 없음)과 평균. 쉬는 사람 '—', 목표 전 '목표 전'.
-// #41: 카드 아래 '그룹 나가기'(확인 한 번) — 그룹 일은 카드 한곳에(설정 화면 대신, 11-02). 응원은 뒤 이슈. 링크 다시 만들기는 주인만(그룹 카드 안 — 그룹 일은 한곳에, 11-02 결정).
+// #41: 카드 아래 '그룹 나가기'(확인 한 번) — 그룹 일은 카드 한곳에(설정 화면 대신, 11-02).
+// #40: 카드 맨 위 받은 응원(최근 3줄), 멤버 줄(나 말고) 아래 이모지 4개 — 같은 것 하루 한 번, 댓글 없음. 링크 다시 만들기는 주인만(그룹 카드 안 — 그룹 일은 한곳에, 11-02 결정).
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Card, ProgressBar, Pressable, Text } from '@/components/ui';
-import { ApiError, createGroup, type Group, type GroupChallenge, leaveGroup, regenerateInviteCode } from '@/lib/api';
+import {
+  ApiError,
+  CHEER_EMOJIS,
+  type CheerEmoji,
+  createGroup,
+  type Group,
+  type GroupChallenge,
+  leaveGroup,
+  regenerateInviteCode,
+  sendCheer,
+} from '@/lib/api';
 import { PERIOD_LABEL } from '@/lib/challenge-draft';
 import { inviteUrl, shareInvite } from '@/lib/invite';
 import { radius, space } from '@/lib/theme';
@@ -93,6 +104,7 @@ export function CreateGroup({ onCreated }: { onCreated: () => void }) {
 }
 
 function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }) {
+  const c = usePalette();
   const [note, setNote] = useState<string | null>(null); // 복사 결과 한 줄
   const [shownUrl, setShownUrl] = useState<string | null>(null); // 복사 실패 땐 링크 글자를 보여 줌
   const [confirmNew, setConfirmNew] = useState(false);
@@ -104,7 +116,13 @@ function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }
     const url = inviteUrl(group.inviteCode);
     const r = await shareInvite(url, group.name);
     setShownUrl(r === 'failed' ? url : null);
-    setNote(r === 'copied' ? '링크를 복사했어요. 카톡에 붙여 넣어 보내요' : r === 'failed' ? '복사가 안 돼요. 아래 링크를 길게 눌러 복사해요' : null);
+    setNote(
+      r === 'copied'
+        ? '링크를 복사했어요. 카톡에 붙여 넣어 보내요'
+        : r === 'failed'
+          ? '복사가 안 돼요. 아래 링크를 길게 눌러 복사해요'
+          : null,
+    );
   };
   const regenerate = async () => {
     if (busy) return;
@@ -149,6 +167,20 @@ function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }
         {members}
       </Text>
 
+      {/* 받은 응원(#40) — 사실만, 최근 3줄 */}
+      {group.cheers.length ? (
+        <View
+          style={[styles.cheers, { backgroundColor: c.soft }]}
+          accessibilityLabel={`받은 응원 ${group.cheers.length}개`}
+        >
+          {group.cheers.slice(0, 3).map((x, i) => (
+            <Text key={i} kind="xs" color="accent" numberOfLines={1}>
+              {x.emoji} {x.fromNickname} · {x.challengeName} · {dayKo(x.onDate)}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
       {group.challenges.map((ch) => (
         <ChallengeProgress key={ch.id} ch={ch} />
       ))}
@@ -168,7 +200,10 @@ function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }
       ) : null}
 
       <View style={styles.rowWrap}>
-        <Button kind="text" onPress={() => router.push({ pathname: '/challenges/new', params: { groupId: group.id } } as Href)}>
+        <Button
+          kind="text"
+          onPress={() => router.push({ pathname: '/challenges/new', params: { groupId: group.id } } as Href)}
+        >
           + 이 그룹 챌린지
         </Button>
         {group.isOwner && !confirmNew ? (
@@ -236,24 +271,31 @@ function ChallengeProgress({ ch }: { ch: GroupChallenge }) {
         ) : null}
       </View>
       {ch.members.map((m, i) => (
-        <View key={`${i}-${m.nickname}`} style={styles.memberRow} accessible accessibilityLabel={`${m.nickname} ${m.state === 'ok' && m.rate !== null ? pct(m.rate) : m.state === 'rest' ? '쉬는 중' : '목표 전'}`}>
-          <Text kind="sub" style={styles.name} numberOfLines={1}>
-            {m.isMe ? `${m.nickname}(나)` : m.nickname}
-          </Text>
-          {m.state === 'ok' && m.rate !== null ? (
-            <>
-              <View style={styles.grow}>
-                <ProgressBar ratio={m.rate} />
-              </View>
-              <Text kind="xs" num style={styles.pct}>
-                {pct(m.rate)}
-              </Text>
-            </>
-          ) : (
-            <Text kind="xs" color="inkSub" style={styles.grow}>
-              {m.state === 'rest' ? '—' : '목표 전'}
+        <View key={`${i}-${m.nickname}`}>
+          <View
+            style={styles.memberRow}
+            accessible
+            accessibilityLabel={`${m.nickname} ${m.state === 'ok' && m.rate !== null ? pct(m.rate) : m.state === 'rest' ? '쉬는 중' : '목표 전'}`}
+          >
+            <Text kind="sub" style={styles.name} numberOfLines={1}>
+              {m.isMe ? `${m.nickname}(나)` : m.nickname}
             </Text>
-          )}
+            {m.state === 'ok' && m.rate !== null ? (
+              <>
+                <View style={styles.grow}>
+                  <ProgressBar ratio={m.rate} />
+                </View>
+                <Text kind="xs" num style={styles.pct}>
+                  {pct(m.rate)}
+                </Text>
+              </>
+            ) : (
+              <Text kind="xs" color="inkSub" style={styles.grow}>
+                {m.state === 'rest' ? '—' : '목표 전'}
+              </Text>
+            )}
+          </View>
+          {!m.isMe ? <CheerRow memberId={m.memberId} nickname={m.nickname} sentToday={m.cheeredToday} /> : null}
         </View>
       ))}
       {!ch.joined ? (
@@ -272,12 +314,96 @@ function ChallengeProgress({ ch }: { ch: GroupChallenge }) {
   );
 }
 
+// 오늘 · 어제 · 11/1
+function dayKo(date: string): string {
+  const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10); // KST
+  const yesterday = new Date(Date.now() + 9 * 3_600_000 - 86_400_000).toISOString().slice(0, 10);
+  return date === today
+    ? '오늘'
+    : date === yesterday
+      ? '어제'
+      : `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+}
+
+// 멤버 한 사람에게 이모지 4개. 오늘 보낸 건 눌린 채(서버 cheeredToday + 이번에 누른 것) — 하루 한 번이라 다시 눌러도 안 감
+function CheerRow({ memberId, nickname, sentToday }: { memberId: string; nickname: string; sentToday: string[] }) {
+  const c = usePalette();
+  const [sent, setSent] = useState<Set<string>>(() => new Set(sentToday));
+  const [err, setErr] = useState<string | null>(null);
+  const send = async (e: CheerEmoji) => {
+    if (sent.has(e)) return;
+    setSent((s) => new Set(s).add(e)); // 바로 눌린 채로 — 실패하면 되돌림
+    setErr(null);
+    try {
+      await sendCheer(memberId, e);
+    } catch (x) {
+      setSent((s) => {
+        const n = new Set(s);
+        n.delete(e);
+        return n;
+      });
+      setErr(x instanceof ApiError ? x.message : '연결되면 보낼 수 있어요');
+    }
+  };
+  return (
+    <View style={styles.cheerRow}>
+      {CHEER_EMOJIS.map((e) => {
+        const on = sent.has(e);
+        return (
+          <Pressable
+            key={e}
+            onPress={() => void send(e)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`${nickname}에게 ${e} 응원${on ? ', 오늘 보냄' : ''}`}
+            style={[
+              styles.cheerBtn,
+              { borderColor: on ? c.accent : c.line, backgroundColor: on ? c.soft : 'transparent' },
+            ]}
+          >
+            <Text kind="sub">{e}</Text>
+          </Pressable>
+        );
+      })}
+      {err ? (
+        <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+          {err}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   list: { gap: space.s },
+  cheers: { borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.s, gap: 2 },
+  cheerRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexWrap: 'wrap' }, // 320 폭에서 4개가 한 줄에(이름 칸만큼 들이면 두 줄로 꺾임)
+  cheerBtn: {
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    minWidth: 44,
+    minHeight: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   head: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   grow: { flex: 1 },
-  input: { borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.s, minHeight: 44 },
-  joinRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, borderRadius: radius.m, paddingHorizontal: space.m, minHeight: 44 },
+  input: {
+    borderWidth: 1,
+    borderRadius: radius.m,
+    paddingHorizontal: space.m,
+    paddingVertical: space.s,
+    minHeight: 44,
+  },
+  joinRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.s,
+    borderRadius: radius.m,
+    paddingHorizontal: space.m,
+    minHeight: 44,
+  },
   block: { gap: space.s, borderTopWidth: 1, paddingTop: space.m },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 24 },
   name: { width: 104 },
