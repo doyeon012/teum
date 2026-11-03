@@ -59,6 +59,11 @@ describe('탈퇴 — 개인 내용 지우기', () => {
       .challenge.id as string;
     await http().post('/v1/records').set(auth(t)).send({ clientEventId: randomUUID(), challengeId: ch, minutes: 10 }).expect(201);
     await http().post('/v1/inquiries').set(auth(t)).send({ kind: 'other', body: '개인적인 사정이 있어요' }).expect(201);
+    await db.query(`UPDATE users SET custom_type = '야간 간호사' WHERE id = $1`, [userId]);
+    const g = (await http().post('/v1/groups').set(auth(t)).send({ name: '혼자 그룹' }).expect(201)).body;
+    const gch = (
+      await http().post('/v1/challenges').set(auth(t)).send({ name: '가족 상담', measure: 'count', period: 'week', repeats: true, target: 1, scope: 'group', groupId: g.id }).expect(201)
+    ).body.challenge.id as string;
 
     await http().delete('/v1/me').set(auth(t)).expect(204);
 
@@ -71,8 +76,12 @@ describe('탈퇴 — 개인 내용 지우기', () => {
     const [c] = await db.query('SELECT name, archived_at FROM challenges WHERE id = $1', [ch]);
     expect(c.name).toBe('(탈퇴)');
     expect(c.archived_at).not.toBeNull();
-    const [q] = await db.query('SELECT body FROM inquiries WHERE user_id = $1', [userId]);
-    expect(q.body).toBe('(탈퇴)');
+    const [q] = await db.query('SELECT body, client, user_agent FROM inquiries WHERE user_id = $1', [userId]);
+    expect(q).toEqual({ body: '(탈퇴)', client: null, user_agent: null });
+    const [u] = await db.query('SELECT custom_type FROM users WHERE id = $1', [userId]);
+    expect(u.custom_type).toBeNull();
+    const [gc] = await db.query('SELECT name FROM challenges WHERE id = $1', [gch]);
+    expect(gc.name).toBe('(탈퇴)'); // 혼자 그룹이라 닫혀 넘길 사람이 없던 그룹 챌린지
     // 남는 것: 확정 숫자 쪽 행
     expect(await count('SELECT count(*)::int AS n FROM user_weeks WHERE user_id = $1')).toBeGreaterThan(0);
     expect(await count('SELECT count(*)::int AS n FROM member_periods p JOIN challenge_members m ON m.id = p.member_id WHERE m.user_id = $1')).toBeGreaterThan(0);
@@ -82,5 +91,17 @@ describe('탈퇴 — 개인 내용 지우기', () => {
        UNION ALL SELECT 1 FROM inquiries WHERE body LIKE '%사정%' UNION ALL SELECT 1 FROM week_exceptions WHERE label = '상담'`,
     );
     expect(leftovers).toEqual([]);
+
+    // 확정 크론은 탈퇴한 사람을 건너뜀 — 기록을 지운 뒤 0 으로 확정하지 않게(확정 안 된 기간은 숫자 없이 남음)
+    // 이번 주 행은 원래 확정 대상이 아니라, 2주 전으로 옮겨 '마감 지난 확정 전 기간'을 만든다
+    await db.query(`UPDATE user_weeks SET week_start = week_start - 14 WHERE user_id = $1`, [userId]);
+    await db.query(
+      `UPDATE member_periods SET period_start = period_start - 14, period_end = period_end - 14
+        WHERE member_id IN (SELECT id FROM challenge_members WHERE user_id = $1) AND period_end - period_start = 6`,
+      [userId],
+    );
+    await http().post('/v1/internal/periods/finalize').set('X-Cron-Secret', process.env.CRON_SECRET ?? 'e2e-cron-secret').expect(200);
+    expect(await count('SELECT count(*)::int AS n FROM user_weeks WHERE user_id = $1 AND finalized_at IS NOT NULL')).toBe(0);
+    expect(await count('SELECT count(*)::int AS n FROM member_periods p JOIN challenge_members m ON m.id = p.member_id WHERE m.user_id = $1 AND p.finalized_at IS NOT NULL')).toBe(0);
   });
 });

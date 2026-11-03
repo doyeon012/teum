@@ -123,7 +123,7 @@ export class InquiriesService {
   // 탈퇴(#90 A안, 11-03) — admin AccountService 가 한 트랜잭션(em)에서 부른다. 정책: 확정 숫자(user_weeks·member_periods)만 남기고 개인 내용은 지운다.
   // 문의 행은 남기고(관리자 답변 기록) 본문만 가린다 — 11-03 도연 결정
   async anonymizeForWithdraw(em: EntityManager, userId: string): Promise<void> {
-    await em.query(`UPDATE inquiries SET body = '(탈퇴)' WHERE user_id = $1`, [userId]);
+    await em.query(`UPDATE inquiries SET body = '(탈퇴)', client = NULL, user_agent = NULL WHERE user_id = $1`, [userId]); // 기기 정보도(#90 리뷰). 답변은 관리자 글이라 남김
   }
 
 }
