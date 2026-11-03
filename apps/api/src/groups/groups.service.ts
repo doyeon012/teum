@@ -4,7 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager, QueryFailedError } from 'typeorm';
 import { currentPeriod } from '../challenges/period.js';
 import { ChallengesService, type GroupChallenge, type Requester } from '../challenges/challenges.service.js';
-import { msRange, type Rec } from '../review/aggregate.js';
+import { msRange, restAdjustedTarget, type Rec } from '../review/aggregate.js';
 import { type ChallengeProgress, type MemberInput, summarize } from './group-progress.js';
 import { apiError } from '../common/errors.js';
 import { type AcceptInviteDto, type AcceptInviteResultDto, GROUP_MAX, type GroupDto, type GroupListDto, type InvitePreviewDto } from './groups.dto.js';
@@ -227,20 +227,21 @@ export class GroupsService {
     )) as { member_id: string; started_at: Date; ended_at: Date; qty: number }[];
     const byMember = new Map<string, Rec[]>();
     for (const r of recs) byMember.set(r.member_id, [...(byMember.get(r.member_id) ?? []), { startedAt: r.started_at, endedAt: r.ended_at, qty: r.qty }]);
-    const resting = new Set(
-      ((await em.query(`SELECT user_id FROM user_weeks WHERE user_id = ANY($1::uuid[]) AND week_start = $2 AND is_rest`, [
-        [...new Set(rows.map((r) => r.user_id))],
-        week.start,
-      ])) as { user_id: string }[]).map((r) => r.user_id),
-    );
+    // 쉬어간 주(#34): 이번 주 쉬면 주 챌린지는 '—', 달 챌린지는 그 달 쉰 주만큼 줄인 목표(aggregate.restAdjustedTarget — 회고·확정과 같게)
+    const restRows = (await em.query(
+      `SELECT user_id, week_start::text AS w FROM user_weeks WHERE user_id = ANY($1::uuid[]) AND is_rest AND week_start BETWEEN $2::date - 6 AND $3::date`,
+      [[...new Set(rows.map((r) => r.user_id))], month.start < week.start ? month.start : week.start, month.end > week.end ? month.end : week.end],
+    )) as { user_id: string; w: string }[];
+    const restOf = new Map<string, Set<string>>();
+    for (const r of restRows) restOf.set(r.user_id, (restOf.get(r.user_id) ?? new Set()).add(r.w));
     for (const c of challenges) {
       const inputs: MemberInput[] = rows
         .filter((r) => r.challenge_id === c.id)
         .map((r) => ({
           nickname: r.nickname,
           isMe: r.user_id === userId,
-          resting: c.period === 'week' && resting.has(r.user_id),
-          target: r.target,
+          resting: c.period === 'week' && (restOf.get(r.user_id)?.has(week.start) ?? false),
+          target: r.target == null || c.period === 'week' ? r.target : restAdjustedTarget(r.target, month.start, month.end, restOf.get(r.user_id) ?? new Set()),
           minSessionMinutes: r.min_session_minutes,
           records: byMember.get(r.member_id) ?? [],
         }));

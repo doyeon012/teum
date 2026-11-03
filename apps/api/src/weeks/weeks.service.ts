@@ -110,6 +110,21 @@ export class WeeksService {
     return this.get(userId, weekStart, mealsAsGap);
   }
 
+  // 쉬어가기 켜기/끄기(#34). 저장은 user_weeks.is_rest 한 곳 — 연속·그룹·확정·달 목표는 이 칸을 읽는다. 다음 주는 새 행이라 자동 복귀.
+  // 행이 없으면 get 이 먼저 만든다(시간표 없으면 409 NO_TIMETABLE). 확정된 주는 막음, 같은 사람 동시 쓰기는 users 행 잠금(코드설계 2-1).
+  async setRest(userId: string, weekStart: string, mealsAsGap: boolean, on: boolean): Promise<WeekDto> {
+    await this.get(userId, weekStart, mealsAsGap);
+    await this.db.transaction(async (em) => {
+      await em.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
+      const [w] = (await em.query('SELECT finalized_at FROM user_weeks WHERE user_id = $1 AND week_start = $2', [userId, weekStart])) as {
+        finalized_at: Date | null;
+      }[];
+      if (w?.finalized_at) throw apiError('PERIOD_FINALIZED');
+      await em.query('UPDATE user_weeks SET is_rest = $3 WHERE user_id = $1 AND week_start = $2', [userId, weekStart, on]);
+    });
+    return this.get(userId, weekStart, mealsAsGap);
+  }
+
   // 회고 끝내기. 행이 없으면(시간표 없음) 아무것도 안 함 — 회고 자체는 막지 않는다.
   async markReviewed(userId: string, weekStart: string, at = new Date()): Promise<void> {
     await this.db.getRepository(UserWeek).update({ userId, weekStart }, { reviewedAt: at });

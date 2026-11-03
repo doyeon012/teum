@@ -80,6 +80,13 @@ export class PutWeekExceptionsDto {
   exceptions: WeekExceptionDto[];
 }
 
+// PUT /v1/weeks/{week}/rest 입력(#34)
+export class PutWeekRestDto {
+  @ApiProperty({ description: 'true = 이번 주 쉬어가기, false = 다시 시작' })
+  @IsBoolean()
+  on: boolean;
+}
+
 export class WeekDto {
   @ApiProperty({ example: '2026-10-19', description: 'KST 월요일' }) weekStart: string;
   @ApiProperty({ example: '평소' }) timetableName: string;

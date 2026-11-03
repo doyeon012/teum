@@ -15,6 +15,7 @@ import {
   mergedMinutes,
   msRange,
   progressOf,
+  restAdjustedTarget,
   streakWeeks,
   type Rec,
 } from '../review/aggregate.js';
@@ -385,6 +386,7 @@ export class RecordsService {
 
     const wk = msRange(weekRange.start, weekRange.end);
     const mo = msRange(monthRange.start, monthRange.end);
+    const facts = await this.weeks.streakFacts(me.id);
     const cards: TodayChallengeDto[] = plan.challenges.map((c) => {
       const mid = memberOf.get(c.id) ?? '';
       const mine = byMember.get(mid) ?? [];
@@ -401,7 +403,9 @@ export class RecordsService {
         measure: c.measure,
         period: c.period,
         isHabit: c.isHabit,
-        target: c.myPeriod?.target ?? null,
+        // 달 챌린지는 쉰 주만큼 줄인 목표(#34, 회고·확정과 같은 규칙)
+        target:
+          c.myPeriod == null ? null : c.period === 'month' ? restAdjustedTarget(c.myPeriod.target, monthRange.start, monthRange.end, facts.rest) : c.myPeriod.target,
         minSessionMinutes: c.myPeriod?.minSessionMinutes ?? null,
         progress,
         estimateMinutes: estimateMinutes(c.measure, c.isHabit, c.myPeriod?.minSessionMinutes ?? null, recent),
@@ -416,7 +420,6 @@ export class RecordsService {
     );
     const used = mergedMinutes(weekRecs, wk);
     const last = rows.find((r) => r.endedAt !== null);
-    const facts = await this.weeks.streakFacts(me.id);
     const weeksWith = (await this.db.query(
       `SELECT DISTINCT to_char(date_trunc('week', ended_at AT TIME ZONE 'Asia/Seoul'), 'YYYY-MM-DD') AS w
          FROM records WHERE user_id = $1 AND deleted_at IS NULL AND ended_at IS NOT NULL AND ended_at >= $2::timestamptz`,
@@ -427,6 +430,7 @@ export class RecordsService {
     return {
       date,
       weekStart,
+      isRest: week?.isRest ?? false,
       todayGapMinutes: week ? week.gap.days[todayIdx] : null,
       // 오늘 비는 구간 + 이미 채운 분(#96). 구간 경계로 잘라 겹침은 한 번만(review/aggregate.ts)
       todayPieces: week

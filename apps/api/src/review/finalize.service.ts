@@ -1,10 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import type { Measure } from '../challenges/challenge.entity.js';
+import type { Measure, Period } from '../challenges/challenge.entity.js';
 import { addDays, kstDate, weekStartOf } from '../common/kst.js';
 import { WeeksService } from '../weeks/weeks.service.js';
-import { achievedRate, deadlineOf, finalStreak, mergedMinutes, msRange, progressOf } from './aggregate.js';
+import { achievedRate, deadlineOf, finalStreak, mergedMinutes, msRange, progressOf, restAdjustedTarget } from './aggregate.js';
 import { weekFacts } from './facts.js';
 
 export type FinalizeResult = { createdWeeks: number; weeks: number; periods: number; failed: number };
@@ -106,15 +106,25 @@ export class FinalizeService {
   }
 
   // 기간 목표 하나(주·달 같은 규칙): 마감까지 올라온 기록으로 진행 → 달성률. 목표 0이면 null.
-  // 달 목표를 쉬어간 주만큼 줄이는 건 쉬어가기(④)가 생길 때.
+  // 쉬어가기(#34): 쉰 주의 주 챌린지는 보류 = null(✓도 0%도 아님), 달 챌린지는 그 달 쉰 주만큼 줄인 목표로(aggregate.restAdjustedTarget). target 칸은 그대로 둔다.
   private async finalizePeriod(id: string, now: Date): Promise<boolean> {
     return this.db.transaction(async (em) => {
       const rows = (await em.query(
-        `SELECT p.member_id, p.period_start::text AS start, p.period_end::text AS "end", p.target, p.min_session_minutes, c.measure, c.is_habit
+        `SELECT p.member_id, m.user_id, p.period_start::text AS start, p.period_end::text AS "end", p.target, p.min_session_minutes, c.measure, c.is_habit, c.period
            FROM member_periods p JOIN challenge_members m ON m.id = p.member_id JOIN challenges c ON c.id = m.challenge_id
           WHERE p.id = $1 AND p.finalized_at IS NULL FOR UPDATE OF p`,
         [id],
-      )) as { member_id: string; start: string; end: string; target: number; min_session_minutes: number | null; measure: Measure; is_habit: boolean }[];
+      )) as {
+        member_id: string;
+        user_id: string;
+        start: string;
+        end: string;
+        target: number;
+        min_session_minutes: number | null;
+        measure: Measure;
+        is_habit: boolean;
+        period: Period;
+      }[];
       const p = rows[0];
       if (!p) return false;
       const range = msRange(p.start, p.end);
@@ -125,7 +135,15 @@ export class FinalizeService {
         [p.member_id, deadlineOf(p.end), new Date(range.startMs), new Date(range.endMs)],
       )) as { startedAt: Date; endedAt: Date; qty: number }[];
       const progress = progressOf(p.measure, p.is_habit, p.min_session_minutes, recs, range);
-      const rate = achievedRate(progress, p.target);
+      const rest = new Set(
+        ((await em.query(
+          // 달은 목요일 기준이라 달 앞뒤 며칠 넘는 주까지 읽는다(어느 주가 그 달인지는 restAdjustedTarget 이 고름)
+          `SELECT week_start::text AS w FROM user_weeks WHERE user_id = $1 AND is_rest AND week_start BETWEEN $2::date - 6 AND $3::date`,
+          [p.user_id, p.start, p.end],
+        )) as { w: string }[]).map((r) => r.w),
+      );
+      const rate =
+        p.period === 'week' ? (rest.has(p.start) ? null : achievedRate(progress, p.target)) : achievedRate(progress, restAdjustedTarget(p.target, p.start, p.end, rest));
       await em.query('UPDATE member_periods SET achieved_rate = $2, finalized_at = $3 WHERE id = $1 AND finalized_at IS NULL', [
         id,
         rate === null ? null : rate.toFixed(4),

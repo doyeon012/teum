@@ -180,6 +180,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/weeks/{week}/rest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["WeeksController_putRest_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/weeks/preview": {
         parameters: {
             query?: never;
@@ -803,6 +819,10 @@ export interface components {
             /** @description 그 주 예외 전체(통째로 바꿈). 빈 배열이면 다 지움 */
             exceptions: components["schemas"]["WeekExceptionDto"][];
         };
+        PutWeekRestDto: {
+            /** @description true = 이번 주 쉬어가기, false = 다시 시작 */
+            on: boolean;
+        };
         GapPreviewDto: {
             blocks: components["schemas"]["BlockInput"][];
             /** @description 식사 시간도 틈으로 칠지 */
@@ -1210,6 +1230,8 @@ export interface components {
             date: string;
             /** @example 2026-10-19 */
             weekStart: string;
+            /** @description 이번 주 쉬어가기(#34) — 앱은 주 챌린지 진행 대신 '이번 주는 쉬어가요 · 다시 시작'. 기록은 그대로 됨 */
+            isRest: boolean;
             /** @description 오늘 틈 몫(요일별 틈). 시간표 없으면 null */
             todayGapMinutes: number | null;
             /** @description 오늘 비는 구간(30분 이상, 시각 순). 시간표 없으면 빈 배열 (#96) */
@@ -1972,6 +1994,32 @@ export interface operations {
         };
         responses: {
             /** @description 이번 주만 다른 일정 통째로 바꿈 → 다시 계산한 그 주 묶음. 이번 주만(다음 주는 400), 확정된 주는 409 PERIOD_FINALIZED */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekDto"];
+                };
+            };
+        };
+    };
+    WeeksController_putRest_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutWeekRestDto"];
+            };
+        };
+        responses: {
+            /** @description 이번 주 쉬어가기 켜기/끄기 → 그 주 묶음. 이번 주만(지난 주·다음 주는 400 — 지나간 주를 뒤늦게 쉬어 연속을 살리지 못하게), 확정된 주는 409 PERIOD_FINALIZED */
             200: {
                 headers: {
                     [name: string]: unknown;

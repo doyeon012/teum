@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { achievedRate, clippedMinutes, deadlineOf, estimateMinutes, finalStreak, mergedMinutes, msRange, progressOf, streakWeeks } from './aggregate.js';
+import { achievedRate, clippedMinutes, deadlineOf, estimateMinutes, finalStreak, mergedMinutes, msRange, progressOf, restAdjustedTarget, streakWeeks, weeksOfMonth } from './aggregate.js';
 
 const at = (s: string) => new Date(s);
 const rec = (s: string, e: string, qty = 1) => ({ startedAt: at(s), endedAt: at(e), qty });
@@ -69,5 +69,21 @@ describe('aggregate', () => {
     expect(achievedRate(90, 180)).toBe(0.5);
     expect(achievedRate(300, 180)).toBe(1);
     expect(achievedRate(3, 0)).toBeNull();
+  });
+
+  it('그 달의 주 = 목요일이 그 달에 든 주', () => {
+    // 2026-11: 1일 일요일 → 10-26 주(목 10-29)는 10월, 11-02 ~ 11-23 네 주, 11-30 주(목 12-03)는 12월
+    expect(weeksOfMonth('2026-11-01', '2026-11-30')).toEqual(['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23']);
+    // 2026-10: 1일 목요일 → 9-28 주가 10월, 다섯 주
+    expect(weeksOfMonth('2026-10-01', '2026-10-31')).toEqual(['2026-09-28', '2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26']);
+  });
+
+  it('쉬어간 주만큼 달 목표를 줄인다 — 4주 중 1주면 75%', () => {
+    const nov = ['2026-11-01', '2026-11-30'] as const;
+    expect(restAdjustedTarget(600, ...nov, new Set())).toBe(600);
+    expect(restAdjustedTarget(600, ...nov, new Set(['2026-11-09']))).toBe(450);
+    expect(restAdjustedTarget(10, ...nov, new Set(['2026-11-09']))).toBe(8); // 7.5 → 8회
+    expect(restAdjustedTarget(600, ...nov, new Set(['2026-10-26', '2026-11-30']))).toBe(600); // 다른 달 주는 안 셈
+    expect(restAdjustedTarget(600, ...nov, new Set(['2026-11-02', '2026-11-09', '2026-11-16', '2026-11-23']))).toBe(0);
   });
 });
