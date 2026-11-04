@@ -22,6 +22,7 @@ import { MonthlyGoal } from '../monthly-goals/monthly-goal.entity.js';
 import { Cheer } from '../groups/cheer.entity.js';
 import { ShiftCode } from '../timetables/shift-code.entity.js';
 import { WeekShift } from '../weeks/week-shift.entity.js';
+import { SuggestionDismissal } from '../challenges/suggestion-dismissal.entity.js';
 
 // 앱(Nest)과 마이그레이션 CLI가 같은 설정을 쓴다. dist에서 실행되므로 경로는 이 파일 기준 .js.
 // URL.pathname 은 한글 경로(사이드프로젝트)를 %EC… 로 남겨 glob이 조용히 0개를 찾는다 → fileURLToPath.
@@ -54,6 +55,7 @@ export function dbOptions(url: string): DataSourceOptions {
       Cheer,
       ShiftCode,
       WeekShift,
+      SuggestionDismissal,
     ],
     migrations: [`${here}../migrations/*.js`],
     migrationsTableName: 'typeorm_migrations',

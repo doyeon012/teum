@@ -226,6 +226,11 @@ export function getMonthReview(month: string, signal?: AbortSignal): Promise<Mon
   return call<MonthReview>(`/v1/months/${encodeURIComponent(month)}/review`, { signal });
 }
 
+// 앱 제안 '괜찮아요'(#35) — 이번 주만 사라짐
+export function dismissSuggestion(key: string): Promise<void> {
+  return call<void>('/v1/dismissals', { method: 'POST', body: JSON.stringify({ key, week: 'current' }) });
+}
+
 export const apiBaseUrl = BASE_URL;
 
 // 관리자 29번. 커서 방식(API 1장): 앞 응답의 nextCursor 를 넘기면 다음 장.

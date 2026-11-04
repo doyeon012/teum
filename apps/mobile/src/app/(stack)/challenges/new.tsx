@@ -56,7 +56,18 @@ const PERIODS: Period[] = ['week', 'month'];
 
 export default function NewChallengeScreen() {
   const c = usePalette();
-  const params = useLocalSearchParams<{ id?: string; name?: string; groupId?: string; join?: string }>();
+  // 앱 제안 '담기'(#35)는 이름 말고도 측정·기간·습관·목표·카테고리를 채워 연다(저장은 사람이)
+  const params = useLocalSearchParams<{
+    id?: string;
+    name?: string;
+    groupId?: string;
+    join?: string;
+    measure?: string;
+    period?: string;
+    habit?: string;
+    target?: string;
+    categoryId?: string;
+  }>();
   const editId = typeof params.id === 'string' ? params.id : null;
   const joinId = !editId && typeof params.join === 'string' ? params.join : null;
   const cats = useApi((signal) => getCategories(false, signal));
@@ -72,10 +83,16 @@ export default function NewChallengeScreen() {
     }
   });
   // 수정 모드: 카드 한 장은 정하기 응답에서 찾는다(목록 API 하나로 충분, 10-25)
-  const list = useApi(async (signal) => (editId ? (await getChallenges('current', signal)).challenges.find((x) => x.id === editId) ?? null : null), [editId]);
+  const list = useApi(
+    async (signal) =>
+      editId ? ((await getChallenges('current', signal)).challenges.find((x) => x.id === editId) ?? null) : null,
+    [editId],
+  );
 
   const { me, hasTimetable } = useSession();
-  const authErr = [cats.error, week.error, list.error, groups.error].some((e) => e instanceof ApiError && e.status === 401);
+  const authErr = [cats.error, week.error, list.error, groups.error].some(
+    (e) => e instanceof ApiError && e.status === 401,
+  );
   if (authErr) return <Redirect href="/" />;
   // 그룹 목록은 참여 모드에만 꼭 필요 — 다른 모드는 실패해도 '혼자'로 만들고 고치게(리뷰 11-02)
   const groupsBlock = joinId ? !groups.data : groups.loading;
@@ -84,7 +101,12 @@ export default function NewChallengeScreen() {
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={styles.pad}>
-          <Loading error={err} onRetry={() => (cats.error ? cats.reload() : groups.error ? groups.reload() : week.error ? week.reload() : list.reload())} />
+          <Loading
+            error={err}
+            onRetry={() =>
+              cats.error ? cats.reload() : groups.error ? groups.reload() : week.error ? week.reload() : list.reload()
+            }
+          />
         </View>
       </SafeAreaView>
     );
@@ -93,8 +115,10 @@ export default function NewChallengeScreen() {
   // 참여 모드: 내 그룹들의 챌린지 중 그것(그룹 이름과 함께). 없으면(그룹 밖·끝난 챌린지) 챌린지 탭으로
   const myGroups = groups.data ?? [];
   const joinTarget = joinId ? findGroupChallenge(myGroups, joinId) : null;
-  if (joinId && !joinTarget) return <Redirect href={me?.types === null || hasTimetable === false ? ('/' as Href) : '/challenges'} />;
-  const groupId = typeof params.groupId === 'string' && myGroups.some((g) => g.id === params.groupId) ? params.groupId : null;
+  if (joinId && !joinTarget)
+    return <Redirect href={me?.types === null || hasTimetable === false ? ('/' as Href) : '/challenges'} />;
+  const groupId =
+    typeof params.groupId === 'string' && myGroups.some((g) => g.id === params.groupId) ? params.groupId : null;
   return (
     <ChallengeForm
       cats={cats.data}
@@ -104,12 +128,32 @@ export default function NewChallengeScreen() {
       joinTarget={joinTarget}
       initGroupId={groupId}
       prefillName={typeof params.name === 'string' ? params.name : ''}
+      prefill={prefillOf(params)}
       monthGoals={goals.data?.goals ?? []}
     />
   );
 }
 
 type JoinTarget = GroupChallenge & { groupName: string };
+
+// 앱 제안 '담기'(#35)로 열 때 채울 값 — 주소 칸이라 하나씩 확인해 아는 값만
+type Prefill = { measure?: Measure; period?: Period; isHabit?: boolean; target?: number; categoryId?: string };
+function prefillOf(p: {
+  measure?: string;
+  period?: string;
+  habit?: string;
+  target?: string;
+  categoryId?: string;
+}): Prefill {
+  const t = Number(p.target);
+  return {
+    measure: p.measure === 'time' || p.measure === 'count' || p.measure === 'count_min' ? p.measure : undefined,
+    period: p.period === 'week' || p.period === 'month' ? p.period : undefined,
+    isHabit: p.habit === '1' ? true : undefined,
+    target: Number.isInteger(t) && t > 0 ? t : undefined,
+    categoryId: typeof p.categoryId === 'string' && /^[0-9a-f-]{36}$/.test(p.categoryId) ? p.categoryId : undefined,
+  };
+}
 function findGroupChallenge(groups: Group[], id: string): JoinTarget | null {
   for (const g of groups) {
     const ch = g.challenges.find((x) => x.id === id);
@@ -127,6 +171,7 @@ function ChallengeForm({
   joinTarget,
   initGroupId,
   prefillName,
+  prefill,
   monthGoals,
 }: {
   cats: TopCategory[];
@@ -136,6 +181,7 @@ function ChallengeForm({
   joinTarget: JoinTarget | null;
   initGroupId: string | null;
   prefillName: string;
+  prefill: Prefill;
   monthGoals: MonthlyGoal[];
 }) {
   const c = usePalette();
@@ -148,15 +194,27 @@ function ChallengeForm({
   const groupLabel = joinTarget?.groupName ?? initial?.groupName ?? null; // 그룹 챌린지면 그룹 이름
   const init = initial?.myPeriod ?? null;
   const [name, setName] = useState(joinTarget?.name ?? initial?.name ?? prefillName);
-  const [categoryId, setCategoryId] = useState<string | null>(initial?.categoryId ?? null);
+  const [categoryId, setCategoryId] = useState<string | null>(initial?.categoryId ?? prefill.categoryId ?? null);
   const [openTop, setOpenTop] = useState<string | null>(null); // 소분류를 펼친 대분류
   const [groupId, setGroupId] = useState<string | null>(initGroupId); // 만들기에서 '누구랑' — null 이면 혼자
-  const [measure, setMeasure] = useState<Measure>(shape?.measure ?? 'time');
-  const [period, setPeriod] = useState<Period>(shape?.period ?? 'week');
+  const [measure, setMeasure] = useState<Measure>(shape?.measure ?? prefill.measure ?? 'time');
+  const [period, setPeriod] = useState<Period>(shape?.period ?? prefill.period ?? 'week');
   const [repeats, setRepeats] = useState(joinTarget?.repeats ?? initial?.repeats ?? true);
-  const [isHabit, setIsHabit] = useState(shape?.isHabit ?? false);
-  const [minutes, setMinutes] = useState(init && initial?.measure === 'time' ? init.target : 180); // time 목표(분)
-  const [count, setCount] = useState(init && initial?.measure !== 'time' ? init.target : 3); // count·count_min 목표(회)
+  const [isHabit, setIsHabit] = useState(shape?.isHabit ?? prefill.isHabit ?? false);
+  const [minutes, setMinutes] = useState(
+    init && initial?.measure === 'time'
+      ? init.target
+      : prefill.measure === 'time' && prefill.target
+        ? prefill.target
+        : 180,
+  ); // time 목표(분)
+  const [count, setCount] = useState(
+    init && initial?.measure !== 'time'
+      ? init.target
+      : prefill.measure && prefill.measure !== 'time' && prefill.target
+        ? prefill.target
+        : 3,
+  ); // count·count_min 목표(회)
   const [minSession, setMinSession] = useState(init?.minSessionMinutes ?? 30); // count_min 1회 최소(분)
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -170,13 +228,19 @@ function ChallengeForm({
   const periodGap = weekGap === null ? null : periodGapEstimate(period, weekGap, today);
   const target = measure === 'time' ? minutes : count;
   const use = gapUse(measure, isHabit, target, measure === 'count_min' ? minSession : null);
-  const percent = periodGap === null || (measure === 'count' && !isHabit) || isHabit ? null : percentOfGap(use, periodGap);
+  const percent =
+    periodGap === null || (measure === 'count' && !isHabit) || isHabit ? null : percentOfGap(use, periodGap);
   const overGap = periodGap !== null && use > periodGap;
   const range = periodGap === null ? null : recommendRange(periodGap);
 
   // 초대로 처음 온 사람은 참여 뒤(또는 참여 화면에서 나가도) 유형·시간표부터(1번이 갈래를 나눔, 11-02 결정·리뷰) — 아니면 챌린지 탭
   const needsOnboarding = me?.types === null || hasTimetable === false;
-  const goBack = () => (join && needsOnboarding ? router.replace('/' as Href) : router.canGoBack() ? router.back() : router.replace('/challenges'));
+  const goBack = () =>
+    join && needsOnboarding
+      ? router.replace('/' as Href)
+      : router.canGoBack()
+        ? router.back()
+        : router.replace('/challenges');
   const afterDone = () => (join && !needsOnboarding ? router.replace('/challenges') : goBack());
 
   const submit = async () => {
@@ -186,7 +250,12 @@ function ChallengeForm({
     setErr(null);
     try {
       if (joinTarget) {
-        setDone(await joinChallenge(joinTarget.id, { target, ...(measure === 'count_min' ? { minSessionMinutes: minSession } : {}) }));
+        setDone(
+          await joinChallenge(joinTarget.id, {
+            target,
+            ...(measure === 'count_min' ? { minSessionMinutes: minSession } : {}),
+          }),
+        );
         return;
       }
       if (initial) {
@@ -202,7 +271,13 @@ function ChallengeForm({
         if (changed) {
           const monday = week?.weekStart ?? kstMondayOf(today);
           const start = period === 'week' ? monday : monthStartOfWeek(monday); // 목록·서버와 같은 '이번 달' 규칙
-          setDone(await setChallengeTarget(initial.id, start, { target, ...(minArg !== null ? { minSessionMinutes: minArg } : {}), ...(goalChanged ? { monthlyGoalId: goalId } : {}) }));
+          setDone(
+            await setChallengeTarget(initial.id, start, {
+              target,
+              ...(minArg !== null ? { minSessionMinutes: minArg } : {}),
+              ...(goalChanged ? { monthlyGoalId: goalId } : {}),
+            }),
+          );
         } else {
           setDone({ challenge: { ...ch, myPeriod: init }, warnings: [], gapMinutes: periodGap });
         }
@@ -222,7 +297,9 @@ function ChallengeForm({
       });
       setDone(res);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : join ? '참여하지 못했어요' : edit ? '저장하지 못했어요' : '만들지 못했어요');
+      setErr(
+        e instanceof ApiError ? e.message : join ? '참여하지 못했어요' : edit ? '저장하지 못했어요' : '만들지 못했어요',
+      );
     } finally {
       setBusy(false);
     }
@@ -244,19 +321,31 @@ function ChallengeForm({
   if (done) {
     const p = done.challenge.myPeriod;
     const doneGroup = done.challenge.groupId ? groups.find((g) => g.id === done.challenge.groupId) : undefined;
-    const donePct = done.gapMinutes && p ? percentOfGap(gapUse(done.challenge.measure, done.challenge.isHabit, p.target, p.minSessionMinutes), done.gapMinutes) : null;
+    const donePct =
+      done.gapMinutes && p
+        ? percentOfGap(
+            gapUse(done.challenge.measure, done.challenge.isHabit, p.target, p.minSessionMinutes),
+            done.gapMinutes,
+          )
+        : null;
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={[styles.pad, styles.center]}>
           <Card tone="ok" style={styles.doneCard}>
-            <Text kind="title2">‘{done.challenge.name}’ {join ? '같이 해요' : edit ? '저장했어요' : '만들었어요'}</Text>
+            <Text kind="title2">
+              ‘{done.challenge.name}’ {join ? '같이 해요' : edit ? '저장했어요' : '만들었어요'}
+            </Text>
             <Text kind="sub" color="inkSub">
               {p
                 ? `${PERIOD_LABEL[done.challenge.period]} 목표 ${targetText(done.challenge.measure, p.target, p.minSessionMinutes)}`
                 : '이미 같이 하고 있어요. 이번 목표는 챌린지 탭에서 정해요'}
             </Text>
-            {donePct !== null && !done.challenge.isHabit && done.challenge.measure !== 'count' ? <TeumRatio percent={donePct} /> : null}
-            {done.warnings.some((w) => w.code === 'OVER_GAP') ? <Warn>틈보다 큰 목표예요. 그대로 두어도 되고, 정하기 화면에서 줄일 수 있어요</Warn> : null}
+            {donePct !== null && !done.challenge.isHabit && done.challenge.measure !== 'count' ? (
+              <TeumRatio percent={donePct} />
+            ) : null}
+            {done.warnings.some((w) => w.code === 'OVER_GAP') ? (
+              <Warn>틈보다 큰 목표예요. 그대로 두어도 되고, 정하기 화면에서 줄일 수 있어요</Warn>
+            ) : null}
           </Card>
           {doneGroup && !join ? (
             <>
@@ -265,7 +354,13 @@ function ChallengeForm({
                 onPress={async () => {
                   const url = inviteUrl(doneGroup.inviteCode, done.challenge.id);
                   const r = await shareInvite(url, doneGroup.name);
-                  setShared(r === 'copied' ? '링크를 복사했어요. 받은 사람은 이 챌린지에 바로 목표를 정해요' : r === 'failed' ? url : null);
+                  setShared(
+                    r === 'copied'
+                      ? '링크를 복사했어요. 받은 사람은 이 챌린지에 바로 목표를 정해요'
+                      : r === 'failed'
+                        ? url
+                        : null,
+                  );
                 }}
               >
                 이 챌린지로 초대 링크 복사
@@ -287,7 +382,13 @@ function ChallengeForm({
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
         <View style={styles.head}>
-          <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="챌린지로" hitSlop={12} style={styles.back}>
+          <Pressable
+            onPress={goBack}
+            accessibilityRole="button"
+            accessibilityLabel="챌린지로"
+            hitSlop={12}
+            style={styles.back}
+          >
             <Text color="accent">‹ 챌린지</Text>
           </Pressable>
           <Text kind="title">{join ? '같이 하기' : edit ? '챌린지 고치기' : '챌린지 만들기'}</Text>
@@ -307,7 +408,11 @@ function ChallengeForm({
           <Card>
             <Text kind="title2">{name}</Text>
             <Text kind="sub" color="inkSub">
-              {[isHabit ? '습관 · 틈 0분' : MEASURE_LABEL[measure], PERIOD_LABEL[period], repeats ? '이어하기' : '끝나면 끝'].join(' · ')}
+              {[
+                isHabit ? '습관 · 틈 0분' : MEASURE_LABEL[measure],
+                PERIOD_LABEL[period],
+                repeats ? '이어하기' : '끝나면 끝',
+              ].join(' · ')}
             </Text>
             <Text kind="sub" color="inkSub">
               그룹 · {groupLabel}
@@ -317,21 +422,21 @@ function ChallengeForm({
 
         {/* 1 이름 */}
         {!ownerOnly ? (
-        <Card>
-          <Text kind="strong">이름</Text>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="예: 독서"
-            placeholderTextColor={c.inkSub}
-            maxLength={30}
-            autoComplete="off"
-            autoCorrect={false}
-            returnKeyType="done"
-            accessibilityLabel="챌린지 이름"
-            style={[styles.input, { borderColor: c.line, color: c.ink, backgroundColor: c.bg }]}
-          />
-        </Card>
+          <Card>
+            <Text kind="strong">이름</Text>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder="예: 독서"
+              placeholderTextColor={c.inkSub}
+              maxLength={30}
+              autoComplete="off"
+              autoCorrect={false}
+              returnKeyType="done"
+              accessibilityLabel="챌린지 이름"
+              style={[styles.input, { borderColor: c.line, color: c.ink, backgroundColor: c.bg }]}
+            />
+          </Card>
         ) : null}
 
         {/* 누구랑 — 만들 때만 고름(scope 는 못 바꿈). 고친·참여 땐 그룹 이름만 보여 줌 */}
@@ -365,7 +470,13 @@ function ChallengeForm({
             <Text kind="xs" color="inkSub">
               없어도 돼요. 소분류가 있으면 대분류를 누르면 보여요.
             </Text>
-            <CategoryPicker tops={cats} value={categoryId} onChange={setCategoryId} openTop={openTop} setOpenTop={setOpenTop} />
+            <CategoryPicker
+              tops={cats}
+              value={categoryId}
+              onChange={setCategoryId}
+              openTop={openTop}
+              setOpenTop={setOpenTop}
+            />
           </Card>
         ) : null}
 
@@ -387,41 +498,65 @@ function ChallengeForm({
 
         {/* 3 측정 · 기간 · 다음에도 */}
         {!ownerOnly ? (
-        <Card>
-          <Text kind="strong">어떻게 셀까요</Text>
-          <View style={styles.chips}>
-            {MEASURES.map((m) => (
-              <Chip key={m} label={MEASURE_LABEL[m]} on={measure === m} onPress={() => setMeasure(m)} fixed={locked && measure === m} disabled={locked && measure !== m} />
-            ))}
-          </View>
-          <Text kind="xs" color="inkSub">
-            {measure === 'time' ? '쓴 시간을 다 더해요' : measure === 'count' ? '한 번 할 때마다 1회' : '1회에 최소 몇 분은 해야 1회로 쳐요'}
-          </Text>
-          <Text kind="strong" style={styles.gapTop}>
-            기간
-          </Text>
-          <View style={styles.chips}>
-            {PERIODS.map((p) => (
-              <Chip key={p} label={PERIOD_LABEL[p]} on={period === p} onPress={() => setPeriod(p)} fixed={locked && period === p} disabled={locked && period !== p} />
-            ))}
-          </View>
-          <Text kind="strong" style={styles.gapTop}>
-            끝나면
-          </Text>
-          <View style={styles.chips}>
-            <Chip label="다음에도 이어하기" on={repeats} onPress={() => setRepeats(true)} />
-            <Chip label="끝나면 끝" on={!repeats} onPress={() => setRepeats(false)} />
-          </View>
-          <Text kind="strong" style={styles.gapTop}>
-            습관인가요
-          </Text>
-          <View style={styles.chips}>
-            <Chip label="습관 · 틈 0분" on={isHabit} onPress={() => setIsHabit((v) => !v)} fixed={locked && isHabit} disabled={locked && !isHabit} />
-          </View>
-          <Text kind="xs" color="inkSub">
-            시간이 거의 안 드는 일(물 마시기·스트레칭)은 틈을 안 쓰는 걸로 쳐요
-          </Text>
-        </Card>
+          <Card>
+            <Text kind="strong">어떻게 셀까요</Text>
+            <View style={styles.chips}>
+              {MEASURES.map((m) => (
+                <Chip
+                  key={m}
+                  label={MEASURE_LABEL[m]}
+                  on={measure === m}
+                  onPress={() => setMeasure(m)}
+                  fixed={locked && measure === m}
+                  disabled={locked && measure !== m}
+                />
+              ))}
+            </View>
+            <Text kind="xs" color="inkSub">
+              {measure === 'time'
+                ? '쓴 시간을 다 더해요'
+                : measure === 'count'
+                  ? '한 번 할 때마다 1회'
+                  : '1회에 최소 몇 분은 해야 1회로 쳐요'}
+            </Text>
+            <Text kind="strong" style={styles.gapTop}>
+              기간
+            </Text>
+            <View style={styles.chips}>
+              {PERIODS.map((p) => (
+                <Chip
+                  key={p}
+                  label={PERIOD_LABEL[p]}
+                  on={period === p}
+                  onPress={() => setPeriod(p)}
+                  fixed={locked && period === p}
+                  disabled={locked && period !== p}
+                />
+              ))}
+            </View>
+            <Text kind="strong" style={styles.gapTop}>
+              끝나면
+            </Text>
+            <View style={styles.chips}>
+              <Chip label="다음에도 이어하기" on={repeats} onPress={() => setRepeats(true)} />
+              <Chip label="끝나면 끝" on={!repeats} onPress={() => setRepeats(false)} />
+            </View>
+            <Text kind="strong" style={styles.gapTop}>
+              습관인가요
+            </Text>
+            <View style={styles.chips}>
+              <Chip
+                label="습관 · 틈 0분"
+                on={isHabit}
+                onPress={() => setIsHabit((v) => !v)}
+                fixed={locked && isHabit}
+                disabled={locked && !isHabit}
+              />
+            </View>
+            <Text kind="xs" color="inkSub">
+              시간이 거의 안 드는 일(물 마시기·스트레칭)은 틈을 안 쓰는 걸로 쳐요
+            </Text>
+          </Card>
         ) : null}
 
         {/* 4 내 목표 + 틈 기준 */}
@@ -562,10 +697,27 @@ function CategoryPicker({
 }
 
 // ± 한 줄. 라벨·힌트 위, 버튼 아래 — 320 폭에서도 들어가게(TimeStepper 와 같은 틀)
-function Stepper({ label, text, onDec, onInc, hint }: { label: string; text: string; onDec: () => void; onInc: () => void; hint?: string }) {
+function Stepper({
+  label,
+  text,
+  onDec,
+  onInc,
+  hint,
+}: {
+  label: string;
+  text: string;
+  onDec: () => void;
+  onInc: () => void;
+  hint?: string;
+}) {
   const c = usePalette();
   const btn = (t: string, fn: () => void, a11y: string) => (
-    <Pressable onPress={fn} accessibilityRole="button" accessibilityLabel={`${label} ${a11y}`} style={[styles.btn, { backgroundColor: c.soft }]}>
+    <Pressable
+      onPress={fn}
+      accessibilityRole="button"
+      accessibilityLabel={`${label} ${a11y}`}
+      style={[styles.btn, { backgroundColor: c.soft }]}
+    >
       <Text kind="strong" color="accent">
         {t}
       </Text>
@@ -600,7 +752,13 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center' },
   head: { gap: space.xs },
   back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  input: { borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.s, minHeight: 44 },
+  input: {
+    borderWidth: 1,
+    borderRadius: radius.m,
+    paddingHorizontal: space.m,
+    paddingVertical: space.s,
+    minHeight: 44,
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   subChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, paddingLeft: space.m },
   pickerWrap: { gap: space.s },
