@@ -237,8 +237,10 @@ export type BattleInvite = components['schemas']['BattleInvitePreviewDto'];
 export function createBattle(groupId: string, body: components['schemas']['CreateBattleDto']): Promise<Battle> {
   return call<Battle>(`/v1/groups/${groupId}/battles`, { method: 'POST', body: JSON.stringify(body) });
 }
-export async function getGroupBattle(groupId: string, signal?: AbortSignal): Promise<Battle | null> {
-  return (await call<components['schemas']['GroupBattleDto']>(`/v1/groups/${groupId}/battle`, { signal })).battle;
+export type GroupBattle = components['schemas']['GroupBattleDto'];
+// 우리 그룹 대결 칸 + 이번 달 팀 순위(#44)
+export function getGroupBattle(groupId: string, signal?: AbortSignal): Promise<GroupBattle> {
+  return call<GroupBattle>(`/v1/groups/${groupId}/battle`, { signal });
 }
 export function getBattleInvite(code: string, signal?: AbortSignal): Promise<BattleInvite> {
   return call<BattleInvite>(`/v1/battles/invite/${encodeURIComponent(code)}`, { signal });
