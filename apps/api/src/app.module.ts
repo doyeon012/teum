@@ -15,6 +15,7 @@ import { DbModule } from './db/db.module.js';
 import { GroupsModule } from './groups/groups.module.js';
 import { HealthModule } from './health/health.module.js';
 import { InternalModule } from './internal/internal.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { MonthlyGoalsModule } from './monthly-goals/monthly-goals.module.js';
 import { RecordsModule } from './records/records.module.js';
 import { ReviewModule } from './review/review.module.js';
@@ -37,6 +38,7 @@ import { WeeksModule } from './weeks/weeks.module.js';
     WeeksModule,
     MonthlyGoalsModule,
     ChallengesModule,
+    NotificationsModule,
     RecordsModule,
     GroupsModule,
     BattlesModule,

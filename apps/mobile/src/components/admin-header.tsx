@@ -9,11 +9,12 @@ const TABS: { key: AdminTab; label: string; href: Href }[] = [
   { key: 'users', label: '사용자', href: '/admin/users' },
   { key: 'inquiries', label: '문의', href: '/admin/inquiries' },
   { key: 'logins', label: '로그인', href: '/admin/login-events' },
+  { key: 'notifications', label: '알림', href: '/admin/notifications' },
 ];
-export type AdminTab = 'users' | 'inquiries' | 'logins';
+export type AdminTab = 'users' | 'inquiries' | 'logins' | 'notifications';
 
 // 관리자 화면 위 공통 머리: ‹ 설정 · 제목 · 탭 3개(10-26: 아래 탭 대신 위 탭 — 관리자는 한 명, 탭 묶음을 따로 둘 값이 없음).
-// 알림(28)은 ③에서 탭을 하나 더 붙인다. 탭 이동은 replace — 뒤로 가기가 설정으로 바로 가게.
+// 알림(28, #29)도 같은 탭 줄. 탭 이동은 replace — 뒤로 가기가 설정으로 바로 가게.
 export function AdminHeader({ tab, title, sub }: { tab: AdminTab; title: string; sub?: string }) {
   const c = usePalette();
   return (

@@ -25,8 +25,15 @@ describe('GET /v1/admin/users · GET /v1/admin/crons', () => {
   let app: INestApplication;
   let db: DataSource;
   const http = () => request(app.getHttpServer());
-  const login = async (sub: string) => (await http().post('/v1/auth/google').send({ idToken: `google:${sub}` }).expect(200)).body.token as string;
-  const idOf = async (sub: string) => (await db.query(`SELECT id FROM users WHERE google_sub = $1`, [sub]))[0].id as string;
+  const login = async (sub: string) =>
+    (
+      await http()
+        .post('/v1/auth/google')
+        .send({ idToken: `google:${sub}` })
+        .expect(200)
+    ).body.token as string;
+  const idOf = async (sub: string) =>
+    (await db.query(`SELECT id FROM users WHERE google_sub = $1`, [sub]))[0].id as string;
   const as = (t: string) => ({ Authorization: `Bearer ${t}` });
   let admin: string;
   let ann: string;
@@ -48,12 +55,27 @@ describe('GET /v1/admin/users · GET /v1/admin/crons', () => {
     await login('cat');
 
     // ann: 챌린지 2개(하나는 끝냄) + 이번 주 기록 1개, 문의 1개. bob: 탈퇴. cat: 아무것도 안 함
-    await http().post('/v1/timetables').set(as(ann)).send({ blocks: [SLEEP] }).expect(201);
-    const mk = async (name: string) => (await http().post('/v1/challenges').set(as(ann)).send({ name, measure: 'time', period: 'week', repeats: true, target: 60 }).expect(201)).body.challenge.id as string;
+    await http()
+      .post('/v1/timetables')
+      .set(as(ann))
+      .send({ blocks: [SLEEP] })
+      .expect(201);
+    const mk = async (name: string) =>
+      (
+        await http()
+          .post('/v1/challenges')
+          .set(as(ann))
+          .send({ name, measure: 'time', period: 'week', repeats: true, target: 60 })
+          .expect(201)
+      ).body.challenge.id as string;
     const read = await mk('독서');
     const gone = await mk('끝낼 것');
     await http().delete(`/v1/challenges/${gone}`).set(as(ann)).expect(204);
-    await http().post('/v1/records').set(as(ann)).send({ clientEventId: randomUUID(), challengeId: read, minutes: 15, endedAt: new Date().toISOString() }).expect(201);
+    await http()
+      .post('/v1/records')
+      .set(as(ann))
+      .send({ clientEventId: randomUUID(), challengeId: read, minutes: 15, endedAt: new Date().toISOString() })
+      .expect(201);
     await http().post('/v1/inquiries').set(as(ann)).send({ kind: 'bug', body: '안 돼요' }).expect(201);
     await http().delete('/v1/me').set(as(bob)).expect(204);
   });
@@ -71,10 +93,23 @@ describe('GET /v1/admin/users · GET /v1/admin/crons', () => {
 
   it('사용자 줄: 새로 가입한 순, 챌린지 수는 끝낸 것 빼고, 탈퇴자는 "나간 사람" · 기록 시각·챌린지 이름은 안 나감', async () => {
     const res = await users().expect(200);
-    expect(res.body.items.map((u: { nickname: string; deletedAt: string | null }) => (u.deletedAt ? u.nickname : 'live'))).toEqual(['live', '나간 사람', 'live', 'live']);
+    expect(
+      res.body.items.map((u: { nickname: string; deletedAt: string | null }) => (u.deletedAt ? u.nickname : 'live')),
+    ).toEqual(['live', '나간 사람', 'live', 'live']);
     const annRow = res.body.items.find((u: { email: string | null }) => u.email === 'ann_100%@example.com');
     expect(annRow).toMatchObject({ challengeCount: 1, role: 'user', disabledAt: null });
-    expect(Object.keys(annRow).sort()).toEqual(['challengeCount', 'createdAt', 'deletedAt', 'disabledAt', 'email', 'id', 'lastSeenAt', 'name', 'nickname', 'role']);
+    expect(Object.keys(annRow).sort()).toEqual([
+      'challengeCount',
+      'createdAt',
+      'deletedAt',
+      'disabledAt',
+      'email',
+      'id',
+      'lastSeenAt',
+      'name',
+      'nickname',
+      'role',
+    ]);
   });
 
   it('검색은 닉네임·이름·이메일 일부, % _ 는 글자 그대로 · 커서로 이어짐 · 관리자 아니면 404', async () => {
@@ -96,7 +131,10 @@ describe('GET /v1/admin/users · GET /v1/admin/crons', () => {
     const annId = await idOf('ann_100%');
     const [{ id: memberId }] = await db.query(`SELECT id FROM challenge_members WHERE user_id = $1 LIMIT 1`, [annId]);
     const put = (startedAt: string) =>
-      db.query(`INSERT INTO records (user_id, member_id, client_event_id, started_at, ended_at, source) VALUES ($1, $2, gen_random_uuid(), $3, $3::timestamptz + interval '10 minutes', 'tap')`, [annId, memberId, startedAt]);
+      db.query(
+        `INSERT INTO records (user_id, member_id, client_event_id, started_at, ended_at, source) VALUES ($1, $2, gen_random_uuid(), $3, $3::timestamptz + interval '10 minutes', 'tap')`,
+        [annId, memberId, startedAt],
+      );
     await put('2026-01-04T14:40:00Z'); // 일 23:40~23:50 KST — 지난주
     expect((await svc.list({}, now)).summary.recordedThisWeek).toBe(0);
     await put('2026-01-04T15:00:00Z'); // 월 00:00 KST
@@ -123,6 +161,7 @@ describe('GET /v1/admin/users · GET /v1/admin/crons', () => {
     expect(res.body).toEqual([
       { name: 'finalize_week', lastRunAt: null, lastOk: null, warn: true },
       { name: 'cleanup', lastRunAt: null, lastOk: null, warn: true },
+      { name: 'dispatch', lastRunAt: null, lastOk: null, warn: true }, // 알림 발송(#29)
     ]);
     await http().get('/v1/admin/crons').set(as(ann)).expect(404);
 
@@ -134,6 +173,7 @@ describe('GET /v1/admin/users · GET /v1/admin/crons', () => {
     expect((await crons.list(now)).map((c) => [c.name, c.warn])).toEqual([
       ['finalize_week', false],
       ['cleanup', true], // 마지막이 실패
+      ['dispatch', true], // 마지막이 실패(매시 크론은 2시간 안 기준 — #29)
     ]);
     const nineDaysLater = new Date(now.getTime() + 9 * 86_400_000);
     expect((await crons.list(nineDaysLater))[0]!.warn).toBe(true); // 한 주 넘게 안 돎

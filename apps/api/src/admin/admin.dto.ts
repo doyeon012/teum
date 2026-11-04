@@ -74,8 +74,8 @@ export class AdminUsersPageDto {
 }
 
 export class CronStatusDto {
-  @ApiProperty({ enum: ['finalize_week', 'cleanup'] }) name: string;
+  @ApiProperty({ enum: ['finalize_week', 'cleanup', 'dispatch'] }) name: string;
   @ApiPropertyOptional({ type: Date, nullable: true, description: '한 번도 안 돌았으면 null' }) lastRunAt: Date | null;
   @ApiPropertyOptional({ type: Boolean, nullable: true }) lastOk: boolean | null;
-  @ApiProperty({ description: '마지막이 실패 · 8일 넘게 안 돎 · 한 번도 안 돎' }) warn: boolean;
+  @ApiProperty({ description: '마지막이 실패 · 오래 안 돎(확정·정리 8일, 발송 2시간) · 한 번도 안 돎' }) warn: boolean;
 }

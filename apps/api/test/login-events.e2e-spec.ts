@@ -23,8 +23,13 @@ describe('login_events · GET /v1/admin/login-events · cleanup', () => {
   let db: DataSource;
   const http = () => request(app.getHttpServer());
   const login = (sub: string, client = 'web/1.0.0') =>
-    http().post('/v1/auth/google').set('X-Client', client).set('X-Forwarded-For', '203.0.113.77').send({ idToken: `google:${sub}` });
-  const idOf = async (sub: string) => (await db.query(`SELECT id FROM users WHERE google_sub = $1`, [sub]))[0].id as string;
+    http()
+      .post('/v1/auth/google')
+      .set('X-Client', client)
+      .set('X-Forwarded-For', '203.0.113.77')
+      .send({ idToken: `google:${sub}` });
+  const idOf = async (sub: string) =>
+    (await db.query(`SELECT id FROM users WHERE google_sub = $1`, [sub]))[0].id as string;
   let admin: string;
   let adminId: string;
   let bobId: string;
@@ -61,7 +66,11 @@ describe('login_events · GET /v1/admin/login-events · cleanup', () => {
 
     const res = await list().expect(200);
     expect(res.body.nextCursor).toBeNull();
-    const rows = res.body.items.map((i: { result: string; reason: string | null; userId: string | null }) => [i.result, i.reason, i.userId]);
+    const rows = res.body.items.map((i: { result: string; reason: string | null; userId: string | null }) => [
+      i.result,
+      i.reason,
+      i.userId,
+    ]);
     expect(rows).toEqual([
       ['fail', 'deleted', bobId],
       ['fail', 'disabled', bobId],
@@ -96,13 +105,18 @@ describe('login_events · GET /v1/admin/login-events · cleanup', () => {
     expect(seen).toHaveLength(6); // 위 5 + carol 성공
     expect(new Set(seen).size).toBe(6);
     await list(`?cursor=garbage`).expect(400);
-    await list(`?cursor=${Buffer.from('2026-01-01T00:00:00Z|ffffffffffffffffffffffffffffffffffff').toString('base64url')}`).expect(400);
+    await list(
+      `?cursor=${Buffer.from('2026-01-01T00:00:00Z|ffffffffffffffffffffffffffffffffffff').toString('base64url')}`,
+    ).expect(400);
   });
 
   it('커서: 같은 ms 안의 여러 줄(µs 차이)도 안 빠진다', async () => {
     const at = '2026-01-01 00:00:00.123456+00';
     for (let i = 0; i < 4; i++) {
-      await db.query(`INSERT INTO login_events (user_id, result, created_at) VALUES ($1, 'success', $2::timestamptz + ($3 || ' microseconds')::interval)`, [adminId, at, String(i)]);
+      await db.query(
+        `INSERT INTO login_events (user_id, result, created_at) VALUES ($1, 'success', $2::timestamptz + ($3 || ' microseconds')::interval)`,
+        [adminId, at, String(i)],
+      );
     }
     const seen: string[] = [];
     let cursor: string | null = null;
@@ -121,7 +135,7 @@ describe('login_events · GET /v1/admin/login-events · cleanup', () => {
     await db.query(`UPDATE login_events SET created_at = now() - interval '91 days' WHERE user_id = $1`, [adminId]);
     await db.query(`UPDATE login_events SET created_at = now() - interval '89 days' WHERE reason = 'google_token'`);
     const res = await http().post('/v1/internal/cleanup').set('X-Cron-Secret', 'e2e-cron-secret').expect(200);
-    expect(res.body.note).toBe('login_events 1줄 삭제');
+    expect(res.body.note).toBe('login_events 1줄 · 알림 0줄 삭제'); // 알림 30일 정리(#29)도 같은 크론
     expect((await list().expect(200)).body.items).toHaveLength(5);
   });
 });

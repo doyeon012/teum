@@ -9,11 +9,11 @@ import { TimetablesService } from '../timetables/timetables.service.js';
 import { MeService } from '../users/me.service.js';
 import { WeeksService } from '../weeks/weeks.service.js';
 import { MonthlyGoalsService } from '../monthly-goals/monthly-goals.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { InquiriesService } from './inquiries.service.js';
 
 // 탈퇴 진입점(DELETE /me, #41·#90). 정책(기획노트 '탈퇴'): 확정된 집계 숫자(user_weeks·member_periods)만 남기고 개인 내용은 지운다.
 // 지우는 테이블 주인이 여러 모듈(records·admin 은 groups 보다 위)이라 맨 위 admin 에서 한 트랜잭션으로 묶는다(11-03, A안).
-// ③ 알림 정리(push_subscriptions·notifications)가 생기면 여기에 한 줄 더.
 @Injectable()
 export class AccountService {
   constructor(
@@ -27,6 +27,7 @@ export class AccountService {
     private readonly weeks: WeeksService,
     private readonly inquiries: InquiriesService,
     private readonly monthlyGoals: MonthlyGoalsService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async withdraw(userId: string): Promise<void> {
@@ -35,7 +36,8 @@ export class AccountService {
       await this.groups.leaveAllTx(em, userId); // 그룹·그룹 챌린지 참여 끊기, 주인 넘김
       await this.records.purgeForWithdraw(em, userId);
       await this.challenges.anonymizeForWithdraw(em, userId);
-      await this.monthlyGoals.purgeForWithdraw(em, userId); // 월 목표 문장(#37) — 기간 목표의 연결은 FK 가 null 로
+      await this.monthlyGoals.purgeForWithdraw(em, userId);
+      await this.notifications.purgeForWithdraw(em, userId); // 푸시 구독·알림 설정·대기 알림(#29) // 월 목표 문장(#37) — 기간 목표의 연결은 FK 가 null 로
       await this.categories.purgeForWithdraw(em, userId);
       await this.timetables.purgeForWithdraw(em, userId);
       await this.weeks.purgeForWithdraw(em, userId);

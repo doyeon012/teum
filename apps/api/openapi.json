@@ -2109,6 +2109,92 @@
         ]
       }
     },
+    "/v1/admin/notifications": {
+      "get": {
+        "operationId": "AdminNotificationsController_list_v1",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "pending",
+              "type": "string",
+              "enum": [
+                "pending",
+                "failed",
+                "sent",
+                "canceled"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminNotificationsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "관리자가 아님"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/notifications/{id}": {
+      "patch": {
+        "operationId": "AdminNotificationsController_change_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminNotificationActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "다시 보내기(실패·취소 → 대기, 시도 0) · 취소(대기·실패 → 취소). admin_actions 에 남김"
+          },
+          "409": {
+            "description": "NOTIFICATION_EXPIRED — 만료 지난 알림은 다시 못 보냄"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/v1/admin/users": {
       "get": {
         "operationId": "AdminUsersController_list_v1",
@@ -6331,6 +6417,159 @@
           "version"
         ]
       },
+      "CronStatusDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "finalize_week",
+              "cleanup",
+              "dispatch"
+            ]
+          },
+          "lastRunAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "한 번도 안 돌았으면 null"
+          },
+          "lastOk": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "warn": {
+            "type": "boolean",
+            "description": "마지막이 실패 · 오래 안 돎(확정·정리 8일, 발송 2시간) · 한 번도 안 돎"
+          }
+        },
+        "required": [
+          "name",
+          "warn"
+        ]
+      },
+      "AdminNotificationCountsDto": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "number",
+            "description": "최근 24시간 보냄"
+          },
+          "pending": {
+            "type": "number",
+            "description": "지금 대기"
+          },
+          "failed": {
+            "type": "number",
+            "description": "최근 24시간 실패"
+          }
+        },
+        "required": [
+          "sent",
+          "pending",
+          "failed"
+        ]
+      },
+      "AdminNotificationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "example": "sunday_review"
+          },
+          "nickname": {
+            "type": "string",
+            "description": "닉네임(탈퇴면 나간 사람)"
+          },
+          "sendAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "number"
+          },
+          "sentAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastError": {
+            "type": "string",
+            "nullable": true,
+            "description": "마지막 실패 이유(DeviceNotRegistered·no_device·expired…)"
+          },
+          "expired": {
+            "type": "boolean",
+            "description": "만료 지남 — 다시 보내기 못 함"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "nickname",
+          "sendAt",
+          "expiresAt",
+          "status",
+          "attempts",
+          "sentAt",
+          "lastError",
+          "expired"
+        ]
+      },
+      "AdminNotificationsDto": {
+        "type": "object",
+        "properties": {
+          "cron": {
+            "description": "발송 크론(매시) — 2시간 넘게 안 돌았거나 실패면 경고",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CronStatusDto"
+              }
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/AdminNotificationCountsDto"
+          },
+          "items": {
+            "description": "그 상태의 최근 100개(대기는 보낼 시각 순, 나머지는 최근 순)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminNotificationDto"
+            }
+          }
+        },
+        "required": [
+          "cron",
+          "counts",
+          "items"
+        ]
+      },
+      "AdminNotificationActionDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "resend",
+              "cancel"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
       "AdminSummaryDto": {
         "type": "object",
         "properties": {
@@ -6764,36 +7003,6 @@
             "description": "true = 닫기(답변은 그대로 둠)"
           }
         }
-      },
-      "CronStatusDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "enum": [
-              "finalize_week",
-              "cleanup"
-            ]
-          },
-          "lastRunAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "한 번도 안 돌았으면 null"
-          },
-          "lastOk": {
-            "type": "boolean",
-            "nullable": true
-          },
-          "warn": {
-            "type": "boolean",
-            "description": "마지막이 실패 · 8일 넘게 안 돎 · 한 번도 안 돎"
-          }
-        },
-        "required": [
-          "name",
-          "warn"
-        ]
       }
     }
   }

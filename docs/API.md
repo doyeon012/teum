@@ -197,7 +197,7 @@
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
-| PUT | /v1/notification-prefs | 알림 3개 켜기·끄기·요일·시(정시) | 5, 18, 22 | W notification_prefs, notifications(대기분 취소 후 다시 채움) | ③ | 조회는 `GET /me` |
+| PUT | /v1/notification-prefs | 알림 3개 켜기·끄기·요일·시(정시) | 5, 18, 22 | W notification_prefs, notifications(대기분 취소 후 다시 채움) | ③ | 조회는 `GET /me`. (11-04) 알림은 5개(kinds.ts) — 이 API·구독 API·설정 화면은 #28 |
 | PUT | /v1/push-subscriptions | 이 기기 구독 upsert(`token`, `platform`) + `last_seen_at` | 5, 22 | W push_subscriptions | ③ | token 기준 멱등. 실패하면 다음 접속 때 재시도 |
 | DELETE | /v1/push-subscriptions?token= | 이 기기 구독 삭제(로그아웃·끄기) | 18 | W push_subscriptions | ③ | 로그인 필요, **내 구독일 때만** 지움(남의 토큰이면 404) |
 
@@ -217,17 +217,17 @@
 | PATCH | /v1/admin/users/{id} | 로그인 막기/풀기(`disabled`), `role` 바꾸기, `reason`(기록용). 같은 트랜잭션에서 `admin_actions`(전·후·이유). 이미 그 상태면 기록 없이 200 | 26 | W users, admin_actions | ① | 바꿀 칸이 없으면 400 `VALIDATION`. 응답은 그 사용자 한 줄(닉네임·role·막힘·탈퇴·마지막 접속). 자기 계정은 409 `ADMIN_SELF`(막기·내리기 둘 다, 이미 그 상태면 200). 행위자·대상 두 행을 id 순으로 잠그고 행위자가 아직 관리자인지 다시 봄(아니면 404) — 서로를 동시에 내려 관리자 0명이 되는 일 방지. 탈퇴한 사람은 404(막기와 섞지 않음). 막아도 `token_version`은 그대로 — 가드가 요청마다 보니 다음 요청부터 403, 풀면 같은 토큰이 다시 됨 (10-25) |
 | GET | /v1/admin/inquiries?status= | 상태별 문의(종류·보낸 사람·시각·`client`·`userAgent`·답변). `status` 기본 `open` | 26, 27 | R inquiries, users | ① | 커서. 탈퇴자는 "나간 사람"(문의는 남음) |
 | PATCH | /v1/admin/inquiries/{id} | `{ answer }` 답변 보내기(→ `answered`, 이미 답했으면 덮어씀, 닫힌 문의에 새 답이면 다시 `answered`, `null` 은 400) 또는 `{ close: true }` 닫기(→ `closed`, 답변은 그대로) — 한 번에 하나 | 27 | W inquiries, admin_actions | ① | 둘 다·둘 다 없음 400 `VALIDATION`, 없는 문의 404. 행 잠금 + 같은 트랜잭션에서 `admin_actions`(`answer_inquiry`·`close_inquiry`, 전·후). 같은 답·이미 닫힘이면 기록 없이 200. 응답은 관리자 목록 한 줄 (10-26) |
-| GET | /v1/admin/notifications?status= | 크론 상태(마지막 실행·정상/경고) + 최근 24시간 개수 + 상태별 목록(종류·사람·예정 시각·시도·만료) | 28 | R notifications(`last_error` 포함), users, cron_runs | ③ | 커서. 크론 정상/경고 = `cron_runs.last_ok`와 `last_run_at`이 2시간 안인지 |
-| PATCH | /v1/admin/notifications/{id} | `{ "action": "resend" \| "cancel" }` — 다시 보내기는 `failed`→`pending`·`attempts=0` | 28 | W notifications, admin_actions | ③ | 만료(`expires_at <= now()`)면 409 `NOTIFICATION_EXPIRED` |
+| GET | /v1/admin/notifications?status= | 크론 상태(마지막 실행·정상/경고) + 최근 24시간 개수 + 상태별 목록(종류·사람·예정 시각·시도·만료) | 28 | R notifications(`last_error` 포함), users, cron_runs | ③ | 커서. 크론 정상/경고 = `cron_runs.last_ok`와 `last_run_at`이 2시간 안인지. (11-04 #29) 커서 없이 그 상태 최근 100개(대기는 보낼 시각 순) — `status` = pending(기본)·failed·sent·canceled. 응답 `{ cron, counts: { sent(24시간), pending, failed(24시간) }, items[{ id, kind, nickname, sendAt, expiresAt, status, attempts, sentAt, lastError, expired }] }` |
+| PATCH | /v1/admin/notifications/{id} | `{ "action": "resend" \| "cancel" }` — 다시 보내기는 `failed`→`pending`·`attempts=0` | 28 | W notifications, admin_actions | ③ | 만료(`expires_at <= now()`)면 409 `NOTIFICATION_EXPIRED`. (11-04 #29) 204. 다시 보내기는 실패·취소 것만, 취소는 대기·실패 것만(400). 쓰기는 notifications 서비스(`adminChange`) + admin_actions 같은 트랜잭션 |
 | GET | /v1/admin/login-events?userId=&result=&limit=&cursor= | 로그인 기록(시각·닉네임·기기 `X-Client`·IP 뒷자리 가림 `203.0.x.x`·결과·이유). 이유 `google_token`(구글 토큰 불량, user_id null) · `link_code`(연결 코드 틀림, user_id null, 10-26) · `disabled` · `deleted`(아는 사람이라 user_id 있음, 10-25) | 26, 29 | R login_events, users | ① | 커서(`nextCursor`). `limit` 기본 50·최대 100. IPv6 는 앞 두 묶음만. 90일만 있음 |
 
 ### internal — 크론 (3)
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
-| POST | /v1/internal/notifications/dispatch | **알림 발송**: 다가올 알림 채우기 → 보낼 것 `SKIP LOCKED`로 집어 보내기 → 만료·멈춘 것 정리 | — | R notification_prefs, push_subscriptions, records / W notifications, push_subscriptions(DeviceNotRegistered 삭제) | ③ | 지금은 껍데기(`not implemented yet` 응답, ③에서 채움). `X-Cron-Secret`. cron-job.org 매시 5분. 겹쳐 불려도 두 번 안 감(아래 3-4). 끝나면 `cron_runs` 갱신(③ — 지금 껍데기는 안 남김) |
+| POST | /v1/internal/notifications/dispatch | **알림 발송**: 다가올 알림 채우기 → 보낼 것 `SKIP LOCKED`로 집어 보내기 → 만료·멈춘 것 정리 | — | R notification_prefs, push_subscriptions, records / W notifications, push_subscriptions(DeviceNotRegistered 삭제) | ③ | (11-04 #29 구현) `X-Cron-Secret`. cron-job.org 매시 5분. 겹쳐 불려도 두 번 안 감(아래 3-4). 끝나면 `cron_runs('dispatch')`. 응답은 작은 한 줄 `{ ok, job, tookMs, note: '채움 n · 보냄 n · 실패 n · 취소 n · 만료 n · 복구 n' }`(#69 — cron-job.org 는 큰 응답이면 크론을 끔) |
 | POST | /v1/internal/periods/finalize | **기간 확정**: 끝난 지 12시간 지난 기간(주 = 월 12:00, 달 = 다음 달 1일 12:00) 중 아직 안 된 것을 전부 한 번만 확정 → 대결 점수 → 다음 주 대결 행 | — | R records, timetable_blocks, week_exceptions, week_shifts / W user_weeks, member_periods, users.best_streak, battles, cron_runs | ① | (10-26 구현) `X-Cron-Secret`. **cron-job.org** 월 12:05·14:05 예비 + 매달 1일 12:05·14:05 KST(결정 10-26). 마감 + 5분부터 확정 — 12:00 직전 시작해 넘어 커밋된 기록을 놓치지 않게(리뷰 10-26). 놓쳐도 다음 실행이 따라잡음 — 마감 시각 이후 올라온 기록(`created_at`)은 안 셈. 할 게 없으면 바로 끝(멱등). 응답 `{ ok, job, tookMs, note: '새 주 행 n · 주 n · 기간 n' }`. 한 사람이라도 실패하면 나머지는 마저 하고 `cron_runs` false + 500. 대결·달 목표 쉬는 주 감산은 ⑥·④ |
-| POST | /v1/internal/cleanup | 보존 기한 지난 행 삭제(login_events 90일 — 10-25 구현, 1000줄씩 최대 20번. 보낸 알림 30일은 ③, 지운 기록 30일은 아직 없음 — 정리 마일스톤), LIMIT로 나눠서 | — | W login_events(지금), cron_runs. notifications 는 ③, records 는 나중 | ① | `X-Cron-Secret`. 응답 `{ ok, job, tookMs, note }`. cron-job.org 월 12:10(10-26) |
+| POST | /v1/internal/cleanup | 보존 기한 지난 행 삭제(login_events 90일 — 10-25 구현, 1000줄씩 최대 20번. 보낸·취소·실패 알림 30일(11-04 #29), 지운 기록 30일은 아직 없음 — 정리 마일스톤), LIMIT로 나눠서 | — | W login_events(지금), cron_runs. notifications 는 ③, records 는 나중 | ① | `X-Cron-Secret`. 응답 `{ ok, job, tookMs, note }`. cron-job.org 월 12:10(10-26) |
 
 **합계: 4 + 4 + 5 + 6 + 3 + 7 + 1 + 8 + 3 + 4 + 7 + 3 + 1 + 3 + 2 + 8 + 3 = 72개** (11-02 다시 셈)
 
@@ -340,3 +340,5 @@ W = 마감이 지난 가장 최근 주(월 12:05 전이면 지지난주 — 5분
    하나라도 성공 → sent, sent_at=now() / 전부 실패 → attempts<3 이면 pending, 아니면 failed
 5. 만료: status='pending' AND expires_at <= now() → canceled (월요일 알림이 화요일에 안 감)
 ```
+
+(11-04 #29 구현: `notifications/notifications.service.ts dispatch`) 순서는 채우기 → 멈춘 것 복구(`claimed_at` 15분) → 만료 → 집기·보내기(100개씩 최대 10번). 채우기는 **구독이 있는 사람만**(막힘·탈퇴 아님), 설정 행이 없으면 `kinds.ts DEFAULTS`(일요일 회고 일 20시 · 월요일 틈 월 7시 · 그룹 요약 일 21시(열린 그룹 멤버만) · 주중 재촉 목 20시 기본 꺼짐), 다음 시각은 '지금 − 2시간' 이후 가장 가까운 그 요일·정시(`schedule.ts` — 20:05 에 처음 채워도 20:00 을 놓치지 않음). 문구는 보낼 때 만든다(월요일 틈은 그 주 틈, 교대근무는 '근무표 넣을까요?', 그룹 요약은 '아침반 4명 중 3명이 이번 주 기록했어요', 주중 재촉은 남은 틈). 타이머 알림은 타이머 시작 때 records 가 `scheduleTimer` 로 2·4시간 두 줄(켜져 있고 기기가 있을 때), 끄기·지우기 때 `cancelTimer`. 받을 기기가 없으면 canceled(`no_device`). 일시 실패는 3번까지 다시, 그 뒤 failed. Expo 는 `push.ts` 어댑터 하나(테스트는 바꿔 끼움).

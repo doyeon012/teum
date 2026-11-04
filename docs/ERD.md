@@ -171,8 +171,8 @@ erDiagram
     uuid user_id PK
     text kind PK "sunday_review·monday_gap·timer_nag·sunday_group·midweek_nudge (10-21 +2, midweek_nudge 는 기본 enabled=false)"
     bool enabled
-    smallint weekday
-    smallint hour "정시"
+    smallint weekday "0=월 … 6=일(KST), 타이머 null"
+    smallint hour "정시, 타이머 null — 행이 없으면 kinds.ts 기본값(#29)"
   }
   notifications {
     uuid id PK
@@ -184,7 +184,9 @@ erDiagram
     smallint attempts
     uuid record_id FK "타이머 알림만"
     timestamptz sent_at
-    text last_error "마지막 실패 이유: DeviceNotRegistered, 타임아웃…"
+    text last_error "마지막 실패 이유: DeviceNotRegistered, 타임아웃, no_device, expired…"
+    timestamptz claimed_at "sending 으로 집은 시각 — 15분 넘으면 복구(#29)"
+    timestamptz created_at
   }
   shift_codes {
     uuid id PK
