@@ -90,6 +90,11 @@ function writeQueue(items: QueueItem[]): void {
 }
 
 // 화면이 큐 크기·거절 알림을 다시 그리게
+// 로그아웃 — 마지막 /today 캐시를 지운다(공용 PC 에 그날 기록이 남지 않게, #90). 안 보낸 큐는 주인별이라 남겨 다음 로그인 때 보냄
+export function forgetToday(): void {
+  qSet(TODAY_KEY, 'null');
+}
+
 export function subscribeQueue(cb: () => void): () => void {
   listeners.add(cb);
   return () => listeners.delete(cb);
@@ -162,7 +167,8 @@ async function flushLoop(): Promise<void> {
         message ||= r.error?.message ?? '';
       } else if (r.status === 'conflict') {
         const sent = byId.get(r.clientEventId);
-        if (!(sent && r.record && sameAsSent(sent, r.record as unknown as Parameters<typeof sameAsSent>[1]))) conflicted += 1;
+        if (!(sent && r.record && sameAsSent(sent, r.record as unknown as Parameters<typeof sameAsSent>[1])))
+          conflicted += 1;
       }
     }
     if (lost || conflicted) {

@@ -187,6 +187,7 @@ export class TimetablesService {
       [userId],
     );
     await em.query(`UPDATE timetables SET name = '(탈퇴 ' || left(id::text, 8) || ')' WHERE user_id = $1`, [userId]);
+    await em.query(`DELETE FROM shift_codes WHERE user_id = $1`, [userId]); // 교대 근무 코드(#31) — 직접 쓴 이름·근무 시각. 근무표는 weeks 가 먼저 지움(#90)
   }
 }
 

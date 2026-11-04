@@ -58,6 +58,7 @@ export class MeService {
       name: null,
       email: null,
       customType: null, // 직접 쓴 유형(직업 등) — 개인 내용(#90 리뷰)
+      types: null, // 고른 유형(학생·부모·교대…) — 사람을 짐작할 수 있는 개인 내용(#90 점검)
       nickname: `나간 사람 ${cur.id}`, // 닉네임은 unique 라 id 를 붙인다(조각이면 겹칠 수 있음). 화면엔 "나간 사람"으로만
       deletedAt: new Date(),
       tokenVersion: cur.tokenVersion + 1,

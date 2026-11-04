@@ -39,8 +39,8 @@ export class AccountService {
       await this.monthlyGoals.purgeForWithdraw(em, userId);
       await this.notifications.purgeForWithdraw(em, userId); // 푸시 구독·알림 설정·대기 알림(#29) // 월 목표 문장(#37) — 기간 목표의 연결은 FK 가 null 로
       await this.categories.purgeForWithdraw(em, userId);
+      await this.weeks.purgeForWithdraw(em, userId); // 근무표(week_shifts)가 근무 코드를 가리켜(RESTRICT) timetables 보다 먼저
       await this.timetables.purgeForWithdraw(em, userId);
-      await this.weeks.purgeForWithdraw(em, userId);
       await this.inquiries.anonymizeForWithdraw(em, userId);
       // 남는 것: users 행(이름 없음), user_weeks·member_periods 확정 숫자, 그룹 챌린지 이름, 문의 행(본문 가림), login_events(90일 정리 크론)
     });
