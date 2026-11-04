@@ -49,8 +49,9 @@ export function BattleSection({ group }: { group: Group }) {
     }
   };
 
-  if (battle.data === undefined) return null; // 불러오는 중·실패 — 대결 칸만 숨김
-  const b: Battle | null = battle.data;
+  if (!battle.data) return null; // 불러오는 중·실패 — 대결 칸만 숨김
+  const b: Battle | null = battle.data.battle;
+  const season = battle.data.season;
   const canStart = group.isOwner && group.members.length >= 2;
 
   return (
@@ -207,6 +208,29 @@ export function BattleSection({ group }: { group: Group }) {
           지난 대결 · {battleLine(b.lastResult, group.name)}
         </Text>
       ) : null}
+      {/* 이번 달 팀 순위(#44) — 팀 단위만, 개인 순위 없음 */}
+      {season ? (
+        <View style={styles.season}>
+          <Text kind="xs" color="inkSub">
+            {Number(season.month.slice(5, 7))}월 팀 순위
+          </Text>
+          {season.teams.map((t, i) => (
+            <View key={`${i}-${t.name}`} style={styles.memberRow}>
+              <Text
+                kind="xs"
+                color={t.isMine ? 'accent' : 'ink'}
+                style={[styles.grow, t.isMine && styles.mine]}
+                numberOfLines={1}
+              >
+                {`${t.rank} · ${t.name}`}
+              </Text>
+              <Text kind="xs" color="inkSub" num>
+                {`${t.wins}승 ${t.losses}패${t.draws ? ` ${t.draws}무` : ''}`}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       {note ? (
         <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
           {note}
@@ -229,5 +253,7 @@ const styles = StyleSheet.create({
   rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   grow: { flex: 1 },
   live: { gap: 2 },
+  season: { gap: 2, paddingTop: space.xs },
+  mine: { fontWeight: '700' },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
 });

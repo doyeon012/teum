@@ -40,7 +40,7 @@ export class BattlesController {
     description: '우리 그룹의 살아 있는 대결(그만뒀어도 그 주가 아직이면 이번 주까지로). 그룹 멤버만(404)',
   })
   async current(@Req() req: AuthedRequest, @Param('id', new ParseUUIDPipe()) id: string): Promise<GroupBattleDto> {
-    return { battle: await this.battles.current(req.user, id) };
+    return { battle: await this.battles.current(req.user, id), season: await this.battles.season(id) };
   }
 
   @Throttle({ default: { ttl: 60_000, limit: 30 } }) // 코드 맞히기를 좁게(그룹 초대와 같은 폭)

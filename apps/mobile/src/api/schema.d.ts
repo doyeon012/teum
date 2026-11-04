@@ -1931,9 +1931,29 @@ export interface components {
             /** @description 우리 그룹의 지난 대결 결과(가장 최근 확정) */
             lastResult: components["schemas"]["BattleResultDto"] | null;
         };
+        SeasonTeamDto: {
+            rank: number;
+            name: string;
+            wins: number;
+            losses: number;
+            draws: number;
+            /** @description 우리 그룹 */
+            isMine: boolean;
+        };
+        SeasonDto: {
+            /**
+             * @description 이번 달(이번 주 목요일이 든 달)
+             * @example 2026-11
+             */
+            month: string;
+            /** @description 우리 그룹 + 이번 달 맞붙은 그룹. 각 팀의 이번 달 확정 대결 전부로 승패. 순위: 승 → 패 적은 → 평균 점수 */
+            teams: components["schemas"]["SeasonTeamDto"][];
+        };
         GroupBattleDto: {
             /** @description 살아 있는 대결(초대 중·이번·다음 주). 없으면 null */
             battle: components["schemas"]["BattleDto"] | null;
+            /** @description 이번 달 팀 순위(#44) — 이번 달 확정된 대결이 없으면 null */
+            season: components["schemas"]["SeasonDto"] | null;
         };
         BattleChallengeRefDto: {
             id: string;

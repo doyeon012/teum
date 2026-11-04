@@ -211,4 +211,39 @@ describe('팀 대결 점수 · 확정 · 다음 주 이어짐', () => {
     expect(JSON.stringify(b)).not.toContain('지은'); // 상대 팀원 이름 없음
     expect(b.lastResult).toMatchObject({ finalized: true, opponentName: '토익 팀' }); // 가장 최근 확정 — 크론이 이어 만든 뒤 주(기간 목표 없음 → 비김)일 수 있음
   });
+
+  it('월 시즌 팀 순위(#44) — 이번 달 확정 대결로 승패, 우리 그룹 + 맞붙은 그룹, 승 → 패 적은 순', async () => {
+    await db.query(`DELETE FROM battles`);
+    const C = (await http().post('/v1/groups').set(auth(t.b2)).send({ name: '새벽반' }).expect(201)).body.id as string;
+    // 이번 주(목요일이 이번 달) 확정 결과 4개 — 같은 주라 유니크를 피하려 그만둔 줄로(순위 계산엔 상관없음)
+    const game = (a: string, b: string, sa: number, sb: number) =>
+      db.query(
+        `INSERT INTO battles (group_a, group_b, week_start, mode, status, score_a, score_b, finalized_at, stopped_at) VALUES ($1, $2, $3, 'avg', 'done', $4, $5, now(), now())`,
+        [a, b, cur, sa, sb],
+      );
+    await game(id.ga, id.gb, 0.82, 0.76); // A 승
+    await game(id.gb, id.ga, 0.9, 0.7); // B 승
+    await game(id.ga, id.gb, 0.8, 0.6); // A 승
+    await game(C, id.gb, 0.5, 0.55); // B 승 (A 와는 안 붙음)
+    await db.query(
+      `INSERT INTO battles (group_a, group_b, week_start, mode, status, score_a, score_b, finalized_at, stopped_at) VALUES ($1, $2, $3, 'avg', 'done', 0.9, 0.1, now(), now())`,
+      [id.ga, id.gb, addDays(cur, -63)],
+    ); // 지난달 — 안 셈
+    const s = (await http().get(`/v1/groups/${id.ga}/battle`).set(auth(t.a1)).expect(200)).body.season;
+    expect(
+      s.teams.map((x: { name: string; wins: number; losses: number; rank: number; isMine: boolean }) => [
+        x.rank,
+        x.name,
+        x.wins,
+        x.losses,
+        x.isMine,
+      ]),
+    ).toEqual([
+      [1, '이직 준비 팀', 2, 1, true], // A: B 상대 2승 1패
+      [2, '토익 팀', 2, 2, false], // B: A 상대 1승 2패 + C 상대 1승 — 승이 같아 패 적은 A 가 위
+    ]);
+    expect(s.teams.some((x: { name: string }) => x.name === '새벽반')).toBe(false); // A 와 안 붙은 팀은 A 순위표에 없음
+    const sb = (await http().get(`/v1/groups/${id.gb}/battle`).set(auth(t.b1)).expect(200)).body.season;
+    expect(sb.teams.map((x: { name: string }) => x.name)).toContain('새벽반');
+  });
 });

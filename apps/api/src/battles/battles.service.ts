@@ -7,13 +7,15 @@ import { apiError } from '../common/errors.js';
 import { addDays, kstWeekStart } from '../common/kst.js';
 import { GroupsService } from '../groups/groups.service.js';
 import { Battle } from './battle.entity.js';
-import { memberRate, outcome, teamScore, type MemberScore } from './battle-score.js';
+import { memberRate, outcome, seasonTable, teamScore, type MemberScore } from './battle-score.js';
+import { currentMonth } from '../monthly-goals/month.js';
 import type {
   AcceptBattleDto,
   BattleDto,
   BattleInvitePreviewDto,
   BattleResultDto,
   CreateBattleDto,
+  SeasonDto,
 } from './battles.dto.js';
 import { achievedRate, msRange, progressOf, type Rec } from '../review/aggregate.js';
 
@@ -197,6 +199,48 @@ export class BattlesService {
       if (ok) done++;
     }
     return done;
+  }
+
+  // 월 시즌 팀 순위(#44) — 이번 달(목요일 기준) 확정된 대결로. 팀 = 우리 그룹 + 이번 달 맞붙은 그룹, 각 팀의 이번 달 확정 대결 전부로 승패.
+  // 그룹 멤버 확인은 current() 가 먼저(컨트롤러가 같이 부름). 대결 표만 읽어 battles 안에서 끝남(그룹 이름만 그쪽 조회).
+  async season(groupId: string, now = new Date()): Promise<SeasonDto | null> {
+    const month = currentMonth(now);
+    const inMonth = `status = 'done' AND to_char(week_start + 3, 'YYYY-MM') = $1`;
+    const mine = (await this.db.query(
+      `SELECT group_a, group_b FROM battles WHERE ${inMonth} AND (group_a = $2 OR group_b = $2)`,
+      [month, groupId],
+    )) as {
+      group_a: string;
+      group_b: string;
+    }[];
+    if (mine.length === 0) return null;
+    const teams = [...new Set([groupId, ...mine.map((r) => (r.group_a === groupId ? r.group_b : r.group_a))])];
+    const games = (await this.db.query(
+      `SELECT group_a AS a, group_b AS b, score_a, score_b FROM battles WHERE ${inMonth} AND (group_a = ANY($2::uuid[]) OR group_b = ANY($2::uuid[]))`,
+      [month, teams],
+    )) as { a: string; b: string; score_a: string | null; score_b: string | null }[];
+    const table = seasonTable(
+      games.map((g) => ({
+        a: g.a,
+        b: g.b,
+        scoreA: g.score_a === null ? null : Number(g.score_a),
+        scoreB: g.score_b === null ? null : Number(g.score_b),
+      })),
+      teams,
+    );
+    const names = new Map<string, string>();
+    for (const t of teams) names.set(t, (await this.groups.groupInfoTx(this.db.manager, t))?.name ?? '닫힌 그룹');
+    return {
+      month,
+      teams: table.map((r) => ({
+        rank: r.rank,
+        name: names.get(r.groupId) as string,
+        wins: r.wins,
+        losses: r.losses,
+        draws: r.draws,
+        isMine: r.groupId === groupId,
+      })),
+    };
   }
 
   // 회고(15번) 팀 결과 — 그 주 내 그룹의 대결(있으면). 확정 뒤엔 저장 점수, 전엔 계산(집계 중)

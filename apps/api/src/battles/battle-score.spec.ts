@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { memberRate, outcome, teamScore, type MemberScore } from './battle-score.js';
+import { memberRate, outcome, seasonTable, teamScore, type MemberScore } from './battle-score.js';
 
 const m = (rate: number | null, state: MemberScore['state'] = 'ok'): MemberScore => ({
   userId: String(Math.random()),
@@ -28,5 +28,26 @@ describe('팀 대결 점수', () => {
     expect(teamScore([m(null, 'rest')])).toBeNull();
     expect(outcome(null, 0.5)).toBe('draw');
     expect(outcome(0.50001, 0.5)).toBe('draw');
+  });
+
+  it('월 시즌 순위 — 승 많은 순, 같으면 패 적은 순·평균 점수, 다 같으면 같은 순위', () => {
+    // 4주: A vs B 3번(A 2승 1패), A vs C 1번(A 승). B vs C 없음
+    const games = [
+      { a: 'A', b: 'B', scoreA: 0.82, scoreB: 0.76 },
+      { a: 'B', b: 'A', scoreA: 0.9, scoreB: 0.7 },
+      { a: 'A', b: 'B', scoreA: 0.8, scoreB: 0.6 },
+      { a: 'C', b: 'A', scoreA: 0.5, scoreB: 0.55 },
+    ];
+    const t = seasonTable(games, ['A', 'B', 'C']);
+    expect(t.map((r) => [r.groupId, r.wins, r.losses, r.rank])).toEqual([
+      ['A', 3, 1, 1],
+      ['B', 1, 2, 2],
+      ['C', 0, 1, 3],
+    ]);
+    const tie = seasonTable([{ a: 'X', b: 'Y', scoreA: 0.5, scoreB: 0.5 }], ['X', 'Y']);
+    expect(tie.map((r) => [r.draws, r.rank])).toEqual([
+      [1, 1],
+      [1, 1],
+    ]);
   });
 });

@@ -5733,6 +5733,59 @@
           "lastResult"
         ]
       },
+      "SeasonTeamDto": {
+        "type": "object",
+        "properties": {
+          "rank": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "wins": {
+            "type": "number"
+          },
+          "losses": {
+            "type": "number"
+          },
+          "draws": {
+            "type": "number"
+          },
+          "isMine": {
+            "type": "boolean",
+            "description": "우리 그룹"
+          }
+        },
+        "required": [
+          "rank",
+          "name",
+          "wins",
+          "losses",
+          "draws",
+          "isMine"
+        ]
+      },
+      "SeasonDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-11",
+            "description": "이번 달(이번 주 목요일이 든 달)"
+          },
+          "teams": {
+            "description": "우리 그룹 + 이번 달 맞붙은 그룹. 각 팀의 이번 달 확정 대결 전부로 승패. 순위: 승 → 패 적은 → 평균 점수",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeasonTeamDto"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "teams"
+        ]
+      },
       "GroupBattleDto": {
         "type": "object",
         "properties": {
@@ -5745,10 +5798,21 @@
                 "$ref": "#/components/schemas/BattleDto"
               }
             ]
+          },
+          "season": {
+            "nullable": true,
+            "description": "이번 달 팀 순위(#44) — 이번 달 확정된 대결이 없으면 null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SeasonDto"
+              }
+            ]
           }
         },
         "required": [
-          "battle"
+          "battle",
+          "season"
         ]
       },
       "BattleChallengeRefDto": {
