@@ -124,6 +124,25 @@ export async function getTimetables(signal?: AbortSignal): Promise<Timetable[]> 
   return (await call<components['schemas']['TimetablesDto']>('/v1/timetables', { signal })).timetables;
 }
 
+// 교대 근무 코드(#31) — GET /timetables 에 같이 온다
+export type ShiftCode = components['schemas']['ShiftCodeDto'];
+export type ShiftCodeInput = components['schemas']['ShiftCodeInput'];
+export async function getShiftCodes(signal?: AbortSignal): Promise<ShiftCode[]> {
+  return (await call<components['schemas']['TimetablesDto']>('/v1/timetables', { signal })).shiftCodes;
+}
+export async function putShiftCodes(codes: ShiftCodeInput[]): Promise<ShiftCode[]> {
+  return (
+    await call<components['schemas']['ShiftCodesDto']>('/v1/shift-codes', {
+      method: 'PUT',
+      body: JSON.stringify({ codes }),
+    })
+  ).shiftCodes;
+}
+// 이번 주 근무표 통째로(#31) → 다시 계산한 그 주 묶음
+export function putWeekShifts(week: string, shifts: { date: string; codeId: string }[]): Promise<Week> {
+  return call<Week>(`/v1/weeks/${week}/shifts`, { method: 'PUT', body: JSON.stringify({ shifts }) });
+}
+
 export function createTimetable(body: components['schemas']['CreateTimetableDto']): Promise<Timetable> {
   return call<Timetable>('/v1/timetables', { method: 'POST', body: JSON.stringify(body) });
 }

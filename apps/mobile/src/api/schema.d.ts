@@ -116,6 +116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/shift-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ShiftCodesController_put_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/categories": {
         parameters: {
             query?: never;
@@ -173,6 +189,22 @@ export interface paths {
         };
         get?: never;
         put: operations["WeeksController_putExceptions_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/weeks/{week}/shifts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["WeeksController_putShifts_v1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -793,8 +825,24 @@ export interface components {
             createdAt: string;
             blocks: components["schemas"]["BlockDto"][];
         };
+        ShiftCodeDto: {
+            id: string;
+            /** @example N */
+            code: string;
+            /** @description 근무 시작(분). OFF 면 null */
+            workStartMin: number | null;
+            /** @description 근무 끝(분). 시작보다 작거나 같으면 다음 날 */
+            workEndMin: number | null;
+            /** @description 근무 뒤 잠 시작(분, 하루 안) */
+            sleepStartMin: number | null;
+            sleepEndMin: number | null;
+            /** @description 근무 뒤 잠이 그날(0) · 다음 날(1) */
+            sleepDayOffset: number;
+        };
         TimetablesDto: {
             timetables: components["schemas"]["TimetableDto"][];
+            /** @description 교대 근무 코드(#31) — 지금 쓰는 것, 순서대로 */
+            shiftCodes: components["schemas"]["ShiftCodeDto"][];
         };
         BlockInput: {
             /** @description 0=월…6=일 */
@@ -824,6 +872,34 @@ export interface components {
              */
             isDefault?: true;
             blocks?: components["schemas"]["BlockInput"][];
+        };
+        ShiftCodeInput: {
+            /**
+             * Format: uuid
+             * @description 있던 코드를 고칠 때(근무표가 가리키는 id 그대로)
+             */
+            id?: string;
+            /**
+             * @description 1~4자
+             * @example N
+             */
+            code: string;
+            workStartMin?: number | null;
+            workEndMin?: number | null;
+            sleepStartMin?: number | null;
+            sleepEndMin?: number | null;
+            /**
+             * @default 0
+             * @enum {number}
+             */
+            sleepDayOffset: 0 | 1;
+        };
+        PutShiftCodesDto: {
+            codes: components["schemas"]["ShiftCodeInput"][];
+        };
+        ShiftCodesDto: {
+            /** @description 지금 쓰는 코드(보관 안 된 것), 순서대로 */
+            shiftCodes: components["schemas"]["ShiftCodeDto"][];
         };
         CategoryDto: {
             id: string;
@@ -894,6 +970,13 @@ export interface components {
             /** @description false 바빠요(틈 줄어듦) · true 비어요(틈 늘어남, 잠은 안 뺌) */
             removes: boolean;
         };
+        WeekShiftDto: {
+            /** @example 2026-11-02 */
+            date: string;
+            codeId: string;
+            /** @example N */
+            code: string;
+        };
         WeekDto: {
             /**
              * @description KST 월요일
@@ -916,10 +999,21 @@ export interface components {
             gap: components["schemas"]["GapDto"];
             /** @description 그 주 이번 주만 다른 일정(날짜·시각 순) */
             exceptions: components["schemas"]["WeekExceptionDto"][];
+            /** @description 그 주 근무표(#31) — 날짜 순, 없는 날은 시간표대로 */
+            shifts: components["schemas"]["WeekShiftDto"][];
         };
         PutWeekExceptionsDto: {
             /** @description 그 주 예외 전체(통째로 바꿈). 빈 배열이면 다 지움 */
             exceptions: components["schemas"]["WeekExceptionDto"][];
+        };
+        WeekShiftInput: {
+            /** @example 2026-11-02 */
+            date: string;
+            /** Format: uuid */
+            codeId: string;
+        };
+        PutWeekShiftsDto: {
+            shifts: components["schemas"]["WeekShiftInput"][];
         };
         PutWeekTimetableDto: {
             /**
@@ -2179,6 +2273,30 @@ export interface operations {
             };
         };
     };
+    ShiftCodesController_put_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutShiftCodesDto"];
+            };
+        };
+        responses: {
+            /** @description 보낸 순서대로. id 있으면 고치기(남의·보관된 것 404), 없으면 새로. 코드 1~4자·겹치면 400, 10개까지 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShiftCodesDto"];
+                };
+            };
+        };
+    };
     CategoriesController_list_v1: {
         parameters: {
             query?: {
@@ -2300,6 +2418,32 @@ export interface operations {
         };
         responses: {
             /** @description 이번 주만 다른 일정 통째로 바꿈 → 다시 계산한 그 주 묶음. 이번 주만(다음 주는 400), 확정된 주는 409 PERIOD_FINALIZED */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekDto"];
+                };
+            };
+        };
+    };
+    WeeksController_putShifts_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                week: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutWeekShiftsDto"];
+            };
+        };
+        responses: {
+            /** @description 이번 주 근무표 통째로(#31) → 다시 계산한 그 주 묶음. 근무·근무 뒤 잠이 바쁜 시간으로. 이번 주만(400), 하루 코드 하나, 지금 쓰는 내 코드만(404), 확정된 주 409 */
             200: {
                 headers: {
                     [name: string]: unknown;

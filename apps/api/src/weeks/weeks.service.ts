@@ -5,9 +5,11 @@ import { apiError } from '../common/errors.js';
 import { TimetablesService } from '../timetables/timetables.service.js';
 import { addDays } from '../common/kst.js';
 import { computeGap, type GapException } from './gap.js';
+import { shiftExceptions } from './shifts.js';
+import { WeekShift } from './week-shift.entity.js';
 import { UserWeek } from './user-week.entity.js';
 import { WeekException } from './week-exception.entity.js';
-import type { WeekDto, WeekExceptionDto } from './weeks.dto.js';
+import type { WeekDto, WeekExceptionDto, WeekShiftDto } from './weeks.dto.js';
 
 @Injectable()
 export class WeeksService {
@@ -24,7 +26,11 @@ export class WeeksService {
     if (!row) {
       const t = await this.timetables.getDefault(userId);
       if (!t) throw apiError('NO_TIMETABLE');
-      const gap = computeGap(t.blocks ?? [], mealsAsGap, toGap(await this.exceptionsOf(userId, weekStart), weekStart));
+      const sh = await this.shiftsOf(userId, weekStart);
+      const gap = computeGap(t.blocks ?? [], mealsAsGap, [
+        ...toGap(await this.exceptionsOf(userId, weekStart), weekStart),
+        ...sh.ex,
+      ]);
       await repo
         .createQueryBuilder()
         .insert()
@@ -36,7 +42,8 @@ export class WeeksService {
     const t = await this.timetables.getById(row.timetableId);
     if (!t) throw apiError('INTERNAL', '그 주 시간표를 찾을 수 없어요');
     const exceptions = await this.exceptionsOf(userId, row.weekStart);
-    const gap = computeGap(t.blocks ?? [], row.mealsAsGap, toGap(exceptions, row.weekStart));
+    const shifts = await this.shiftsOf(userId, row.weekStart); // 근무표(#31) — 근무·근무 뒤 잠을 바빠요 구간으로
+    const gap = computeGap(t.blocks ?? [], row.mealsAsGap, [...toGap(exceptions, row.weekStart), ...shifts.ex]);
     // 확정 전이면 예외가 바뀐 만큼 저장 틈(순위 분모·확정 크론이 읽음)도 맞춘다. 확정 뒤엔 저장값 그대로(#30)
     if (!row.finalizedAt && gap.gapMinutes !== row.gapMinutes) {
       await repo.update({ userId, weekStart: row.weekStart, finalizedAt: IsNull() }, { gapMinutes: gap.gapMinutes });
@@ -48,7 +55,10 @@ export class WeeksService {
       timetableName: t.name,
       isRest: row.isRest,
       adjustDismissed: row.adjustDismissed,
-      plainGapMinutes: exceptions.length ? computeGap(t.blocks ?? [], row.mealsAsGap).gapMinutes : gap.gapMinutes,
+      plainGapMinutes: exceptions.length
+        ? computeGap(t.blocks ?? [], row.mealsAsGap, shifts.ex).gapMinutes
+        : gap.gapMinutes, // 근무표는 기준에 포함 — 예외만 뺀 틈
+      shifts: shifts.list,
       finalizedAt: row.finalizedAt,
       gap: { ...gap, gapMinutes: row.gapMinutes },
       exceptions,
@@ -62,7 +72,13 @@ export class WeeksService {
         WHERE user_id = $1 AND on_date BETWEEN $2::date AND $2::date + 6 ORDER BY on_date, start_min`,
       [userId, weekStart],
     )) as { date: string; start_min: number; end_min: number; label: string; removes: boolean }[];
-    return rows.map((r) => ({ date: r.date, startMin: r.start_min, endMin: r.end_min, label: r.label, removes: r.removes }));
+    return rows.map((r) => ({
+      date: r.date,
+      startMin: r.start_min,
+      endMin: r.end_min,
+      label: r.label,
+      removes: r.removes,
+    }));
   }
 
   // 이번 주만 다른 일정 통째로 바꾸기(#30). 이번 주만(컨트롤러), 확정된 주는 막음. 같은 사람 동시 저장은 users 행 잠금으로 한 줄로(코드설계 2-1)
@@ -80,6 +96,7 @@ export class WeeksService {
       x.label = x.label.trim();
       if (!x.label || x.label.length > 20 || /\p{Cc}/u.test(x.label)) throw apiError('VALIDATION', '이름은 1~20자예요');
     }
+    const shiftEx = (await this.shiftsOf(userId, weekStart)).ex;
     await this.db.transaction(async (em) => {
       await em.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
       const [w] = (await em.query('SELECT finalized_at FROM user_weeks WHERE user_id = $1 AND week_start = $2', [
@@ -92,23 +109,86 @@ export class WeeksService {
         weekStart,
       ]);
       if (list.length)
-        await em.getRepository(WeekException).insert(
-          list.map((x) => ({ userId, onDate: x.date, startMin: x.startMin, endMin: x.endMin, label: x.label, removes: x.removes })),
-        );
+        await em
+          .getRepository(WeekException)
+          .insert(
+            list.map((x) => ({
+              userId,
+              onDate: x.date,
+              startMin: x.startMin,
+              endMin: x.endMin,
+              label: x.label,
+              removes: x.removes,
+            })),
+          );
       // 저장 틈도 같은 트랜잭션·잠금 안에서(두 기기 동시 저장 · 커밋 뒤 실패로 옛 값이 남지 않게, 리뷰 11-02). 행이 없으면 아래 get 이 만든다
-      const [row] = (await em.query('SELECT timetable_id, meals_as_gap FROM user_weeks WHERE user_id = $1 AND week_start = $2', [
-        userId,
-        weekStart,
-      ])) as { timetable_id: string; meals_as_gap: boolean }[];
+      const [row] = (await em.query(
+        'SELECT timetable_id, meals_as_gap FROM user_weeks WHERE user_id = $1 AND week_start = $2',
+        [userId, weekStart],
+      )) as { timetable_id: string; meals_as_gap: boolean }[];
       if (row) {
         const t = await this.timetables.getById(row.timetable_id);
-        const gap = computeGap(t?.blocks ?? [], row.meals_as_gap, toGap(list, weekStart));
-        await em.query('UPDATE user_weeks SET gap_minutes = $3 WHERE user_id = $1 AND week_start = $2 AND finalized_at IS NULL', [
-          userId,
-          weekStart,
-          gap.gapMinutes,
-        ]);
+        const gap = computeGap(t?.blocks ?? [], row.meals_as_gap, [...toGap(list, weekStart), ...shiftEx]);
+        await em.query(
+          'UPDATE user_weeks SET gap_minutes = $3 WHERE user_id = $1 AND week_start = $2 AND finalized_at IS NULL',
+          [userId, weekStart, gap.gapMinutes],
+        );
       }
+    });
+    return this.get(userId, weekStart, mealsAsGap);
+  }
+
+  // 그 주 근무표(#31): 그 주 날짜의 코드 + 지난 주 일요일(밤 근무·근무 뒤 잠이 월요일로 넘어와서). 코드는 보관됐어도 읽는다.
+  async shiftsOf(userId: string, weekStart: string): Promise<{ list: WeekShiftDto[]; ex: GapException[] }> {
+    const rows = (await this.db.query(
+      `SELECT on_date::text AS date, shift_code_id FROM week_shifts WHERE user_id = $1 AND on_date BETWEEN $2::date - 1 AND $2::date + 6 ORDER BY on_date`,
+      [userId, weekStart],
+    )) as { date: string; shift_code_id: string }[];
+    if (rows.length === 0) return { list: [], ex: [] };
+    const codes = await this.timetables.shiftCodesByIds(userId, [...new Set(rows.map((r) => r.shift_code_id))]);
+    const known = rows.filter((r) => codes.has(r.shift_code_id));
+    return {
+      list: known
+        .filter((r) => r.date >= weekStart)
+        .map((r) => ({ date: r.date, codeId: r.shift_code_id, code: codes.get(r.shift_code_id)!.code })),
+      ex: shiftExceptions(
+        known.map((r) => ({ date: r.date, code: codes.get(r.shift_code_id)! })),
+        weekStart,
+      ),
+    };
+  }
+
+  // 이번 주 근무표 통째로 바꾸기(#31). 날짜마다 코드 하나(없으면 시간표대로). 이번 주만(컨트롤러), 확정된 주 409, 지금 쓰는 내 코드만(404).
+  // 저장 뒤 get 이 틈을 다시 계산해 저장 틈도 맞춘다(확정 전만). 같은 사람 동시 쓰기는 users 행 잠금.
+  async putShifts(
+    userId: string,
+    weekStart: string,
+    mealsAsGap: boolean,
+    list: { date: string; codeId: string }[],
+  ): Promise<WeekDto> {
+    for (const x of list) {
+      if (addDays(x.date, 0) !== x.date || x.date < weekStart || x.date > addDays(weekStart, 6))
+        throw apiError('VALIDATION', '그 주 날짜만 넣을 수 있어요');
+    }
+    if (new Set(list.map((x) => x.date)).size !== list.length) throw apiError('VALIDATION', '하루에 코드 하나예요');
+    const active = new Set((await this.timetables.shiftCodes(userId)).map((c) => c.id));
+    if (list.some((x) => !active.has(x.codeId))) throw apiError('NOT_FOUND', '근무 코드를 찾을 수 없어요');
+    await this.get(userId, weekStart, mealsAsGap); // 행이 없으면 먼저(시간표 없으면 409)
+    await this.db.transaction(async (em) => {
+      await em.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
+      const [w] = (await em.query('SELECT finalized_at FROM user_weeks WHERE user_id = $1 AND week_start = $2', [
+        userId,
+        weekStart,
+      ])) as {
+        finalized_at: Date | null;
+      }[];
+      if (w?.finalized_at) throw apiError('PERIOD_FINALIZED');
+      await em.query('DELETE FROM week_shifts WHERE user_id = $1 AND on_date BETWEEN $2::date AND $2::date + 6', [
+        userId,
+        weekStart,
+      ]);
+      if (list.length)
+        await em.getRepository(WeekShift).insert(list.map((x) => ({ userId, onDate: x.date, shiftCodeId: x.codeId })));
     });
     return this.get(userId, weekStart, mealsAsGap);
   }
@@ -121,11 +201,18 @@ export class WeeksService {
     await this.get(userId, weekStart, mealsAsGap);
     await this.db.transaction(async (em) => {
       await em.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
-      const [w] = (await em.query('SELECT finalized_at FROM user_weeks WHERE user_id = $1 AND week_start = $2', [userId, weekStart])) as {
+      const [w] = (await em.query('SELECT finalized_at FROM user_weeks WHERE user_id = $1 AND week_start = $2', [
+        userId,
+        weekStart,
+      ])) as {
         finalized_at: Date | null;
       }[];
       if (w?.finalized_at) throw apiError('PERIOD_FINALIZED');
-      await em.query('UPDATE user_weeks SET timetable_id = $3 WHERE user_id = $1 AND week_start = $2', [userId, weekStart, t.id]);
+      await em.query('UPDATE user_weeks SET timetable_id = $3 WHERE user_id = $1 AND week_start = $2', [
+        userId,
+        weekStart,
+        t.id,
+      ]);
     });
     return this.get(userId, weekStart, mealsAsGap);
   }
@@ -136,11 +223,18 @@ export class WeeksService {
     await this.get(userId, weekStart, mealsAsGap);
     await this.db.transaction(async (em) => {
       await em.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
-      const [w] = (await em.query('SELECT finalized_at FROM user_weeks WHERE user_id = $1 AND week_start = $2', [userId, weekStart])) as {
+      const [w] = (await em.query('SELECT finalized_at FROM user_weeks WHERE user_id = $1 AND week_start = $2', [
+        userId,
+        weekStart,
+      ])) as {
         finalized_at: Date | null;
       }[];
       if (w?.finalized_at) throw apiError('PERIOD_FINALIZED');
-      await em.query('UPDATE user_weeks SET is_rest = $3 WHERE user_id = $1 AND week_start = $2', [userId, weekStart, on]);
+      await em.query('UPDATE user_weeks SET is_rest = $3 WHERE user_id = $1 AND week_start = $2', [
+        userId,
+        weekStart,
+        on,
+      ]);
     });
     return this.get(userId, weekStart, mealsAsGap);
   }
@@ -169,17 +263,17 @@ export class WeeksService {
 
   // 회고 했는지(오늘 화면 진입 카드). 행이 없는 주는 Map 에 없다.
   async reviewedAt(userId: string, weekStarts: string[]): Promise<Map<string, Date | null>> {
-    const rows = (await this.db.query('SELECT week_start::text AS w, reviewed_at FROM user_weeks WHERE user_id = $1 AND week_start = ANY($2::date[])', [
-      userId,
-      weekStarts,
-    ])) as { w: string; reviewed_at: Date | null }[];
+    const rows = (await this.db.query(
+      'SELECT week_start::text AS w, reviewed_at FROM user_weeks WHERE user_id = $1 AND week_start = ANY($2::date[])',
+      [userId, weekStarts],
+    )) as { w: string; reviewed_at: Date | null }[];
     return new Map(rows.map((r) => [r.w, r.reviewed_at]));
   }
   // 탈퇴(#90 A안, 11-03) — admin AccountService 가 한 트랜잭션(em)에서 부른다. 정책: 확정 숫자(user_weeks·member_periods)만 남기고 개인 내용은 지운다.
   async purgeForWithdraw(em: EntityManager, userId: string): Promise<void> {
     await em.query(`DELETE FROM week_exceptions WHERE user_id = $1`, [userId]); // '병원' 같은 일정 이름. user_weeks(확정 숫자)는 남김
+    await em.query(`DELETE FROM week_shifts WHERE user_id = $1`, [userId]); // 근무표(#31) — 개인 일정
   }
-
 }
 
 // 날짜 예외 → 그 주 요일 기준(gap.ts 입력)

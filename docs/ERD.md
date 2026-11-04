@@ -196,11 +196,13 @@ erDiagram
     smallint sleep_start_min
     smallint sleep_end_min
     smallint sleep_day_offset "N 근무 → 다음 날 수면 = 1"
+    smallint sort "보여 줄 순서"
+    timestamptz archived_at "근무표가 가리켜 못 지운 코드(#31)"
   }
   week_shifts {
     uuid user_id PK
     date on_date PK
-    uuid shift_code_id FK
+    uuid shift_code_id FK "RESTRICT — 가리키는 코드는 보관만"
   }
   week_exceptions {
     uuid id PK

@@ -12,6 +12,8 @@ import { Button, Card, Chip, Loading, Pressable, Text } from '@/components/ui';
 import { WeekExceptionsSheet } from '@/components/week-exceptions-sheet';
 import { WeekTimeline } from '@/components/week-timeline';
 import { WeekTimetableSheet } from '@/components/week-timetable-sheet';
+import { WeekShiftsSheet } from '@/components/week-shifts-sheet';
+import { useSession } from '@/lib/session';
 import type { Adjustment } from '@/lib/adjust';
 import { ApiError, type GapPiece, getWeek } from '@/lib/api';
 import { radius, space } from '@/lib/theme';
@@ -40,6 +42,8 @@ export default function WeekScreen() {
   const [adj, setAdj] = useState<Adjustment | null>(null); // 11 — 일정을 저장해 틈이 줄었으면 바로(#33)
   const [note, setNote] = useState<string | null>(null);
   const [ttOpen, setTtOpen] = useState(false); // 이번 주 시간표 바꾸기(#32)
+  const [shiftsOpen, setShiftsOpen] = useState(false); // 이번 주 근무표(#31)
+  const { me } = useSession();
 
   // 웹에서 로그아웃 상태로 /week 를 바로 열거나(401), 시간표가 없어졌으면(409) 분기 화면으로(리뷰 10-23)
   if (week.error instanceof ApiError && week.error.status === 401) return <Redirect href="/" />;
@@ -66,7 +70,12 @@ export default function WeekScreen() {
             {weekText(week.data.weekStart)} · 시간표: {week.data.timetableName}
           </Text>
           {!week.data.finalizedAt ? (
-            <Pressable onPress={() => setTtOpen(true)} accessibilityRole="button" accessibilityLabel="이번 주 시간표 바꾸기" hitSlop={8}>
+            <Pressable
+              onPress={() => setTtOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="이번 주 시간표 바꾸기"
+              hitSlop={8}
+            >
               <Text kind="sub" color="accent">
                 바꾸기
               </Text>
@@ -91,82 +100,87 @@ export default function WeekScreen() {
         {mode === 'timeline' ? (
           <Timeline weekStart={week.data.weekStart} pieces={gap.pieces} />
         ) : (
-        <>
+          <>
+            {/* 1 총량 + 계산식 — 숫자가 이상하면 바로 의심할 수 있게 */}
+            <Card>
+              <Text kind="hero" num>
+                {gapText(gap.gapMinutes)}
+              </Text>
+              <Text kind="sub" color="inkSub" num>
+                깨어 있는 {gapText(gap.awakeMinutes)} − 고정·쉬기 {gapText(gap.fixedMinutes)}
+              </Text>
+            </Card>
 
-        {/* 1 총량 + 계산식 — 숫자가 이상하면 바로 의심할 수 있게 */}
-        <Card>
-          <Text kind="hero" num>
-            {gapText(gap.gapMinutes)}
-          </Text>
-          <Text kind="sub" color="inkSub" num>
-            깨어 있는 {gapText(gap.awakeMinutes)} − 고정·쉬기 {gapText(gap.fixedMinutes)}
-          </Text>
-        </Card>
-
-        {/* 2 요일별 막대 — 요일마다 다르다 → 주간 단위인 이유. 누르면 그날 틈 목록 */}
-        <Card>
-          {gap.days.map((min, d) => {
-            const open = openDay === d;
-            const pieces = gap.pieces.filter((p) => p.weekday === d);
-            return (
-              <View key={d}>
-                <Pressable
-                  onPress={() => setOpenDay(open ? null : d)}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: open }}
-                  accessibilityLabel={`${DAY_NAMES[d]}요일 틈 ${gapText(min)}, ${open ? '닫기' : '그날 틈 보기'}`}
-                  style={styles.dayRow}
-                >
-                  <Text kind="strong" style={styles.dayName}>
-                    {DAY_NAMES[d]}
-                  </Text>
-                  <View style={[styles.track, { backgroundColor: c.track }]}>
-                    <View style={[styles.fill, { width: `${(min / max) * 100}%`, backgroundColor: c.accent }]} />
+            {/* 2 요일별 막대 — 요일마다 다르다 → 주간 단위인 이유. 누르면 그날 틈 목록 */}
+            <Card>
+              {gap.days.map((min, d) => {
+                const open = openDay === d;
+                const pieces = gap.pieces.filter((p) => p.weekday === d);
+                return (
+                  <View key={d}>
+                    <Pressable
+                      onPress={() => setOpenDay(open ? null : d)}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: open }}
+                      accessibilityLabel={`${DAY_NAMES[d]}요일 틈 ${gapText(min)}, ${open ? '닫기' : '그날 틈 보기'}`}
+                      style={styles.dayRow}
+                    >
+                      <Text kind="strong" style={styles.dayName}>
+                        {DAY_NAMES[d]}
+                      </Text>
+                      <View style={[styles.track, { backgroundColor: c.track }]}>
+                        <View style={[styles.fill, { width: `${(min / max) * 100}%`, backgroundColor: c.accent }]} />
+                      </View>
+                      <Text kind="sub" num style={styles.dayMin}>
+                        {gapText(min)}
+                      </Text>
+                    </Pressable>
+                    {open ? <DayPieces pieces={pieces} /> : null}
                   </View>
-                  <Text kind="sub" num style={styles.dayMin}>
-                    {gapText(min)}
-                  </Text>
-                </Pressable>
-                {open ? <DayPieces pieces={pieces} /> : null}
-              </View>
-            );
-          })}
-        </Card>
+                );
+              })}
+            </Card>
 
-        {/* 3 묶음 — 챌린지 "언제"를 고를 때 이 이름에서 고른다 */}
-        {bundles.length ? (
-          <Card>
-            <View style={styles.bundles}>
-              {bundles.map((k) => (
-                <View key={k} style={[styles.bundle, { backgroundColor: c.soft }]}>
-                  <Text kind="sub" color="accent">
-                    {BUNDLE_NAMES[k]}
-                  </Text>
-                  <Text kind="strong" color="accent" num>
-                    {gapText(gap.bundles[k])}
-                  </Text>
+            {/* 3 묶음 — 챌린지 "언제"를 고를 때 이 이름에서 고른다 */}
+            {bundles.length ? (
+              <Card>
+                <View style={styles.bundles}>
+                  {bundles.map((k) => (
+                    <View key={k} style={[styles.bundle, { backgroundColor: c.soft }]}>
+                      <Text kind="sub" color="accent">
+                        {BUNDLE_NAMES[k]}
+                      </Text>
+                      <Text kind="strong" color="accent" num>
+                        {gapText(gap.bundles[k])}
+                      </Text>
+                    </View>
+                  ))}
                 </View>
-              ))}
-            </View>
-            {/* 묶음이 뭔지 한 줄(#97, 11-02 도연 "저녁 주말 그밖 이건 뭐야?") */}
-            <Text kind="xs" color="inkSub">
-              출퇴근 = 출퇴근으로 넣은 시간 · 저녁 = 평일 17시 뒤 · 주말 = 토·일 · 그 밖 = 나머지. 쉬는 날·쉬기는 틈에서 빼요(시간표에서 고름)
-            </Text>
-          </Card>
-        ) : null}
+                {/* 묶음이 뭔지 한 줄(#97, 11-02 도연 "저녁 주말 그밖 이건 뭐야?") */}
+                <Text kind="xs" color="inkSub">
+                  출퇴근 = 출퇴근으로 넣은 시간 · 저녁 = 평일 17시 뒤 · 주말 = 토·일 · 그 밖 = 나머지. 쉬는 날·쉬기는
+                  틈에서 빼요(시간표에서 고름)
+                </Text>
+              </Card>
+            ) : null}
 
-        {/* 4 이번 주만 다른 일정(7번) · 5 챌린지(8번) · 6 쉬어가기(#34 — 쉬는 중이면 위 한 줄에 '다시 시작') */}
-        <View style={styles.actions}>
-          <Button kind="secondary" onPress={() => setExOpen(true)}>
-            {`이번 주만 다른 일정${week.data.exceptions?.length ? ` · ${week.data.exceptions.length}개` : ''}`}
-          </Button>
-          <Button onPress={() => router.navigate('/challenges')}>챌린지 정하러 가기</Button>
-          <Button kind="text" onPress={() => router.push('/timetable')}>
-            시간표 고치기 (다음 주부터)
-          </Button>
-          {!week.data.isRest ? <RestToggle onChanged={week.reload} /> : null}
-        </View>
-        </>
+            {/* 4 이번 주만 다른 일정(7번) · 5 챌린지(8번) · 6 쉬어가기(#34 — 쉬는 중이면 위 한 줄에 '다시 시작') */}
+            <View style={styles.actions}>
+              <Button kind="secondary" onPress={() => setExOpen(true)}>
+                {`이번 주만 다른 일정${week.data.exceptions?.length ? ` · ${week.data.exceptions.length}개` : ''}`}
+              </Button>
+              {me?.types?.includes('shift') || week.data.shifts.length ? (
+                <Button kind="secondary" onPress={() => setShiftsOpen(true)} disabled={!!week.data.finalizedAt}>
+                  {`이번 주 근무표${week.data.shifts.length ? ` · ${week.data.shifts.map((s) => s.code).join(' ')}` : ''}`}
+                </Button>
+              ) : null}
+              <Button onPress={() => router.navigate('/challenges')}>챌린지 정하러 가기</Button>
+              <Button kind="text" onPress={() => router.push('/timetable')}>
+                시간표 고치기 (다음 주부터)
+              </Button>
+              {!week.data.isRest ? <RestToggle onChanged={week.reload} /> : null}
+            </View>
+          </>
         )}
       </ScrollView>
       {exOpen ? (
@@ -178,6 +192,21 @@ export default function WeekScreen() {
             setExOpen(false);
             week.reload();
             // 조정안은 기록 진행이 필요해 /today 가 만든다 — 저장 뒤 한 번 읽어 있으면 바로 띄움(실패해도 오늘 탭 카드로 남음)
+            getToday()
+              .then((t) => setAdj(t.offline ? null : (t.adjustment ?? null)))
+              .catch(() => undefined);
+          }}
+        />
+      ) : null}
+      {shiftsOpen ? (
+        <WeekShiftsSheet
+          week={week.data}
+          onClose={() => setShiftsOpen(false)}
+          onSaved={() => {
+            setShiftsOpen(false);
+            setNote('이번 주 근무표를 넣었어요');
+            week.reload();
+            // 틈이 줄었으면 조정 제안(11번) — 일정 저장 뒤와 같게
             getToday()
               .then((t) => setAdj(t.offline ? null : (t.adjustment ?? null)))
               .catch(() => undefined);
@@ -217,7 +246,8 @@ function Timeline({ weekStart, pieces }: { weekStart: string; pieces: GapPiece[]
   const today = useApi((signal) => getToday(signal), [key]);
   const [editing, setEditing] = useState<RecordItem | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  if (!recs.data || !today.data) return <Loading error={recs.error ?? today.error} onRetry={() => setKey((k) => k + 1)} />;
+  if (!recs.data || !today.data)
+    return <Loading error={recs.error ?? today.error} onRetry={() => setKey((k) => k + 1)} />;
   return (
     <Card>
       <WeekTimeline
