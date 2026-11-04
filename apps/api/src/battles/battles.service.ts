@@ -7,7 +7,15 @@ import { apiError } from '../common/errors.js';
 import { addDays, kstWeekStart } from '../common/kst.js';
 import { GroupsService } from '../groups/groups.service.js';
 import { Battle } from './battle.entity.js';
-import type { AcceptBattleDto, BattleDto, BattleInvitePreviewDto, CreateBattleDto } from './battles.dto.js';
+import { memberRate, outcome, teamScore, type MemberScore } from './battle-score.js';
+import type {
+  AcceptBattleDto,
+  BattleDto,
+  BattleInvitePreviewDto,
+  BattleResultDto,
+  CreateBattleDto,
+} from './battles.dto.js';
+import { achievedRate, msRange, progressOf, type Rec } from '../review/aggregate.js';
 
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 // 살아 있는 대결 — 그만두지 않았고 초대 중·수락. 한쪽 그룹이 닫혔으면(마지막 사람이 나감) 죽은 것으로 — 남은 그룹이 묶이지 않게
@@ -33,15 +41,13 @@ export class BattlesService {
         const g = await this.ownedTx(em, me.id, groupId);
         if (g.memberCount < 2) throw apiError('GROUP_TOO_SMALL', '대결은 2명 이상인 그룹부터예요');
         await this.assertFree(em, groupId);
-        const saved = await em
-          .getRepository(Battle)
-          .save({
-            groupA: groupId,
-            mode: dto.mode,
-            challengeA: dto.challengeId ?? null,
-            inviteCode: code,
-            status: 'invited',
-          });
+        const saved = await em.getRepository(Battle).save({
+          groupA: groupId,
+          mode: dto.mode,
+          challengeA: dto.challengeId ?? null,
+          inviteCode: code,
+          status: 'invited',
+        });
         return saved.id;
       }),
     );
@@ -146,6 +152,196 @@ export class BattlesService {
     ]);
   }
 
+  // 확정 크론(#43, review FinalizeService 가 주·기간 확정 뒤 부름). 마감이 지난 주(week_start <= lastWeek)의 수락된 대결을 주 오름차순으로:
+  // 팀원 확정 달성률로 점수 → status done → 그만두지 않았으면 같은 조합으로 다음 주 줄(두 그룹 열림·2명 이상·지정 챌린지 살아 있을 때만, 유니크로 한 번만).
+  // 그 주 대결 챌린지의 기간 목표가 아직 확정 전이면(크론 실패 등) 건너뛰고 다음 실행이 마저 — 점수가 반쪽으로 굳지 않게.
+  async finalizeWeek(lastWeek: string, now = new Date()): Promise<number> {
+    const rows = await this.db
+      .getRepository(Battle)
+      .find({ where: { status: 'accepted' }, order: { weekStart: 'ASC' } });
+    let done = 0;
+    for (const b of rows) {
+      if (!b.weekStart || b.weekStart > lastWeek || !b.groupB) continue;
+      const a = await this.teamMembers(
+        this.db.manager,
+        b.groupA,
+        b.mode === 'challenge' ? b.challengeA : null,
+        b.weekStart,
+        null,
+        'final',
+      );
+      const z = await this.teamMembers(
+        this.db.manager,
+        b.groupB,
+        b.mode === 'challenge' ? b.challengeB : null,
+        b.weekStart,
+        null,
+        'final',
+      );
+      if (a === 'pending' || z === 'pending') continue;
+      const next = addDays(b.weekStart, 7);
+      const ok = await this.db.transaction(async (em) => {
+        const r = (await em.query(
+          `UPDATE battles SET score_a = $2, score_b = $3, status = 'done', finalized_at = $4 WHERE id = $1 AND finalized_at IS NULL RETURNING id`,
+          [b.id, toNum(teamScore(a)), toNum(teamScore(z)), now],
+        )) as [unknown[], number];
+        if ((Array.isArray(r[0]) ? r[0] : r).length === 0) return false; // 다른 호출이 먼저
+        if (!b.stoppedAt && (await this.canContinue(em, b))) {
+          await em.query(
+            `INSERT INTO battles (group_a, group_b, week_start, mode, challenge_a, challenge_b, status) VALUES ($1, $2, $3, $4, $5, $6, 'accepted') ON CONFLICT DO NOTHING`,
+            [b.groupA, b.groupB, next, b.mode, b.challengeA, b.challengeB],
+          );
+        }
+        return true;
+      });
+      if (ok) done++;
+    }
+    return done;
+  }
+
+  // 회고(15번) 팀 결과 — 그 주 내 그룹의 대결(있으면). 확정 뒤엔 저장 점수, 전엔 계산(집계 중)
+  async resultFor(userId: string, weekStart: string): Promise<BattleResultDto | null> {
+    const mine = await this.groups.myGroupIds(userId);
+    if (mine.length === 0) return null;
+    const [row] = (await this.db.query(
+      `SELECT id FROM battles WHERE week_start = $1 AND status IN ('accepted', 'done') AND (group_a = ANY($2::uuid[]) OR group_b = ANY($2::uuid[])) ORDER BY created_at LIMIT 1`,
+      [weekStart, mine],
+    )) as { id: string }[];
+    if (!row) return null;
+    const b = await this.db.getRepository(Battle).findOneByOrFail({ id: row.id });
+    return this.resultOf(userId, b, mine.includes(b.groupA) ? b.groupA : (b.groupB as string));
+  }
+
+  // 대결 한 줄의 결과(우리 쪽에서 본). 확정이면 저장값, 아니면 지금 기록으로(집계 중)
+  private async resultOf(userId: string, b: Battle, myGroupId: string): Promise<BattleResultDto> {
+    const mineA = b.groupA === myGroupId;
+    const otherId = (mineA ? b.groupB : b.groupA) as string;
+    const other = await this.groups.groupInfoTx(this.db.manager, otherId);
+    if (b.finalizedAt) {
+      const num = (x: string | null) => (x === null ? null : Number(x));
+      const myS = num(mineA ? b.scoreA : b.scoreB);
+      const theirS = num(mineA ? b.scoreB : b.scoreA);
+      return {
+        weekStart: b.weekStart as string,
+        opponentName: other?.name ?? '닫힌 그룹',
+        myScore: myS,
+        theirScore: theirS,
+        result: outcome(myS, theirS),
+        finalized: true,
+      };
+    }
+    const my = await this.teamMembers(
+      this.db.manager,
+      myGroupId,
+      mineA ? b.challengeA : b.challengeB,
+      b.weekStart as string,
+      userId,
+      'live',
+    );
+    const their = await this.teamMembers(
+      this.db.manager,
+      otherId,
+      mineA ? b.challengeB : b.challengeA,
+      b.weekStart as string,
+      null,
+      'live',
+    );
+    const myS = my === 'pending' ? null : teamScore(my);
+    const theirS = their === 'pending' ? null : teamScore(their);
+    return {
+      weekStart: b.weekStart as string,
+      opponentName: other?.name ?? '닫힌 그룹',
+      myScore: myS,
+      theirScore: theirS,
+      result: outcome(myS, theirS),
+      finalized: false,
+    };
+  }
+
+  // 한 팀의 그 주 팀원 달성률(#43). 집계라 challenge_members·member_periods·records·user_weeks·group_members 를 읽기 전용 SQL 로(코드설계 2-1 예외 — groups 진행률과 같은 방식).
+  // 팀원 = 지금 그 그룹 멤버(탈퇴 안 함). 챌린지 = 지정 하나 또는 그 그룹의 주 챌린지 전부(끝낸 것 포함 — 그 주엔 했으니). 계산은 aggregate.ts·battle-score.ts.
+  // final: 저장된 확정 달성률만(하나라도 확정 전이면 'pending'), live: 마감 전 기록으로 계산.
+  private async teamMembers(
+    em: EntityManager,
+    groupId: string,
+    challengeId: string | null,
+    weekStart: string,
+    meId: string | null,
+    how: 'final' | 'live',
+  ): Promise<MemberScore[] | 'pending'> {
+    const members = (await em.query(
+      `SELECT gm.user_id, u.nickname FROM group_members gm JOIN users u ON u.id = gm.user_id AND u.deleted_at IS NULL WHERE gm.group_id = $1 AND gm.left_at IS NULL`,
+      [groupId],
+    )) as { user_id: string; nickname: string }[];
+    const periods = (await em.query(
+      `SELECT cm.user_id, cm.id AS member_id, p.target, p.min_session_minutes, p.achieved_rate, p.finalized_at, c.measure, c.is_habit
+         FROM challenges c JOIN challenge_members cm ON cm.challenge_id = c.id
+         JOIN member_periods p ON p.member_id = cm.id AND p.period_start = $2::date
+        WHERE c.group_id = $1 AND c.period = 'week' AND ($3::uuid IS NULL OR c.id = $3)`,
+      [groupId, weekStart, challengeId],
+    )) as {
+      user_id: string;
+      member_id: string;
+      target: number;
+      min_session_minutes: number | null;
+      achieved_rate: string | null;
+      finalized_at: Date | null;
+      measure: 'time' | 'count' | 'count_min';
+      is_habit: boolean;
+    }[];
+    const resting = new Set(
+      (
+        (await em.query(
+          `SELECT user_id FROM user_weeks WHERE week_start = $1 AND is_rest AND user_id = ANY($2::uuid[])`,
+          [weekStart, members.map((m) => m.user_id)],
+        )) as { user_id: string }[]
+      ).map((r) => r.user_id),
+    );
+    const mine = periods.filter((p) => members.some((m) => m.user_id === p.user_id));
+    if (how === 'final' && mine.some((p) => !p.finalized_at && !resting.has(p.user_id))) return 'pending';
+    let recs: { member_id: string; started_at: Date; ended_at: Date; qty: number }[] = [];
+    const range = msRange(weekStart, addDays(weekStart, 6));
+    if (how === 'live' && mine.length) {
+      recs = (await em.query(
+        `SELECT member_id, started_at, ended_at, qty FROM records WHERE member_id = ANY($1::uuid[]) AND deleted_at IS NULL AND ended_at IS NOT NULL AND ended_at >= $2 AND started_at < $3`,
+        [mine.map((p) => p.member_id), new Date(range.startMs), new Date(range.endMs)],
+      )) as typeof recs;
+    }
+    return members
+      .map((m): MemberScore => {
+        if (resting.has(m.user_id)) return { userId: m.user_id, nickname: m.nickname, state: 'rest', rate: null };
+        const rates = mine
+          .filter((p) => p.user_id === m.user_id)
+          .map((p) => {
+            if (how === 'final') return p.achieved_rate === null ? null : Number(p.achieved_rate);
+            const rs: Rec[] = recs
+              .filter((r) => r.member_id === p.member_id)
+              .map((r) => ({ startedAt: r.started_at, endedAt: r.ended_at, qty: r.qty }));
+            return achievedRate(progressOf(p.measure, p.is_habit, p.min_session_minutes, rs, range), p.target);
+          });
+        const rate = memberRate(rates);
+        return { userId: m.user_id, nickname: m.nickname, state: rate === null ? 'noTarget' : 'ok', rate };
+      })
+      .sort((x, y) => x.nickname.localeCompare(y.nickname, 'ko')); // 팀 안에서 줄 세우지 않음 — 이름순
+  }
+
+  // 다음 주로 이어도 되는지 — 두 그룹 열림·2명 이상, 지정 챌린지는 끝나지 않음
+  private async canContinue(em: EntityManager, b: Battle): Promise<boolean> {
+    for (const id of [b.groupA, b.groupB as string]) {
+      const g = await this.groups.groupInfoTx(em, id);
+      if (!g || g.memberCount < 2) return false;
+    }
+    if (b.mode === 'challenge') {
+      for (const [gid, cid] of [
+        [b.groupA, b.challengeA],
+        [b.groupB, b.challengeB],
+      ] as [string, string | null][]) {
+        if (!cid || !(await this.challenges.groupChallengeName(gid, cid))) return false;
+      }
+    }
+    return true;
+  }
+
   private async invited(rawCode: string): Promise<Battle> {
     const code = rawCode.toUpperCase();
     if (!/^[A-Z2-7]{12}$/.test(code)) throw apiError('NOT_FOUND', '끝난 초대예요');
@@ -188,7 +384,47 @@ export class BattlesService {
       inviteCode: mineA && b.status === 'invited' && !b.stoppedAt ? b.inviteCode : null,
       stopped: b.stoppedAt !== null,
       canStop: me?.ownerId === userId && !b.stoppedAt,
+      ...(await this.scoresFor(userId, b, myGroupId)),
     };
+  }
+
+  // 대결 칸 숫자(#43): 그 주가 왔으면 집계 중 점수 + 우리 팀원 진행(상대 팀은 점수·인원만), 그리고 우리 그룹의 지난 결과 하나
+  private async scoresFor(
+    userId: string,
+    b: Battle,
+    myGroupId: string,
+  ): Promise<Pick<BattleDto, 'live' | 'lastResult'>> {
+    let live: BattleDto['live'] = null;
+    if (b.status === 'accepted' && b.weekStart && b.weekStart <= kstWeekStart(new Date())) {
+      const r = await this.resultOf(userId, b, myGroupId);
+      const team = await this.teamMembers(
+        this.db.manager,
+        myGroupId,
+        b.groupA === myGroupId ? b.challengeA : b.challengeB,
+        b.weekStart,
+        userId,
+        'live',
+      );
+      live = {
+        myScore: r.myScore,
+        theirScore: r.theirScore,
+        members:
+          team === 'pending'
+            ? []
+            : team.map((m) => ({
+                nickname: m.nickname,
+                isMe: m.userId === userId,
+                state: m.state,
+                rate: m.rate === null ? null : Math.floor(m.rate * 100 + 1e-9) / 100,
+              })),
+      };
+    }
+    const [last] = (await this.db.query(
+      `SELECT id FROM battles WHERE status = 'done' AND (group_a = $1 OR group_b = $1) ORDER BY week_start DESC LIMIT 1`,
+      [myGroupId],
+    )) as { id: string }[];
+    const lastB = last ? await this.db.getRepository(Battle).findOneByOrFail({ id: last.id }) : null;
+    return { live, lastResult: lastB ? await this.resultOf(userId, lastB, myGroupId) : null };
   }
 
   private async withFreshCode<T>(run: (code: string) => Promise<T>): Promise<T> {
@@ -203,4 +439,8 @@ export class BattlesService {
       }
     }
   }
+}
+
+function toNum(x: number | null): string | null {
+  return x === null ? null : x.toFixed(4);
 }

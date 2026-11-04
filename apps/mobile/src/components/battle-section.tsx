@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, Chip, Text } from '@/components/ui';
 import { ApiError, type Battle, createBattle, getGroupBattle, type Group, stopBattle } from '@/lib/api';
+import { battleLine, pct } from '@/lib/battle';
 import { battleUrl, shareInvite } from '@/lib/invite';
 import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -149,6 +150,27 @@ export function BattleSection({ group }: { group: Group }) {
               : ` · 우리 ‘${b.myChallengeName ?? ''}’ vs ‘${b.theirChallengeName ?? ''}’`}
             {b.stopped ? ` · ${b.weekStart ? MD(b.weekStart) : '이번'} 주까지만` : ' · 매주 이어져요'}
           </Text>
+          {/* 그 주가 왔으면 집계 중 점수 + 우리 팀원(이름순 — 팀 안에서 줄 세우지 않음). 상대 팀은 점수·인원만(#43) */}
+          {b.live ? (
+            <View style={styles.live}>
+              <Text kind="strong" num>
+                {`우리 ${pct(b.live.myScore)} · ${b.opponent?.name ?? '상대'} ${pct(b.live.theirScore)}`}
+                <Text kind="xs" color="inkSub">
+                  {'  집계 중'}
+                </Text>
+              </Text>
+              {b.live.members.map((m, i) => (
+                <View key={`${i}-${m.nickname}`} style={styles.memberRow}>
+                  <Text kind="xs" style={styles.grow} numberOfLines={1}>
+                    {m.isMe ? `${m.nickname}(나)` : m.nickname}
+                  </Text>
+                  <Text kind="xs" color="inkSub" num>
+                    {m.state === 'rest' ? '쉬는 중 · 평균에서 빠짐' : m.state === 'noTarget' ? '목표 전' : pct(m.rate)}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
           {b.canStop ? (
             confirmStop ? (
               <View style={styles.rowEnd}>
@@ -179,6 +201,12 @@ export function BattleSection({ group }: { group: Group }) {
           ) : null}
         </>
       )}
+      {/* 지난 대결 — 이겼든 졌든 사실만, 진 팀에도 '같이 ○% 채웠어요' */}
+      {b?.lastResult && b.lastResult.weekStart !== b.weekStart ? (
+        <Text kind="xs" color="accent">
+          지난 대결 · {battleLine(b.lastResult, group.name)}
+        </Text>
+      ) : null}
       {note ? (
         <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
           {note}
@@ -200,4 +228,6 @@ const styles = StyleSheet.create({
   rowEnd: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.s, flexWrap: 'wrap' },
   rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   grow: { flex: 1 },
+  live: { gap: 2 },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
 });

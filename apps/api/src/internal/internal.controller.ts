@@ -37,7 +37,11 @@ export class InternalController {
       const r = await this.finalizer.run();
       ok = r.failed === 0;
       if (!ok) throw apiError('INTERNAL', `확정 ${r.failed}건 실패 — 다음 실행이 다시 집어요`);
-      return summary('finalize', Date.now() - started, `새 주 행 ${r.createdWeeks} · 주 ${r.weeks} · 기간 ${r.periods}`);
+      return summary(
+        'finalize',
+        Date.now() - started,
+        `새 주 행 ${r.createdWeeks} · 주 ${r.weeks} · 기간 ${r.periods} · 대결 ${r.battles}`,
+      );
     } finally {
       await this.runs.record('finalize_week', ok);
     }

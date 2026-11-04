@@ -4,10 +4,19 @@ import { DataSource } from 'typeorm';
 import type { Measure, Period } from '../challenges/challenge.entity.js';
 import { addDays, kstDate, weekStartOf } from '../common/kst.js';
 import { WeeksService } from '../weeks/weeks.service.js';
-import { achievedRate, deadlineOf, finalStreak, mergedMinutes, msRange, progressOf, restAdjustedTarget } from './aggregate.js';
+import { BattlesService } from '../battles/battles.service.js';
+import {
+  achievedRate,
+  deadlineOf,
+  finalStreak,
+  mergedMinutes,
+  msRange,
+  progressOf,
+  restAdjustedTarget,
+} from './aggregate.js';
 import { weekFacts } from './facts.js';
 
-export type FinalizeResult = { createdWeeks: number; weeks: number; periods: number; failed: number };
+export type FinalizeResult = { createdWeeks: number; weeks: number; periods: number; battles: number; failed: number };
 
 const MAX_ROWS = 2000; // 한 번에 이만큼. 남으면 다음 실행(14:00 예비)이 마저 — 서버 1대 · 30명이면 닿을 일 없음
 
@@ -23,6 +32,7 @@ export class FinalizeService {
   constructor(
     @InjectDataSource() private readonly db: DataSource,
     private readonly weeks: WeeksService,
+    private readonly battles: BattlesService,
   ) {}
 
   async run(now = new Date()): Promise<FinalizeResult> {
@@ -58,12 +68,21 @@ export class FinalizeService {
     let donePeriods = 0;
     for (const p of periods) if (await attempt(`period ${p.id}`, () => this.finalizePeriod(p.id, now))) donePeriods++;
 
-    this.log.log(`finalize: new weeks ${createdWeeks}, weeks ${doneWeeks}, periods ${donePeriods}, failed ${failed}`);
-    return { createdWeeks, weeks: doneWeeks, periods: donePeriods, failed };
+    // 대결(#43): 기간 확정 뒤 — 팀원 확정 달성률로 점수, 끝남, 다음 주 줄. battles 소유라 그 서비스가 쓴다
+    let doneBattles = 0;
+    await attempt('battles', async () => ((doneBattles = await this.battles.finalizeWeek(lastWeek, now)), true));
+
+    this.log.log(
+      `finalize: new weeks ${createdWeeks}, weeks ${doneWeeks}, periods ${donePeriods}, battles ${doneBattles}, failed ${failed}`,
+    );
+    return { createdWeeks, weeks: doneWeeks, periods: donePeriods, battles: doneBattles, failed };
   }
 
   // 그 주에 앱을 안 연 사람도 주 행을 만든다(연속이 0으로 확정되고, 순위 분모가 생기게). 그 주가 끝나기 전에 가입했고 시간표가 있는 사람만.
-  private async createMissingWeeks(weekStart: string, attempt: (what: string, fn: () => Promise<boolean>) => Promise<boolean>): Promise<number> {
+  private async createMissingWeeks(
+    weekStart: string,
+    attempt: (what: string, fn: () => Promise<boolean>) => Promise<boolean>,
+  ): Promise<number> {
     const users = (await this.db.query(
       `SELECT u.id, u.meals_as_gap FROM users u
         WHERE u.deleted_at IS NULL AND u.created_at < ($1::date + 7)::timestamp AT TIME ZONE 'Asia/Seoul'
@@ -72,7 +91,14 @@ export class FinalizeService {
       [weekStart],
     )) as { id: string; meals_as_gap: boolean }[];
     let n = 0;
-    for (const u of users) if (await attempt(`new week ${weekStart}`, async () => (await this.weeks.get(u.id, weekStart, u.meals_as_gap), true))) n++;
+    for (const u of users)
+      if (
+        await attempt(
+          `new week ${weekStart}`,
+          async () => (await this.weeks.get(u.id, weekStart, u.meals_as_gap), true),
+        )
+      )
+        n++;
     return n;
   }
 
@@ -136,19 +162,24 @@ export class FinalizeService {
       )) as { startedAt: Date; endedAt: Date; qty: number }[];
       const progress = progressOf(p.measure, p.is_habit, p.min_session_minutes, recs, range);
       const rest = new Set(
-        ((await em.query(
-          // 달은 목요일 기준이라 달 앞뒤 며칠 넘는 주까지 읽는다(어느 주가 그 달인지는 restAdjustedTarget 이 고름)
-          `SELECT week_start::text AS w FROM user_weeks WHERE user_id = $1 AND is_rest AND week_start BETWEEN $2::date - 6 AND $3::date`,
-          [p.user_id, p.start, p.end],
-        )) as { w: string }[]).map((r) => r.w),
+        (
+          (await em.query(
+            // 달은 목요일 기준이라 달 앞뒤 며칠 넘는 주까지 읽는다(어느 주가 그 달인지는 restAdjustedTarget 이 고름)
+            `SELECT week_start::text AS w FROM user_weeks WHERE user_id = $1 AND is_rest AND week_start BETWEEN $2::date - 6 AND $3::date`,
+            [p.user_id, p.start, p.end],
+          )) as { w: string }[]
+        ).map((r) => r.w),
       );
       const rate =
-        p.period === 'week' ? (rest.has(p.start) ? null : achievedRate(progress, p.target)) : achievedRate(progress, restAdjustedTarget(p.target, p.start, p.end, rest));
-      await em.query('UPDATE member_periods SET achieved_rate = $2, finalized_at = $3 WHERE id = $1 AND finalized_at IS NULL', [
-        id,
-        rate === null ? null : rate.toFixed(4),
-        now,
-      ]);
+        p.period === 'week'
+          ? rest.has(p.start)
+            ? null
+            : achievedRate(progress, p.target)
+          : achievedRate(progress, restAdjustedTarget(p.target, p.start, p.end, rest));
+      await em.query(
+        'UPDATE member_periods SET achieved_rate = $2, finalized_at = $3 WHERE id = $1 AND finalized_at IS NULL',
+        [id, rate === null ? null : rate.toFixed(4), now],
+      );
       return true;
     });
   }

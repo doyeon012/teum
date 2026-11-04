@@ -292,7 +292,7 @@ erDiagram
     uuid challenge_b FK
     text invite_code UK "대결 초대 링크 12자 — 수락·그만두기하면 null(#42)"
     text status "invited·accepted·done"
-    numeric score_a "확정"
+    numeric score_a "확정 — 팀원 평균 달성률(#43), 점수 없으면 null"
     numeric score_b
     timestamptz finalized_at
     timestamptz stopped_at "그만두기 — 이번 주까지, 다음 주 행 안 만듦"

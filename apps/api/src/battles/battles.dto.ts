@@ -34,7 +34,40 @@ export class BattleTeamDto {
   @ApiProperty() memberCount: number;
 }
 
-// 그룹 카드의 대결 칸(12·14번). 점수·주 결과는 #43
+export class BattleMemberDto {
+  @ApiProperty() nickname: string;
+  @ApiProperty() isMe: boolean;
+  @ApiProperty({
+    enum: ['ok', 'rest', 'noTarget'],
+    description: 'rest = 쉬어가는 중(평균에서 빠짐) · noTarget = 대결 챌린지 목표 없음',
+  })
+  state: 'ok' | 'rest' | 'noTarget';
+  @ApiProperty({ nullable: true, type: Number, description: '내 목표 대비 달성률 0~1(내림)' }) rate: number | null;
+}
+
+export class BattleLiveDto {
+  @ApiProperty({ nullable: true, type: Number, description: '우리 팀 점수 0~1 — 팀원 평균 달성률(집계 중)' }) myScore:
+    number | null;
+  @ApiProperty({ nullable: true, type: Number }) theirScore: number | null;
+  @ApiProperty({
+    type: [BattleMemberDto],
+    description: '우리 팀원 진행(이름순, 줄 세우지 않음). 상대 팀은 점수·인원만',
+  })
+  members: BattleMemberDto[];
+}
+
+// 한 주 대결 결과(우리 쪽에서 본) — 회고(15번)·대결 칸 '지난 대결'
+export class BattleResultDto {
+  @ApiProperty() weekStart: string;
+  @ApiProperty() opponentName: string;
+  @ApiProperty({ nullable: true, type: Number }) myScore: number | null;
+  @ApiProperty({ nullable: true, type: Number }) theirScore: number | null;
+  @ApiProperty({ enum: ['win', 'lose', 'draw'], description: '점수 없는 팀이 있으면 비김' }) result:
+    'win' | 'lose' | 'draw';
+  @ApiProperty({ description: '월 12:00 확정 뒤 true — 전엔 집계 중' }) finalized: boolean;
+}
+
+// 그룹 카드의 대결 칸(12·14번)
 export class BattleDto {
   @ApiProperty() id: string;
   @ApiProperty({ enum: ['invited', 'accepted', 'done'] }) status: 'invited' | 'accepted' | 'done';
@@ -50,6 +83,14 @@ export class BattleDto {
   inviteCode: string | null;
   @ApiProperty({ description: '그만둠 — 이번 주까지만' }) stopped: boolean;
   @ApiProperty({ description: '내가 우리 그룹 주인(그만두기 버튼)' }) canStop: boolean;
+  @ApiProperty({
+    type: BattleLiveDto,
+    nullable: true,
+    description: '그 주가 왔으면 집계 중 점수·우리 팀원 진행(#43). 다음 주부터면 null',
+  })
+  live: BattleLiveDto | null;
+  @ApiProperty({ type: BattleResultDto, nullable: true, description: '우리 그룹의 지난 대결 결과(가장 최근 확정)' })
+  lastResult: BattleResultDto | null;
 }
 
 export class GroupBattleDto {

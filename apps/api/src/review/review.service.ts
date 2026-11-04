@@ -8,7 +8,18 @@ import { periodForWeek } from '../challenges/period.js';
 import { apiError } from '../common/errors.js';
 import { addDays, kstWeekStart } from '../common/kst.js';
 import { WeeksService } from '../weeks/weeks.service.js';
-import { achievedRate, clippedMinutes, deadlineOf, finalStreak, mergedMinutes, msRange, progressOf, restAdjustedTarget, type Rec } from './aggregate.js';
+import { BattlesService } from '../battles/battles.service.js';
+import {
+  achievedRate,
+  clippedMinutes,
+  deadlineOf,
+  finalStreak,
+  mergedMinutes,
+  msRange,
+  progressOf,
+  restAdjustedTarget,
+  type Rec,
+} from './aggregate.js';
 import { weekFacts } from './facts.js';
 import type { Outcome, ReviewCategoryDto, ReviewChallengeDto, ReviewDto } from './review.dto.js';
 
@@ -23,6 +34,7 @@ export class ReviewService {
     @InjectDataSource() private readonly db: DataSource,
     private readonly weeks: WeeksService,
     private readonly challenges: ChallengesService,
+    private readonly battles: BattlesService,
   ) {}
 
   async get(me: Requester, weekStart: string, now = new Date()): Promise<ReviewDto> {
@@ -40,7 +52,12 @@ export class ReviewService {
         await this.weeks.get(me.id, weekStart, me.mealsAsGap);
         week = await this.weekRow(me.id, weekStart);
       } catch (e) {
-        if (!(e instanceof Object && 'getResponse' in e && (e as { getResponse(): { error?: { code?: string } } }).getResponse()?.error?.code === 'NO_TIMETABLE')) throw e;
+        if (!(
+          e instanceof Object &&
+          'getResponse' in e &&
+          (e as { getResponse(): { error?: { code?: string } } }).getResponse()?.error?.code === 'NO_TIMETABLE'
+        ))
+          throw e;
       }
     }
 
@@ -54,7 +71,15 @@ export class ReviewService {
         WHERE r.user_id = $1 AND r.deleted_at IS NULL AND r.ended_at IS NOT NULL
           AND r.ended_at >= $2::timestamptz AND r.started_at < $3::timestamptz`,
       [me.id, new Date(msRange(addDays(from, -1), to).startMs), new Date(msRange(from, addDays(to, 1)).endMs)],
-    )) as { member_id: string; started_at: Date; ended_at: Date; qty: number; created_at: Date; category_id: string | null; category_name: string | null }[];
+    )) as {
+      member_id: string;
+      started_at: Date;
+      ended_at: Date;
+      qty: number;
+      created_at: Date;
+      category_id: string | null;
+      category_name: string | null;
+    }[];
     const all: (RecRow & { createdAt: Date })[] = recs.map((r) => ({
       memberId: r.member_id,
       startedAt: r.started_at,
@@ -95,10 +120,12 @@ export class ReviewService {
     // 쉬어가기(#34): 이 주를 쉬었으면 주 챌린지는 보류(달성률 없음·못 채운 양 0), 달 챌린지는 그 달 쉰 주만큼 줄인 목표 — 확정 크론과 같은 규칙
     const resting = week?.is_rest ?? false;
     const monthRest = new Set(
-      ((await this.db.query(
-        `SELECT week_start::text AS w FROM user_weeks WHERE user_id = $1 AND is_rest AND week_start BETWEEN $2::date - 6 AND $3::date`,
-        [me.id, month.start, month.end],
-      )) as { w: string }[]).map((r) => r.w),
+      (
+        (await this.db.query(
+          `SELECT week_start::text AS w FROM user_weeks WHERE user_id = $1 AND is_rest AND week_start BETWEEN $2::date - 6 AND $3::date`,
+          [me.id, month.start, month.end],
+        )) as { w: string }[]
+      ).map((r) => r.w),
     );
     const challenges: ReviewChallengeDto[] = periods.map((p) => {
       const isWeek = p.period === 'week';
@@ -106,9 +133,16 @@ export class ReviewService {
       const target = isWeek ? p.target : restAdjustedTarget(p.target, month.start, month.end, monthRest);
       const mine = (isWeek ? counted : countedMonth).filter((r) => r.memberId === p.member_id);
       const live = progressOf(p.measure, p.is_habit, p.min_session_minutes, mine, isWeek ? wk : mo);
-      const rate = p.finalized_at ? (p.achieved_rate === null ? null : Number(p.achieved_rate)) : held ? null : achievedRate(live, target);
+      const rate = p.finalized_at
+        ? p.achieved_rate === null
+          ? null
+          : Number(p.achieved_rate)
+        : held
+          ? null
+          : achievedRate(live, target);
       // 확정 뒤엔 진행도 저장 달성률에서 — 확정 뒤 지운 기록에 진행만 흔들려 막대·숫자·넘어온 양이 어긋나지 않게(리뷰 10-26). 100% 넘게 한 건 라이브 값이 더 크다
-      const progress = p.finalized_at && rate !== null ? (rate >= 1 ? Math.max(live, target) : Math.round(rate * target)) : live;
+      const progress =
+        p.finalized_at && rate !== null ? (rate >= 1 ? Math.max(live, target) : Math.round(rate * target)) : live;
       return {
         id: p.id,
         name: p.name,
@@ -131,9 +165,13 @@ export class ReviewService {
     const merged = mergedMinutes(counted, wk);
     const used = week?.finalized_at ? (week.filled_minutes ?? 0) : gap !== null ? Math.min(merged, gap) : merged;
     const facts = await weekFacts(this.db, me.id, weekStart, deadline);
-    const streak = week?.finalized_at ? (week.streak ?? 0) : finalStreak(weekStart, facts.weeksWithRecords, facts.restWeeks, facts.stored);
+    const streak = week?.finalized_at
+      ? (week.streak ?? 0)
+      : finalStreak(weekStart, facts.weeksWithRecords, facts.restWeeks, facts.stored);
     const hadRecords = facts.weeksWithRecords.has(weekStart);
-    const [{ best }] = (await this.db.query('SELECT best_streak AS best FROM users WHERE id = $1', [me.id])) as [{ best: number }];
+    const [{ best }] = (await this.db.query('SELECT best_streak AS best FROM users WHERE id = $1', [me.id])) as [
+      { best: number },
+    ];
     const [{ n: earlier }] = (await this.db.query(
       'SELECT count(*)::int AS n FROM member_periods p JOIN challenge_members m ON m.id = p.member_id WHERE m.user_id = $1 AND p.period_end < $2',
       [me.id, weekStart],
@@ -163,13 +201,20 @@ export class ReviewService {
       bestStreak: Math.max(best, streak),
       advice: week?.is_rest ? null : adviceOf(hadRecords, firstWeek, challenges, weekStart === cur),
       reviewedAt: week?.reviewed_at ?? null,
+      battle: firstWeek ? null : await this.battles.resultFor(me.id, weekStart), // 팀 결과(#43) — 이겼든 졌든 '같이 ○% 채웠어요'
     };
   }
 
   // 회고 끝내기: 챌린지마다 carry/stop(challenges 소유) → reviewed_at(weeks 소유). 둘 다 멱등이라 중간에 끊겨도 다시 보내면 된다.
   // 이번 주는 일요일(KST)부터, 지난 주는 언제든 — 더 옛날 주에 다음 주 행을 몰래 깔지 못하게, 주 중간에 이번 주를 닫아 버리지 못하게(리뷰 10-26).
-  async submit(me: Requester, weekStart: string, choices: { challengeId: string; outcome: Outcome }[], now = new Date()): Promise<ReviewDto> {
-    if (!canSubmitWeek(weekStart, now)) throw apiError('VALIDATION', '회고는 일요일부터 이번 주, 그 뒤엔 지난주만 끝낼 수 있어요');
+  async submit(
+    me: Requester,
+    weekStart: string,
+    choices: { challengeId: string; outcome: Outcome }[],
+    now = new Date(),
+  ): Promise<ReviewDto> {
+    if (!canSubmitWeek(weekStart, now))
+      throw apiError('VALIDATION', '회고는 일요일부터 이번 주, 그 뒤엔 지난주만 끝낼 수 있어요');
     await this.challenges.decideOutcomes(me, weekStart, choices);
     await this.weeks.markReviewed(me.id, weekStart, now);
     return this.get(me, weekStart, now);
@@ -179,7 +224,14 @@ export class ReviewService {
     const rows = (await this.db.query(
       'SELECT gap_minutes, filled_minutes, streak, is_rest, reviewed_at, finalized_at FROM user_weeks WHERE user_id = $1 AND week_start = $2',
       [userId, weekStart],
-    )) as { gap_minutes: number; filled_minutes: number | null; streak: number | null; is_rest: boolean; reviewed_at: Date | null; finalized_at: Date | null }[];
+    )) as {
+      gap_minutes: number;
+      filled_minutes: number | null;
+      streak: number | null;
+      is_rest: boolean;
+      reviewed_at: Date | null;
+      finalized_at: Date | null;
+    }[];
     return rows[0] ?? null;
   }
 }
@@ -206,10 +258,17 @@ function canSubmitWeek(weekStart: string, now: Date): boolean {
 }
 
 // 한 줄 조언(20번). 기록 없던 주는 누구에게나(쉬어간 주 빼고), 목표 크기 조언은 첫 주만. "실패"·"흘려보낸" 같은 말은 쓰지 않는다(이슈 '지킬 것').
-function adviceOf(hadRecords: boolean, firstWeek: boolean, challenges: ReviewChallengeDto[], thisWeek: boolean): string | null {
+function adviceOf(
+  hadRecords: boolean,
+  firstWeek: boolean,
+  challenges: ReviewChallengeDto[],
+  thisWeek: boolean,
+): string | null {
   if (!hadRecords) return `${thisWeek ? '이번 주는' : '그 주엔'} 기록이 없었어요. 괜찮아요, 다음 주부터`;
   if (!firstWeek) return null;
-  const rates = challenges.filter((c) => c.period === 'week' && c.achievedRate !== null).map((c) => c.achievedRate as number);
+  const rates = challenges
+    .filter((c) => c.period === 'week' && c.achievedRate !== null)
+    .map((c) => c.achievedRate as number);
   if (rates.length === 0) return null;
   if (rates.every((r) => r >= 1)) return '다 채웠어요. 다음 주엔 조금 올려볼까요?';
   if (rates.reduce((a, b) => a + b, 0) / rates.length < 0.5) return '목표가 컸나요? 다음 주엔 조금 줄여 봐요';

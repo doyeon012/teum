@@ -1876,6 +1876,37 @@ export interface components {
             name: string;
             memberCount: number;
         };
+        BattleMemberDto: {
+            nickname: string;
+            isMe: boolean;
+            /**
+             * @description rest = 쉬어가는 중(평균에서 빠짐) · noTarget = 대결 챌린지 목표 없음
+             * @enum {string}
+             */
+            state: "ok" | "rest" | "noTarget";
+            /** @description 내 목표 대비 달성률 0~1(내림) */
+            rate: number | null;
+        };
+        BattleLiveDto: {
+            /** @description 우리 팀 점수 0~1 — 팀원 평균 달성률(집계 중) */
+            myScore: number | null;
+            theirScore: number | null;
+            /** @description 우리 팀원 진행(이름순, 줄 세우지 않음). 상대 팀은 점수·인원만 */
+            members: components["schemas"]["BattleMemberDto"][];
+        };
+        BattleResultDto: {
+            weekStart: string;
+            opponentName: string;
+            myScore: number | null;
+            theirScore: number | null;
+            /**
+             * @description 점수 없는 팀이 있으면 비김
+             * @enum {string}
+             */
+            result: "win" | "lose" | "draw";
+            /** @description 월 12:00 확정 뒤 true — 전엔 집계 중 */
+            finalized: boolean;
+        };
         BattleDto: {
             id: string;
             /** @enum {string} */
@@ -1895,6 +1926,10 @@ export interface components {
             stopped: boolean;
             /** @description 내가 우리 그룹 주인(그만두기 버튼) */
             canStop: boolean;
+            /** @description 그 주가 왔으면 집계 중 점수·우리 팀원 진행(#43). 다음 주부터면 null */
+            live: components["schemas"]["BattleLiveDto"] | null;
+            /** @description 우리 그룹의 지난 대결 결과(가장 최근 확정) */
+            lastResult: components["schemas"]["BattleResultDto"] | null;
         };
         GroupBattleDto: {
             /** @description 살아 있는 대결(초대 중·이번·다음 주). 없으면 null */
@@ -2008,6 +2043,8 @@ export interface components {
              * @description 회고를 끝낸 때
              */
             reviewedAt: string | null;
+            /** @description 그 주 팀 대결 결과(#43) — 대결이 없었거나 첫 주면 null */
+            battle: components["schemas"]["BattleResultDto"] | null;
         };
         ReviewChoiceDto: {
             /** Format: uuid */

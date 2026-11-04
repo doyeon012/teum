@@ -5542,6 +5542,103 @@
           "memberCount"
         ]
       },
+      "BattleMemberDto": {
+        "type": "object",
+        "properties": {
+          "nickname": {
+            "type": "string"
+          },
+          "isMe": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "rest",
+              "noTarget"
+            ],
+            "description": "rest = 쉬어가는 중(평균에서 빠짐) · noTarget = 대결 챌린지 목표 없음"
+          },
+          "rate": {
+            "type": "number",
+            "nullable": true,
+            "description": "내 목표 대비 달성률 0~1(내림)"
+          }
+        },
+        "required": [
+          "nickname",
+          "isMe",
+          "state",
+          "rate"
+        ]
+      },
+      "BattleLiveDto": {
+        "type": "object",
+        "properties": {
+          "myScore": {
+            "type": "number",
+            "nullable": true,
+            "description": "우리 팀 점수 0~1 — 팀원 평균 달성률(집계 중)"
+          },
+          "theirScore": {
+            "type": "number",
+            "nullable": true
+          },
+          "members": {
+            "description": "우리 팀원 진행(이름순, 줄 세우지 않음). 상대 팀은 점수·인원만",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BattleMemberDto"
+            }
+          }
+        },
+        "required": [
+          "myScore",
+          "theirScore",
+          "members"
+        ]
+      },
+      "BattleResultDto": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "string"
+          },
+          "opponentName": {
+            "type": "string"
+          },
+          "myScore": {
+            "type": "number",
+            "nullable": true
+          },
+          "theirScore": {
+            "type": "number",
+            "nullable": true
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "win",
+              "lose",
+              "draw"
+            ],
+            "description": "점수 없는 팀이 있으면 비김"
+          },
+          "finalized": {
+            "type": "boolean",
+            "description": "월 12:00 확정 뒤 true — 전엔 집계 중"
+          }
+        },
+        "required": [
+          "weekStart",
+          "opponentName",
+          "myScore",
+          "theirScore",
+          "result",
+          "finalized"
+        ]
+      },
       "BattleDto": {
         "type": "object",
         "properties": {
@@ -5599,6 +5696,26 @@
           "canStop": {
             "type": "boolean",
             "description": "내가 우리 그룹 주인(그만두기 버튼)"
+          },
+          "live": {
+            "nullable": true,
+            "description": "그 주가 왔으면 집계 중 점수·우리 팀원 진행(#43). 다음 주부터면 null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BattleLiveDto"
+              }
+            ]
+          },
+          "lastResult": {
+            "nullable": true,
+            "description": "우리 그룹의 지난 대결 결과(가장 최근 확정)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BattleResultDto"
+              }
+            ]
           }
         },
         "required": [
@@ -5611,7 +5728,9 @@
           "theirChallengeName",
           "inviteCode",
           "stopped",
-          "canStop"
+          "canStop",
+          "live",
+          "lastResult"
         ]
       },
       "GroupBattleDto": {
@@ -5929,6 +6048,16 @@
             "nullable": true,
             "format": "date-time",
             "description": "회고를 끝낸 때"
+          },
+          "battle": {
+            "nullable": true,
+            "description": "그 주 팀 대결 결과(#43) — 대결이 없었거나 첫 주면 null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BattleResultDto"
+              }
+            ]
           }
         },
         "required": [
@@ -5947,7 +6076,8 @@
           "streak",
           "bestStreak",
           "advice",
-          "reviewedAt"
+          "reviewedAt",
+          "battle"
         ]
       },
       "ReviewChoiceDto": {
