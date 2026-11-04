@@ -1217,6 +1217,147 @@
         ]
       }
     },
+    "/v1/notification-prefs": {
+      "get": {
+        "operationId": "NotificationsController_prefs_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "알림 5개 설정(없으면 기본값) + 내 기기 수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPrefsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "operationId": "NotificationsController_setPrefs_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutNotificationPrefsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "켜기·끄기·정시(요일 고정). 바뀐 종류의 대기 알림은 취소되고 다음 크론이 다시 채움",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPrefsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/push-subscriptions": {
+      "put": {
+        "operationId": "NotificationsController_subscribe_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutPushSubscriptionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "이 기기 Expo 푸시 토큰 등록(토큰 기준 멱등, 다른 계정이 쓰던 기기면 옮김)"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "notifications"
+        ]
+      },
+      "delete": {
+        "operationId": "NotificationsController_unsubscribe_v1",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "이 기기 구독 삭제(로그아웃·끄기). 내 구독일 때만 — 아니면 404"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/v1/push-subscriptions/test": {
+      "post": {
+        "operationId": "NotificationsController_test_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "내 기기 전부에 테스트 알림 바로(큐 안 거침). 1분 5번",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestPushResultDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
     "/v1/records/sync": {
       "post": {
         "operationId": "RecordsController_sync_v1",
@@ -4346,6 +4487,139 @@
         },
         "required": [
           "key"
+        ]
+      },
+      "NotificationPrefDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sunday_review",
+              "monday_gap",
+              "timer_nag",
+              "sunday_group",
+              "midweek_nudge"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "weekday": {
+            "type": "number",
+            "nullable": true,
+            "description": "0=월 … 6=일(KST) — 종류마다 고정. 타이머는 null"
+          },
+          "hour": {
+            "type": "number",
+            "nullable": true,
+            "description": "정시 0~23(KST). 타이머는 null"
+          }
+        },
+        "required": [
+          "kind",
+          "enabled",
+          "weekday",
+          "hour"
+        ]
+      },
+      "NotificationPrefsDto": {
+        "type": "object",
+        "properties": {
+          "prefs": {
+            "description": "5개 전부(설정 안 한 것은 기본값)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationPrefDto"
+            }
+          },
+          "devices": {
+            "type": "number",
+            "description": "알림을 받을 내 기기 수(구독). 0 이면 앱에서 알림을 켜야 함"
+          }
+        },
+        "required": [
+          "prefs",
+          "devices"
+        ]
+      },
+      "NotificationPrefInput": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "sunday_review",
+              "monday_gap",
+              "timer_nag",
+              "sunday_group",
+              "midweek_nudge"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "hour": {
+            "type": "number",
+            "description": "정시 0~23 — 타이머는 무시. 요일은 바꿀 수 없음(기획노트)"
+          }
+        },
+        "required": [
+          "kind",
+          "enabled"
+        ]
+      },
+      "PutNotificationPrefsDto": {
+        "type": "object",
+        "properties": {
+          "prefs": {
+            "maxItems": 5,
+            "description": "바꿀 것만 보내도 됨",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationPrefInput"
+            }
+          }
+        },
+        "required": [
+          "prefs"
+        ]
+      },
+      "PutPushSubscriptionDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "example": "ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android"
+            ]
+          }
+        },
+        "required": [
+          "token",
+          "platform"
+        ]
+      },
+      "TestPushResultDto": {
+        "type": "object",
+        "properties": {
+          "sent": {
+            "type": "number",
+            "description": "보낸 기기 수"
+          },
+          "failed": {
+            "type": "number",
+            "description": "실패한 기기 수(앱이 지워진 기기는 구독도 지움)"
+          }
+        },
+        "required": [
+          "sent",
+          "failed"
         ]
       },
       "SyncEventDto": {

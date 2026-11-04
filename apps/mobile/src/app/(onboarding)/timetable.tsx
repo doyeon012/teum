@@ -2,7 +2,7 @@
 // 위쪽(기본 생활 한 줄 · 칩 한 줄 · 안내 한 줄)은 고정, 그 아래 요일×시간 그리드만 스크롤, 저장은 맨 아래(grill 10-21).
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TimetableGrid } from '@/components/timetable-grid';
@@ -213,7 +213,7 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
       await refresh(); // 세션의 hasTimetable 을 갱신해야 1번이 다시 여기로 보내지 않는다
       // 설정(18번)·6번에서 열었으면 그 화면으로, 처음 넣는 거면(1번이 Redirect 로 보냄 → 뒤가 없음) 이번 주 틈으로
       if (router.canGoBack()) router.back();
-      else router.replace('/week');
+      else router.replace(Platform.OS === 'web' ? '/week' : { pathname: '/notify', params: { first: '1' } }); // 앱은 처음 한 번 5번 알림 받기(#28)
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '저장하지 못했어요. 다시 시도해 주세요');
       setBusy(false);
