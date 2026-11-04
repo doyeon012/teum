@@ -422,6 +422,18 @@ export function patchAdminUser(
 }
 
 // 26번 위 크론 카드(cron_runs).
+// 관리자 28번 알림 큐(#29)
+export type AdminNotifications = components['schemas']['AdminNotificationsDto'];
+export function getAdminNotifications(
+  status: 'pending' | 'failed' | 'sent' | 'canceled',
+  signal?: AbortSignal,
+): Promise<AdminNotifications> {
+  return call<AdminNotifications>(`/v1/admin/notifications?status=${status}`, { signal });
+}
+export function changeAdminNotification(id: string, action: 'resend' | 'cancel'): Promise<void> {
+  return call<void>(`/v1/admin/notifications/${id}`, { method: 'PATCH', body: JSON.stringify({ action }) });
+}
+
 export function getAdminCrons(signal?: AbortSignal): Promise<CronStatus[]> {
   return call<CronStatus[]>('/v1/admin/crons', { signal });
 }

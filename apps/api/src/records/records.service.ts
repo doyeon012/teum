@@ -21,6 +21,7 @@ import {
 } from '../review/aggregate.js';
 import type { WeekDto } from '../weeks/weeks.dto.js';
 import { proposeAdjustment } from '../challenges/adjust.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { inheritMonthlyGoal } from '../challenges/challenges.service.js';
 import { WeeksService } from '../weeks/weeks.service.js';
 import { Record as Rec0 } from './record.entity.js';
@@ -57,6 +58,7 @@ export class RecordsService {
     @InjectDataSource() private readonly db: DataSource,
     private readonly weeks: WeeksService,
     private readonly challenges: ChallengesService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // 3초 기록. 멱등(client_event_id). 겹치면 저장하고 OVERLAP. 1행 그대로(자정·주 넘어도) — 집계가 자른다.
@@ -197,7 +199,12 @@ export class RecordsService {
         return { conflict: false as const, row: cur, ch: ch0 };
       }
       // 챌린지 바꾸기 → 그 참여로. 끝낸·남의 챌린지는 404
-      const { ch, member } = await this.joined(em, me.id, dto.challengeId ?? curChallengeId, '그 챌린지를 찾을 수 없어요');
+      const { ch, member } = await this.joined(
+        em,
+        me.id,
+        dto.challengeId ?? curChallengeId,
+        '그 챌린지를 찾을 수 없어요',
+      );
 
       const endedAt = dto.endedAt !== undefined ? parseTime(dto.endedAt) : cur.endedAt;
       if (endedAt.getTime() > now.getTime() + FUTURE_SLACK_MS) throw apiError('FUTURE_TIME');
@@ -261,6 +268,7 @@ export class RecordsService {
     }
     const row = await this.db.getRepository(Rec0).findOneByOrFail({ userId: me.id, clientEventId: dto.clientEventId });
     const running = row.endedAt === null && row.deletedAt === null;
+    if (inserted.length && running) await this.notifications.scheduleTimer(me.id, row.id, row.startedAt); // 2·4시간 '아직 하고 있어요?'(#29)
     return { timer: running ? await this.runningTimer(me.id) : null, duplicate: inserted.length === 0 };
   }
 
@@ -294,6 +302,7 @@ export class RecordsService {
     const row = await repo.findOneBy({ id: cur.id, deletedAt: IsNull() });
     if (!row || row.endedAt === null) throw apiError('NOT_FOUND'); // 그사이 다른 기기가 '안 했어요'(삭제)
     if (!res.affected) return { record: toDto(row, member.challengeId), warnings: [], duplicate: true }; // 그사이 다른 기기가 먼저 끔
+    await this.notifications.cancelTimer(row.id); // 대기 중인 타이머 알림 취소(#29)
     return { record: toDto(row, member.challengeId), warnings: await this.warningsOf(row, now), duplicate: false };
   }
 
@@ -341,7 +350,10 @@ export class RecordsService {
 
   // 되돌리기·삭제. 내 것만, 두 번 눌러도 204.
   async remove(me: Requester, id: string): Promise<void> {
-    await this.db.getRepository(Rec0).update({ id, userId: me.id, deletedAt: IsNull() }, { deletedAt: new Date() });
+    const r = await this.db
+      .getRepository(Rec0)
+      .update({ id, userId: me.id, deletedAt: IsNull() }, { deletedAt: new Date() });
+    if (r.affected) await this.notifications.cancelTimer(id); // 켜진 타이머를 '안 했어요'로 지우면 알림도(#29)
   }
 
   // 9번 홈 한 장. 요청 하나.
@@ -407,7 +419,11 @@ export class RecordsService {
         isHabit: c.isHabit,
         // 달 챌린지는 쉰 주만큼 줄인 목표(#34, 회고·확정과 같은 규칙)
         target:
-          c.myPeriod == null ? null : c.period === 'month' ? restAdjustedTarget(c.myPeriod.target, monthRange.start, monthRange.end, facts.rest) : c.myPeriod.target,
+          c.myPeriod == null
+            ? null
+            : c.period === 'month'
+              ? restAdjustedTarget(c.myPeriod.target, monthRange.start, monthRange.end, facts.rest)
+              : c.myPeriod.target,
         minSessionMinutes: c.myPeriod?.minSessionMinutes ?? null,
         progress,
         estimateMinutes: estimateMinutes(c.measure, c.isHabit, c.myPeriod?.minSessionMinutes ?? null, recent),
@@ -441,7 +457,12 @@ export class RecordsService {
             .map((p) => {
               const day = Date.parse(`${date}T00:00:00+09:00`);
               const range = { startMs: day + p.startMin * 60_000, endMs: day + p.endMin * 60_000 };
-              return { startMin: p.startMin, endMin: p.endMin, bundle: p.bundle, filledMinutes: mergedMinutes(recs, range) };
+              return {
+                startMin: p.startMin,
+                endMin: p.endMin,
+                bundle: p.bundle,
+                filledMinutes: mergedMinutes(recs, range),
+              };
             })
         : [],
       weekGapMinutes: week ? week.gap.gapMinutes : null,
@@ -462,12 +483,20 @@ export class RecordsService {
   // 마감이 지난 기간에 늦게 적으면 목표 0으로 — 확정 때 0% 로 남지 않고 '기록만' 남게(리뷰 10-26).
   // 기록을 붙일 수 있는 챌린지 = 내가 참여 중(나가지 않은)이고 끝나지 않은 것. 만든 사람 기준이 아님 — 그룹 챌린지는 남이 만들어도 내 기록(#38).
   // 남의·끝낸·나간 챌린지는 있는지도 알리지 않게 404.
-  private async joined(em: EntityManager, userId: string, challengeId: string, message?: string): Promise<{ ch: Challenge; member: ChallengeMember }> {
+  private async joined(
+    em: EntityManager,
+    userId: string,
+    challengeId: string,
+    message?: string,
+  ): Promise<{ ch: Challenge; member: ChallengeMember }> {
     const member = await em
       .getRepository(ChallengeMember)
       .createQueryBuilder('m')
       .innerJoinAndSelect('m.challenge', 'c')
-      .where('m.challenge_id = :challengeId AND m.user_id = :userId AND m.left_at IS NULL AND c.archived_at IS NULL', { challengeId, userId })
+      .where('m.challenge_id = :challengeId AND m.user_id = :userId AND m.left_at IS NULL AND c.archived_at IS NULL', {
+        challengeId,
+        userId,
+      })
       .getOne();
     if (!member?.challenge) throw apiError('NOT_FOUND', message);
     return { ch: member.challenge, member };
@@ -568,7 +597,6 @@ export class RecordsService {
   async purgeForWithdraw(em: EntityManager, userId: string): Promise<void> {
     await em.query(`DELETE FROM records WHERE user_id = $1`, [userId]); // 켜진 타이머 포함. 확정 숫자는 user_weeks·member_periods 에 이미 있음
   }
-
 }
 
 function isConstraint(e: unknown, name: string): boolean {
@@ -581,14 +609,20 @@ function isConstraint(e: unknown, name: string): boolean {
 // 목표 조정 제안(#33) — 이번 주 주 챌린지만. 쉬는 주·'그대로'·확정된 주는 안 묻는다. 계산은 challenges/adjust.ts.
 function adjustmentOf(
   week: WeekDto,
-  plan: { id: string; groupId: string | null; myPeriod: { gapAtAdjust: number | null; finalizedAt: Date | null } | null }[],
+  plan: {
+    id: string;
+    groupId: string | null;
+    myPeriod: { gapAtAdjust: number | null; finalizedAt: Date | null } | null;
+  }[],
   cards: TodayChallengeDto[],
   todayIdx: number,
   now: Date,
 ) {
   if (week.isRest || week.adjustDismissed || week.finalizedAt) return null;
   const meta = new Map(plan.map((c) => [c.id, c]));
-  const weekly = cards.filter((c) => c.period === 'week' && c.target !== null && !meta.get(c.id)?.myPeriod?.finalizedAt);
+  const weekly = cards.filter(
+    (c) => c.period === 'week' && c.target !== null && !meta.get(c.id)?.myPeriod?.finalizedAt,
+  );
   const adjusted = weekly.map((c) => meta.get(c.id)?.myPeriod?.gapAtAdjust).filter((g): g is number => g != null);
   // 남은 틈 = 내일부터 일요일까지 요일별 틈 + 오늘 구간 중 지금 뒤
   const kst = new Date(now.getTime() + 9 * 3_600_000);

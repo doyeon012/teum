@@ -724,6 +724,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminNotificationsController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/notifications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AdminNotificationsController_change_v1"];
+        trace?: never;
+    };
     "/v1/admin/users": {
         parameters: {
             query?: never;
@@ -2131,6 +2163,56 @@ export interface components {
              */
             db?: string;
         };
+        CronStatusDto: {
+            /** @enum {string} */
+            name: "finalize_week" | "cleanup" | "dispatch";
+            /**
+             * Format: date-time
+             * @description 한 번도 안 돌았으면 null
+             */
+            lastRunAt?: string | null;
+            lastOk?: boolean | null;
+            /** @description 마지막이 실패 · 오래 안 돎(확정·정리 8일, 발송 2시간) · 한 번도 안 돎 */
+            warn: boolean;
+        };
+        AdminNotificationCountsDto: {
+            /** @description 최근 24시간 보냄 */
+            sent: number;
+            /** @description 지금 대기 */
+            pending: number;
+            /** @description 최근 24시간 실패 */
+            failed: number;
+        };
+        AdminNotificationDto: {
+            id: string;
+            /** @example sunday_review */
+            kind: string;
+            /** @description 닉네임(탈퇴면 나간 사람) */
+            nickname: string;
+            /** Format: date-time */
+            sendAt: string;
+            /** Format: date-time */
+            expiresAt: string | null;
+            status: string;
+            attempts: number;
+            /** Format: date-time */
+            sentAt: string | null;
+            /** @description 마지막 실패 이유(DeviceNotRegistered·no_device·expired…) */
+            lastError: string | null;
+            /** @description 만료 지남 — 다시 보내기 못 함 */
+            expired: boolean;
+        };
+        AdminNotificationsDto: {
+            /** @description 발송 크론(매시) — 2시간 넘게 안 돌았거나 실패면 경고 */
+            cron: components["schemas"]["CronStatusDto"];
+            counts: components["schemas"]["AdminNotificationCountsDto"];
+            /** @description 그 상태의 최근 100개(대기는 보낼 시각 순, 나머지는 최근 순) */
+            items: components["schemas"]["AdminNotificationDto"][];
+        };
+        AdminNotificationActionDto: {
+            /** @enum {string} */
+            action: "resend" | "cancel";
+        };
         AdminSummaryDto: {
             /** @description 탈퇴 빼고 */
             users: number;
@@ -2277,18 +2359,6 @@ export interface components {
             answer?: string;
             /** @description true = 닫기(답변은 그대로 둠) */
             close?: boolean;
-        };
-        CronStatusDto: {
-            /** @enum {string} */
-            name: "finalize_week" | "cleanup";
-            /**
-             * Format: date-time
-             * @description 한 번도 안 돌았으면 null
-             */
-            lastRunAt?: string | null;
-            lastOk?: boolean | null;
-            /** @description 마지막이 실패 · 8일 넘게 안 돎 · 한 번도 안 돎 */
-            warn: boolean;
         };
     };
     responses: never;
@@ -3748,6 +3818,65 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HealthDto"];
                 };
+            };
+        };
+    };
+    AdminNotificationsController_list_v1: {
+        parameters: {
+            query?: {
+                status?: "pending" | "failed" | "sent" | "canceled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminNotificationsDto"];
+                };
+            };
+            /** @description 관리자가 아님 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminNotificationsController_change_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminNotificationActionDto"];
+            };
+        };
+        responses: {
+            /** @description 다시 보내기(실패·취소 → 대기, 시도 0) · 취소(대기·실패 → 취소). admin_actions 에 남김 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOTIFICATION_EXPIRED — 만료 지난 알림은 다시 못 보냄 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
