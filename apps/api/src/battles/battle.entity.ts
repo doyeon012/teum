@@ -19,6 +19,10 @@ import { Group } from '../groups/group.entity.js';
 @Unique('uq_battles_invite_code', ['inviteCode'])
 @Index('idx_battles_group_a', ['groupA'])
 @Index('idx_battles_group_b', ['groupB'])
+@Index('uq_battles_group_a_week', ['groupA', 'weekStart'], {
+  unique: true,
+  where: '"week_start" IS NOT NULL AND "stopped_at" IS NULL',
+}) // 확정 크론이 다음 주 줄을 두 번 만들지 않게(#43). 그만둔 줄은 빼서 같은 주에 새 대결을 받을 수 있게
 @Check('ck_battles_mode', `"mode" IN ('avg', 'challenge')`)
 @Check('ck_battles_status', `"status" IN ('invited', 'accepted', 'done')`)
 @Check('ck_battles_invited', `"status" <> 'invited' OR ("group_b" IS NULL AND "week_start" IS NULL)`)

@@ -1,6 +1,6 @@
 // 15 주말 회고 · 20 첫 주 회고 — GET /weeks/{w}/review 한 장(화면별데이터 15·20). 첫 주는 같은 화면에서 칸만 숨긴다.
 // 의도대로 쓴 시간 · 기록 안 된 시간 → 카테고리 막대 → 챌린지 결과(다음 주로 / 여기까지) → 쌓인 것 · 연속 → '다음 주 틈 보기'(6번).
-// 문구 원칙: "흘려보낸"·"실패"·빨강 없음. 확정 전(월 12:00 전)엔 '바뀔 수 있어요'. 팀 결과(⑥)는 그 이슈에서. 월 마지막 주면 월 회고 + 다음 달 목표(17번) 카드(#37).
+// 문구 원칙: "흘려보낸"·"실패"·빨강 없음. 확정 전(월 12:00 전)엔 '바뀔 수 있어요'. 팀 결과(#43) 카드. 월 마지막 주면 월 회고 + 다음 달 목표(17번) 카드(#37).
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -11,6 +11,7 @@ import { ApiError, getReview, type ReviewChallenge, submitReview } from '@/lib/a
 import { kstMondayOf, kstToday } from '@/lib/challenge-draft';
 import { adjustLine, initialChoices, resultLine, streakLine, weekRangeKo } from '@/lib/review';
 import { isLastWeekOfMonth, monthLabel, monthOfWeek, shiftMonth } from '@/lib/month';
+import { battleLine } from '@/lib/battle';
 import { minutesKo } from '@/lib/time';
 import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -77,7 +78,13 @@ export default function ReviewScreen() {
           >
             <Text color="accent">‹ 뒤로</Text>
           </Pressable>
-          <Text kind="title">{d.firstWeek ? '첫 주 돌아보기' : d.weekStart === kstMondayOf(kstToday()) ? '이번 주 돌아보기' : '지난주 돌아보기'}</Text>
+          <Text kind="title">
+            {d.firstWeek
+              ? '첫 주 돌아보기'
+              : d.weekStart === kstMondayOf(kstToday())
+                ? '이번 주 돌아보기'
+                : '지난주 돌아보기'}
+          </Text>
           <Text kind="sub" color="inkSub" num>
             {weekRangeKo(d.weekStart, d.weekEnd)}
             {/* 주 행이 없으면(시간표 없음) 확정될 일도 없어 안내를 안 띄운다 */}
@@ -115,7 +122,12 @@ export default function ReviewScreen() {
           <Card>
             <Text kind="strong">어디에 썼나</Text>
             {d.categories.map((cat) => (
-              <View key={cat.id ?? 'none'} style={styles.catRow} accessible accessibilityLabel={`${cat.name} ${minutesKo(cat.minutes)}`}>
+              <View
+                key={cat.id ?? 'none'}
+                style={styles.catRow}
+                accessible
+                accessibilityLabel={`${cat.name} ${minutesKo(cat.minutes)}`}
+              >
                 <View style={styles.catHead}>
                   <Text kind="sub" style={styles.grow}>
                     {cat.name}
@@ -135,7 +147,12 @@ export default function ReviewScreen() {
           <Card>
             <Text kind="strong">챌린지</Text>
             {weekChallenges.map((ch) => (
-              <ResultRow key={ch.id} ch={ch} choice={choices[ch.id]} onChoose={(o) => setPicked((cur) => ({ ...cur, [ch.id]: o }))} />
+              <ResultRow
+                key={ch.id}
+                ch={ch}
+                choice={choices[ch.id]}
+                onChoose={(o) => setPicked((cur) => ({ ...cur, [ch.id]: o }))}
+              />
             ))}
             {monthChallenges.map((ch) => (
               <ResultRow key={ch.id} ch={ch} />
@@ -161,15 +178,28 @@ export default function ReviewScreen() {
           ) : null}
         </Card>
 
+        {/* 팀 결과(#43) — 이겼든 졌든 '같이 ○% 채웠어요' */}
+        {d.battle ? (
+          <Card>
+            <Text kind="strong">팀 대결</Text>
+            <Text kind="body2" color={d.battle.result === 'win' && d.battle.finalized ? 'accent' : 'ink'} num>
+              {battleLine(d.battle, '우리 팀')}
+            </Text>
+          </Card>
+        ) : null}
+
         {/* 월 마지막 주(다음 주 목요일이 다른 달)면 월 회고 + 다음 달 목표(17번, #37) */}
         {isLastWeekOfMonth(d.weekStart) ? (
           <Pressable
-            onPress={() => router.push({ pathname: '/month', params: { month: shiftMonth(monthOfWeek(d.weekStart), 1) } })}
+            onPress={() =>
+              router.push({ pathname: '/month', params: { month: shiftMonth(monthOfWeek(d.weekStart), 1) } })
+            }
             accessibilityRole="button"
             style={[styles.monthCard, { backgroundColor: c.soft }]}
           >
             <Text kind="strong" color="accent" style={styles.grow}>
-              {monthLabel(monthOfWeek(d.weekStart))} 돌아보기 · {monthLabel(shiftMonth(monthOfWeek(d.weekStart), 1))} 목표
+              {monthLabel(monthOfWeek(d.weekStart))} 돌아보기 · {monthLabel(shiftMonth(monthOfWeek(d.weekStart), 1))}{' '}
+              목표
             </Text>
             <Text kind="sub" color="accent">
               ›
@@ -191,7 +221,15 @@ export default function ReviewScreen() {
 }
 
 // 결과 한 줄 + (주 챌린지면) 다음 주로 / 여기까지
-function ResultRow({ ch, choice, onChoose }: { ch: ReviewChallenge; choice?: Outcome; onChoose?: (o: Outcome) => void }) {
+function ResultRow({
+  ch,
+  choice,
+  onChoose,
+}: {
+  ch: ReviewChallenge;
+  choice?: Outcome;
+  onChoose?: (o: Outcome) => void;
+}) {
   return (
     <View style={styles.result}>
       <View style={styles.catHead}>
@@ -228,7 +266,14 @@ function ResultRow({ ch, choice, onChoose }: { ch: ReviewChallenge; choice?: Out
 }
 
 const styles = StyleSheet.create({
-  monthCard: { flexDirection: 'row', alignItems: 'center', gap: space.s, borderRadius: radius.m, padding: space.m, minHeight: 44 },
+  monthCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+    borderRadius: radius.m,
+    padding: space.m,
+    minHeight: 44,
+  },
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m, paddingBottom: 96 },
   head: { gap: space.xs },
