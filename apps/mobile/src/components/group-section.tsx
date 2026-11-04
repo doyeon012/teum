@@ -6,6 +6,7 @@ import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { BattleSection } from '@/components/battle-section';
 import { Button, Card, ProgressBar, Pressable, Text } from '@/components/ui';
 import {
   ApiError,
@@ -184,6 +185,8 @@ function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }
       {group.challenges.map((ch) => (
         <ChallengeProgress key={ch.id} ch={ch} />
       ))}
+
+      <BattleSection group={group} />
 
       <Button kind="secondary" onPress={() => void copy()}>
         초대 링크 복사

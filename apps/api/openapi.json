@@ -1774,6 +1774,197 @@
         ]
       }
     },
+    "/v1/groups/{id}/battles": {
+      "post": {
+        "operationId": "BattlesController_create_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBattleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "대결 초대(status=invited) — 그룹 주인만(403), 2명 이상(409 GROUP_TOO_SMALL), 살아 있는 대결이 있으면 409 BATTLE_ACTIVE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BattleDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "GROUP_TOO_SMALL · BATTLE_ACTIVE"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "battles"
+        ]
+      }
+    },
+    "/v1/groups/{id}/battle": {
+      "get": {
+        "operationId": "BattlesController_current_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "우리 그룹의 살아 있는 대결(그만뒀어도 그 주가 아직이면 이번 주까지로). 그룹 멤버만(404)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupBattleDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "battles"
+        ]
+      }
+    },
+    "/v1/battles/invite/{code}": {
+      "get": {
+        "operationId": "BattlesController_preview_v1",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "대결 초대 미리보기 + 내가 주인인 그룹(수락 가능 여부). 끝난 초대 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BattleInvitePreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "battles"
+        ]
+      }
+    },
+    "/v1/battles/invite/{code}/accept": {
+      "post": {
+        "operationId": "BattlesController_accept_v1",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptBattleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "내가 주인인 그룹으로 수락 → 다음 주 월요일부터. 멤버 2명 미만 409, 이미 대결 중 409 BATTLE_ACTIVE, 주인 아님 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BattleDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "battles"
+        ]
+      }
+    },
+    "/v1/battles/{id}/stop": {
+      "post": {
+        "operationId": "BattlesController_stop_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "그만두기 — 이번 주까지. 양쪽 그룹 주인 누구나(멤버 아니면 404, 주인 아니면 403). 멱등"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "battles"
+        ]
+      }
+    },
     "/v1/weeks/{week}/review": {
       "get": {
         "operationId": "ReviewController_get_v1",
@@ -5312,6 +5503,240 @@
         "required": [
           "emoji",
           "sent"
+        ]
+      },
+      "CreateBattleDto": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "avg",
+              "challenge"
+            ],
+            "default": "avg",
+            "description": "avg = 그룹 챌린지 전부 평균(기본) · challenge = 팀마다 챌린지 하나"
+          },
+          "challengeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "mode=challenge 일 때 필수 — 내 그룹의 끝나지 않은 그룹 챌린지"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "BattleTeamDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "memberCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "memberCount"
+        ]
+      },
+      "BattleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "invited",
+              "accepted",
+              "done"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "avg",
+              "challenge"
+            ]
+          },
+          "weekStart": {
+            "type": "string",
+            "nullable": true,
+            "description": "대결하는 주(KST 월요일). 초대 중엔 null"
+          },
+          "opponent": {
+            "nullable": true,
+            "description": "상대 팀(이름·인원만). 초대 중엔 null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BattleTeamDto"
+              }
+            ]
+          },
+          "myChallengeName": {
+            "type": "string",
+            "nullable": true,
+            "description": "우리 팀 대결 챌린지 이름(mode=challenge)"
+          },
+          "theirChallengeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "inviteCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "초대 링크 코드 — 초대 중이고 우리가 만든 쪽일 때만"
+          },
+          "stopped": {
+            "type": "boolean",
+            "description": "그만둠 — 이번 주까지만"
+          },
+          "canStop": {
+            "type": "boolean",
+            "description": "내가 우리 그룹 주인(그만두기 버튼)"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "mode",
+          "weekStart",
+          "opponent",
+          "myChallengeName",
+          "theirChallengeName",
+          "inviteCode",
+          "stopped",
+          "canStop"
+        ]
+      },
+      "GroupBattleDto": {
+        "type": "object",
+        "properties": {
+          "battle": {
+            "nullable": true,
+            "description": "살아 있는 대결(초대 중·이번·다음 주). 없으면 null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BattleDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "battle"
+        ]
+      },
+      "BattleChallengeRefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "BattleInviteGroupDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "memberCount": {
+            "type": "number"
+          },
+          "blocked": {
+            "type": "string",
+            "nullable": true,
+            "description": "수락할 수 없는 이유(멤버 부족·이미 대결 중·초대한 그룹) — 되면 null"
+          },
+          "challenges": {
+            "description": "그룹 챌린지 — mode=challenge 일 때 고르기",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BattleChallengeRefDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "memberCount",
+          "blocked",
+          "challenges"
+        ]
+      },
+      "BattleInvitePreviewDto": {
+        "type": "object",
+        "properties": {
+          "groupName": {
+            "type": "string"
+          },
+          "ownerNickname": {
+            "type": "string",
+            "description": "초대한 그룹 주인 닉네임"
+          },
+          "memberCount": {
+            "type": "number"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "avg",
+              "challenge"
+            ]
+          },
+          "challengeName": {
+            "type": "string",
+            "nullable": true
+          },
+          "myGroups": {
+            "description": "내가 주인인 열린 그룹",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BattleInviteGroupDto"
+            }
+          }
+        },
+        "required": [
+          "groupName",
+          "ownerNickname",
+          "memberCount",
+          "mode",
+          "challengeName",
+          "myGroups"
+        ]
+      },
+      "AcceptBattleDto": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "내가 주인인 그룹"
+          },
+          "challengeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "mode=challenge 면 필수 — 내 그룹의 그룹 챌린지"
+          }
+        },
+        "required": [
+          "groupId"
         ]
       },
       "ReviewCategoryDto": {

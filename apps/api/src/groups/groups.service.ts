@@ -377,6 +377,37 @@ export class GroupsService {
     return { emoji: dto.emoji, sent: ins.length > 0 };
   }
 
+  // 다른 모듈(battles, #42)용 조회. 열린 그룹 한 줄 + 지금 인원. lock 이면 그 행을 FOR UPDATE(대결 만들기·수락이 한 줄로). 없거나 닫혔으면 null.
+  async groupInfoTx(
+    em: EntityManager,
+    groupId: string,
+    lock = false,
+  ): Promise<{ id: string; name: string; ownerId: string; memberCount: number } | null> {
+    const [g] = (await em.query(
+      `SELECT id, name, owner_id FROM groups WHERE id = $1 AND closed_at IS NULL${lock ? ' FOR UPDATE' : ''}`,
+      [groupId],
+    )) as {
+      id: string;
+      name: string;
+      owner_id: string;
+    }[];
+    if (!g) return null;
+    const [{ n }] = (await em.query(
+      'SELECT count(*)::int AS n FROM group_members WHERE group_id = $1 AND left_at IS NULL',
+      [groupId],
+    )) as [{ n: number }];
+    return { id: g.id, name: g.name, ownerId: g.owner_id, memberCount: n };
+  }
+
+  // 다른 모듈(battles)용 조회. 내가 지금 멤버인 열린 그룹 id 들
+  async myGroupIds(userId: string): Promise<string[]> {
+    const rows = (await this.db.query(
+      `SELECT g.id FROM groups g JOIN group_members gm ON gm.group_id = g.id AND gm.user_id = $1 AND gm.left_at IS NULL WHERE g.closed_at IS NULL ORDER BY gm.joined_at`,
+      [userId],
+    )) as { id: string }[];
+    return rows.map((r) => r.id);
+  }
+
   // 내가 지금 멤버인 열린 그룹. 아니면 404(남의 그룹은 있는지도 알리지 않음).
   private async activeGroupOf(
     em: EntityManager,

@@ -290,12 +290,13 @@ erDiagram
     text mode "avg·challenge"
     uuid challenge_a FK "mode=challenge일 때"
     uuid challenge_b FK
-    text invite_code UK "대결 초대 링크"
+    text invite_code UK "대결 초대 링크 12자 — 수락·그만두기하면 null(#42)"
     text status "invited·accepted·done"
     numeric score_a "확정"
     numeric score_b
     timestamptz finalized_at
     timestamptz stopped_at "그만두기 — 이번 주까지, 다음 주 행 안 만듦"
+    timestamptz created_at
   }
   cron_runs {
     text name PK "finalize_week·cleanup (10-26 생김). dispatch 는 ③"
