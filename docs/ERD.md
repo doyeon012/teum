@@ -227,7 +227,7 @@ erDiagram
   suggestion_dismissals {
     uuid user_id PK
     text suggestion_key PK
-    date week_start PK
+    date week_start PK "KST 월요일 — 다음 주엔 다시 뜰 수 있음(#35)"
   }
   groups {
     uuid id PK

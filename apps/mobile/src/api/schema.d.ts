@@ -388,6 +388,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dismissals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DismissalsController_dismiss_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/records/sync": {
         parameters: {
             query?: never;
@@ -1164,6 +1180,25 @@ export interface components {
             lastTarget: number;
             lastMinSessionMinutes: number | null;
         };
+        SuggestionDto: {
+            /**
+             * @description 거절 키
+             * @example suggest:ai_trend
+             */
+            key: string;
+            /** @example AI 동향 */
+            name: string;
+            /** @enum {string} */
+            measure: "time" | "count" | "count_min";
+            isHabit: boolean;
+            /** @enum {string} */
+            period: "week" | "month";
+            /** @description 목표(분 또는 회) — 시간은 남은 틈의 10%(30분 단위) */
+            target: number;
+            /** @description 내 대분류 중 그 이름(숨겼거나 없으면 null) */
+            categoryId: string | null;
+            categoryName: string | null;
+        };
         ChallengesWeekDto: {
             /** @example 2026-10-19 */
             weekStart: string;
@@ -1177,6 +1212,8 @@ export interface components {
             pending: components["schemas"]["PendingChallengeDto"][];
             /** @description 그 주 전에 목표를 둔 적이 한 번도 없음 → 유형 추천 3개 */
             firstWeek: boolean;
+            /** @description 앱 제안 1개(#35). 첫 주에 카드 0개면(유형 추천 3개가 대신) · 다 있음 · 이번 주 거절 · 틈이 모자라면 null */
+            suggestion: components["schemas"]["SuggestionDto"] | null;
         };
         CreateChallengeDto: {
             /** @description 분(time, ≤44640) 또는 회(count·count_min, ≤1000) */
@@ -1300,6 +1337,18 @@ export interface components {
             action: "apply" | "keep";
             /** @description apply 일 때 필수(1개 이상) */
             targets?: components["schemas"]["AdjustTargetDto"][];
+        };
+        DismissDto: {
+            /**
+             * @description 'suggest:<key>' — 그룹 초대 띠('invite:<id>')는 그 이슈에서
+             * @example suggest:ai_trend
+             */
+            key: string;
+            /**
+             * @default current
+             * @enum {string}
+             */
+            week: "current";
         };
         SyncEventDto: {
             /** @enum {string} */
@@ -2827,6 +2876,28 @@ export interface operations {
         };
         responses: {
             /** @description 목표 조정(#33): apply = 고른 주 챌린지 목표를 줄임(처음이면 원래 목표·조정 시각·그때 틈을 남김), keep = '그대로'(그 주엔 다시 안 물음). 이번 주만(400), 늘리기·남의·달 챌린지·없는 것 400/404, 확정된 주 409. 앱은 /today 를 다시 읽는다 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DismissalsController_dismiss_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissDto"];
+            };
+        };
+        responses: {
+            /** @description 이번 주(KST 월요일) 그 키 거절. 멱등. 키는 'suggest:<key>' */
             204: {
                 headers: {
                     [name: string]: unknown;

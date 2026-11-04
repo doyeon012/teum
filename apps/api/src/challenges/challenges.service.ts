@@ -6,6 +6,7 @@ import { apiError } from '../common/errors.js';
 import { addDays, kstDate } from '../common/kst.js';
 import { WeeksService } from '../weeks/weeks.service.js';
 import { MonthlyGoalsService } from '../monthly-goals/monthly-goals.service.js';
+import { suggest } from './suggestions.js';
 import { monthOfWeek } from '../monthly-goals/month.js';
 import { ChallengeMember } from './challenge-member.entity.js';
 import { Challenge, type Measure, type Period } from './challenge.entity.js';
@@ -19,6 +20,7 @@ import {
   type JoinChallengeDto,
   type PeriodTargetDto,
   type SetTargetDto,
+  type SuggestionDto,
   TARGET_MAX,
   type UpdateChallengeDto,
   type WarningDto,
@@ -26,27 +28,59 @@ import {
 import { MemberPeriod } from './member-period.entity.js';
 import { Category } from '../categories/category.entity.js';
 import { Group } from '../groups/group.entity.js';
-import { currentPeriod, daysIn, gapUse, isCurrentOrNextWeek, parsePeriodStart, periodForWeek, periodGap, periodOf, type PeriodRange } from './period.js';
+import {
+  currentPeriod,
+  daysIn,
+  gapUse,
+  isCurrentOrNextWeek,
+  parsePeriodStart,
+  periodForWeek,
+  periodGap,
+  periodOf,
+  type PeriodRange,
+} from './period.js';
 
 // 요청한 사람의 설정 중 틈 계산에 필요한 것(AuthGuard 가 users 행을 이미 읽어 둠).
-export type Requester = { id: string; mealsAsGap: boolean };
+export type Requester = { id: string; mealsAsGap: boolean; types?: string[] | null };
 
 // groups 모듈에 넘기는 그룹 챌린지 한 줄 — 참여 화면이 목표 칸(분·회·1회 최소)을 고르려고 측정·기간·습관도.
-export type GroupChallenge = { id: string; groupId: string; name: string; measure: Measure; period: Period; isHabit: boolean; repeats: boolean; joined: boolean };
+export type GroupChallenge = {
+  id: string;
+  groupId: string;
+  name: string;
+  measure: Measure;
+  period: Period;
+  isHabit: boolean;
+  repeats: boolean;
+  joined: boolean;
+};
 
 // 참여 1단계 결과(planJoin → applyJoin). 트랜잭션 밖에서 읽어 둔 것.
-export type JoinPlan = { userId: string; challenge: Challenge; target: number; minSession: number | null; range: PeriodRange; gap: number | null };
+export type JoinPlan = {
+  userId: string;
+  challenge: Challenge;
+  target: number;
+  minSession: number | null;
+  range: PeriodRange;
+  gap: number | null;
+};
 const JOIN_NOT_FOUND = '그 챌린지를 찾을 수 없어요'; // 없음·끝남·혼자·남의 그룹 — 어느 경우인지 알리지 않게 한 문구
 
 // 측정 방식에 맞는 목표인지. 횟수+최소만 1회 최소를 받고, 나머지는 받지 않는다(조용히 버리지 않고 400 — 폰 버그를 바로 드러내게).
-function checkTarget(measure: Measure, isHabit: boolean, target: number, minSessionMinutes: number | null | undefined): number | null {
+function checkTarget(
+  measure: Measure,
+  isHabit: boolean,
+  target: number,
+  minSessionMinutes: number | null | undefined,
+): number | null {
   if (target < 1 && !isHabit) throw apiError('VALIDATION', '목표는 1 이상이어야 해요'); // 0 은 습관만(틈 0분)
   if (measure === 'count_min') {
     if (minSessionMinutes == null) throw apiError('VALIDATION', '횟수+최소는 1회 최소 시간이 필요해요');
   } else if (minSessionMinutes != null) {
     throw apiError('VALIDATION', '1회 최소 시간은 횟수+최소에서만 써요');
   }
-  if (measure !== 'time' && target > TARGET_MAX.count) throw apiError('VALIDATION', `횟수는 ${TARGET_MAX.count}회까지예요`);
+  if (measure !== 'time' && target > TARGET_MAX.count)
+    throw apiError('VALIDATION', `횟수는 ${TARGET_MAX.count}회까지예요`);
   return measure === 'count_min' ? (minSessionMinutes as number) : null;
 }
 
@@ -88,7 +122,9 @@ export class ChallengesService {
           whenHint: dto.whenHint ?? null,
         }),
       );
-      const member = await em.getRepository(ChallengeMember).save(em.getRepository(ChallengeMember).create({ challengeId: challenge.id, userId: me.id }));
+      const member = await em
+        .getRepository(ChallengeMember)
+        .save(em.getRepository(ChallengeMember).create({ challengeId: challenge.id, userId: me.id }));
       const period = await em.getRepository(MemberPeriod).save(
         em.getRepository(MemberPeriod).create({
           memberId: member.id,
@@ -112,14 +148,21 @@ export class ChallengesService {
     const rows = await this.db
       .getRepository(Challenge)
       .createQueryBuilder('c')
-      .innerJoin(ChallengeMember, 'm', 'm.challenge_id = c.id AND m.user_id = :userId AND m.left_at IS NULL', { userId: me.id })
+      .innerJoin(ChallengeMember, 'm', 'm.challenge_id = c.id AND m.user_id = :userId AND m.left_at IS NULL', {
+        userId: me.id,
+      })
       .leftJoin(Category, 'cat', 'cat.id = c.category_id')
       .leftJoin(Group, 'g', 'g.id = c.group_id')
-      .leftJoin(MemberPeriod, 'p', 'p.member_id = m.id AND p.period_start = CASE WHEN c.period = :week THEN :weekStart::date ELSE :monthStart::date END', {
-        week: 'week',
-        weekStart,
-        monthStart: monthRange.start,
-      })
+      .leftJoin(
+        MemberPeriod,
+        'p',
+        'p.member_id = m.id AND p.period_start = CASE WHEN c.period = :week THEN :weekStart::date ELSE :monthStart::date END',
+        {
+          week: 'week',
+          weekStart,
+          monthStart: monthRange.start,
+        },
+      )
       // 지난 기간 중 가장 최근 것(이어하기 대기용)
       .leftJoin(
         (qb) =>
@@ -189,7 +232,13 @@ export class ChallengesService {
       });
       // 이어하기 대기: 반복이고, 이번 기간 목표가 없고, 지난 기간 목표가 있을 때. 회고 '여기까지'는 못 채운 양만 안 넘긴다(챌린지 끝 아님, 리뷰 10-26)
       if (!myPeriod && c.repeats && r.last_target != null && (r.last_target as number) > 0) {
-        pending.push({ id: c.id, name: c.name, period: c.period, lastTarget: r.last_target as number, lastMinSessionMinutes: (r.last_min as number | null) ?? null });
+        pending.push({
+          id: c.id,
+          name: c.name,
+          period: c.period,
+          lastTarget: r.last_target as number,
+          lastMinSessionMinutes: (r.last_min as number | null) ?? null,
+        });
       }
     });
     const [{ n }] = (await this.db.query(
@@ -197,14 +246,70 @@ export class ChallengesService {
       [me.id, weekStart],
     )) as [{ n: number }];
     const gap = await this.gapFor(me, 'week', weekRange, now);
+    const usedMinutes = cards.reduce((a, c) => a + c.weekUseMinutes, 0);
+    const firstWeek = n === 0;
     return {
       weekStart,
       gapMinutes: gap,
-      usedMinutes: cards.reduce((a, c) => a + c.weekUseMinutes, 0),
+      usedMinutes,
       challenges: cards,
       pending,
-      firstWeek: n === 0,
+      firstWeek,
+      suggestion:
+        firstWeek && cards.length === 0 ? null : await this.suggestionFor(me, weekStart, cards, gap, usedMinutes),
     };
+  }
+
+  // 앱 제안 1개(#35) — 계산은 suggestions.ts. 이미 있는 이름에는 대기 중(이어하기)도 넣는다(곧 들어올 것이라)
+  private async suggestionFor(
+    me: Requester,
+    weekStart: string,
+    cards: { name: string }[],
+    gap: number | null,
+    used: number,
+  ): Promise<SuggestionDto | null> {
+    const dismissed = new Set(
+      (
+        (await this.db.query(
+          'SELECT suggestion_key FROM suggestion_dismissals WHERE user_id = $1 AND week_start = $2',
+          [me.id, weekStart],
+        )) as { suggestion_key: string }[]
+      ).map((r) => r.suggestion_key),
+    );
+    const s = suggest({
+      types: me.types ?? null,
+      existingNames: cards.map((c) => c.name),
+      dismissed,
+      gapMinutes: gap,
+      usedMinutes: used,
+      weekStart,
+    });
+    if (!s) return null;
+    const [cat] = (await this.db.query(
+      'SELECT id, name FROM categories WHERE user_id = $1 AND parent_id IS NULL AND name = $2 AND NOT hidden',
+      [me.id, s.category],
+    )) as {
+      id: string;
+      name: string;
+    }[];
+    return {
+      key: `suggest:${s.key}`,
+      name: s.name,
+      measure: s.measure,
+      isHabit: s.isHabit,
+      period: s.period,
+      target: s.target,
+      categoryId: cat?.id ?? null,
+      categoryName: cat?.name ?? null,
+    };
+  }
+
+  // '괜찮아요'(#35) — 이번 주만. 두 번 눌러도 204(멱등)
+  async dismiss(me: Requester, key: string, weekStart: string): Promise<void> {
+    await this.db.query(
+      'INSERT INTO suggestion_dismissals (user_id, suggestion_key, week_start) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
+      [me.id, key, weekStart],
+    );
   }
 
   // 이어하기: 대기 중인 것을 지난 목표 그대로 그 기간에 깐다. 멱등(UNIQUE 가 받침). 응답은 week() 와 같음.
@@ -220,7 +325,13 @@ export class ChallengesService {
             .getRepository(MemberPeriod)
             .createQueryBuilder()
             .insert()
-            .values({ memberId: member.id, periodStart: range.start, periodEnd: range.end, target: p.lastTarget, minSessionMinutes: p.lastMinSessionMinutes })
+            .values({
+              memberId: member.id,
+              periodStart: range.start,
+              periodEnd: range.end,
+              target: p.lastTarget,
+              minSessionMinutes: p.lastMinSessionMinutes,
+            })
             .orIgnore()
             .execute();
           await inheritMonthlyGoal(em, member.id, p.period, range.start);
@@ -243,7 +354,11 @@ export class ChallengesService {
   // 회고 끝내기(15번)의 챌린지 몫. 그 주 내 주 챌린지마다 outcome — 안 보낸 건 stop. 확정 뒤에도 outcome 은 바꿀 수 있다(API review).
   // carry = 다음 주 행을 같은 목표로(이미 있으면 목표 0일 때만 채움). 못 채운 양을 목표에 더하지 않는다 — 매주 불어나 혼내는 구조가 돼서(10-26 결정).
   // stop = 못 채운 양을 안 넘김. 다음 주 행을 여기서 만들지 않을 뿐, 반복 챌린지는 이어하기·기록으로 그대로 이어진다(끝내기는 archive, 리뷰 10-26).
-  async decideOutcomes(me: Requester, weekStart: string, choices: { challengeId: string; outcome: 'carry' | 'stop' }[]): Promise<void> {
+  async decideOutcomes(
+    me: Requester,
+    weekStart: string,
+    choices: { challengeId: string; outcome: 'carry' | 'stop' }[],
+  ): Promise<void> {
     const next = addDays(weekStart, 7);
     await this.db.transaction(async (em) => {
       const rows = (await em.query(
@@ -253,10 +368,17 @@ export class ChallengesService {
           WHERE c.period = 'week' AND c.archived_at IS NULL AND p.period_start = $2
           FOR UPDATE OF p`,
         [me.id, weekStart],
-      )) as { id: string; target: number; min_session_minutes: number | null; member_id: string; challenge_id: string }[];
+      )) as {
+        id: string;
+        target: number;
+        min_session_minutes: number | null;
+        member_id: string;
+        challenge_id: string;
+      }[];
       const picked = new Map(choices.map((x) => [x.challengeId, x.outcome]));
       const known = new Set(rows.map((r) => r.challenge_id));
-      if ([...picked.keys()].some((id) => !known.has(id))) throw apiError('VALIDATION', '그 주에 고를 수 없는 챌린지가 있어요'); // 조용히 버리지 않고 400
+      if ([...picked.keys()].some((id) => !known.has(id)))
+        throw apiError('VALIDATION', '그 주에 고를 수 없는 챌린지가 있어요'); // 조용히 버리지 않고 400
       const repo = em.getRepository(MemberPeriod);
       for (const r of rows) {
         const outcome = picked.get(r.challenge_id) ?? 'stop';
@@ -265,10 +387,19 @@ export class ChallengesService {
         await repo
           .createQueryBuilder()
           .insert()
-          .values({ memberId: r.member_id, periodStart: next, periodEnd: addDays(next, 6), target: r.target, minSessionMinutes: r.min_session_minutes })
+          .values({
+            memberId: r.member_id,
+            periodStart: next,
+            periodEnd: addDays(next, 6),
+            target: r.target,
+            minSessionMinutes: r.min_session_minutes,
+          })
           .orIgnore()
           .execute();
-        await repo.update({ memberId: r.member_id, periodStart: next, target: 0, finalizedAt: IsNull() }, { target: r.target, minSessionMinutes: r.min_session_minutes });
+        await repo.update(
+          { memberId: r.member_id, periodStart: next, target: 0, finalizedAt: IsNull() },
+          { target: r.target, minSessionMinutes: r.min_session_minutes },
+        );
         await inheritMonthlyGoal(em, r.member_id, 'week', next);
       }
     });
@@ -276,7 +407,12 @@ export class ChallengesService {
 
   // 이름·카테고리·언제·반복만. 끝낸 챌린지는 404(없는 것과 같이).
   async update(me: Requester, id: string, dto: UpdateChallengeDto, now = new Date()): Promise<ChallengeDto> {
-    if (dto.name === undefined && dto.categoryId === undefined && dto.whenHint === undefined && dto.repeats === undefined) {
+    if (
+      dto.name === undefined &&
+      dto.categoryId === undefined &&
+      dto.whenHint === undefined &&
+      dto.repeats === undefined
+    ) {
       throw apiError('VALIDATION', '바꿀 칸이 없어요');
     }
     const repo = this.db.getRepository(Challenge);
@@ -293,16 +429,29 @@ export class ChallengesService {
 
   // 끝내기 — archived_at. 기록·지난 달성률은 남는다. 두 번 눌러도 204.
   async archive(me: Requester, id: string): Promise<void> {
-    await this.db.getRepository(Challenge).update({ id, ownerId: me.id, archivedAt: IsNull() }, { archivedAt: new Date() });
+    await this.db
+      .getRepository(Challenge)
+      .update({ id, ownerId: me.id, archivedAt: IsNull() }, { archivedAt: new Date() });
   }
 
   // 내 기간 목표 설정·수정(upsert). {start} 는 그 챌린지 기간의 시작일. 확정된 기간은 409.
   // 그룹 챌린지는 만든 사람이 아니어도 참여 중이면 자기 목표를 고친다(목표는 각자).
-  async setTarget(me: Requester, id: string, rawStart: string, dto: SetTargetDto, now = new Date()): Promise<ChallengeResultDto> {
+  async setTarget(
+    me: Requester,
+    id: string,
+    rawStart: string,
+    dto: SetTargetDto,
+    now = new Date(),
+  ): Promise<ChallengeResultDto> {
     const challenge = await this.joined(this.db.manager, me.id, id);
     const start = parsePeriodStart(challenge.period, rawStart, now);
     if (!start) {
-      throw apiError('VALIDATION', challenge.period === 'week' ? '주 목표는 이번 주·다음 주 월요일 날짜로 골라요' : '달 목표는 이번 달·다음 달 1일 날짜로 골라요');
+      throw apiError(
+        'VALIDATION',
+        challenge.period === 'week'
+          ? '주 목표는 이번 주·다음 주 월요일 날짜로 골라요'
+          : '달 목표는 이번 달·다음 달 1일 날짜로 골라요',
+      );
     }
     const minSession = checkTarget(challenge.measure, challenge.isHabit, dto.target, dto.minSessionMinutes);
     const range = periodOf(challenge.period, start);
@@ -310,10 +459,15 @@ export class ChallengesService {
     const goal = dto.monthlyGoalId === undefined ? {} : { monthlyGoalId: dto.monthlyGoalId };
     const gap = await this.gapFor(me, challenge.period, range, now);
     const period = await this.db.transaction(async (em) => {
-      const member = await em.getRepository(ChallengeMember).findOneByOrFail({ challengeId: challenge.id, userId: me.id });
+      const member = await em
+        .getRepository(ChallengeMember)
+        .findOneByOrFail({ challengeId: challenge.id, userId: me.id });
       const repo = em.getRepository(MemberPeriod);
       // 행을 잠가 확정 크론·두 기기와 엇갈리지 않게. 없으면 만든다(같은 기간 하나 — UNIQUE 가 받친다).
-      const cur = await repo.findOne({ where: { memberId: member.id, periodStart: start }, lock: { mode: 'pessimistic_write' } });
+      const cur = await repo.findOne({
+        where: { memberId: member.id, periodStart: start },
+        lock: { mode: 'pessimistic_write' },
+      });
       if (cur?.finalizedAt) throw apiError('PERIOD_FINALIZED');
       if (cur) {
         cur.target = dto.target;
@@ -324,7 +478,14 @@ export class ChallengesService {
       await repo
         .createQueryBuilder()
         .insert()
-        .values({ memberId: member.id, periodStart: start, periodEnd: range.end, target: dto.target, minSessionMinutes: minSession, ...goal })
+        .values({
+          memberId: member.id,
+          periodStart: start,
+          periodEnd: range.end,
+          target: dto.target,
+          minSessionMinutes: minSession,
+          ...goal,
+        })
         .orIgnore()
         .execute();
       if (dto.monthlyGoalId === undefined) await inheritMonthlyGoal(em, member.id, challenge.period, start);
@@ -344,7 +505,12 @@ export class ChallengesService {
   // 그룹 챌린지 참여(#38) + 이번 기간 내 목표. 그 그룹의 지금 멤버만(나간 멤버·닫힌 그룹·남의 그룹은 404 — 없는 것과 같은 문구).
   // 멱등: 이미 참여 중이면 아무것도 바꾸지 않고 지금 상태를 돌려준다(joined=false). 목표를 바꾸려면 setTarget.
   // 나갔다가(#41 left_at) 다시 들어오면 같은 참여 행을 되살리고 보낸 목표를 이번 기간에 둔다 — 기록·지난 기간이 그 행에 매달려 있어서.
-  async join(me: Requester, id: string, dto: JoinChallengeDto, now = new Date()): Promise<ChallengeResultDto & { joined: boolean }> {
+  async join(
+    me: Requester,
+    id: string,
+    dto: JoinChallengeDto,
+    now = new Date(),
+  ): Promise<ChallengeResultDto & { joined: boolean }> {
     const plan = await this.planJoin(me, id, dto, now);
     return this.db.transaction((em) => this.applyJoin(em, plan));
   }
@@ -355,7 +521,12 @@ export class ChallengesService {
   // 안 주면 멤버 검사를 먼저 해서, 그룹 밖 사람이 목표 검사 400 으로 남의 챌린지가 있는지·측정이 뭔지 알아내지 못하게.
   async planJoin(me: Requester, id: string, dto: JoinChallengeDto, now: Date, groupId?: string): Promise<JoinPlan> {
     const challenge = await this.db.getRepository(Challenge).findOneBy({ id, archivedAt: IsNull() });
-    if (!challenge || challenge.scope !== 'group' || !challenge.groupId || (groupId !== undefined && challenge.groupId !== groupId)) {
+    if (
+      !challenge ||
+      challenge.scope !== 'group' ||
+      !challenge.groupId ||
+      (groupId !== undefined && challenge.groupId !== groupId)
+    ) {
       throw apiError('NOT_FOUND', JOIN_NOT_FOUND);
     }
     if (groupId === undefined) await this.checkGroupMember(this.db.manager, me.id, challenge.groupId, JOIN_NOT_FOUND);
@@ -371,8 +542,17 @@ export class ChallengesService {
     await this.checkGroupMember(em, userId, challenge.groupId as string, JOIN_NOT_FOUND, true);
     const members = em.getRepository(ChallengeMember);
     // 같은 사람 두 요청이 겹쳐도 행 하나(UNIQUE challenge_id·user_id) — 진 쪽은 아래에서 이미 참여로 읽힌다
-    const ins = await members.createQueryBuilder().insert().values({ challengeId: challenge.id, userId }).orIgnore().returning('id').execute();
-    const member = await members.findOneOrFail({ where: { challengeId: challenge.id, userId }, lock: { mode: 'pessimistic_write' } });
+    const ins = await members
+      .createQueryBuilder()
+      .insert()
+      .values({ challengeId: challenge.id, userId })
+      .orIgnore()
+      .returning('id')
+      .execute();
+    const member = await members.findOneOrFail({
+      where: { challengeId: challenge.id, userId },
+      lock: { mode: 'pessimistic_write' },
+    });
     const fresh = (ins.raw as unknown[]).length > 0 || member.leftAt !== null;
     const periods = em.getRepository(MemberPeriod);
     if (fresh) {
@@ -380,26 +560,46 @@ export class ChallengesService {
       await periods
         .createQueryBuilder()
         .insert()
-        .values({ memberId: member.id, periodStart: range.start, periodEnd: range.end, target: plan.target, minSessionMinutes: plan.minSession })
+        .values({
+          memberId: member.id,
+          periodStart: range.start,
+          periodEnd: range.end,
+          target: plan.target,
+          minSessionMinutes: plan.minSession,
+        })
         .orIgnore()
         .execute();
       // 같은 기간 안에 나갔다 다시 오면 그 기간 행이 이미 있다 — 확정 전이면 보낸 목표로(조용히 버리지 않게, 리뷰 11-02)
-      await periods.update({ memberId: member.id, periodStart: range.start, finalizedAt: IsNull() }, { target: plan.target, minSessionMinutes: plan.minSession });
+      await periods.update(
+        { memberId: member.id, periodStart: range.start, finalizedAt: IsNull() },
+        { target: plan.target, minSessionMinutes: plan.minSession },
+      );
     }
     const period = await periods.findOneBy({ memberId: member.id, periodStart: range.start });
-    if (!period) return { challenge: toDto(challenge, null, userId), warnings: [], gapMinutes: plan.gap, joined: fresh }; // 이미 참여 중인데 이번 기간 목표가 없음(이어하기 대기)
+    if (!period)
+      return { challenge: toDto(challenge, null, userId), warnings: [], gapMinutes: plan.gap, joined: fresh }; // 이미 참여 중인데 이번 기간 목표가 없음(이어하기 대기)
     return { ...result(challenge, period, plan.gap, userId), joined: fresh };
   }
 
   // 그룹 나가기·탈퇴(#41)의 챌린지 몫 — groups 트랜잭션(em) 안에서. 그 그룹 챌린지 참여를 끊고(기록·지난 기간은 남음),
   // 내가 만든 그룹 챌린지는 새 그룹 주인에게 넘긴다(아무도 이름·끝내기를 못 하는 챌린지가 남지 않게). 그룹이 닫히면 넘길 사람 없음(null).
-  async leaveGroupChallenges(em: EntityManager, userId: string, groupId: string, newOwnerId: string | null): Promise<void> {
+  async leaveGroupChallenges(
+    em: EntityManager,
+    userId: string,
+    groupId: string,
+    newOwnerId: string | null,
+  ): Promise<void> {
     await em.query(
       `UPDATE challenge_members cm SET left_at = now() FROM challenges c
         WHERE c.id = cm.challenge_id AND c.group_id = $2 AND cm.user_id = $1 AND cm.left_at IS NULL`,
       [userId, groupId],
     );
-    if (newOwnerId) await em.query(`UPDATE challenges SET owner_id = $3 WHERE group_id = $2 AND owner_id = $1`, [userId, groupId, newOwnerId]);
+    if (newOwnerId)
+      await em.query(`UPDATE challenges SET owner_id = $3 WHERE group_id = $2 AND owner_id = $1`, [
+        userId,
+        groupId,
+        newOwnerId,
+      ]);
   }
 
   // groups 모듈용 조회(groups → challenges 방향, 코드설계 2-1). 그 그룹들의 끝나지 않은 그룹 챌린지 + 내가 참여 중인지. 만든 순서.
@@ -412,8 +612,26 @@ export class ChallengesService {
         WHERE c.group_id = ANY($2::uuid[]) AND c.archived_at IS NULL
         ORDER BY c.created_at`,
       [userId, groupIds],
-    )) as { id: string; group_id: string; name: string; measure: Measure; period: Period; is_habit: boolean; repeats: boolean; joined: boolean }[];
-    return rows.map((r) => ({ id: r.id, groupId: r.group_id, name: r.name, measure: r.measure, period: r.period, isHabit: r.is_habit, repeats: r.repeats, joined: r.joined }));
+    )) as {
+      id: string;
+      group_id: string;
+      name: string;
+      measure: Measure;
+      period: Period;
+      is_habit: boolean;
+      repeats: boolean;
+      joined: boolean;
+    }[];
+    return rows.map((r) => ({
+      id: r.id,
+      groupId: r.group_id,
+      name: r.name,
+      measure: r.measure,
+      period: r.period,
+      isHabit: r.is_habit,
+      repeats: r.repeats,
+      joined: r.joined,
+    }));
   }
 
   // 초대 미리보기·수락용: 그 그룹의 끝나지 않은 챌린지면 이름, 아니면 null(남의 그룹 챌린지 id 로 이름을 캐내지 못하게).
@@ -430,7 +648,12 @@ export class ChallengesService {
       const week = await this.weeks.get(me.id, weekStart, me.mealsAsGap);
       return periodGap(period, week.gap.gapMinutes, range);
     } catch (e) {
-      if (e instanceof Object && 'getResponse' in e && (e as { getResponse(): { error?: { code?: string } } }).getResponse()?.error?.code === 'NO_TIMETABLE') return null;
+      if (
+        e instanceof Object &&
+        'getResponse' in e &&
+        (e as { getResponse(): { error?: { code?: string } } }).getResponse()?.error?.code === 'NO_TIMETABLE'
+      )
+        return null;
       throw e;
     }
   }
@@ -447,7 +670,9 @@ export class ChallengesService {
     const row = await em
       .getRepository(Challenge)
       .createQueryBuilder('c')
-      .innerJoin(ChallengeMember, 'm', 'm.challenge_id = c.id AND m.user_id = :userId AND m.left_at IS NULL', { userId })
+      .innerJoin(ChallengeMember, 'm', 'm.challenge_id = c.id AND m.user_id = :userId AND m.left_at IS NULL', {
+        userId,
+      })
       .where('c.id = :id AND c.archived_at IS NULL', { id })
       .getOne();
     if (!row) throw apiError('NOT_FOUND');
@@ -457,7 +682,13 @@ export class ChallengesService {
   // 그 그룹의 지금 멤버인지(닫힌 그룹·나간 멤버는 아님). group_members 는 groups 모듈 소유지만 groups → challenges 방향이라
   // groups 서비스를 부를 수 없어 읽기 전용 SQL 한 줄로 본다 — 코드설계 2-1 예외 (5). 남의 그룹은 있는지도 알리지 않게 404.
   // lock = 트랜잭션 안에서 그룹 행을 FOR SHARE 로 잡고 본다 — 나가기·탈퇴(그룹 행 FOR UPDATE)와 차례를 세워, 나간 그룹에 참여 행이 남지 않게(#41 리뷰)
-  private async checkGroupMember(em: EntityManager, userId: string, groupId: string, message = '그 그룹을 찾을 수 없어요', lock = false): Promise<void> {
+  private async checkGroupMember(
+    em: EntityManager,
+    userId: string,
+    groupId: string,
+    message = '그 그룹을 찾을 수 없어요',
+    lock = false,
+  ): Promise<void> {
     const rows = (await em.query(
       `SELECT 1 FROM group_members gm JOIN groups g ON g.id = gm.group_id
         WHERE gm.group_id = $1 AND gm.user_id = $2 AND gm.left_at IS NULL AND g.closed_at IS NULL${lock ? ' FOR SHARE OF g' : ''}`,
@@ -467,14 +698,23 @@ export class ChallengesService {
   }
 
   private async checkCategory(userId: string, categoryId: string | null): Promise<void> {
-    if (categoryId !== null && !(await this.categories.isMine(userId, categoryId))) throw apiError('NOT_FOUND', '그 카테고리를 찾을 수 없어요');
+    if (categoryId !== null && !(await this.categories.isMine(userId, categoryId)))
+      throw apiError('NOT_FOUND', '그 카테고리를 찾을 수 없어요');
   }
 
-  private async myPeriod(em: EntityManager, userId: string, challengeId: string, start: string): Promise<PeriodTargetDto | null> {
+  private async myPeriod(
+    em: EntityManager,
+    userId: string,
+    challengeId: string,
+    start: string,
+  ): Promise<PeriodTargetDto | null> {
     const row = await em
       .getRepository(MemberPeriod)
       .createQueryBuilder('p')
-      .innerJoin(ChallengeMember, 'm', 'm.id = p.member_id AND m.user_id = :userId AND m.challenge_id = :challengeId', { userId, challengeId })
+      .innerJoin(ChallengeMember, 'm', 'm.id = p.member_id AND m.user_id = :userId AND m.challenge_id = :challengeId', {
+        userId,
+        challengeId,
+      })
       .where('p.period_start = :start', { start })
       .getOne();
     return row ? toPeriodDto(row) : null;
@@ -483,19 +723,26 @@ export class ChallengesService {
   private async checkGoal(userId: string, goalId: string, period: Period, periodStart: string): Promise<void> {
     const month = await this.monthlyGoals.monthOfMine(userId, goalId);
     if (!month) throw apiError('NOT_FOUND');
-    if (month !== periodMonth(period, periodStart)) throw apiError('VALIDATION', '그 기간이 속한 달의 목표만 연결할 수 있어요');
+    if (month !== periodMonth(period, periodStart))
+      throw apiError('VALIDATION', '그 기간이 속한 달의 목표만 연결할 수 있어요');
   }
 
   // 목표 조정(#33). targets 가 null 이면 '그대로'. 그룹 챌린지도 내 기간 행만 바뀌고 아무에게도 안 알린다.
   // 같은 사람 동시 쓰기는 users 행 잠금(코드설계 2-1). 확정된 주는 409, 줄이기만(늘리면 400 — 목표를 올리는 건 정하기 화면에서).
-  async adjustWeek(me: Requester, weekStart: string, targets: { challengeId: string; target: number }[] | null, now = new Date()): Promise<void> {
+  async adjustWeek(
+    me: Requester,
+    weekStart: string,
+    targets: { challengeId: string; target: number }[] | null,
+    now = new Date(),
+  ): Promise<void> {
     const week = await this.weeks.get(me.id, weekStart, me.mealsAsGap);
     if (week.finalizedAt) throw apiError('PERIOD_FINALIZED');
     if (!targets) {
       await this.weeks.dismissAdjust(me.id, weekStart);
       return;
     }
-    if (new Set(targets.map((t) => t.challengeId)).size !== targets.length) throw apiError('VALIDATION', '같은 챌린지가 두 번 있어요');
+    if (new Set(targets.map((t) => t.challengeId)).size !== targets.length)
+      throw apiError('VALIDATION', '같은 챌린지가 두 번 있어요');
     await this.db.transaction(async (em) => {
       await em.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [me.id]);
       for (const t of targets) {
@@ -521,13 +768,13 @@ export class ChallengesService {
   // 혼자 챌린지는 이름을 가리고 끝냄(지우면 member_periods 확정 달성률도 지워져서). 그룹 챌린지는 나가기에서 주인이 넘어갔고 이름은 그룹 것이라 그대로 —
   // 단 마지막 멤버로 나가 그룹이 닫혀 넘길 사람이 없었던 것은 여전히 내 것이라 같이 가림(#90 리뷰). leaveAllTx 뒤에 부른다.
   async anonymizeForWithdraw(em: EntityManager, userId: string): Promise<void> {
+    await em.query('DELETE FROM suggestion_dismissals WHERE user_id = $1', [userId]); // '괜찮아요'(#35)
     await em.query(
       `UPDATE challenges SET name = '(탈퇴)', category_id = NULL, archived_at = COALESCE(archived_at, now())
         WHERE owner_id = $1 AND (scope = 'solo' OR group_id IN (SELECT id FROM groups WHERE closed_at IS NOT NULL))`,
       [userId],
     );
   }
-
 }
 
 // 넘어온 양: 바로 앞 기간(끝난 날 = 이번 기간 시작 전날)이 '다음 주로'였고 확정돼 못 채운 게 있을 때만.
@@ -541,7 +788,8 @@ function carriedOf(periodStart: string, r: Record<string, unknown>): number | nu
 // 그 기간 틈과 비교해 OVER_GAP. 틈이 null(시간표 없음)이면 경고 없음.
 function result(challenge: Challenge, period: MemberPeriod, gap: number | null, userId: string): ChallengeResultDto {
   const warnings: WarningDto[] = [];
-  if (gap !== null && gapUse(challenge.measure, challenge.isHabit, period.target, period.minSessionMinutes) > gap) warnings.push({ code: 'OVER_GAP' });
+  if (gap !== null && gapUse(challenge.measure, challenge.isHabit, period.target, period.minSessionMinutes) > gap)
+    warnings.push({ code: 'OVER_GAP' });
   return { challenge: toDto(challenge, toPeriodDto(period), userId), warnings, gapMinutes: gap };
 }
 
@@ -552,7 +800,12 @@ export function periodMonth(period: Period, periodStart: string): string {
 
 // 새 기간 행이 월 목표 연결을 이어받는다(#37): 바로 앞 기간이 같은 달 목표에 연결돼 있었으면 그대로 — 매주 다시 고르지 않게.
 // 달이 바뀌면 안 이어받는다(목표는 달마다). 이미 연결이 있으면 그대로. 기간 행을 새로 까는 곳(이어하기·회고 carry·목표 정하기·기록)이 부른다.
-export async function inheritMonthlyGoal(em: EntityManager, memberId: string, period: Period, periodStart: string): Promise<void> {
+export async function inheritMonthlyGoal(
+  em: EntityManager,
+  memberId: string,
+  period: Period,
+  periodStart: string,
+): Promise<void> {
   await em.query(
     `UPDATE member_periods p SET monthly_goal_id = prev.goal FROM (
         SELECT lp.monthly_goal_id AS goal FROM member_periods lp JOIN monthly_goals g ON g.id = lp.monthly_goal_id

@@ -1188,6 +1188,35 @@
         ]
       }
     },
+    "/v1/dismissals": {
+      "post": {
+        "operationId": "DismissalsController_dismiss_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "이번 주(KST 월요일) 그 키 거절. 멱등. 키는 'suggest:<key>'"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "challenges"
+        ]
+      }
+    },
     "/v1/records/sync": {
       "post": {
         "operationId": "RecordsController_sync_v1",
@@ -3570,6 +3599,61 @@
           "lastMinSessionMinutes"
         ]
       },
+      "SuggestionDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "suggest:ai_trend",
+            "description": "거절 키"
+          },
+          "name": {
+            "type": "string",
+            "example": "AI 동향"
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "time",
+              "count",
+              "count_min"
+            ]
+          },
+          "isHabit": {
+            "type": "boolean"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month"
+            ]
+          },
+          "target": {
+            "type": "number",
+            "description": "목표(분 또는 회) — 시간은 남은 틈의 10%(30분 단위)"
+          },
+          "categoryId": {
+            "type": "string",
+            "nullable": true,
+            "description": "내 대분류 중 그 이름(숨겼거나 없으면 null)"
+          },
+          "categoryName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "measure",
+          "isHabit",
+          "period",
+          "target",
+          "categoryId",
+          "categoryName"
+        ]
+      },
       "ChallengesWeekDto": {
         "type": "object",
         "properties": {
@@ -3603,6 +3687,16 @@
           "firstWeek": {
             "type": "boolean",
             "description": "그 주 전에 목표를 둔 적이 한 번도 없음 → 유형 추천 3개"
+          },
+          "suggestion": {
+            "nullable": true,
+            "description": "앱 제안 1개(#35). 첫 주에 카드 0개면(유형 추천 3개가 대신) · 다 있음 · 이번 주 거절 · 틈이 모자라면 null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionDto"
+              }
+            ]
           }
         },
         "required": [
@@ -3611,7 +3705,8 @@
           "usedMinutes",
           "challenges",
           "pending",
-          "firstWeek"
+          "firstWeek",
+          "suggestion"
         ]
       },
       "CreateChallengeDto": {
@@ -3954,6 +4049,26 @@
         },
         "required": [
           "action"
+        ]
+      },
+      "DismissDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "suggest:ai_trend",
+            "description": "'suggest:<key>' — 그룹 초대 띠('invite:<id>')는 그 이슈에서"
+          },
+          "week": {
+            "type": "string",
+            "enum": [
+              "current"
+            ],
+            "default": "current"
+          }
+        },
+        "required": [
+          "key"
         ]
       },
       "SyncEventDto": {

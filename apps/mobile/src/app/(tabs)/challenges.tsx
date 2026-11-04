@@ -8,7 +8,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, Chip, Empty, Loading, Pressable, ProgressBar, TeumRatio, Text, Warn } from '@/components/ui';
 import { CreateGroup, GroupSection } from '@/components/group-section';
-import { ApiError, type ChallengeCard, continueWeek, getChallenges, getGroups, getMonthlyGoals } from '@/lib/api';
+import {
+  ApiError,
+  type ChallengeCard,
+  continueWeek,
+  dismissSuggestion,
+  getChallenges,
+  getGroups,
+  getMonthlyGoals,
+} from '@/lib/api';
 import { monthLabel } from '@/lib/month';
 import { MEASURE_LABEL, PERIOD_LABEL, percentOfGap } from '@/lib/challenge-draft';
 import { useSession } from '@/lib/session';
@@ -59,7 +67,10 @@ export default function ChallengesScreen() {
   const d = week.data;
   const gap = d.gapMinutes;
   const over = gap !== null && d.usedMinutes > gap;
-  const recs = d.firstWeek && d.challenges.length === 0 ? (USER_TYPE_OPTIONS.find((o) => o.key === me?.types?.[0])?.challenges ?? []) : [];
+  const recs =
+    d.firstWeek && d.challenges.length === 0
+      ? (USER_TYPE_OPTIONS.find((o) => o.key === me?.types?.[0])?.challenges ?? [])
+      : [];
 
   const doContinue = async () => {
     if (busy) return;
@@ -97,10 +108,15 @@ export default function ChallengesScreen() {
                   고치기 ›
                 </Text>
               </View>
-              <Text kind="body2">{goals.data.goals.map((g) => (g.doneAt ? `${g.sentence} ✓` : g.sentence)).join(' · ')}</Text>
+              <Text kind="body2">
+                {goals.data.goals.map((g) => (g.doneAt ? `${g.sentence} ✓` : g.sentence)).join(' · ')}
+              </Text>
             </Pressable>
           ) : (
-            <Button kind="text" onPress={() => router.push({ pathname: '/month', params: { month: goals.data?.month } })}>
+            <Button
+              kind="text"
+              onPress={() => router.push({ pathname: '/month', params: { month: goals.data?.month } })}
+            >
               {`${monthLabel(goals.data.month)} 목표도 정할래요? ›`}
             </Button>
           )
@@ -158,7 +174,12 @@ export default function ChallengesScreen() {
         {d.challenges.length ? (
           <View style={styles.list}>
             {d.challenges.map((ch) => (
-              <ChallengeRow key={ch.id} ch={ch} gap={gap} goalName={goals.data?.goals.find((g) => g.id === ch.myPeriod?.monthlyGoalId)?.sentence} />
+              <ChallengeRow
+                key={ch.id}
+                ch={ch}
+                gap={gap}
+                goalName={goals.data?.goals.find((g) => g.id === ch.myPeriod?.monthlyGoalId)?.sentence}
+              />
             ))}
           </View>
         ) : recs.length ? (
@@ -169,13 +190,58 @@ export default function ChallengesScreen() {
             </Text>
             <View style={styles.chips}>
               {recs.map((name) => (
-                <Chip key={name} label={name} onPress={() => router.push({ pathname: '/challenges/new', params: { name } })} />
+                <Chip
+                  key={name}
+                  label={name}
+                  onPress={() => router.push({ pathname: '/challenges/new', params: { name } })}
+                />
               ))}
             </View>
           </Card>
         ) : (
           <Empty title="아직 정한 챌린지가 없어요" body="이번 주 틈 중 얼마를 쓸지 정해 보세요" />
         )}
+
+        {/* 3 앱 제안 1개(#35) — 담기 = 13번을 채워 열기, 괜찮아요 = 이번 주엔 다시 안 뜸(이유 안 물음) */}
+        {d.suggestion ? (
+          <View style={[styles.suggest, { backgroundColor: c.soft }]}>
+            <Text kind="xs" color="accent">
+              틈이 제안해요
+            </Text>
+            <Text kind="body2">
+              {`${d.suggestion.name} ${d.suggestion.measure === 'time' && !d.suggestion.isHabit ? minutesKo(d.suggestion.target) : `${d.suggestion.target}회`}${d.suggestion.period === 'month' ? '(이번 달)' : ''} 해볼래요?`}
+            </Text>
+            <View style={styles.suggestRow}>
+              <Button
+                kind="secondary"
+                onPress={() =>
+                  router.push({
+                    pathname: '/challenges/new',
+                    params: {
+                      name: d.suggestion!.name,
+                      measure: d.suggestion!.measure,
+                      period: d.suggestion!.period,
+                      habit: d.suggestion!.isHabit ? '1' : '0',
+                      target: String(d.suggestion!.target),
+                      ...(d.suggestion!.categoryId ? { categoryId: d.suggestion!.categoryId } : {}),
+                    },
+                  })
+                }
+              >
+                담기
+              </Button>
+              <Button
+                kind="text"
+                onPress={() => {
+                  const key = d.suggestion!.key;
+                  void dismissSuggestion(key).then(week.reload, () => setErr('연결되면 넘길 수 있어요'));
+                }}
+              >
+                괜찮아요
+              </Button>
+            </View>
+          </View>
+        ) : null}
 
         {/* 4·5 + 챌린지 · 이번 주 시작(→ 오늘). 정하기는 바로 저장되니 '시작'은 이동만 */}
         <Button kind="secondary" onPress={() => router.push('/challenges/new')}>
@@ -184,7 +250,10 @@ export default function ChallengesScreen() {
         {groups.data ? <CreateGroup onCreated={groups.reload} /> : null}
         {d.challenges.length ? <Button onPress={() => router.replace('/today')}>이번 주 시작</Button> : null}
         {!d.firstWeek ? (
-          <Button kind="text" onPress={() => router.push({ pathname: '/review', params: { week: addDaysIso(d.weekStart, -7) } })}>
+          <Button
+            kind="text"
+            onPress={() => router.push({ pathname: '/review', params: { week: addDaysIso(d.weekStart, -7) } })}
+          >
             지난주 돌아보기 ›
           </Button>
         ) : null}
@@ -209,7 +278,11 @@ function ChallengeRow({ ch, gap, goalName }: { ch: ChallengeCard; gap: number | 
         : `${p.target}회`
     : null;
   const pct = gap && p && !ch.isHabit && ch.measure !== 'count' ? percentOfGap(ch.weekUseMinutes, gap) : null;
-  const meta = [ch.isHabit ? '습관 · 틈 0분' : MEASURE_LABEL[ch.measure], PERIOD_LABEL[ch.period], ch.repeats ? '이어하기' : '끝나면 끝'].join(' · ');
+  const meta = [
+    ch.isHabit ? '습관 · 틈 0분' : MEASURE_LABEL[ch.measure],
+    PERIOD_LABEL[ch.period],
+    ch.repeats ? '이어하기' : '끝나면 끝',
+  ].join(' · ');
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/challenges/new', params: { id: ch.id } })}
@@ -235,13 +308,17 @@ function ChallengeRow({ ch, gap, goalName }: { ch: ChallengeCard; gap: number | 
       ) : null}
       <Text kind="sub" color={target ? 'ink' : 'accent'} num>
         {target ? `목표 ${target}` : '이번 주 목표 정하기 ›'}
-        {ch.carried ? ` · 지난주에서 +${ch.measure === 'time' && !ch.isHabit ? minutesKo(ch.carried) : `${ch.carried}회`} 넘어옴` : ''}
+        {ch.carried
+          ? ` · 지난주에서 +${ch.measure === 'time' && !ch.isHabit ? minutesKo(ch.carried) : `${ch.carried}회`} 넘어옴`
+          : ''}
       </Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  suggest: { borderRadius: radius.m, padding: space.m, gap: space.xs },
+  suggestRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m },
   list: { gap: space.s },
