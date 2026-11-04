@@ -197,9 +197,11 @@
 
 | 메서드 | 경로 | 하는 일 | 화면 | 읽고 쓰는 테이블 | 순서 | 비고 |
 |---|---|---|---|---|---|---|
-| PUT | /v1/notification-prefs | 알림 3개 켜기·끄기·요일·시(정시) | 5, 18, 22 | W notification_prefs, notifications(대기분 취소 후 다시 채움) | ③ | 조회는 `GET /me`. (11-04) 알림은 5개(kinds.ts) — 이 API·구독 API·설정 화면은 #28 |
-| PUT | /v1/push-subscriptions | 이 기기 구독 upsert(`token`, `platform`) + `last_seen_at` | 5, 22 | W push_subscriptions | ③ | token 기준 멱등. 실패하면 다음 접속 때 재시도 |
-| DELETE | /v1/push-subscriptions?token= | 이 기기 구독 삭제(로그아웃·끄기) | 18 | W push_subscriptions | ③ | 로그인 필요, **내 구독일 때만** 지움(남의 토큰이면 404) |
+| PUT | /v1/notification-prefs | 알림 3개 켜기·끄기·요일·시(정시) | 5, 18, 22 | W notification_prefs, notifications(대기분 취소 후 다시 채움) | ③ | (11-04 #28) 조회는 `GET /me` 대신 아래 `GET /notification-prefs`(users 가 notifications 보다 아래라 /me 에 못 실음). 몸 `{ prefs: [{ kind, enabled, hour? }] }`(바꿀 것만, 5개 밖·같은 종류 두 번·요일 400 — 요일은 종류마다 고정) → 5개 전부 + `devices`. 바뀐 종류의 대기 알림은 취소, 다음 크론이 새 시각으로 다시 채움 |
+| GET | /v1/notification-prefs | (11-04 #28) 알림 5개 설정(없으면 기본값) `{ prefs[{ kind, enabled, weekday, hour }], devices(내 구독 기기 수) }` | 5, 18 | R notification_prefs, push_subscriptions | ③ | |
+| PUT | /v1/push-subscriptions | 이 기기 구독 upsert(`token`, `platform`) + `last_seen_at` | 5, 22 | W push_subscriptions | ③ | token 기준 멱등. 실패하면 다음 접속 때 재시도. (11-04 #28) `{ token: 'ExponentPushToken[…]', platform: ios·android }`(웹 푸시 없음 — web 400) → 204. 같은 기기에서 다른 계정으로 로그인하면 그 사람 것으로 옮김 |
+| DELETE | /v1/push-subscriptions?token= | 이 기기 구독 삭제(로그아웃·끄기) | 18 | W push_subscriptions | ③ | 로그인 필요, **내 구독일 때만** 지움(남의 토큰이면 404). (11-04 #28) 204. 앱 로그아웃이 먼저 부름 |
+| POST | /v1/push-subscriptions/test | (11-04 #28) 테스트 알림 — 내 기기 전부에 바로(큐 안 거침) → `{ sent, failed }`, 지워진 앱이면 구독도 지움. 1분 5번 | 5, 18 | R/W push_subscriptions | ③ | 끝 기준('켜면 테스트 알림이 폰에 온다')용 |
 
 ### inquiries — 문의 (2)
 

@@ -255,6 +255,27 @@ export function stopBattle(id: string): Promise<void> {
   return call<void>(`/v1/battles/${id}/stop`, { method: 'POST' });
 }
 
+// 알림 설정·구독(#28)
+export type NotificationPrefs = components['schemas']['NotificationPrefsDto'];
+export type NotificationPref = components['schemas']['NotificationPrefDto'];
+export function getNotificationPrefs(signal?: AbortSignal): Promise<NotificationPrefs> {
+  return call<NotificationPrefs>('/v1/notification-prefs', { signal });
+}
+export function putNotificationPrefs(
+  prefs: components['schemas']['NotificationPrefInput'][],
+): Promise<NotificationPrefs> {
+  return call<NotificationPrefs>('/v1/notification-prefs', { method: 'PUT', body: JSON.stringify({ prefs }) });
+}
+export function putPushSubscription(token: string, platform: 'ios' | 'android'): Promise<void> {
+  return call<void>('/v1/push-subscriptions', { method: 'PUT', body: JSON.stringify({ token, platform }) });
+}
+export function deletePushSubscription(token: string): Promise<void> {
+  return call<void>(`/v1/push-subscriptions?token=${encodeURIComponent(token)}`, { method: 'DELETE' });
+}
+export function sendTestPush(): Promise<components['schemas']['TestPushResultDto']> {
+  return call('/v1/push-subscriptions/test', { method: 'POST' });
+}
+
 export const apiBaseUrl = BASE_URL;
 
 // 관리자 29번. 커서 방식(API 1장): 앞 응답의 nextCursor 를 넘기면 다음 장.

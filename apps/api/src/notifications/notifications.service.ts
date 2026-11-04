@@ -260,6 +260,91 @@ export class NotificationsService {
     );
   }
 
+  // 알림 설정(#28) — 5개 전부, 행이 없으면 기본값. 기기 수(구독)도 같이
+  async prefsOf(
+    userId: string,
+  ): Promise<{
+    prefs: { kind: Kind; enabled: boolean; weekday: number | null; hour: number | null }[];
+    devices: number;
+  }> {
+    const rows = (await this.db.query('SELECT kind, enabled, hour FROM notification_prefs WHERE user_id = $1', [
+      userId,
+    ])) as { kind: Kind; enabled: boolean; hour: number | null }[];
+    const [{ n }] = (await this.db.query('SELECT count(*)::int AS n FROM push_subscriptions WHERE user_id = $1', [
+      userId,
+    ])) as [{ n: number }];
+    return {
+      prefs: KINDS.map((kind) => {
+        const r = rows.find((x) => x.kind === kind);
+        const d = DEFAULTS[kind];
+        return {
+          kind,
+          enabled: r ? r.enabled : d.enabled,
+          weekday: d.weekday,
+          hour: kind === 'timer_nag' ? null : (r?.hour ?? d.hour),
+        };
+      }),
+      devices: n,
+    };
+  }
+
+  // 알림 설정 저장(#28) — 켜기·끄기·정시(요일은 종류마다 고정). 바뀐 종류는 대기 중인 알림을 취소 → 다음 크론이 새 시각으로 다시 채움
+  async setPrefs(userId: string, list: { kind: Kind; enabled: boolean; hour?: number }[]): Promise<void> {
+    await this.db.transaction(async (em) => {
+      for (const p of list) {
+        const d = DEFAULTS[p.kind];
+        const hour = p.kind === 'timer_nag' ? null : (p.hour ?? d.hour);
+        await em.query(
+          `INSERT INTO notification_prefs (user_id, kind, enabled, weekday, hour) VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (user_id, kind) DO UPDATE SET enabled = EXCLUDED.enabled, weekday = EXCLUDED.weekday, hour = EXCLUDED.hour`,
+          [userId, p.kind, p.enabled, d.weekday, hour],
+        );
+        await em.query(
+          `UPDATE notifications SET status = 'canceled', last_error = 'prefs_changed' WHERE user_id = $1 AND kind = $2 AND status = 'pending'`,
+          [userId, p.kind],
+        );
+      }
+    });
+  }
+
+  // 이 기기 구독(#28) — 토큰 기준 멱등. 같은 기기에서 다른 계정으로 로그인하면 그 사람 것으로 옮김
+  async subscribe(userId: string, token: string, platform: 'ios' | 'android', now = new Date()): Promise<void> {
+    await this.db.query(
+      `INSERT INTO push_subscriptions (user_id, token, platform, last_seen_at) VALUES ($1, $2, $3, $4)
+       ON CONFLICT ON CONSTRAINT uq_push_subscriptions_token DO UPDATE SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, last_seen_at = EXCLUDED.last_seen_at`,
+      [userId, token, platform, now],
+    );
+  }
+
+  // 이 기기 구독 삭제(로그아웃·끄기) — 내 것일 때만(아니면 false → 404)
+  async unsubscribe(userId: string, token: string): Promise<boolean> {
+    const r = (await this.db.query('DELETE FROM push_subscriptions WHERE user_id = $1 AND token = $2 RETURNING id', [
+      userId,
+      token,
+    ])) as [unknown[], number];
+    return rows(r).length > 0;
+  }
+
+  // 테스트 알림(#28 끝 기준 — 켜면 테스트 알림이 폰에 온다). 큐를 거치지 않고 바로
+  async sendTest(userId: string): Promise<{ sent: number; failed: number }> {
+    const subs = (await this.db.query('SELECT token FROM push_subscriptions WHERE user_id = $1', [userId])) as {
+      token: string;
+    }[];
+    if (subs.length === 0) return { sent: 0, failed: 0 };
+    const results = await this.push.send(
+      subs.map((s) => ({
+        to: s.token,
+        title: '틈',
+        body: '테스트 알림이에요 · 이렇게 와요',
+        data: { kind: 'test', url: '/settings' },
+      })),
+    );
+    const gone = results.filter((r) => !r.ok && r.gone).map((r) => r.to);
+    if (gone.length) await this.db.query('DELETE FROM push_subscriptions WHERE token = ANY($1)', [gone]);
+    const sent = results.filter((r) => r.ok).length;
+    return { sent, failed: results.length - sent };
+  }
+
   // 관리자 28번(#29) — 다시 보내기(실패 → 대기, 시도 0) · 취소(대기·실패 → 취소). 만료 지났으면 다시 보내기 409 NOTIFICATION_EXPIRED.
   // admin 이 admin_actions 와 한 트랜잭션(em)으로 부른다. 없으면 null.
   async adminChange(

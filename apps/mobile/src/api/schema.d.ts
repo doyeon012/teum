@@ -404,6 +404,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notification-prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["NotificationsController_prefs_v1"];
+        put: operations["NotificationsController_setPrefs_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/push-subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["NotificationsController_subscribe_v1"];
+        post?: never;
+        delete: operations["NotificationsController_unsubscribe_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/push-subscriptions/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["NotificationsController_test_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/records/sync": {
         parameters: {
             query?: never;
@@ -1461,6 +1509,44 @@ export interface components {
              * @enum {string}
              */
             week: "current";
+        };
+        NotificationPrefDto: {
+            /** @enum {string} */
+            kind: "sunday_review" | "monday_gap" | "timer_nag" | "sunday_group" | "midweek_nudge";
+            enabled: boolean;
+            /** @description 0=월 … 6=일(KST) — 종류마다 고정. 타이머는 null */
+            weekday: number | null;
+            /** @description 정시 0~23(KST). 타이머는 null */
+            hour: number | null;
+        };
+        NotificationPrefsDto: {
+            /** @description 5개 전부(설정 안 한 것은 기본값) */
+            prefs: components["schemas"]["NotificationPrefDto"][];
+            /** @description 알림을 받을 내 기기 수(구독). 0 이면 앱에서 알림을 켜야 함 */
+            devices: number;
+        };
+        NotificationPrefInput: {
+            /** @enum {string} */
+            kind: "sunday_review" | "monday_gap" | "timer_nag" | "sunday_group" | "midweek_nudge";
+            enabled: boolean;
+            /** @description 정시 0~23 — 타이머는 무시. 요일은 바꿀 수 없음(기획노트) */
+            hour?: number;
+        };
+        PutNotificationPrefsDto: {
+            /** @description 바꿀 것만 보내도 됨 */
+            prefs: components["schemas"]["NotificationPrefInput"][];
+        };
+        PutPushSubscriptionDto: {
+            /** @example ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx] */
+            token: string;
+            /** @enum {string} */
+            platform: "ios" | "android";
+        };
+        TestPushResultDto: {
+            /** @description 보낸 기기 수 */
+            sent: number;
+            /** @description 실패한 기기 수(앱이 지워진 기기는 구독도 지움) */
+            failed: number;
         };
         SyncEventDto: {
             /** @enum {string} */
@@ -3187,6 +3273,112 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    NotificationsController_prefs_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 알림 5개 설정(없으면 기본값) + 내 기기 수 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPrefsDto"];
+                };
+            };
+        };
+    };
+    NotificationsController_setPrefs_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutNotificationPrefsDto"];
+            };
+        };
+        responses: {
+            /** @description 켜기·끄기·정시(요일 고정). 바뀐 종류의 대기 알림은 취소되고 다음 크론이 다시 채움 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPrefsDto"];
+                };
+            };
+        };
+    };
+    NotificationsController_subscribe_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutPushSubscriptionDto"];
+            };
+        };
+        responses: {
+            /** @description 이 기기 Expo 푸시 토큰 등록(토큰 기준 멱등, 다른 계정이 쓰던 기기면 옮김) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    NotificationsController_unsubscribe_v1: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 이 기기 구독 삭제(로그아웃·끄기). 내 구독일 때만 — 아니면 404 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    NotificationsController_test_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 내 기기 전부에 테스트 알림 바로(큐 안 거침). 1분 5번 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestPushResultDto"];
+                };
             };
         };
     };

@@ -6,7 +6,16 @@ import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, Chip, Loading, Pressable, Text, Warn } from '@/components/ui';
-import { ApiError, createLinkCode, deleteMe, deleteTimetable, getTimetables, logoutAll } from '@/lib/api';
+import {
+  ApiError,
+  createLinkCode,
+  deleteMe,
+  deleteTimetable,
+  getNotificationPrefs,
+  getTimetables,
+  logoutAll,
+} from '@/lib/api';
+import { prefsSummary } from '@/lib/notify';
 import { useSession } from '@/lib/session';
 import { radius, space } from '@/lib/theme';
 import { useTheme } from '@/lib/theme-context';
@@ -22,6 +31,7 @@ export default function SettingsScreen() {
   const { me, signOut, refresh } = useSession();
   const { pref, setPref } = useTheme();
   const timetables = useApi((signal) => getTimetables(signal));
+  const notifyPrefs = useApi((signal) => getNotificationPrefs(signal)); // 알림 요약(#28) — 실패하면 '…'
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -134,6 +144,23 @@ export default function SettingsScreen() {
           ) : null}
         </Section>
 
+        {/* 알림(#28) — 5개 요약, 누르면 알림 화면(5·22번 겸) */}
+        <Section title="알림">
+          <Row
+            label="알림"
+            value={notifyPrefs.data ? prefsSummary(notifyPrefs.data.prefs) : '…'}
+            onPress={() => router.push('/notify')}
+            hint="알림 켜기·시각 바꾸기"
+          />
+          <Text kind="xs" color="inkSub">
+            {Platform.OS === 'web'
+              ? '알림은 앱에서만 와요'
+              : notifyPrefs.data?.devices
+                ? '이 계정 기기로 알림을 받아요'
+                : '아직 알림을 받을 기기가 없어요 — 눌러서 켜요'}
+          </Text>
+        </Section>
+
         {/* 3 화면 테마 — 이 기기에만 */}
         <Section title="화면">
           <View style={styles.chips} accessibilityRole="radiogroup">
@@ -148,11 +175,21 @@ export default function SettingsScreen() {
 
         {/* 4 카테고리 · 문의하기(25) · 관리자(26 → 위 탭으로 27 · 29) */}
         <Section title="더">
-          <Row label="카테고리" value="대분류 › 소분류" onPress={() => router.push('/categories')} hint="카테고리 고치기" />
+          <Row
+            label="카테고리"
+            value="대분류 › 소분류"
+            onPress={() => router.push('/categories')}
+            hint="카테고리 고치기"
+          />
           <Row label="문의하기" value="내 문의" onPress={() => router.push('/inquiry')} hint="문의하기 열기" />
           {Platform.OS === 'web' ? <LinkCodeRow /> : null}
           {me.role === 'admin' ? (
-            <Row label="관리자" value="사용자 · 문의 · 로그인" onPress={() => router.push('/admin/users')} hint="관리자 화면 열기" />
+            <Row
+              label="관리자"
+              value="사용자 · 문의 · 로그인"
+              onPress={() => router.push('/admin/users')}
+              hint="관리자 화면 열기"
+            />
           ) : null}
         </Section>
 
@@ -244,7 +281,10 @@ function LinkCodeRow() {
     try {
       const r = await createLinkCode();
       const t = new Date(r.expiresAt);
-      setLink({ code: `${r.code.slice(0, 4)} ${r.code.slice(4)}`, until: `${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}` });
+      setLink({
+        code: `${r.code.slice(0, 4)} ${r.code.slice(4)}`,
+        until: `${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`,
+      });
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : '코드를 만들지 못했어요');
     } finally {
@@ -253,7 +293,12 @@ function LinkCodeRow() {
   };
   return (
     <>
-      <Row label="앱에 연결" value={link ? '새 코드 받기' : '코드 받기'} onPress={() => void issue()} hint="폰 앱에 넣을 코드 만들기" />
+      <Row
+        label="앱에 연결"
+        value={link ? '새 코드 받기' : '코드 받기'}
+        onPress={() => void issue()}
+        hint="폰 앱에 넣을 코드 만들기"
+      />
       {link ? (
         <View style={[styles.confirm, { backgroundColor: c.soft }]} accessibilityLiveRegion="polite" aria-live="polite">
           <Text kind="title" num selectable>

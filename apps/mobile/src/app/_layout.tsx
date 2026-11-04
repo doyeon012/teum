@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { usePushRouting } from '@/lib/push';
 import { SessionProvider } from '@/lib/session';
 import { colors } from '@/lib/theme';
 import { ThemeProvider, useTheme } from '@/lib/theme-context';
@@ -43,10 +44,17 @@ export default function RootLayout() {
         <SessionProvider>
           <Stack screenOptions={{ headerShown: false }} />
           <ThemedStatusBar />
+          <PushRouting />
         </SessionProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
   );
+}
+
+// 알림을 눌러 열면 그 화면으로(#28, 앱만 — 웹은 빈 함수)
+function PushRouting() {
+  usePushRouting();
+  return null;
 }
 
 // 상태바 글자색은 기기 설정이 아니라 고른 테마를 따른다(설정 18번)
