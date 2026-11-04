@@ -596,6 +596,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{id}/battles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BattlesController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{id}/battle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BattlesController_current_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/battles/invite/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BattlesController_preview_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/battles/invite/{code}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BattlesController_accept_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/battles/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["BattlesController_stop_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/weeks/{week}/review": {
         parameters: {
             query?: never;
@@ -1778,6 +1858,83 @@ export interface components {
             emoji: "👏" | "🔥" | "💪" | "❤️";
             /** @description false = 오늘 이미 같은 이모지를 보냄(에러 아님) */
             sent: boolean;
+        };
+        CreateBattleDto: {
+            /**
+             * @description avg = 그룹 챌린지 전부 평균(기본) · challenge = 팀마다 챌린지 하나
+             * @default avg
+             * @enum {string}
+             */
+            mode: "avg" | "challenge";
+            /**
+             * Format: uuid
+             * @description mode=challenge 일 때 필수 — 내 그룹의 끝나지 않은 그룹 챌린지
+             */
+            challengeId?: string;
+        };
+        BattleTeamDto: {
+            name: string;
+            memberCount: number;
+        };
+        BattleDto: {
+            id: string;
+            /** @enum {string} */
+            status: "invited" | "accepted" | "done";
+            /** @enum {string} */
+            mode: "avg" | "challenge";
+            /** @description 대결하는 주(KST 월요일). 초대 중엔 null */
+            weekStart: string | null;
+            /** @description 상대 팀(이름·인원만). 초대 중엔 null */
+            opponent: components["schemas"]["BattleTeamDto"] | null;
+            /** @description 우리 팀 대결 챌린지 이름(mode=challenge) */
+            myChallengeName: string | null;
+            theirChallengeName: string | null;
+            /** @description 초대 링크 코드 — 초대 중이고 우리가 만든 쪽일 때만 */
+            inviteCode: string | null;
+            /** @description 그만둠 — 이번 주까지만 */
+            stopped: boolean;
+            /** @description 내가 우리 그룹 주인(그만두기 버튼) */
+            canStop: boolean;
+        };
+        GroupBattleDto: {
+            /** @description 살아 있는 대결(초대 중·이번·다음 주). 없으면 null */
+            battle: components["schemas"]["BattleDto"] | null;
+        };
+        BattleChallengeRefDto: {
+            id: string;
+            name: string;
+        };
+        BattleInviteGroupDto: {
+            id: string;
+            name: string;
+            memberCount: number;
+            /** @description 수락할 수 없는 이유(멤버 부족·이미 대결 중·초대한 그룹) — 되면 null */
+            blocked: string | null;
+            /** @description 그룹 챌린지 — mode=challenge 일 때 고르기 */
+            challenges: components["schemas"]["BattleChallengeRefDto"][];
+        };
+        BattleInvitePreviewDto: {
+            groupName: string;
+            /** @description 초대한 그룹 주인 닉네임 */
+            ownerNickname: string;
+            memberCount: number;
+            /** @enum {string} */
+            mode: "avg" | "challenge";
+            challengeName: string | null;
+            /** @description 내가 주인인 열린 그룹 */
+            myGroups: components["schemas"]["BattleInviteGroupDto"][];
+        };
+        AcceptBattleDto: {
+            /**
+             * Format: uuid
+             * @description 내가 주인인 그룹
+             */
+            groupId: string;
+            /**
+             * Format: uuid
+             * @description mode=challenge 면 필수 — 내 그룹의 그룹 챌린지
+             */
+            challengeId?: string;
         };
         ReviewCategoryDto: {
             /** @description 대분류 id. 카테고리 없는 챌린지는 null */
@@ -3315,6 +3472,129 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BattlesController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBattleDto"];
+            };
+        };
+        responses: {
+            /** @description 대결 초대(status=invited) — 그룹 주인만(403), 2명 이상(409 GROUP_TOO_SMALL), 살아 있는 대결이 있으면 409 BATTLE_ACTIVE */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BattleDto"];
+                };
+            };
+            /** @description GROUP_TOO_SMALL · BATTLE_ACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BattlesController_current_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 우리 그룹의 살아 있는 대결(그만뒀어도 그 주가 아직이면 이번 주까지로). 그룹 멤버만(404) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupBattleDto"];
+                };
+            };
+        };
+    };
+    BattlesController_preview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 대결 초대 미리보기 + 내가 주인인 그룹(수락 가능 여부). 끝난 초대 404 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BattleInvitePreviewDto"];
+                };
+            };
+        };
+    };
+    BattlesController_accept_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptBattleDto"];
+            };
+        };
+        responses: {
+            /** @description 내가 주인인 그룹으로 수락 → 다음 주 월요일부터. 멤버 2명 미만 409, 이미 대결 중 409 BATTLE_ACTIVE, 주인 아님 403 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BattleDto"];
+                };
+            };
+        };
+    };
+    BattlesController_stop_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 그만두기 — 이번 주까지. 양쪽 그룹 주인 누구나(멤버 아니면 404, 주인 아니면 403). 멱등 */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -15,6 +15,7 @@ export const ERRORS = {
   FUTURE_TIME: { status: 422, message: '시계가 서버보다 앞서 있어요' },
   GROUP_FULL: { status: 409, message: '그룹이 가득 찼어요' },
   GROUP_TOO_SMALL: { status: 409, message: '멤버가 더 필요해요' },
+  BATTLE_ACTIVE: { status: 409, message: '이미 대결 중인 그룹이에요' },
   NOTIFICATION_EXPIRED: { status: 409, message: '지난 알림이에요' },
   PERIOD_FINALIZED: { status: 409, message: '이미 확정된 기간이에요' },
   RECORD_CONFLICT: { status: 409, message: '다른 기기에서 먼저 고쳤어요' },

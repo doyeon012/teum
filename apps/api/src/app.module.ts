@@ -4,6 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { AdminModule } from './admin/admin.module.js';
+import { BattlesModule } from './battles/battles.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
 import { ChallengesModule } from './challenges/challenges.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -38,6 +39,7 @@ import { WeeksModule } from './weeks/weeks.module.js';
     ChallengesModule,
     RecordsModule,
     GroupsModule,
+    BattlesModule,
     ReviewModule,
     HealthModule,
     InternalModule,

@@ -1,0 +1,203 @@
+// 그룹 카드의 '팀 대결' 칸(#42). 팀 단위만 — 개인 순위 없음. 점수·결과는 #43.
+// 없으면 주인에게 '다른 팀에 대결 신청'(평균 · 챌린지 하나 → 초대 링크), 초대 중이면 링크 복사·취소, 수락됐으면 상대·시작 주·그만두기(주인).
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { Button, Chip, Text } from '@/components/ui';
+import { ApiError, type Battle, createBattle, getGroupBattle, type Group, stopBattle } from '@/lib/api';
+import { battleUrl, shareInvite } from '@/lib/invite';
+import { radius, space } from '@/lib/theme';
+import { useApi } from '@/lib/use-api';
+import { usePalette } from '@/lib/use-palette';
+
+const MD = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+
+export function BattleSection({ group }: { group: Group }) {
+  const c = usePalette();
+  const battle = useApi((signal) => getGroupBattle(group.id, signal), [group.id]);
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<'avg' | 'challenge'>('avg');
+  const [challengeId, setChallengeId] = useState<string | null>(null);
+  const [confirmStop, setConfirmStop] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [shownUrl, setShownUrl] = useState<string | null>(null);
+
+  const copy = async (code: string) => {
+    const url = battleUrl(code);
+    const r = await shareInvite(url, `${group.name} 팀 대결`);
+    setShownUrl(r === 'failed' ? url : null);
+    setNote(
+      r === 'copied'
+        ? '대결 링크를 복사했어요. 상대 그룹 주인에게 보내요'
+        : r === 'failed'
+          ? '복사가 안 돼요. 아래 링크를 길게 눌러 복사해요'
+          : null,
+    );
+  };
+  const run = async (fn: () => Promise<unknown>, fail: string) => {
+    if (busy) return;
+    setBusy(true);
+    setNote(null);
+    try {
+      await fn();
+    } catch (e) {
+      setNote(e instanceof ApiError ? e.message : fail);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (battle.data === undefined) return null; // 불러오는 중·실패 — 대결 칸만 숨김
+  const b: Battle | null = battle.data;
+  const canStart = group.isOwner && group.members.length >= 2;
+
+  return (
+    <View style={[styles.box, { borderColor: c.line }]}>
+      <Text kind="strong">팀 대결</Text>
+      {!b ? (
+        !canStart ? (
+          <Text kind="xs" color="inkSub">
+            {group.isOwner
+              ? '2명 이상이면 다른 팀과 대결할 수 있어요'
+              : '그룹 주인이 다른 팀에 대결을 신청할 수 있어요'}
+          </Text>
+        ) : !open ? (
+          <Button kind="text" onPress={() => setOpen(true)}>
+            다른 팀에 대결 신청
+          </Button>
+        ) : (
+          <View style={styles.form}>
+            <Text kind="xs" color="inkSub">
+              시간이 많은 팀이 아니라 각자 목표를 잘 채운 팀이 이겨요(평균 달성률)
+            </Text>
+            <View style={styles.chips}>
+              <Chip label="그룹 챌린지 전부 평균" on={mode === 'avg'} onPress={() => setMode('avg')} />
+              <Chip
+                label="챌린지 하나로"
+                on={mode === 'challenge'}
+                onPress={() => setMode('challenge')}
+                disabled={group.challenges.length === 0}
+              />
+            </View>
+            {mode === 'challenge' ? (
+              <View style={styles.chips}>
+                {group.challenges.map((ch) => (
+                  <Chip key={ch.id} label={ch.name} on={challengeId === ch.id} onPress={() => setChallengeId(ch.id)} />
+                ))}
+              </View>
+            ) : null}
+            <View style={styles.rowEnd}>
+              <Button kind="text" onPress={() => setOpen(false)} disabled={busy}>
+                취소
+              </Button>
+              <Button
+                kind="secondary"
+                busy={busy}
+                disabled={mode === 'challenge' && !challengeId}
+                onPress={() =>
+                  void run(async () => {
+                    const made = await createBattle(
+                      group.id,
+                      mode === 'avg' ? { mode } : { mode, challengeId: challengeId as string },
+                    );
+                    setOpen(false);
+                    battle.reload();
+                    if (made.inviteCode) await copy(made.inviteCode);
+                  }, '대결을 신청하지 못했어요')
+                }
+              >
+                초대 링크 만들기
+              </Button>
+            </View>
+          </View>
+        )
+      ) : b.status === 'invited' ? (
+        <>
+          <Text kind="sub" color="inkSub">
+            상대 팀을 기다리는 중 · {b.mode === 'avg' ? '그룹 챌린지 평균' : `챌린지 ‘${b.myChallengeName ?? ''}’`}
+          </Text>
+          <View style={styles.rowWrap}>
+            {b.inviteCode ? (
+              <Button kind="secondary" onPress={() => void copy(b.inviteCode as string)}>
+                대결 링크 복사
+              </Button>
+            ) : null}
+            {b.canStop ? (
+              <Button
+                kind="text"
+                onPress={() => void run(async () => (await stopBattle(b.id), battle.reload()), '취소하지 못했어요')}
+                disabled={busy}
+              >
+                초대 취소
+              </Button>
+            ) : null}
+          </View>
+        </>
+      ) : (
+        <>
+          <Text kind="body2">
+            vs {b.opponent?.name ?? '상대 팀'}
+            <Text kind="xs" color="inkSub">
+              {`  ${b.opponent?.memberCount ?? 0}명`}
+            </Text>
+          </Text>
+          <Text kind="xs" color="inkSub">
+            {b.weekStart ? `${MD(b.weekStart)} 주부터` : ''}
+            {b.mode === 'avg'
+              ? ' · 그룹 챌린지 평균'
+              : ` · 우리 ‘${b.myChallengeName ?? ''}’ vs ‘${b.theirChallengeName ?? ''}’`}
+            {b.stopped ? ` · ${b.weekStart ? MD(b.weekStart) : '이번'} 주까지만` : ' · 매주 이어져요'}
+          </Text>
+          {b.canStop ? (
+            confirmStop ? (
+              <View style={styles.rowEnd}>
+                <Text kind="xs" color="inkSub" style={styles.grow}>
+                  이번 주까지만 하고 끝나요
+                </Text>
+                <Button kind="text" onPress={() => setConfirmStop(false)} disabled={busy}>
+                  취소
+                </Button>
+                <Button
+                  kind="secondary"
+                  busy={busy}
+                  onPress={() =>
+                    void run(
+                      async () => (await stopBattle(b.id), setConfirmStop(false), battle.reload()),
+                      '그만두지 못했어요',
+                    )
+                  }
+                >
+                  그만두기
+                </Button>
+              </View>
+            ) : (
+              <Button kind="text" onPress={() => setConfirmStop(true)}>
+                대결 그만두기
+              </Button>
+            )
+          ) : null}
+        </>
+      )}
+      {note ? (
+        <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+          {note}
+        </Text>
+      ) : null}
+      {shownUrl ? (
+        <Text kind="xs" selectable>
+          {shownUrl}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: { gap: space.s, borderTopWidth: 1, paddingTop: space.m, borderRadius: radius.m },
+  form: { gap: space.s },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  rowEnd: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.s, flexWrap: 'wrap' },
+  rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  grow: { flex: 1 },
+});

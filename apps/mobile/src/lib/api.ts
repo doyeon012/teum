@@ -231,6 +231,28 @@ export function dismissSuggestion(key: string): Promise<void> {
   return call<void>('/v1/dismissals', { method: 'POST', body: JSON.stringify({ key, week: 'current' }) });
 }
 
+// 팀 대결(#42) — 초대 만들기·우리 그룹 대결·초대 미리보기·수락·그만두기
+export type Battle = components['schemas']['BattleDto'];
+export type BattleInvite = components['schemas']['BattleInvitePreviewDto'];
+export function createBattle(groupId: string, body: components['schemas']['CreateBattleDto']): Promise<Battle> {
+  return call<Battle>(`/v1/groups/${groupId}/battles`, { method: 'POST', body: JSON.stringify(body) });
+}
+export async function getGroupBattle(groupId: string, signal?: AbortSignal): Promise<Battle | null> {
+  return (await call<components['schemas']['GroupBattleDto']>(`/v1/groups/${groupId}/battle`, { signal })).battle;
+}
+export function getBattleInvite(code: string, signal?: AbortSignal): Promise<BattleInvite> {
+  return call<BattleInvite>(`/v1/battles/invite/${encodeURIComponent(code)}`, { signal });
+}
+export function acceptBattle(code: string, body: components['schemas']['AcceptBattleDto']): Promise<Battle> {
+  return call<Battle>(`/v1/battles/invite/${encodeURIComponent(code)}/accept`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+export function stopBattle(id: string): Promise<void> {
+  return call<void>(`/v1/battles/${id}/stop`, { method: 'POST' });
+}
+
 export const apiBaseUrl = BASE_URL;
 
 // 관리자 29번. 커서 방식(API 1장): 앞 응답의 nextCursor 를 넘기면 다음 장.
