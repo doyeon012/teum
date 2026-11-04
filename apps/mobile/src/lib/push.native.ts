@@ -11,6 +11,7 @@ import { Platform } from 'react-native';
 
 import { deletePushSubscription, putPushSubscription } from '@/lib/api';
 import { kvDelete, kvGet, kvSet } from '@/lib/kv';
+import { isAppPath } from '@/lib/notify';
 
 export type PushState = 'unsupported' | 'undetermined' | 'denied' | 'granted';
 export type EnableResult =
@@ -75,12 +76,13 @@ export async function disablePush(): Promise<void> {
   kvDelete(KEY);
 }
 
+// 알림 data.url 이 앱 안 경로인지 — '//x' 는 expo-router 가 https://x 외부 링크로 열어 막는다(#90)
 // 알림을 눌러 열면 그 화면으로(data.url — 서버가 넣음: /review · /week · /today · /challenges)
 export function usePushRouting(): void {
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener((r) => {
       const url = (r.notification.request.content.data as { url?: string } | undefined)?.url;
-      if (url && url.startsWith('/')) router.push(url as Href);
+      if (isAppPath(url)) router.push(url as Href);
     });
     return () => sub.remove();
   }, []);

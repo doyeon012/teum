@@ -22,7 +22,7 @@ type Outcome = 'carry' | 'stop';
 export default function ReviewScreen() {
   const c = usePalette();
   const { week: param } = useLocalSearchParams<{ week?: string }>();
-  const week = param ?? 'current';
+  const week = param && /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : 'current'; // 경로에 그대로 들어가서 모양만 받음(#90 — '../admin' 같은 값)
   const review = useApi((signal) => getReview(week, signal), [week]);
   const [picked, setPicked] = useState<Record<string, Outcome>>({}); // 이번에 바꾼 것만 — 나머지는 서버의 고른 값(없으면 '여기까지')
   const [busy, setBusy] = useState(false);

@@ -41,3 +41,8 @@ export function prefsSummary(
 export function stepHour(hour: number, d: number): number {
   return (((hour + d) % 24) + 24) % 24;
 }
+
+// 알림 data.url 이 앱 안 경로인지(#90) — '/' 하나로 시작, '//'·'/\\'(외부 링크로 열림) 아님
+export function isAppPath(url: unknown): url is string {
+  return typeof url === 'string' && /^\/(?![/\\])/.test(url);
+}

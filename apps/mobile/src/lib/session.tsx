@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { ApiError, getMe, getTimetables, loginWithGoogle, loginWithLinkCode, type Me } from '@/lib/api';
 import { clearToken, loadToken, onAuthLost } from '@/lib/session-store';
 import { disablePush } from '@/lib/push';
+import { forgetToday } from '@/lib/records';
 
 type Status = 'checking' | 'out' | 'in';
 type Session = {
@@ -84,6 +85,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => {
     const done = () => {
       clearToken();
+      forgetToday();
       setMe(null);
       setHasTimetable(null);
       setStatus('out');
