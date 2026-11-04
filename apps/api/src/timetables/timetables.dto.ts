@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
+import { ShiftCodeDto } from './shift-codes.dto.js';
 import {
   ArrayMaxSize,
   Equals,
@@ -62,9 +63,10 @@ export class TimetableDto {
   @ApiProperty({ type: [BlockDto] }) blocks: BlockDto[];
 }
 
-// 교대 코드는 ④에서 여기에 더한다.
 export class TimetablesDto {
   @ApiProperty({ type: [TimetableDto] }) timetables: TimetableDto[];
+  @ApiProperty({ type: [ShiftCodeDto], description: '교대 근무 코드(#31) — 지금 쓰는 것, 순서대로' })
+  shiftCodes: ShiftCodeDto[];
 }
 
 export class CreateTimetableDto {

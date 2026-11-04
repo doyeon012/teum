@@ -7,11 +7,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TimetableGrid } from '@/components/timetable-grid';
 import { TimetableListSheet } from '@/components/timetable-list-sheet';
+import { ShiftCodesSheet } from '@/components/shift-codes-sheet';
 import { Button, Chip, Loading, Pressable, Sheet, Text, TimeStepper, Warn } from '@/components/ui';
 import {
   ApiError,
   type BlockInput,
   createTimetable,
+  getShiftCodes,
   getTimetables,
   patchMe,
   previewGap,
@@ -69,7 +71,11 @@ export default function TimetableScreen() {
   const current = all.find((t) => t.id === pickedId) ?? all.find((t) => t.isDefault);
   return (
     <>
-      <Editor key={current?.id ?? 'new'} current={current} onOpenList={all.length ? () => setListOpen(true) : undefined} />
+      <Editor
+        key={current?.id ?? 'new'}
+        current={current}
+        onOpenList={all.length ? () => setListOpen(true) : undefined}
+      />
       {listOpen ? (
         <TimetableListSheet
           timetables={all}
@@ -113,6 +119,8 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
   const [mealsAsGap, setMealsAsGap] = useState(me?.mealsAsGap ?? false);
   const [seed, setSeed] = useState<Seed | null>(null);
   const [basicOpen, setBasicOpen] = useState(false);
+  const [codesOpen, setCodesOpen] = useState(false); // 교대 근무 코드(#31)
+  const codes = useApi((signal) => getShiftCodes(signal));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -263,6 +271,13 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
           <Chip key={chip.label} label={`+ ${chip.label}`} onPress={() => openChip(chip)} />
         ))}
         <Chip label="+ 직접" onPress={() => setSeed({ label: '', days: [], start: 9 * 60, end: 10 * 60 })} />
+        {/* 교대근무 유형이거나 코드가 있으면 — 근무 시각은 코드로, 매주 근무표는 6번에서(#31) */}
+        {types.includes('shift') || (codes.data?.length ?? 0) > 0 ? (
+          <Chip
+            label={codes.data?.length ? `근무 코드 ${codes.data.length}개` : '근무 코드'}
+            onPress={() => setCodesOpen(true)}
+          />
+        ) : null}
       </ScrollView>
       {hint ? (
         <Text kind="xs" color="inkSub" style={styles.hint}>
@@ -296,6 +311,16 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
           others={[...basicList, ...fixed.filter((_, i) => i !== seed.index)]}
           onClose={() => setSeed(null)}
           onApply={(blocks) => applySeed(blocks, seed.index)}
+        />
+      ) : null}
+      {codesOpen && codes.data ? (
+        <ShiftCodesSheet
+          initial={codes.data}
+          onClose={() => setCodesOpen(false)}
+          onSaved={() => {
+            setCodesOpen(false);
+            codes.reload();
+          }}
         />
       ) : null}
       {basicOpen ? (
@@ -538,7 +563,9 @@ function BasicSheet({
           <DayChips
             days={ALL_DAYS.filter((d) => b.rest.evening[d] !== null)}
             onChange={(days) =>
-              setRest({ evening: ALL_DAYS.map((d) => (days.includes(d) ? (b.rest.evening[d] ?? mainEvening(b.rest)) : null)) })
+              setRest({
+                evening: ALL_DAYS.map((d) => (days.includes(d) ? (b.rest.evening[d] ?? mainEvening(b.rest)) : null)),
+              })
             }
           />
         </LifeRow>
@@ -632,7 +659,9 @@ function restText(r: Rest): string {
   r.evening.forEach((v, d) => {
     if (v !== null) byTime.set(v, [...(byTime.get(v) ?? []), d]);
   });
-  const parts = [...byTime.entries()].sort((a, b) => a[1][0]! - b[1][0]!).map(([v, days]) => `${daysText(days)} ${clock(v)}`);
+  const parts = [...byTime.entries()]
+    .sort((a, b) => a[1][0]! - b[1][0]!)
+    .map(([v, days]) => `${daysText(days)} ${clock(v)}`);
   return parts.length ? `${parts.join(' · ')}부터` : '안 둬요';
 }
 

@@ -1,6 +1,18 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsString, IsUUID, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsInt,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { BlockInput } from '../timetables/timetables.dto.js';
 import { BUNDLES, type Bundle } from './gap.js';
 
@@ -72,7 +84,11 @@ export class WeekExceptionDto {
 }
 
 export class PutWeekExceptionsDto {
-  @ApiProperty({ type: [WeekExceptionDto], maxItems: 50, description: '그 주 예외 전체(통째로 바꿈). 빈 배열이면 다 지움' })
+  @ApiProperty({
+    type: [WeekExceptionDto],
+    maxItems: 50,
+    description: '그 주 예외 전체(통째로 바꿈). 빈 배열이면 다 지움',
+  })
   @IsArray()
   @ArrayMaxSize(50)
   @ValidateNested({ each: true })
@@ -94,15 +110,40 @@ export class PutWeekRestDto {
   on: boolean;
 }
 
+export class WeekShiftDto {
+  @ApiProperty({ example: '2026-11-02' }) date: string;
+  @ApiProperty() codeId: string;
+  @ApiProperty({ example: 'N' }) code: string;
+}
+
+// PUT /v1/weeks/{week}/shifts 입력(#31) — 그 주 근무표 통째로(없는 날 = 시간표대로)
+export class WeekShiftInput {
+  @ApiProperty({ example: '2026-11-02' }) @Matches(/^\d{4}-\d{2}-\d{2}$/) date: string;
+  @ApiProperty({ format: 'uuid' }) @IsUUID() codeId: string;
+}
+
+export class PutWeekShiftsDto {
+  @ApiProperty({ type: [WeekShiftInput], maxItems: 7 })
+  @IsArray()
+  @ArrayMaxSize(7)
+  @ValidateNested({ each: true })
+  @Type(() => WeekShiftInput)
+  shifts: WeekShiftInput[];
+}
+
 export class WeekDto {
   @ApiProperty({ example: '2026-10-19', description: 'KST 월요일' }) weekStart: string;
   @ApiProperty({ description: '그 주가 쓰는 시간표(보관된 옛 행일 수 있음 — 고치면 새 행이라)' }) timetableId: string;
   @ApiProperty({ example: '평소' }) timetableName: string;
   @ApiProperty({ description: '쉬어가는 주' }) isRest: boolean;
-  @ApiProperty({ description: "목표 조정 제안에 '그대로'를 골랐음(#33) — 그 주엔 다시 안 묻는다" }) adjustDismissed: boolean;
-  @ApiProperty({ description: '이번 주만 다른 일정을 빼고 계산한 틈(분) — 조정 제안의 기준(#33)' }) plainGapMinutes: number;
+  @ApiProperty({ description: "목표 조정 제안에 '그대로'를 골랐음(#33) — 그 주엔 다시 안 묻는다" })
+  adjustDismissed: boolean;
+  @ApiProperty({ description: '이번 주만 다른 일정을 빼고 계산한 틈(분) — 조정 제안의 기준(#33)' })
+  plainGapMinutes: number;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) finalizedAt: Date | null;
   @ApiProperty({ type: GapDto, description: '이번 주만 다른 일정까지 반영한 틈(#30)' }) gap: GapDto;
   @ApiProperty({ type: [WeekExceptionDto], description: '그 주 이번 주만 다른 일정(날짜·시각 순)' })
   exceptions: WeekExceptionDto[];
+  @ApiProperty({ type: [WeekShiftDto], description: '그 주 근무표(#31) — 날짜 순, 없는 날은 시간표대로' })
+  shifts: WeekShiftDto[];
 }

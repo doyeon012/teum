@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, type EntityManager, IsNull } from 'typeorm';
+import { DataSource, type EntityManager, In, IsNull } from 'typeorm';
 import { apiError } from '../common/errors.js';
 import { TimetableBlock } from './timetable-block.entity.js';
 import { Timetable } from './timetable.entity.js';
 import type { BlockInput, CreateTimetableDto, TimetableDto, UpdateTimetableDto } from './timetables.dto.js';
+import { ShiftCode } from './shift-code.entity.js';
+import type { ShiftCodeDto, ShiftCodeInput } from './shift-codes.dto.js';
 
 const DAY = 1440;
 
@@ -28,6 +30,54 @@ async function lockUser(em: EntityManager, userId: string): Promise<void> {
 @Injectable()
 export class TimetablesService {
   constructor(@InjectDataSource() private readonly db: DataSource) {}
+
+  // 교대 근무 코드(#31). 지금 쓰는 것(보관 안 된 것)을 순서대로.
+  async shiftCodes(userId: string): Promise<ShiftCodeDto[]> {
+    const rows = await this.db
+      .getRepository(ShiftCode)
+      .find({ where: { userId, archivedAt: IsNull() }, order: { sort: 'ASC', createdAt: 'ASC' } });
+    return rows.map(toCodeDto);
+  }
+
+  // 다른 모듈(weeks)용 조회: 근무표가 가리키는 코드(보관됐어도 — 지난 주 틈이 바뀌지 않게). 내 것만.
+  async shiftCodesByIds(userId: string, ids: string[]): Promise<Map<string, ShiftCode>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.db.getRepository(ShiftCode).find({ where: { userId, id: In(ids) } });
+    return new Map(rows.map((r) => [r.id, r]));
+  }
+
+  // 코드 전체 교체(#31). 보낸 것만 남긴다 — id 있으면 고치기(내 것·보관 안 된 것), 없으면 새로. 빠진 코드는 지우되,
+  // 근무표가 가리키면 FK(RESTRICT)에 막혀 보관(archived_at)으로 — weeks 표를 읽지 않고 DB 가 판단(모듈 방향 지킴).
+  async putShiftCodes(userId: string, list: ShiftCodeInput[]): Promise<ShiftCodeDto[]> {
+    const names = list.map((x) => x.code.trim());
+    if (names.some((n) => !n || n.length > 4 || /\p{Cc}/u.test(n))) throw apiError('VALIDATION', '코드는 1~4자예요');
+    if (new Set(names).size !== names.length) throw apiError('VALIDATION', '같은 코드가 두 번 있어요');
+    const rows = list.map((x, i) => checkCode(x, names[i], i));
+    await this.db.transaction(async (em) => {
+      await lockUser(em, userId);
+      const repo = em.getRepository(ShiftCode);
+      const cur = await repo.find({ where: { userId, archivedAt: IsNull() } });
+      const keep = new Set<string>();
+      for (const r of rows) {
+        if (r.id) {
+          if (!cur.some((c) => c.id === r.id)) throw apiError('NOT_FOUND');
+          keep.add(r.id);
+          await repo.update(r.id, { ...r.fields });
+        } else await repo.insert({ userId, ...r.fields, archivedAt: null });
+      }
+      for (const c of cur.filter((c) => !keep.has(c.id))) {
+        try {
+          await em.query('SAVEPOINT drop_code');
+          await repo.delete(c.id);
+          await em.query('RELEASE SAVEPOINT drop_code');
+        } catch {
+          await em.query('ROLLBACK TO SAVEPOINT drop_code'); // 근무표가 가리킴 → 보관
+          await repo.update(c.id, { archivedAt: new Date() });
+        }
+      }
+    });
+    return this.shiftCodes(userId);
+  }
 
   async list(userId: string): Promise<TimetableDto[]> {
     const rows = await this.db.getRepository(Timetable).find({
@@ -132,10 +182,12 @@ export class TimetablesService {
   // 탈퇴(#90 A안, 11-03) — admin AccountService 가 한 트랜잭션(em)에서 부른다. 정책: 확정 숫자(user_weeks·member_periods)만 남기고 개인 내용은 지운다.
   // 시간표 행은 user_weeks.timetable_id 가 가리켜(NO ACTION) 못 지운다 — 블록(실제 일정)만 지우고 이름은 가린다.
   async purgeForWithdraw(em: EntityManager, userId: string): Promise<void> {
-    await em.query(`DELETE FROM timetable_blocks WHERE timetable_id IN (SELECT id FROM timetables WHERE user_id = $1)`, [userId]);
+    await em.query(
+      `DELETE FROM timetable_blocks WHERE timetable_id IN (SELECT id FROM timetables WHERE user_id = $1)`,
+      [userId],
+    );
     await em.query(`UPDATE timetables SET name = '(탈퇴 ' || left(id::text, 8) || ')' WHERE user_id = $1`, [userId]);
   }
-
 }
 
 function toDto(t: Timetable): TimetableDto {
@@ -143,4 +195,42 @@ function toDto(t: Timetable): TimetableDto {
     .sort((a, b) => a.weekday - b.weekday || a.startMin - b.startMin)
     .map(({ id, weekday, startMin, endMin, kind, label }) => ({ id, weekday, startMin, endMin, kind, label }));
   return { id: t.id, name: t.name, isDefault: t.isDefault, createdAt: t.createdAt, blocks };
+}
+
+function toCodeDto(c: ShiftCode): ShiftCodeDto {
+  return {
+    id: c.id,
+    code: c.code,
+    workStartMin: c.workStartMin,
+    workEndMin: c.workEndMin,
+    sleepStartMin: c.sleepStartMin,
+    sleepEndMin: c.sleepEndMin,
+    sleepDayOffset: c.sleepDayOffset,
+  };
+}
+
+// 코드 한 줄 검사: 근무는 둘 다 있거나 둘 다 없음(OFF), 시작≠끝(끝 ≤ 시작이면 다음 날). 잠도 둘 다 또는 없음, 하루 안 시작 < 끝.
+function checkCode(x: ShiftCodeInput, code: string, sort: number) {
+  const ws = x.workStartMin ?? null;
+  const we = x.workEndMin ?? null;
+  const ss = x.sleepStartMin ?? null;
+  const se = x.sleepEndMin ?? null;
+  if ((ws === null) !== (we === null)) throw apiError('VALIDATION', '근무는 시작·끝을 같이 넣어요');
+  if (ws !== null && ws === we) throw apiError('VALIDATION', '근무 시작과 끝이 같아요');
+  if ((ss === null) !== (se === null)) throw apiError('VALIDATION', '근무 뒤 잠은 시작·끝을 같이 넣어요');
+  if (ss !== null && se !== null && ss >= se)
+    throw apiError('VALIDATION', '근무 뒤 잠은 하루 안에서 시작이 끝보다 앞이어야 해요');
+  return {
+    id: x.id,
+    fields: {
+      code,
+      workStartMin: ws,
+      workEndMin: we,
+      workEndsNextDay: ws !== null && we !== null && we <= ws,
+      sleepStartMin: ss,
+      sleepEndMin: se,
+      sleepDayOffset: ss === null ? 0 : (x.sleepDayOffset ?? 0),
+      sort,
+    },
+  };
 }

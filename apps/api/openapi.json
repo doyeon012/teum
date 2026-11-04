@@ -319,6 +319,42 @@
         ]
       }
     },
+    "/v1/shift-codes": {
+      "put": {
+        "operationId": "ShiftCodesController_put_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutShiftCodesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "보낸 순서대로. id 있으면 고치기(남의·보관된 것 404), 없으면 새로. 코드 1~4자·겹치면 400, 10개까지",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftCodesDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "timetables"
+        ]
+      }
+    },
     "/v1/categories": {
       "get": {
         "operationId": "CategoriesController_list_v1",
@@ -500,6 +536,51 @@
         "responses": {
           "200": {
             "description": "이번 주만 다른 일정 통째로 바꿈 → 다시 계산한 그 주 묶음. 이번 주만(다음 주는 400), 확정된 주는 409 PERIOD_FINALIZED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "weeks"
+        ]
+      }
+    },
+    "/v1/weeks/{week}/shifts": {
+      "put": {
+        "operationId": "WeeksController_putShifts_v1",
+        "parameters": [
+          {
+            "name": "week",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PutWeekShiftsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "이번 주 근무표 통째로(#31) → 다시 계산한 그 주 묶음. 근무·근무 뒤 잠이 바쁜 시간으로. 이번 주만(400), 하루 코드 하나, 지금 쓰는 내 코드만(404), 확정된 주 409",
             "content": {
               "application/json": {
                 "schema": {
@@ -2487,6 +2568,50 @@
           "blocks"
         ]
       },
+      "ShiftCodeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "N"
+          },
+          "workStartMin": {
+            "type": "number",
+            "nullable": true,
+            "description": "근무 시작(분). OFF 면 null"
+          },
+          "workEndMin": {
+            "type": "number",
+            "nullable": true,
+            "description": "근무 끝(분). 시작보다 작거나 같으면 다음 날"
+          },
+          "sleepStartMin": {
+            "type": "number",
+            "nullable": true,
+            "description": "근무 뒤 잠 시작(분, 하루 안)"
+          },
+          "sleepEndMin": {
+            "type": "number",
+            "nullable": true
+          },
+          "sleepDayOffset": {
+            "type": "number",
+            "description": "근무 뒤 잠이 그날(0) · 다음 날(1)"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "workStartMin",
+          "workEndMin",
+          "sleepStartMin",
+          "sleepEndMin",
+          "sleepDayOffset"
+        ]
+      },
       "TimetablesDto": {
         "type": "object",
         "properties": {
@@ -2495,10 +2620,18 @@
             "items": {
               "$ref": "#/components/schemas/TimetableDto"
             }
+          },
+          "shiftCodes": {
+            "description": "교대 근무 코드(#31) — 지금 쓰는 것, 순서대로",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShiftCodeDto"
+            }
           }
         },
         "required": [
-          "timetables"
+          "timetables",
+          "shiftCodes"
         ]
       },
       "BlockInput": {
@@ -2592,6 +2725,78 @@
             }
           }
         }
+      },
+      "ShiftCodeInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "있던 코드를 고칠 때(근무표가 가리키는 id 그대로)"
+          },
+          "code": {
+            "type": "string",
+            "example": "N",
+            "description": "1~4자"
+          },
+          "workStartMin": {
+            "type": "number",
+            "nullable": true
+          },
+          "workEndMin": {
+            "type": "number",
+            "nullable": true
+          },
+          "sleepStartMin": {
+            "type": "number",
+            "nullable": true
+          },
+          "sleepEndMin": {
+            "type": "number",
+            "nullable": true
+          },
+          "sleepDayOffset": {
+            "type": "number",
+            "enum": [
+              0,
+              1
+            ],
+            "default": 0
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "PutShiftCodesDto": {
+        "type": "object",
+        "properties": {
+          "codes": {
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShiftCodeInput"
+            }
+          }
+        },
+        "required": [
+          "codes"
+        ]
+      },
+      "ShiftCodesDto": {
+        "type": "object",
+        "properties": {
+          "shiftCodes": {
+            "description": "지금 쓰는 코드(보관 안 된 것), 순서대로",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShiftCodeDto"
+            }
+          }
+        },
+        "required": [
+          "shiftCodes"
+        ]
       },
       "CategoryDto": {
         "type": "object",
@@ -2826,6 +3031,27 @@
           "removes"
         ]
       },
+      "WeekShiftDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-11-02"
+          },
+          "codeId": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "example": "N"
+          }
+        },
+        "required": [
+          "date",
+          "codeId",
+          "code"
+        ]
+      },
       "WeekDto": {
         "type": "object",
         "properties": {
@@ -2873,6 +3099,13 @@
             "items": {
               "$ref": "#/components/schemas/WeekExceptionDto"
             }
+          },
+          "shifts": {
+            "description": "그 주 근무표(#31) — 날짜 순, 없는 날은 시간표대로",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekShiftDto"
+            }
           }
         },
         "required": [
@@ -2884,7 +3117,8 @@
           "plainGapMinutes",
           "finalizedAt",
           "gap",
-          "exceptions"
+          "exceptions",
+          "shifts"
         ]
       },
       "PutWeekExceptionsDto": {
@@ -2901,6 +3135,38 @@
         },
         "required": [
           "exceptions"
+        ]
+      },
+      "WeekShiftInput": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-11-02"
+          },
+          "codeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "date",
+          "codeId"
+        ]
+      },
+      "PutWeekShiftsDto": {
+        "type": "object",
+        "properties": {
+          "shifts": {
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekShiftInput"
+            }
+          }
+        },
+        "required": [
+          "shifts"
         ]
       },
       "PutWeekTimetableDto": {
