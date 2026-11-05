@@ -7,10 +7,11 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { router, type Href } from 'expo-router';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
-import { deletePushSubscription, putPushSubscription } from '@/lib/api';
+import { ApiError, deletePushSubscription, deletePushSubscriptionAs, putPushSubscription } from '@/lib/api';
 import { kvDelete, kvGet, kvSet } from '@/lib/kv';
+import { loadToken } from '@/lib/session-store';
 import { isAppPath } from '@/lib/notify';
 
 export type PushState = 'unsupported' | 'undetermined' | 'denied' | 'granted';
@@ -18,6 +19,7 @@ export type EnableResult =
   | { ok: true }
   | { ok: false; reason: 'unsupported' | 'denied' | 'no-project' | 'simulator' | 'error'; message?: string };
 const KEY = 'teum.pushToken';
+const CLEANUP_KEY = 'teum.pushCleanup'; // 오프라인 로그아웃으로 못 지운 구독 { token, auth }(#124)
 
 // 앱이 켜져 있을 때 온 알림도 위에 보이게
 Notifications.setNotificationHandler({
@@ -70,20 +72,43 @@ export async function disablePush(): Promise<void> {
   if (!token) return;
   try {
     await deletePushSubscription(token);
-  } catch {
-    // 404(이미 없음)·오프라인 — 발송 크론이 DeviceNotRegistered 로도 정리함
+  } catch (e) {
+    // 오프라인·서버 오류면 그때 토큰과 함께 기억해 두고 다음에 앱을 열 때 지운다 — 안 그러면 이 폰에 앞 사람 알림이 계속 감(#124). 404(이미 없음)는 끝
+    const auth = loadToken();
+    if (!(e instanceof ApiError && e.status === 404) && auth) {
+      kvSet(CLEANUP_KEY, JSON.stringify({ token, auth }));
+    }
   }
   kvDelete(KEY);
+}
+
+// 기억해 둔 구독 지우기 다시 시도 — 앱을 열 때·앞으로 올 때(usePushRouting)
+export async function retryPushCleanup(): Promise<void> {
+  const raw = kvGet(CLEANUP_KEY);
+  if (!raw) return;
+  try {
+    const { token, auth } = JSON.parse(raw) as { token: string; auth: string };
+    if ((await deletePushSubscriptionAs(token, auth)) === 'done') kvDelete(CLEANUP_KEY);
+  } catch {
+    kvDelete(CLEANUP_KEY); // 깨진 값
+  }
 }
 
 // 알림 data.url 이 앱 안 경로인지 — '//x' 는 expo-router 가 https://x 외부 링크로 열어 막는다(#90)
 // 알림을 눌러 열면 그 화면으로(data.url — 서버가 넣음: /review · /week · /today · /challenges)
 export function usePushRouting(): void {
   useEffect(() => {
+    void retryPushCleanup();
+    const app = AppState.addEventListener('change', (s) => {
+      if (s === 'active') void retryPushCleanup();
+    });
     const sub = Notifications.addNotificationResponseReceivedListener((r) => {
       const url = (r.notification.request.content.data as { url?: string } | undefined)?.url;
       if (isAppPath(url)) router.push(url as Href);
     });
-    return () => sub.remove();
+    return () => {
+      sub.remove();
+      app.remove();
+    };
   }, []);
 }

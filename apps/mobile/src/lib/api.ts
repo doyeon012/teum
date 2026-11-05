@@ -272,6 +272,19 @@ export function putPushSubscription(token: string, platform: 'ios' | 'android'):
 export function deletePushSubscription(token: string): Promise<void> {
   return call<void>(`/v1/push-subscriptions?token=${encodeURIComponent(token)}`, { method: 'DELETE' });
 }
+// 오프라인 로그아웃 뒤 남은 구독 지우기(#124) — 그때의 토큰으로. 지금 로그인과 섞이지 않게 call() 을 안 씀(401 이 지금 세션을 끝내면 안 돼서).
+// 결과: 'done'(지움·이미 없음·그 토큰이 끝남 — 더 할 게 없음) / 'retry'(오프라인·서버 오류)
+export async function deletePushSubscriptionAs(token: string, authToken: string): Promise<'done' | 'retry'> {
+  try {
+    const res = await fetch(`${BASE_URL}/v1/push-subscriptions?token=${encodeURIComponent(token)}`, {
+      method: 'DELETE',
+      headers: { 'X-Client': CLIENT, Authorization: `Bearer ${authToken}` },
+    });
+    return res.ok || res.status === 401 || res.status === 403 || res.status === 404 ? 'done' : 'retry';
+  } catch {
+    return 'retry';
+  }
+}
 export function sendTestPush(): Promise<components['schemas']['TestPushResultDto']> {
   return call('/v1/push-subscriptions/test', { method: 'POST' });
 }

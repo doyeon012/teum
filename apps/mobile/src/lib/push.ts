@@ -11,6 +11,7 @@ export async function enablePush(): Promise<EnableResult> {
   return { ok: false, reason: 'unsupported' };
 }
 export async function disablePush(): Promise<void> {}
+export async function retryPushCleanup(): Promise<void> {}
 export function savedPushToken(): string | null {
   return null;
 }

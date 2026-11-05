@@ -16,6 +16,7 @@ import {
   sameAsSent,
   toEvent,
   unmarkSent,
+  timerAfterQueue,
   withPending,
   type QueueFields,
   type QueueItem,
@@ -239,6 +240,7 @@ export async function getToday(signal?: AbortSignal): Promise<Today> {
   return {
     ...body,
     challenges: withPending(body.challenges, q, inFlight),
+    timer: timerAfterQueue(body.timer, q),
     offsetMs: offline ? 0 : clockOffset(body.server_now, fetchedAt),
     fetchedAt,
     offline,
