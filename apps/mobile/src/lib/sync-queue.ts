@@ -134,6 +134,12 @@ export function withPending<C extends ProgressCard>(cards: C[], q: QueueItem[], 
   });
 }
 
+// 켜진 타이머를 큐에서 이미 끄거나 지웠으면(오프라인) 화면에선 꺼진 것으로(#124) — 서버 캐시의 timer 가 그대로라 계속 켜져 보이던 것
+export function timerAfterQueue<T extends { id: string }>(timer: T | null, q: QueueItem[]): T | null {
+  if (!timer) return null;
+  return q.some((it) => (it.op === 'timer_stop' || it.op === 'delete') && it.recordId === timer.id) ? null : timer;
+}
+
 // ⏳ 에 보일 수: 올라가는 중인 것은 빼고(온라인에서 누를 때마다 깜빡이지 않게), 되돌린 create 와 그 delete 는 둘 다 뺀다
 export function pendingCount(q: QueueItem[], inFlight: Set<string> = new Set()): number {
   const deleted = new Set(q.filter((it) => it.op === 'delete' && it.targetClientEventId).map((it) => it.targetClientEventId));

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  timerAfterQueue,
   dropSettled,
   enqueueCreate,
   enqueueDelete,
@@ -120,5 +121,16 @@ describe('리뷰 11-02 반영', () => {
     assert.equal(sameAsSent({ op: 'update', clientEventId: 'u', recordId: 'R', minutes: 20 }, server), true);
     assert.equal(sameAsSent({ op: 'update', clientEventId: 'u', recordId: 'R', minutes: 25 }, server), false);
     assert.equal(sameAsSent({ op: 'update', clientEventId: 'u', recordId: 'R', endedAt: '2026-11-02T12:00:00+09:00' }, server), true);
+  });
+});
+
+describe('오프라인으로 끈 타이머(#124)', () => {
+  it('큐에 그 타이머의 끄기·지우기가 있으면 꺼진 것으로', () => {
+    const timer = { id: 'T', challengeId: 'c' };
+    assert.equal(timerAfterQueue(timer, []), timer);
+    assert.equal(timerAfterQueue(timer, [{ op: 'timer_stop', clientEventId: 'x', recordId: 'T' }]), null);
+    assert.equal(timerAfterQueue(timer, [{ op: 'delete', clientEventId: 'y', recordId: 'T' }]), null);
+    assert.equal(timerAfterQueue(timer, [{ op: 'timer_stop', clientEventId: 'z', recordId: 'OTHER' }]), timer);
+    assert.equal(timerAfterQueue(null, []), null);
   });
 });
