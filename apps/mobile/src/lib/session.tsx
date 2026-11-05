@@ -42,6 +42,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // api.ts 가 401 · LOGIN_BLOCKED 를 만나면 여기로 — 어느 화면에서든 바로 'out'(가드가 요청마다 보니 막힘도 바로 반영)
   useEffect(() => {
     onAuthLost((message) => {
+      forgetToday(); // 만료·막힘으로 나가도 /today 캐시를 지움(#90 과 같은 이유, #124)
       setMe(null);
       setHasTimetable(null);
       setStatus('out');

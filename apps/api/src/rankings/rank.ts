@@ -1,0 +1,31 @@
+// 개인 순위(#124, 화면 30) 순수 함수. 채움률 = 채운 시간 ÷ 틈(100%에서 멈춤). 같은 %(내림)면 같은 순위.
+// 쉬는 사람·틈 0 은 순위에서 빠짐. 숨긴 사람(hide_from_ranking)은 목록·인원 수에서 빠지지만 내 자리는 나에게 보임.
+export type Entry = {
+  userId: string;
+  nickname: string;
+  filled: number;
+  gap: number;
+  resting: boolean;
+  hidden: boolean;
+  isMe: boolean;
+};
+export type Ranked = { userId: string; nickname: string; rank: number; rate: number; isMe: boolean };
+
+export function rateOf(filled: number, gap: number): number | null {
+  return gap > 0 ? Math.min(1, filled / gap) : null;
+}
+
+const pct = (rate: number) => Math.floor(rate * 100 + 1e-9);
+
+export function rankEntries(entries: Entry[]): { items: Ranked[]; me: { rank: number | null; rate: number | null } } {
+  const eligible = entries.filter((e) => !e.resting && e.gap > 0);
+  const scored = eligible.map((e) => ({ e, rate: rateOf(e.filled, e.gap) as number }));
+  const visible = scored.filter((s) => !s.e.hidden || s.e.isMe);
+  const rankOf = (rate: number) => 1 + visible.filter((s) => !s.e.hidden && pct(s.rate) > pct(rate)).length;
+  const items = visible
+    .filter((s) => !s.e.hidden)
+    .map((s) => ({ userId: s.e.userId, nickname: s.e.nickname, rank: rankOf(s.rate), rate: s.rate, isMe: s.e.isMe }))
+    .sort((a, b) => a.rank - b.rank || a.nickname.localeCompare(b.nickname, 'ko'));
+  const mine = scored.find((s) => s.e.isMe);
+  return { items, me: mine ? { rank: rankOf(mine.rate), rate: mine.rate } : { rank: null, rate: null } };
+}

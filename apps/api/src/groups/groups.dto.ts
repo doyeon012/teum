@@ -130,7 +130,14 @@ export class AcceptInviteResultDto {
 
 // POST /v1/cheers(#40) — 그룹 카드 멤버 줄에서
 export class SendCheerDto {
-  @ApiProperty({ format: 'uuid', description: '그룹 진행률 멤버 줄의 memberId' }) @IsUUID() memberId: string;
+  @ApiPropertyOptional({ format: 'uuid', description: '그룹 진행률 멤버 줄의 memberId — 이것 또는 toUserId 하나' })
+  @IsOptional()
+  @IsUUID()
+  memberId?: string;
+  @ApiPropertyOptional({ format: 'uuid', description: '순위(30번)에서 사람에게 — 지금 같은 그룹에 있는 사람(#124)' })
+  @IsOptional()
+  @IsUUID()
+  toUserId?: string;
   @ApiProperty({ enum: CHEER_EMOJIS }) @IsIn(CHEER_EMOJIS) emoji: CheerEmoji;
 }
 

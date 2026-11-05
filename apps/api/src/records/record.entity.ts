@@ -64,6 +64,13 @@ export class Record {
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
+  @Column({
+    type: 'timestamptz',
+    nullable: true,
+    comment: '마지막으로 끝 시각·길이를 바꾼 서버 시각(타이머 끄기·고치기). 확정은 coalesce(changed_at, created_at) <= 마감 만 셈(#124)',
+  })
+  changedAt: Date | null;
+
   @Column({ type: 'timestamptz', nullable: true, comment: '되돌리기·삭제. 30일 뒤 정리' })
   deletedAt: Date | null;
 }

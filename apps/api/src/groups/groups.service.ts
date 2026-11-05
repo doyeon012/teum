@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager, QueryFailedError } from 'typeorm';
-import { currentPeriod } from '../challenges/period.js';
+import { countRange, currentPeriod } from '../challenges/period.js';
 import { ChallengesService, type GroupChallenge, type Requester } from '../challenges/challenges.service.js';
 import { msRange, restAdjustedTarget, type Rec } from '../review/aggregate.js';
 import { type ChallengeProgress, type MemberInput, summarize } from './group-progress.js';
@@ -226,11 +226,17 @@ export class GroupsService {
     const progress = await this.progressOf(em, userId, challenges);
     // 받은 응원(#40): 이 그룹 챌린지에서 나에게 온 것, 최근 7일(KST) 새것부터 — 그룹마다 10개
     const received = (await em.query(
-      `SELECT c.group_id, ch.emoji, ch.on_date::text AS on_date, c.name AS challenge_name, u.nickname, u.deleted_at
-         FROM cheers ch JOIN challenge_members cm ON cm.id = ch.to_member JOIN challenges c ON c.id = cm.challenge_id
-         JOIN users u ON u.id = ch.from_user
-        WHERE ch.to_user = $1 AND c.group_id = ANY($2::uuid[]) AND ch.on_date >= $3::date
-        ORDER BY ch.created_at DESC`,
+      `SELECT * FROM (
+         SELECT c.group_id, ch.emoji, ch.on_date::text AS on_date, c.name AS challenge_name, u.nickname, u.deleted_at, ch.created_at
+           FROM cheers ch JOIN challenge_members cm ON cm.id = ch.to_member JOIN challenges c ON c.id = cm.challenge_id
+           JOIN users u ON u.id = ch.from_user
+          WHERE ch.to_user = $1 AND c.group_id = ANY($2::uuid[]) AND ch.on_date >= $3::date
+         UNION ALL -- 순위(30번)에서 사람에게 보낸 응원 — 보낸 사람과 지금 같이 있는 그룹 카드마다 '순위에서'(#124)
+         SELECT gm.group_id, ch.emoji, ch.on_date::text, '순위에서', u.nickname, u.deleted_at, ch.created_at
+           FROM cheers ch JOIN group_members gm ON gm.user_id = ch.from_user AND gm.left_at IS NULL AND gm.group_id = ANY($2::uuid[])
+           JOIN users u ON u.id = ch.from_user
+          WHERE ch.to_user = $1 AND ch.to_member IS NULL AND ch.on_date >= $3::date
+       ) x ORDER BY created_at DESC`,
       [userId, ids, addDays(kstDate(new Date()), -6)],
     )) as {
       group_id: string;
@@ -299,7 +305,8 @@ export class GroupsService {
     }[];
     if (rows.length === 0) return out;
     // 기록은 두 기간을 다 덮는 창으로 한 번 — 기간별로 자르고 세는 건 progressOf(자정·기간 경계는 aggregate.ts 규칙 그대로)
-    const ranges = { week: msRange(week.start, week.end), month: msRange(month.start, month.end) };
+    const monthCount = countRange('month', month); // 세는 범위 = 목요일 규칙 주(#124). 기간 행 키는 month.start 그대로
+    const ranges = { week: msRange(week.start, week.end), month: msRange(monthCount.start, monthCount.end) };
     const from = new Date(Math.min(ranges.week.startMs, ranges.month.startMs));
     const to = new Date(Math.max(ranges.week.endMs, ranges.month.endMs));
     const recs = (await em.query(
@@ -358,6 +365,8 @@ export class GroupsService {
   // 응원 보내기(#40). 그룹 진행률 멤버 줄(memberId)에서 — 그 그룹 챌린지에 지금 참여 중이고 그룹에도 있는 사람에게만, 나는 그 그룹의 지금 멤버.
   // 못 보내는 대상(남의 그룹·나간 사람·끝난 챌린지·혼자 챌린지)은 있는지도 알리지 않게 404, 나에게는 400. 같은 날 같은 이모지는 에러 없이 sent=false.
   async cheer(me: Requester, dto: SendCheerDto, now = new Date()): Promise<CheerResultDto> {
+    if (!!dto.memberId === !!dto.toUserId) throw apiError('VALIDATION', 'memberId 와 toUserId 중 하나만 보내요');
+    if (dto.toUserId) return this.cheerPerson(me, dto.toUserId, dto.emoji, now);
     const [t] = (await this.db.query(
       `SELECT cm.user_id, c.group_id FROM challenge_members cm
          JOIN challenges c ON c.id = cm.challenge_id AND c.archived_at IS NULL AND c.group_id IS NOT NULL
@@ -375,6 +384,24 @@ export class GroupsService {
       [me.id, t.user_id, dto.memberId, dto.emoji, kstDate(now)],
     )) as unknown[];
     return { emoji: dto.emoji, sent: ins.length > 0 };
+  }
+
+  // 순위(30번)에서 사람에게(#124) — 지금 같은 열린 그룹에 있는 사람만(친구 범위). to_member 없이, 같은 사람·이모지 하루 한 번(uq_cheers_person_daily)
+  private async cheerPerson(me: Requester, toUserId: string, emoji: CheerEmoji, now: Date): Promise<CheerResultDto> {
+    if (toUserId === me.id) throw apiError('VALIDATION', '나에게는 응원을 못 보내요');
+    const [ok] = (await this.db.query(
+      `SELECT 1 FROM group_members a JOIN groups g ON g.id = a.group_id AND g.closed_at IS NULL
+         JOIN group_members b ON b.group_id = a.group_id AND b.user_id = $2 AND b.left_at IS NULL
+         JOIN users u ON u.id = b.user_id AND u.deleted_at IS NULL
+        WHERE a.user_id = $1 AND a.left_at IS NULL LIMIT 1`,
+      [me.id, toUserId],
+    )) as unknown[];
+    if (!ok) throw apiError('NOT_FOUND');
+    const ins = (await this.db.query(
+      `INSERT INTO cheers (from_user, to_user, to_member, emoji, on_date) VALUES ($1, $2, NULL, $3, $4::date) ON CONFLICT DO NOTHING RETURNING id`,
+      [me.id, toUserId, emoji, kstDate(now)],
+    )) as unknown[];
+    return { emoji, sent: ins.length > 0 };
   }
 
   // 다른 모듈(battles, #42)용 조회. 열린 그룹 한 줄 + 지금 인원. lock 이면 그 행을 FOR UPDATE(대결 만들기·수락이 한 줄로). 없거나 닫혔으면 null.

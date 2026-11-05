@@ -30,6 +30,14 @@ export class AccountService {
     private readonly notifications: NotificationsService,
   ) {}
 
+  // 모든 기기에서 로그아웃(#124) — 토큰 무효 + 푸시 구독 삭제를 한 트랜잭션에서(users 는 notifications 보다 아래라 여기서 묶음)
+  async logoutAll(userId: string): Promise<void> {
+    await this.db.transaction(async (em) => {
+      await this.me.logoutAllTx(em, userId);
+      await this.notifications.dropDevices(em, userId);
+    });
+  }
+
   async withdraw(userId: string): Promise<void> {
     await this.db.transaction(async (em) => {
       if (!(await this.me.withdrawTx(em, userId))) return; // 이미 탈퇴 — 두 번 눌러도 204

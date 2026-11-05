@@ -8,6 +8,10 @@ export type Period = components['schemas']['CreateChallengeDto']['period'];
 export const MEASURE_LABEL: Record<Measure, string> = { time: '총 시간', count: '횟수', count_min: '횟수 + 최소' };
 export const PERIOD_LABEL: Record<Period, string> = { week: '이번 주', month: '이번 달' };
 
+// 언제(when_hint, #124) — 틈 묶음(출퇴근·저녁·주말)과 같은 이름. 지금 그 묶음의 틈이면 오늘 화면이 '제안 한 줄'로 이 챌린지를 권함. 없으면 아무 때나
+export type WhenHint = 'commute' | 'evening' | 'weekend';
+export const WHEN_LABEL: Record<WhenHint, string> = { commute: '출퇴근', evening: '저녁', weekend: '주말' };
+
 // 틈 기준 추천 범위(분): 이번 주 틈의 10%~15%, 30분 단위로 반올림(10-25 결정). 최소 30분.
 // 예) 틈 26시간 → 2시간 30분 ~ 4시간. 달은 달 틈 어림에 같은 비율.
 export function recommendRange(periodGapMinutes: number): [number, number] {
@@ -23,7 +27,9 @@ export function daysInMonthOf(today: string): number {
 }
 
 export function periodGapEstimate(period: Period, weekGapMinutes: number, today: string): number {
-  return period === 'week' ? weekGapMinutes : Math.round((weekGapMinutes * daysInMonthOf(monthStartOfWeek(kstMondayOf(today)))) / 7);
+  return period === 'week'
+    ? weekGapMinutes
+    : Math.round((weekGapMinutes * daysInMonthOf(monthStartOfWeek(kstMondayOf(today)))) / 7);
 }
 
 // 목표가 틈을 얼마나 쓰는지(분). 서버 gapUse 와 같음: 습관 0, 횟수만은 길이를 몰라 0.

@@ -6,7 +6,7 @@ import { Challenge } from '../challenges/challenge.entity.js';
 import type { Requester } from '../challenges/challenges.service.js';
 import { ChallengesService } from '../challenges/challenges.service.js';
 import { MemberPeriod } from '../challenges/member-period.entity.js';
-import { periodForWeek } from '../challenges/period.js';
+import { countRange, periodForWeek } from '../challenges/period.js';
 import { apiError } from '../common/errors.js';
 import { addDays, kstDate, kstWeekStart } from '../common/kst.js';
 import {
@@ -234,6 +234,7 @@ export class RecordsService {
       cur.qty = qty;
       cur.source = 'edit';
       cur.rev = cur.rev + 1;
+      cur.changedAt = now; // 마감 뒤 고친 것은 그 주 확정에서 빠짐(#124)
       await repo.save(cur);
       return { conflict: false as const, row: cur, ch };
     });
@@ -296,7 +297,7 @@ export class RecordsService {
     const res = await repo
       .createQueryBuilder()
       .update()
-      .set({ endedAt })
+      .set({ endedAt, changedAt: now }) // 마감 뒤에 끈 타이머는 확정에서 빠짐(#124 — 켠 시각 기준이면 크론 시점에 따라 달라짐)
       .where('id = :id AND user_id = :u AND ended_at IS NULL AND deleted_at IS NULL', { id: cur.id, u: me.id })
       .execute();
     const row = await repo.findOneBy({ id: cur.id, deletedAt: IsNull() });
@@ -378,15 +379,21 @@ export class RecordsService {
 
     // 이번 주·이번 달에 걸칠 수 있는 기록을 한 번에(하루 여유 — 기록이 경계를 넘을 수 있어서)
     const weekRange = periodForWeek('week', weekStart);
-    const monthRange = periodForWeek('month', weekStart);
+    const monthRange = countRange('month', periodForWeek('month', weekStart)); // 세는 범위 = 목요일 규칙 주(#124)
     const from = [weekRange.start, monthRange.start].sort()[0];
     const to = [weekRange.end, monthRange.end].sort().at(-1) as string;
-    const rows = await this.db.getRepository(Rec0).find({
-      where: { userId: me.id, deletedAt: IsNull() },
-      order: { endedAt: 'DESC' },
-      take: 500,
-    });
+    // 기간 조건을 SQL 에 — 최근 N줄로 자르면 기록이 많은 달(습관·횟수)에 진행이 덜 나와서(#124)
     const span = msRange(addDays(from, -1), addDays(to, 1));
+    const rows = await this.db
+      .getRepository(Rec0)
+      .createQueryBuilder('r')
+      .where('r.user_id = :u AND r.deleted_at IS NULL AND r.ended_at >= :from AND r.started_at < :to', {
+        u: me.id,
+        from: new Date(span.startMs),
+        to: new Date(span.endMs),
+      })
+      .orderBy('r.ended_at', 'DESC')
+      .getMany();
     const recs = rows.filter(
       (r): r is Rec0 & { endedAt: Date } =>
         r.endedAt !== null && r.endedAt.getTime() >= span.startMs && r.startedAt.getTime() < span.endMs,
@@ -518,7 +525,7 @@ export class RecordsService {
       .where('p.member_id = :m AND p.period_start < :s', { m: memberId, s: range.start })
       .orderBy('p.period_start', 'DESC')
       .getOne();
-    const closed = deadlineOf(range.end).getTime() <= now.getTime();
+    const closed = deadlineOf(countRange(ch.period, range).end).getTime() <= now.getTime();
     const carry = last && ch.repeats && !closed ? last : null;
     await periodRepo
       .createQueryBuilder()
@@ -594,6 +601,23 @@ export class RecordsService {
       .map((r) => Math.round(((r.endedAt as Date).getTime() - r.startedAt.getTime()) / 60_000));
   }
   // 탈퇴(#90 A안, 11-03) — admin AccountService 가 한 트랜잭션(em)에서 부른다. 정책: 확정 숫자(user_weeks·member_periods)만 남기고 개인 내용은 지운다.
+  // 지운 기록 30일 정리(인프라 7장, #124) — deleted_at 이 30일 지난 행을 실제로 지운다. 1000줄씩 최대 rounds 번.
+  // 30일이면 그 주는 이미 확정이라 숫자는 안 바뀐다. 대기 타이머 알림은 FK CASCADE 로 같이 지워짐.
+  // 같은 clientEventId 가 30일 뒤 다시 와도 '지난 주보다 옛날'이라 400 — 지운 기록이 되살아나지 않는다.
+  async cleanupDeleted(now = new Date(), rounds = 20): Promise<number> {
+    const before = new Date(now.getTime() - 30 * 86_400_000);
+    let total = 0;
+    for (let i = 0; i < rounds; i++) {
+      const [, n] = (await this.db.query(
+        `DELETE FROM records WHERE id IN (SELECT id FROM records WHERE deleted_at < $1 ORDER BY deleted_at LIMIT 1000)`,
+        [before],
+      )) as [unknown, number];
+      total += n;
+      if (n < 1000) break;
+    }
+    return total;
+  }
+
   async purgeForWithdraw(em: EntityManager, userId: string): Promise<void> {
     await em.query(`DELETE FROM records WHERE user_id = $1`, [userId]); // 켜진 타이머 포함. 확정 숫자는 user_weeks·member_periods 에 이미 있음
   }

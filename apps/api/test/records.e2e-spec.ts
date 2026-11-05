@@ -178,6 +178,12 @@ describe('/v1/records · /v1/today', () => {
     await del(x.body.record.id).expect(204);
     await del(y.body.record.id).expect(204);
     expect((await today(eve).expect(200)).body.weekRemainingMinutes).toBe(before);
+
+    // 지운 기록 30일 정리(#124) — 30일 지난 것만 실제로 지움
+    await db.query(`UPDATE records SET deleted_at = now() - interval '31 days' WHERE id = $1`, [x.body.record.id]);
+    const clean = await http().post('/v1/internal/cleanup').set('X-Cron-Secret', process.env.CRON_SECRET ?? 'e2e-cron-secret').expect(200);
+    expect(clean.body.note).toContain('지운 기록 1줄');
+    expect(await db.query('SELECT id FROM records WHERE id = ANY($1)', [[x.body.record.id, y.body.record.id]])).toEqual([{ id: y.body.record.id }]);
   });
 
   it('목록(GET /records?week=): 그 주 것만, 겹침 id 포함. 고치기(PATCH): 길이·챌린지·qty, baseRev 어긋나면 409 + 서버본', async () => {

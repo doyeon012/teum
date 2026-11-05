@@ -1,10 +1,10 @@
-import { Body, Controller, Get, HttpCode, Patch, Post, Req } from '@nestjs/common';
-import { ApiBearerAuth, ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Patch, Req } from '@nestjs/common';
+import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import type { AuthedRequest } from '../auth/auth.guard.js';
 import { MeDto, UpdateMeDto } from './me.dto.js';
 import { MeService } from './me.service.js';
 
-// API me(4): GET·PATCH·logout-all(설정 18번). DELETE(탈퇴)는 그룹 정리와 한 트랜잭션이라 groups 의 AccountController(#41). 알림 설정·개수는 그 테이블이 생길 때 더한다.
+// API me: GET·PATCH(설정 18번). DELETE(탈퇴)·logout-all 은 다른 모듈(그룹·푸시 구독)도 정리해야 해서 맨 위 admin 의 AccountController(#41·#124). 알림 설정은 GET /notification-prefs.
 @ApiTags('me')
 @ApiBearerAuth()
 @Controller('me')
@@ -22,12 +22,4 @@ export class MeController {
   update(@Req() req: AuthedRequest, @Body() body: UpdateMeDto): Promise<MeDto> {
     return this.me.update(req.user, body);
   }
-
-  @Post('logout-all')
-  @HttpCode(204)
-  @ApiNoContentResponse({ description: '모든 기기에서 로그아웃. 이 기기도 다시 로그인' })
-  logoutAll(@Req() req: AuthedRequest): Promise<void> {
-    return this.me.logoutAll(req.user);
-  }
-
 }

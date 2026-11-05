@@ -18,6 +18,7 @@ import {
   leaveGroup,
   regenerateInviteCode,
   sendCheer,
+  sendPersonCheer,
 } from '@/lib/api';
 import { PERIOD_LABEL } from '@/lib/challenge-draft';
 import { inviteUrl, shareInvite } from '@/lib/invite';
@@ -298,7 +299,14 @@ function ChallengeProgress({ ch }: { ch: GroupChallenge }) {
               </Text>
             )}
           </View>
-          {!m.isMe ? <CheerRow memberId={m.memberId} nickname={m.nickname} sentToday={m.cheeredToday} /> : null}
+          {!m.isMe ? (
+            <CheerRow
+              key={`${m.memberId}:${m.cheeredToday.join()}`}
+              memberId={m.memberId}
+              nickname={m.nickname}
+              sentToday={m.cheeredToday}
+            /> /* 날이 바뀌어 서버가 비워 보내면 다시 맞춤(#124) */
+          ) : null}
         </View>
       ))}
       {!ch.joined ? (
@@ -329,7 +337,18 @@ function dayKo(date: string): string {
 }
 
 // 멤버 한 사람에게 이모지 4개. 오늘 보낸 건 눌린 채(서버 cheeredToday + 이번에 누른 것) — 하루 한 번이라 다시 눌러도 안 감
-function CheerRow({ memberId, nickname, sentToday }: { memberId: string; nickname: string; sentToday: string[] }) {
+// 응원 이모지 4개(#40). 그룹 카드 멤버 줄은 memberId, 순위(30번)는 사람에게 toUserId(#124)
+export function CheerRow({
+  memberId,
+  toUserId,
+  nickname,
+  sentToday,
+}: {
+  memberId?: string;
+  toUserId?: string;
+  nickname: string;
+  sentToday: string[];
+}) {
   const c = usePalette();
   const [sent, setSent] = useState<Set<string>>(() => new Set(sentToday));
   const [err, setErr] = useState<string | null>(null);
@@ -338,7 +357,8 @@ function CheerRow({ memberId, nickname, sentToday }: { memberId: string; nicknam
     setSent((s) => new Set(s).add(e)); // 바로 눌린 채로 — 실패하면 되돌림
     setErr(null);
     try {
-      await sendCheer(memberId, e);
+      if (memberId) await sendCheer(memberId, e);
+      else if (toUserId) await sendPersonCheer(toUserId, e);
     } catch (x) {
       setSent((s) => {
         const n = new Set(s);

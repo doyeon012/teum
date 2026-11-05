@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import type { Measure, Period } from '../challenges/challenge.entity.js';
+import { countRange } from '../challenges/period.js';
 import { addDays, kstDate, weekStartOf } from '../common/kst.js';
 import { WeeksService } from '../weeks/weeks.service.js';
 import { BattlesService } from '../battles/battles.service.js';
@@ -62,11 +63,12 @@ export class FinalizeService {
 
     const periods = (await this.db.query(
       `SELECT p.id FROM member_periods p JOIN challenge_members m ON m.id = p.member_id JOIN users u ON u.id = m.user_id
-        WHERE p.finalized_at IS NULL AND p.period_end <= $1::date AND u.deleted_at IS NULL ORDER BY p.period_end LIMIT ${MAX_ROWS}`,
+        WHERE p.finalized_at IS NULL AND p.period_end - 7 <= $1::date AND u.deleted_at IS NULL ORDER BY p.period_end LIMIT ${MAX_ROWS}`, // 달은 세는 범위 끝이 말일 ±6일 — 넉넉히 집고 finalizePeriod 가 거름(#124)
       [lastEnd],
     )) as { id: string }[];
     let donePeriods = 0;
-    for (const p of periods) if (await attempt(`period ${p.id}`, () => this.finalizePeriod(p.id, now))) donePeriods++;
+    for (const p of periods)
+      if (await attempt(`period ${p.id}`, () => this.finalizePeriod(p.id, lastEnd, now))) donePeriods++;
 
     // 대결(#43): 기간 확정 뒤 — 팀원 확정 달성률로 점수, 끝남, 다음 주 줄. battles 소유라 그 서비스가 쓴다
     let doneBattles = 0;
@@ -115,7 +117,7 @@ export class FinalizeService {
       const range = msRange(weekStart, weekEnd);
       const recs = (await em.query(
         `SELECT started_at AS "startedAt", ended_at AS "endedAt", qty FROM records
-          WHERE user_id = $1 AND deleted_at IS NULL AND ended_at IS NOT NULL AND created_at <= $2
+          WHERE user_id = $1 AND deleted_at IS NULL AND ended_at IS NOT NULL AND COALESCE(changed_at, created_at) <= $2
             AND ended_at >= $3 AND started_at < $4`,
         [userId, deadline, new Date(range.startMs), new Date(range.endMs)],
       )) as { startedAt: Date; endedAt: Date; qty: number }[];
@@ -133,7 +135,7 @@ export class FinalizeService {
 
   // 기간 목표 하나(주·달 같은 규칙): 마감까지 올라온 기록으로 진행 → 달성률. 목표 0이면 null.
   // 쉬어가기(#34): 쉰 주의 주 챌린지는 보류 = null(✓도 0%도 아님), 달 챌린지는 그 달 쉰 주만큼 줄인 목표로(aggregate.restAdjustedTarget). target 칸은 그대로 둔다.
-  private async finalizePeriod(id: string, now: Date): Promise<boolean> {
+  private async finalizePeriod(id: string, lastEnd: string, now: Date): Promise<boolean> {
     return this.db.transaction(async (em) => {
       const rows = (await em.query(
         `SELECT p.member_id, m.user_id, p.period_start::text AS start, p.period_end::text AS "end", p.target, p.min_session_minutes, c.measure, c.is_habit, c.period
@@ -153,12 +155,14 @@ export class FinalizeService {
       }[];
       const p = rows[0];
       if (!p) return false;
-      const range = msRange(p.start, p.end);
+      const span = countRange(p.period, { start: p.start, end: p.end }); // 달 = 목요일 규칙 주(#124)
+      if (span.end > lastEnd) return false; // 아직 마감 전(달의 마지막 주가 다음 달로 넘어감)
+      const range = msRange(span.start, span.end);
       const recs = (await em.query(
         `SELECT started_at AS "startedAt", ended_at AS "endedAt", qty FROM records
-          WHERE member_id = $1 AND deleted_at IS NULL AND ended_at IS NOT NULL AND created_at <= $2
+          WHERE member_id = $1 AND deleted_at IS NULL AND ended_at IS NOT NULL AND COALESCE(changed_at, created_at) <= $2
             AND ended_at >= $3 AND started_at < $4`,
-        [p.member_id, deadlineOf(p.end), new Date(range.startMs), new Date(range.endMs)],
+        [p.member_id, deadlineOf(span.end), new Date(range.startMs), new Date(range.endMs)],
       )) as { startedAt: Date; endedAt: Date; qty: number }[];
       const progress = progressOf(p.measure, p.is_habit, p.min_session_minutes, recs, range);
       const rest = new Set(

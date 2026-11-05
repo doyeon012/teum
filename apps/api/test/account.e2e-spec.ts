@@ -47,7 +47,18 @@ describe('POST /v1/me/logout-all · DELETE /v1/me', () => {
   it('POST /me/logout-all: 옛 토큰은 전부 401, 다시 로그인하면 됨', async () => {
     const t = await tokenOf('user-8');
     const t2 = await tokenOf('user-8'); // 다른 기기
+    const token = 'ExponentPushToken[logoutall-1]';
+    await http()
+      .put('/v1/push-subscriptions')
+      .set('Authorization', `Bearer ${t2}`)
+      .send({ token, platform: 'ios' })
+      .expect(204);
     await http().post('/v1/me/logout-all').set('Authorization', `Bearer ${t}`).expect(204);
+    expect(
+      await app
+        .get<DataSource>(getDataSourceToken())
+        .query('SELECT 1 FROM push_subscriptions WHERE token = $1', [token]),
+    ).toEqual([]); // 잃어버린 폰에 알림 안 감(#124)
     await http().get('/v1/me').set('Authorization', `Bearer ${t}`).expect(401);
     await http().get('/v1/me').set('Authorization', `Bearer ${t2}`).expect(401);
     const t3 = await tokenOf('user-8');

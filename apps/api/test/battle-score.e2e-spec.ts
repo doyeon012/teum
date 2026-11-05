@@ -184,6 +184,29 @@ describe('팀 대결 점수 · 확정 · 다음 주 이어짐', () => {
     expect(n).toBe(0);
   });
 
+  it('시작 전에 그만둔 대결은 점수 없이 닫힘 — 같은 주 새 대결과 두 번 안 셈(#124)', async () => {
+    const W3 = addDays(cur, -35);
+    const [{ id: voided }] = (await db.query(
+      `INSERT INTO battles (group_a, group_b, week_start, mode, status, stopped_at)
+       VALUES ($1, $2, $3, 'avg', 'accepted', ($3::date - 1)::timestamp AT TIME ZONE 'Asia/Seoul') RETURNING id`,
+      [id.ga, id.gb, W3],
+    )) as { id: string }[];
+    await finalize();
+    const [row] = (await db.query('SELECT status, score_a, finalized_at FROM battles WHERE id = $1', [voided])) as {
+      status: string;
+      score_a: string | null;
+      finalized_at: Date | null;
+    }[];
+    expect(row.status).toBe('done');
+    expect(row.score_a).toBeNull();
+    expect(row.finalized_at).not.toBeNull();
+    const [{ n }] = (await db.query('SELECT count(*)::int AS n FROM battles WHERE group_a = $1 AND week_start = $2', [
+      id.ga,
+      addDays(W3, 7),
+    ])) as [{ n: number }];
+    expect(n).toBe(0);
+  });
+
   it('이번 주 대결은 집계 중 점수 + 우리 팀원 진행(이름순, 상대 팀원은 안 보임), 지난 결과', async () => {
     await db.query(`UPDATE battles SET stopped_at = now() WHERE status = 'accepted'`); // 크론이 만든 이어진 줄은 정리
     await db.query(`DELETE FROM battles WHERE status = 'accepted'`);

@@ -16,8 +16,10 @@ import {
   getChallenges,
   getGroups,
   getMonthlyGoals,
+  getRankings,
 } from '@/lib/api';
 import { monthLabel } from '@/lib/month';
+import { rankSummary } from '@/lib/ranking';
 import { MEASURE_LABEL, PERIOD_LABEL, percentOfGap } from '@/lib/challenge-draft';
 import { useSession } from '@/lib/session';
 import { addDaysIso } from '@/lib/review';
@@ -26,6 +28,25 @@ import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 import { USER_TYPE_OPTIONS } from '@/lib/user-types';
+
+// 12 '내 순위 요약'(#124) — 친구 범위 이번 주. 나뿐이면 줄 없음. 누르면 30번. 그룹 묶음을 다시 불러오면 같이(deps)
+function RankLine({ groups }: { groups: unknown[] }) {
+  const r = useApi((signal) => getRankings({ scope: 'friends', period: 'week' }, signal), [groups]);
+  const line = r.data ? rankSummary(r.data) : null;
+  if (!line) return null;
+  return (
+    <Pressable
+      onPress={() => router.push('/rankings')}
+      accessibilityRole="button"
+      accessibilityLabel={`${line}, 순위 보기`}
+      style={styles.rankLine}
+    >
+      <Text kind="sub" color="accent">
+        {line} ›
+      </Text>
+    </Pressable>
+  );
+}
 
 export default function ChallengesScreen() {
   const c = usePalette();
@@ -121,6 +142,8 @@ export default function ChallengesScreen() {
             </Button>
           )
         ) : null}
+
+        {groups.data?.length ? <RankLine groups={groups.data} /> : null}
 
         {groups.data?.length ? (
           <GroupSection
@@ -317,6 +340,7 @@ function ChallengeRow({ ch, gap, goalName }: { ch: ChallengeCard; gap: number | 
 }
 
 const styles = StyleSheet.create({
+  rankLine: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   suggest: { borderRadius: radius.m, padding: space.m, gap: space.xs },
   suggestRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   screen: { flex: 1 },

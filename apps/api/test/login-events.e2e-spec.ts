@@ -135,7 +135,7 @@ describe('login_events · GET /v1/admin/login-events · cleanup', () => {
     await db.query(`UPDATE login_events SET created_at = now() - interval '91 days' WHERE user_id = $1`, [adminId]);
     await db.query(`UPDATE login_events SET created_at = now() - interval '89 days' WHERE reason = 'google_token'`);
     const res = await http().post('/v1/internal/cleanup').set('X-Cron-Secret', 'e2e-cron-secret').expect(200);
-    expect(res.body.note).toBe('login_events 1줄 · 알림 0줄 삭제'); // 알림 30일 정리(#29)도 같은 크론
+    expect(res.body.note).toBe('login_events 1줄 · 알림 0줄 · 지운 기록 0줄 삭제'); // 알림 30일 정리(#29)도 같은 크론
     expect((await list().expect(200)).body.items).toHaveLength(5);
   });
 });

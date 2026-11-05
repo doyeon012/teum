@@ -1,0 +1,18 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { rankSummary, ratePct } from './ranking.ts';
+
+describe('순위 표시', () => {
+  it('채움률 % 내림, 없으면 —', () => {
+    assert.equal(ratePct(0.729), '72%');
+    assert.equal(ratePct(1), '100%');
+    assert.equal(ratePct(null), '—');
+  });
+  it('요약 한 줄 — 나뿐이면 안 보임, 쉬면 쉬어가는 중', () => {
+    assert.equal(rankSummary({ me: { rank: 3, rate: 0.72, resting: false }, total: 4 }), '친구 중 3위 · 72%');
+    assert.equal(rankSummary({ me: { rank: 1, rate: 0.5, resting: false }, total: 1 }), null);
+    assert.equal(rankSummary({ me: { rank: null, rate: null, resting: true }, total: 3 }), '이번 주는 쉬어가는 중');
+  });
+});

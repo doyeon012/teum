@@ -107,6 +107,11 @@ describe('/v1/weeks/{week}/review · /v1/internal/periods/finalize', () => {
     await rec(ginaId, read, kst(addDays(W, 2), '20:30'), kst(addDays(W, 2), '21:30'));
     await rec(ginaId, cote, kst(addDays(W, 3), '08:00'), kst(addDays(W, 3), '08:20'), 2);
     await rec(ginaId, read, kst(addDays(W, 4), '10:00'), kst(addDays(W, 4), '12:00'), 1, kst(addDays(W, 8), '12:30'));
+    // 일요일 밤에 켠 타이머를 마감(월 12시) 뒤에 끔 — 켠 시각(created_at)은 마감 전이지만 끈 시각(changed_at)이 뒤라 안 셈(#124)
+    await db.query(
+      `INSERT INTO records (user_id, member_id, client_event_id, started_at, ended_at, qty, source, created_at, changed_at) VALUES ($1, $2, $3, $4, $5, 1, 'timer', $4, $6)`,
+      [ginaId, read, randomUUID(), kst(addDays(W, 6), '22:00'), kst(addDays(W, 6), '23:50'), kst(addDays(W, 7), '13:00')],
+    );
   });
 
   afterAll(async () => {

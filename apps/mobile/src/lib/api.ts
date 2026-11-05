@@ -343,6 +343,24 @@ export type CheerEmoji = (typeof CHEER_EMOJIS)[number];
 export function sendCheer(memberId: string, emoji: CheerEmoji): Promise<components['schemas']['CheerResultDto']> {
   return call('/v1/cheers', { method: 'POST', body: JSON.stringify({ memberId, emoji }) });
 }
+// 순위(30번)에서 사람에게(#124) — 지금 같은 그룹에 있는 사람만
+export function sendPersonCheer(toUserId: string, emoji: CheerEmoji): Promise<components['schemas']['CheerResultDto']> {
+  return call('/v1/cheers', { method: 'POST', body: JSON.stringify({ toUserId, emoji }) });
+}
+
+// 개인 순위(#124, 30번) — 채움률. 친구(지금 같은 그룹 전부)·그룹 범위, 이번 주·이번 달
+export type Ranking = components['schemas']['RankingDto'];
+export function getRankings(
+  q: { scope?: 'friends' | 'group'; period?: 'week' | 'month'; groupId?: string },
+  signal?: AbortSignal,
+): Promise<Ranking> {
+  const p = new URLSearchParams();
+  if (q.scope) p.set('scope', q.scope);
+  if (q.period) p.set('period', q.period);
+  if (q.groupId) p.set('groupId', q.groupId);
+  const qs = p.toString();
+  return call<Ranking>(`/v1/rankings${qs ? `?${qs}` : ''}`, { signal });
+}
 
 export function leaveGroup(groupId: string): Promise<void> {
   return call<void>(`/v1/groups/${groupId}/members/me`, { method: 'DELETE' });

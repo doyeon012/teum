@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import type { Measure } from '../challenges/challenge.entity.js';
+import { monthSpan } from '../challenges/period.js';
 import { monthRange } from '../monthly-goals/month.js';
 import type { GoalUnit } from '../monthly-goals/monthly-goals.dto.js';
 import { achievedRate, deadlineOf, msRange, progressOf, restAdjustedTarget, type MsRange, type Rec } from './aggregate.js';
@@ -17,8 +18,9 @@ export class MonthReviewService {
 
   async get(userId: string, month: string, now = new Date()): Promise<MonthReviewDto> {
     const m = monthRange(month);
-    const mo = msRange(m.start, m.end);
-    const deadline = deadlineOf(m.end);
+    const span = monthSpan(m.start); // 세는 범위 = 목요일 규칙 주(#124) — 달을 걸친 주도 통째로 이 달(주 기간 연결 규칙과 같음)
+    const mo = msRange(span.start, span.end);
+    const deadline = deadlineOf(span.end);
 
     const goals = (await this.db.query(
       `SELECT id, sentence, target, unit, done_at FROM monthly_goals WHERE user_id = $1 AND month = $2::date ORDER BY created_at`,
@@ -46,7 +48,7 @@ export class MonthReviewService {
     const recs = members.length
       ? ((await this.db.query(
           `SELECT member_id, started_at, ended_at, qty FROM records
-            WHERE member_id = ANY($1::uuid[]) AND deleted_at IS NULL AND ended_at IS NOT NULL AND created_at <= $2
+            WHERE member_id = ANY($1::uuid[]) AND deleted_at IS NULL AND ended_at IS NOT NULL AND COALESCE(changed_at, created_at) <= $2
               AND ended_at >= $3 AND started_at < $4`,
           [members, deadline, new Date(mo.startMs), new Date(mo.endMs)],
         )) as { member_id: string; started_at: Date; ended_at: Date; qty: number }[])
