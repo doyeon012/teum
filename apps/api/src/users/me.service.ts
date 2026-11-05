@@ -41,9 +41,9 @@ export class MeService {
     return this.toDto(Object.assign(user, patch));
   }
 
-  // 모든 기기에서 로그아웃(API me): token_version +1 → 가드가 모든 옛 토큰을 401 로. 푸시 구독 삭제는 ③에서 더한다.
-  async logoutAll(user: User): Promise<void> {
-    await this.users.increment({ id: user.id }, 'tokenVersion', 1);
+  // 모든 기기에서 로그아웃(API me): token_version +1 → 가드가 모든 옛 토큰을 401 로. 푸시 구독 삭제는 같은 트랜잭션에서 admin AccountService 가(#124).
+  async logoutAllTx(em: EntityManager, userId: string): Promise<void> {
+    await em.getRepository(User).increment({ id: userId }, 'tokenVersion', 1);
   }
 
   // 탈퇴(API me · 기획노트 정책 '탈퇴'): 이름·이메일 null, 닉네임 "나간 사람", deleted_at. 토큰도 전부 끊는다.

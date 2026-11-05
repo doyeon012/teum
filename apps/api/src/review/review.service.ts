@@ -4,7 +4,7 @@ import { DataSource } from 'typeorm';
 import type { Requester } from '../challenges/challenges.service.js';
 import { ChallengesService } from '../challenges/challenges.service.js';
 import type { Measure, Period } from '../challenges/challenge.entity.js';
-import { periodForWeek } from '../challenges/period.js';
+import { countRange, periodForWeek } from '../challenges/period.js';
 import { apiError } from '../common/errors.js';
 import { addDays, kstWeekStart } from '../common/kst.js';
 import { WeeksService } from '../weeks/weeks.service.js';
@@ -43,7 +43,8 @@ export class ReviewService {
     const deadline = deadlineOf(weekEnd);
     const month = periodForWeek('month', weekStart);
     const wk = msRange(weekStart, weekEnd);
-    const mo = msRange(month.start, month.end);
+    const monthCount = countRange('month', month); // 세는 범위 = 목요일 규칙 주(#124)
+    const mo = msRange(monthCount.start, monthCount.end);
 
     // 그 주 행. 이번 주인데 아직 없으면 만든다(오늘 화면과 같이). 지난 주에 없으면 만들지 않는다 — 안 쓴 주가 회고를 열었다고 생기지 않게.
     let week = await this.weekRow(me.id, weekStart);
@@ -64,7 +65,7 @@ export class ReviewService {
     const from = [weekStart, month.start].sort()[0];
     const to = [weekEnd, month.end].sort().at(-1) as string;
     const recs = (await this.db.query(
-      `SELECT r.member_id, r.started_at, r.ended_at, r.qty, r.created_at,
+      `SELECT r.member_id, r.started_at, r.ended_at, r.qty, COALESCE(r.changed_at, r.created_at) AS created_at, -- 마감 판단 시각(#124)
               COALESCE(par.id, cat.id) AS category_id, COALESCE(par.name, cat.name) AS category_name
          FROM records r JOIN challenge_members m ON m.id = r.member_id JOIN challenges c ON c.id = m.challenge_id
          LEFT JOIN categories cat ON cat.id = c.category_id LEFT JOIN categories par ON par.id = cat.parent_id
@@ -90,7 +91,7 @@ export class ReviewService {
       categoryName: r.category_name,
     }));
     const counted = all.filter((r) => r.createdAt.getTime() <= deadline.getTime()); // 그 주 숫자는 마감까지 올라온 것만
-    const monthDeadline = deadlineOf(month.end);
+    const monthDeadline = deadlineOf(monthCount.end);
     const countedMonth = all.filter((r) => r.createdAt.getTime() <= monthDeadline.getTime());
 
     const periods = (await this.db.query(

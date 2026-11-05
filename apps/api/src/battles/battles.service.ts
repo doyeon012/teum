@@ -4,7 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager, QueryFailedError } from 'typeorm';
 import { ChallengesService, type Requester } from '../challenges/challenges.service.js';
 import { apiError } from '../common/errors.js';
-import { addDays, kstWeekStart } from '../common/kst.js';
+import { addDays, kstMidnight, kstWeekStart } from '../common/kst.js';
 import { GroupsService } from '../groups/groups.service.js';
 import { Battle } from './battle.entity.js';
 import { memberRate, outcome, seasonTable, teamScore, type MemberScore } from './battle-score.js';
@@ -21,6 +21,8 @@ import { achievedRate, msRange, progressOf, type Rec } from '../review/aggregate
 
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 // 살아 있는 대결 — 그만두지 않았고 초대 중·수락. 한쪽 그룹이 닫혔으면(마지막 사람이 나감) 죽은 것으로 — 남은 그룹이 묶이지 않게
+// 시작 전에 그만둔 대결(수락 뒤 그 주 월요일 00:00 KST 전에 stop) — 열리지 않은 것. 점수·시즌·회고에서 빠지고 확정 때 점수 없이 done(#124)
+const VOID = `(stopped_at IS NOT NULL AND stopped_at < (week_start::timestamp AT TIME ZONE 'Asia/Seoul'))`;
 const LIVE = `stopped_at IS NULL AND status IN ('invited', 'accepted') AND NOT EXISTS (SELECT 1 FROM groups cg WHERE cg.id IN (battles.group_a, battles.group_b) AND cg.closed_at IS NOT NULL)`;
 
 // 팀 대결 초대·수락·그만두기(#42). battles 소유, groups·challenges 위(코드설계 2장) — 그룹 정보·멤버 확인·그룹 챌린지는 그쪽 조회 메서드로.
@@ -61,7 +63,7 @@ export class BattlesService {
     if (!(await this.groups.myGroupIds(me.id)).includes(groupId)) throw apiError('NOT_FOUND');
     const [row] = (await this.db.query(
       `SELECT id FROM battles WHERE (group_a = $1 OR group_b = $1)
-          AND ((${LIVE}) OR (status = 'accepted' AND week_start >= $2::date))
+          AND ((${LIVE}) OR (status = 'accepted' AND week_start >= $2::date AND NOT (${VOID} AND week_start = $2::date)))
         ORDER BY created_at DESC LIMIT 1`,
       [groupId, kstWeekStart(now)],
     )) as { id: string }[];
@@ -144,10 +146,11 @@ export class BattlesService {
     }[];
     if (!b) throw apiError('NOT_FOUND');
     const mine = await this.groups.myGroupIds(me.id);
-    const side = [b.group_a, b.group_b].find((g) => g && mine.includes(g));
-    if (!side) throw apiError('NOT_FOUND');
-    const g = await this.groups.groupInfoTx(this.db.manager, side);
-    if (g?.ownerId !== me.id) throw apiError('FORBIDDEN', '대결은 그룹 주인이 그만둬요');
+    const sides = [b.group_a, b.group_b].filter((g): g is string => !!g && mine.includes(g));
+    if (!sides.length) throw apiError('NOT_FOUND');
+    // 두 그룹에 다 있으면(한쪽 주인 + 다른 쪽 멤버) 주인인 쪽이 하나라도 있으면 됨(#124)
+    const infos = await Promise.all(sides.map((s) => this.groups.groupInfoTx(this.db.manager, s)));
+    if (!infos.some((g) => g?.ownerId === me.id)) throw apiError('FORBIDDEN', '대결은 그룹 주인이 그만둬요');
     await this.db.query('UPDATE battles SET stopped_at = $2, invite_code = NULL WHERE id = $1 AND stopped_at IS NULL', [
       battleId,
       now,
@@ -164,6 +167,14 @@ export class BattlesService {
     let done = 0;
     for (const b of rows) {
       if (!b.weekStart || b.weekStart > lastWeek || !b.groupB) continue;
+      if (b.stoppedAt && b.stoppedAt < kstMidnight(b.weekStart)) {
+        // 시작 전에 그만둔 대결 — 점수 없이 닫음(같은 주에 새로 수락한 대결과 두 번 세지 않게, #124)
+        await this.db.query(
+          `UPDATE battles SET status = 'done', finalized_at = $2 WHERE id = $1 AND finalized_at IS NULL`,
+          [b.id, now],
+        );
+        continue;
+      }
       const a = await this.teamMembers(
         this.db.manager,
         b.groupA,
@@ -205,7 +216,7 @@ export class BattlesService {
   // 그룹 멤버 확인은 current() 가 먼저(컨트롤러가 같이 부름). 대결 표만 읽어 battles 안에서 끝남(그룹 이름만 그쪽 조회).
   async season(groupId: string, now = new Date()): Promise<SeasonDto | null> {
     const month = currentMonth(now);
-    const inMonth = `status = 'done' AND to_char(week_start + 3, 'YYYY-MM') = $1`;
+    const inMonth = `status = 'done' AND NOT ${VOID} AND to_char(week_start + 3, 'YYYY-MM') = $1`;
     const mine = (await this.db.query(
       `SELECT group_a, group_b FROM battles WHERE ${inMonth} AND (group_a = $2 OR group_b = $2)`,
       [month, groupId],
@@ -248,7 +259,7 @@ export class BattlesService {
     const mine = await this.groups.myGroupIds(userId);
     if (mine.length === 0) return null;
     const [row] = (await this.db.query(
-      `SELECT id FROM battles WHERE week_start = $1 AND status IN ('accepted', 'done') AND (group_a = ANY($2::uuid[]) OR group_b = ANY($2::uuid[])) ORDER BY created_at LIMIT 1`,
+      `SELECT id FROM battles WHERE week_start = $1 AND status IN ('accepted', 'done') AND NOT ${VOID} AND (group_a = ANY($2::uuid[]) OR group_b = ANY($2::uuid[])) ORDER BY created_at LIMIT 1`,
       [weekStart, mine],
     )) as { id: string }[];
     if (!row) return null;
@@ -464,7 +475,7 @@ export class BattlesService {
       };
     }
     const [last] = (await this.db.query(
-      `SELECT id FROM battles WHERE status = 'done' AND (group_a = $1 OR group_b = $1) ORDER BY week_start DESC LIMIT 1`,
+      `SELECT id FROM battles WHERE status = 'done' AND NOT ${VOID} AND (group_a = $1 OR group_b = $1) ORDER BY week_start DESC LIMIT 1`,
       [myGroupId],
     )) as { id: string }[];
     const lastB = last ? await this.db.getRepository(Battle).findOneByOrFail({ id: last.id }) : null;

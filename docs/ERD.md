@@ -31,6 +31,7 @@ erDiagram
   users ||--o{ challenge_members : ""
   challenge_members ||--o{ member_periods : "주(달)마다 목표"
   monthly_goals o|--o{ member_periods : "월 목표 연결"
+  categories o|--o{ monthly_goals : ""
   challenge_members ||--o{ records : ""
   users ||--o{ records : "타이머 하나 제약용"
   users ||--o{ user_weeks : "주마다 1행"
@@ -43,12 +44,14 @@ erDiagram
   users ||--o{ push_subscriptions : ""
   users ||--o{ notification_prefs : ""
   users ||--o{ notifications : ""
+  records o|--o{ notifications : "타이머 알림(record_id)"
   users ||--o{ login_events : ""
   users ||--o{ admin_actions : "관리자"
   users ||--o{ inquiries : "문의한 사람"
   groups ||--o{ group_members : ""
   users ||--o{ group_members : ""
   groups ||--o{ battles : "a팀 / b팀"
+  challenges o|--o{ battles : "challenge_a / challenge_b"
   users ||--o{ cheers : "보낸"
   users ||--o{ cheers : "받은"
   challenge_members o|--o{ cheers : "어느 챌린지에 (순위에서 보내면 없음)"
@@ -145,6 +148,7 @@ erDiagram
     text source "tap·plus·timer·edit"
     int rev "서버만 올림. 기기는 고칠 때 baseRev 를 보냄(다르면 충돌)"
     timestamptz created_at
+    timestamptz changed_at "타이머 끄기·고치기 서버 시각 — 확정은 coalesce(changed_at, created_at) <= 마감(#124)"
     timestamptz deleted_at
   }
   user_weeks {
@@ -200,6 +204,7 @@ erDiagram
     smallint sleep_day_offset "N 근무 → 다음 날 수면 = 1"
     smallint sort "보여 줄 순서"
     timestamptz archived_at "근무표가 가리켜 못 지운 코드(#31)"
+    timestamptz created_at
   }
   week_shifts {
     uuid user_id PK
@@ -225,6 +230,7 @@ erDiagram
     text unit "minutes·count·null"
     uuid category_id FK
     timestamptz done_at "사용자가 '끝냈어요' 누른 시각"
+    timestamptz created_at
   }
   suggestion_dismissals {
     uuid user_id PK
@@ -252,6 +258,7 @@ erDiagram
     uuid to_member FK "그룹 카드에서 보내면 그 참여, 순위에서 보내면 null"
     text emoji
     date on_date "KST"
+    timestamptz created_at
   }
   login_events {
     uuid id PK
@@ -265,7 +272,7 @@ erDiagram
   admin_actions {
     uuid id PK
     uuid admin_id FK
-    text action "disable_user·enable_user·change_role·answer_inquiry·close_inquiry·resend_notification…"
+    text action "disable_user·enable_user·change_role·answer_inquiry·close_inquiry·resend_notification·cancel_notification"
     text target_type "user·inquiry·notification"
     uuid target_id
     jsonb detail "바꾸기 전·후 + 이유"
@@ -301,7 +308,7 @@ erDiagram
     timestamptz created_at
   }
   cron_runs {
-    text name PK "finalize_week·cleanup (10-26 생김). dispatch 는 ③"
+    text name PK "finalize_week·cleanup·dispatch(#29)"
     timestamptz last_run_at
     bool last_ok
   }
@@ -320,22 +327,28 @@ erDiagram
 | `challenge_members`: `uq_challenge_members_challenge_id_user_id` | 중복 참여 없음 |
 | `challenges`: `ck_challenges_scope_group` — `CHECK ((scope='group') = (group_id IS NOT NULL))` | 그룹 챌린지만 그룹을 가짐 |
 | `categories`: 부분 유니크 2개 — `uq_categories_top_name (user_id, name) WHERE parent_id IS NULL`, `uq_categories_sub_name (user_id, parent_id, name) WHERE parent_id IS NOT NULL` + 복합 FK `fk_categories_user_id_parent_id` `(user_id, parent_id)` → `uq_categories_user_id_id` `(user_id, id)` | 같은 이름 중복 없음, 남의 대분류 밑에 못 붙임 (10-20: NULLS NOT DISTINCT를 TypeORM이 표현 못 해서 같은 뜻의 부분 인덱스 2개로) |
-| `cheers`: 부분 유니크 2개 — `uq_cheers_member_daily (from_user, to_member, emoji, on_date) WHERE to_member IS NOT NULL`, `uq_cheers_person_daily (from_user, to_user, emoji, on_date) WHERE to_member IS NULL` | 같은 대상에게 같은 이모지 하루 한 번 (챌린지 응원과 사람 응원은 따로). 10-20: NULLS NOT DISTINCT 대신 |
-| `notifications`: `UNIQUE (user_id, kind, send_at)` | 같은 알림 두 번 안 쌓임 |
+| `cheers`: 부분 유니크 2개 — `uq_cheers_member_daily (from_user, to_member, emoji, on_date) WHERE to_member IS NOT NULL`, `uq_cheers_person_daily (from_user, to_user, emoji, on_date) WHERE to_member IS NULL` · `ck_cheers_emoji`(👏·🔥·💪·❤️) · `ck_cheers_not_self`(`from_user <> to_user`) · `idx_cheers_to_user_on_date` | 같은 대상에게 같은 이모지 하루 한 번 (챌린지 응원과 사람 응원은 따로). 10-20: NULLS NOT DISTINCT 대신. 이모지 4개만, 나에게 못 보냄, 받은 응원 조회 (11-04 #124) |
+| `notifications`: `uq_notifications_user_kind_send_at` — `UNIQUE (user_id, kind, send_at)` · `ck_notifications_kind`(5종) · `ck_notifications_status`(pending·sending·sent·canceled·failed) · `idx_notifications_status_send_at (status, send_at)` · `idx_notifications_record_id` | 같은 알림 두 번 안 쌓임, 종류·상태는 코드 목록 밖 값 못 들어옴, 발송 크론이 상태+시각으로 집음 (11-04 #124) |
+| `notification_prefs`: `ck_notification_prefs_kind`(5종) · `ck_notification_prefs_time`(`weekday` null 또는 0~6, `hour` null 또는 0~23) | 알림 종류·요일·정시 범위 (11-04 #124) |
+| `push_subscriptions`: `uq_push_subscriptions_token` · `ck_push_subscriptions_platform`(ios·android) · `idx_push_subscriptions_user_id` | 기기 토큰 하나 = 구독 하나 (11-04 #124) |
 | `users`: `ck_users_role` — `CHECK (role IN ('user','admin'))` · `uq_users_google_sub` · `uq_users_nickname` | 관리자 구분, 구글 계정 하나 = 사람 하나, 닉네임 겹침 없음 |
 | `timetables`: `uq_timetables_default_user (user_id) WHERE is_default AND archived_at IS NULL` · `idx_timetables_user_id` | 보관 안 된 기본 시간표는 늘 하나 (10-21) |
 | `timetable_blocks`: `ck_timetable_blocks_weekday`(0~6) · `ck_timetable_blocks_range`(start 0~1439, end>start, end≤2880, 길이≤1440) · `ck_timetable_blocks_kind`(5종) · `idx_timetable_blocks_timetable_id` | 분 범위·요일·종류 |
 | `user_weeks`: `fk_user_weeks_timetable_id` ON DELETE NO ACTION | 시간표가 보관돼도 그 주 행은 그대로 |
 | `login_events`: `idx_login_events_created_at_id (created_at, id)` · `idx_login_events_user_id` | 커서 정렬 · 사람별 조회 (10-25) |
 | `admin_actions`: `idx_admin_actions_target_type_target_id` | 대상별 조회 (10-25) |
-| `battles`: `CHECK (group_a <> group_b)`, `UNIQUE (LEAST(group_a,group_b), GREATEST(group_a,group_b), week_start)`, `CHECK (status='invited' OR (group_b IS NOT NULL AND week_start IS NOT NULL))`, `CHECK (mode='avg' OR status='invited' OR (challenge_a IS NOT NULL AND challenge_b IS NOT NULL))` | 자기 팀과 대결 없음, 같은 대결 중복 없음, 초대 중에만 상대 칸 비움 |
+| `battles`: `ck_battles_accepted` — `CHECK (status='invited' OR (group_b IS NOT NULL AND week_start IS NOT NULL AND group_b <> group_a))` · `ck_battles_invited` — `CHECK (status <> 'invited' OR (group_b IS NULL AND week_start IS NULL))` · `ck_battles_challenge` — `CHECK (mode='avg' OR challenge_a IS NOT NULL)` · `ck_battles_status`(invited·accepted·done) · `ck_battles_mode`(avg·challenge) · `uq_battles_invite_code` · 부분 유니크 `uq_battles_group_a_week (group_a, week_start) WHERE week_start IS NOT NULL AND stopped_at IS NULL` · `idx_battles_group_a` · `idx_battles_group_b` | 자기 팀과 대결 없음(수락 뒤), 초대 중에만 상대 칸·주 비움, 챌린지 모드는 a팀 챌린지 필수(b팀 것은 수락 때 서버가 채움, DB 는 안 막음), 확정 크론이 같은 a팀·주 줄을 두 번 안 만듦 — 그만둔 줄은 빼서 같은 주에 새 대결 가능 (11-04 #124) |
 | `inquiries`: `ck_inquiries_kind`(bug·idea·other) · `ck_inquiries_status`(open·answered·closed) · `idx_inquiries_user_id_created_at_id` · `idx_inquiries_status_created_at_id` | 문의 종류 3개·상태 3개, 내 문의·상태별 커서 (10-26) |
 | `challenges`: `ck_challenges_when_hint` — `CHECK (when_hint IS NULL OR when_hint IN ('commute','lunch','evening','weekend'))` · `ck_challenges_measure`(3종) · `ck_challenges_period`(week·month) · `ck_challenges_scope`(solo·group) · `idx_challenges_owner_id` | 언제 = 틈 묶음 이름과 맞춤. 측정·기간은 코드 목록 밖 값 못 들어옴 (10-25) |
 | `challenge_members`: `UNIQUE (id, user_id)` · `idx_challenge_members_user_id` | records 복합 FK 의 대상 (10-25) |
 | `member_periods`: `ck_member_periods_min_session`(`min_session_minutes IS NULL OR BETWEEN 1 AND 1440`) · `ck_member_periods_outcome`(`outcome IS NULL OR IN ('carry','stop')`) | 1회 최소는 하루 안, 회고 결과는 둘 중 하나 (10-25) |
-| FK 지울 때 (ON DELETE) | 사람 지우면 따라 지움(CASCADE): `user_id`·`owner_id` FK 전부, timetable_blocks·challenge_members·member_periods·records 도 위 행 따라. 예외: `challenges.category_id` SET NULL(카테고리가 없어져도 챌린지는 남음) · `admin_actions.admin_id`·`inquiries.answered_by` NO ACTION(관리자 기록은 지우지 않음) · `user_weeks.timetable_id`·`fk_categories_user_id_parent_id` NO ACTION. 탈퇴는 행을 안 지우고 `deleted_at`(아래 '탈퇴') (11-02) |
+| `shift_codes`: `ck_shift_codes_code`(1~4자) · `ck_shift_codes_work`(둘 다 null 또는 시작 0~1439·끝 0~1440·시작≠끝) · `ck_shift_codes_sleep`(둘 다 null 또는 시작 0~1439 < 끝 1~1440) · `ck_shift_codes_offset`(`sleep_day_offset` 0~1) · `idx_shift_codes_user_id` | 근무·잠 분 범위, 근무 없는 코드(OFF)는 null (11-04 #124) |
+| `monthly_goals`: `ck_monthly_goals_month`(1일) · `ck_monthly_goals_sentence`(1~60자) · `ck_monthly_goals_target`(`target`·`unit` 둘 다 null 또는 `target > 0` + unit 있음) · `ck_monthly_goals_unit`(minutes·count·null) · `idx_monthly_goals_user_id_month` | 달 = 1일, 숫자는 단위와 짝 (11-04 #124) |
+| `groups`: `ck_groups_name`(1~20자) · `uq_groups_invite_code` / `group_members`: `idx_group_members_user_id` | 그룹 이름 길이, 초대 코드 겹침 없음 (11-04 #124) |
+| `suggestion_dismissals`: `ck_suggestion_dismissals_key`(1~80자) | 제안 키 길이 (11-04 #124) |
+| FK 지울 때 (ON DELETE) | **CASCADE**: 사람(`users`)을 가리키는 `user_id` FK 전부(timetables·categories·challenge_members·records·user_weeks·week_exceptions·shift_codes·week_shifts·monthly_goals·suggestion_dismissals·group_members·push_subscriptions·notification_prefs·notifications·inquiries), `challenges.owner_id`, `cheers.from_user`·`to_user`. 위 행 따라: timetable_blocks(시간표)·challenge_members(챌린지)·member_periods(참여)·records(참여, 복합 FK)·group_members(그룹)·`cheers.to_member`(참여)·`battles.group_a`·`group_b`(그룹)·`notifications.record_id`(기록). **SET NULL**: `challenges.category_id`·`monthly_goals.category_id`(카테고리가 없어져도 남음) · `member_periods.monthly_goal_id`(월 목표를 지워도 기간은 남음) · `battles.challenge_a`·`challenge_b`. **RESTRICT**: `week_shifts.shift_code_id`(근무표가 가리키는 코드는 보관만). **NO ACTION**: `groups.owner_id`(주인 넘기기 #41) · `challenges.group_id` · `admin_actions.admin_id`·`inquiries.answered_by`(관리자 기록은 지우지 않음) · `user_weeks.timetable_id` · `fk_categories_user_id_parent_id`. FK 없음: `login_events.user_id`. 탈퇴는 users 행을 안 지우고 `deleted_at`(아래 '탈퇴') (11-04 #124) |
 
-나머지 조회용 인덱스는 그 테이블 때(notifications(send_at) WHERE status='pending' 등).
+나머지 조회용 인덱스는 그 테이블 때 붙인다(예: notifications 는 부분 인덱스가 아니라 `idx_notifications_status_send_at (status, send_at)` 전체 인덱스, 11-04 #124).
 
 ## 이름 규칙 (2026-10-20, TypeORM 이름 변환 규칙으로 강제)
 
@@ -370,7 +383,7 @@ erDiagram
 
 **주·기간**
 - `member_periods`·`user_weeks` 행은 필요할 때 만든다(조회·기록·확정 때 get-or-create, `ON CONFLICT DO NOTHING`).
-- **월요일 12:00 KST 크론이 지난주를 한 번만 확정**(합계는 `records.created_at <= 월 12:00`인 것만 — 크론이 늦게 돌아도 같은 결과): 틈·달성률·연속·팀 점수 저장, `best_streak` 갱신. 그 뒤에 올라온 기록은 개인 통계에만 들어가고 확정 숫자는 그대로.
+- **월요일 12:00 KST 크론이 지난주를 한 번만 확정**(합계는 `coalesce(records.changed_at, created_at) <= 월 12:00`인 것만 — 크론이 늦게 돌아도 같은 결과, 마감 뒤에 끈 타이머·고친 기록도 빠짐 #124): 틈·달성률·연속·팀 점수 저장, `best_streak` 갱신. 그 뒤에 올라온 기록은 개인 통계에만 들어가고 확정 숫자는 그대로.
 - **쉬어가기**: `user_weeks.is_rest` 한 곳. 주 챌린지는 그 주 보류, **월 챌린지는 쉬는 주만큼 목표를 줄여** 계산(예: 4주 중 1주 쉼 → 75%)(정한 규칙).
 - 다음 주로 넘긴 양은 저장하지 않고 `outcome='carry'`와 지난 기간 숫자로 계산.
 - 시간표를 고치면 새 `timetables` 행. 이번 주 `user_weeks.timetable_id`는 그대로라 "다음 주부터" 반영.
@@ -390,7 +403,7 @@ erDiagram
 - **초대 띠 '괜찮아요'**: `suggestion_dismissals`에 `invite:<challenge_id>` + 그 주로 저장 → 그 주만 숨김.
 
 **틈 묶음**
-- 묶음 이름(출퇴근·저녁·주말·그 밖, 10-23)은 그 주 틈 구간에서 **규칙으로 계산**하고 저장하지 않는다. `challenges.when_hint`는 그 코드 목록에서 고른다(9번 "지금 출퇴근 틈" 매칭용).
+- 묶음 이름(출퇴근·저녁·주말·그 밖, 10-23)은 그 주 틈 구간에서 **규칙으로 계산**하고 저장하지 않는다. `challenges.when_hint`는 그 코드 목록에서 고른다(9번 "지금 출퇴근 틈" 매칭용). 13번 '언제 할까요' 칩(출퇴근·저녁·주말·아무 때나 = null, 11-05 #124). `lunch` 는 묶음에 없어 앱이 고르지 않음(CHECK 는 그대로 — 추가만)
 - 월 목표 숫자의 단위 글자("10곳")는 칸 없이 `sentence`에 둔다. `unit`은 minutes·count·null 그대로.
 
 **알림**
@@ -401,12 +414,12 @@ erDiagram
 
 **어드민**
 - 관리자는 `users.role='admin'`. 관리자 API는 전부 role 검사 + `admin_actions`에 기록(바꾸기 전·후).
-- 관리자 화면(MVP 최소): 사용자 목록, 문의 답변, 로그인 기록. 알림 큐(실패 다시 보내기)는 ③ — 크론 상태는 지금 26번 위 카드(`GET /admin/crons`). `admin_actions`를 보는 화면은 없음(DB 직접 조회, 일부러 비움).
+- 관리자 화면(MVP 최소): 사용자 목록, 문의 답변, 로그인 기록, 알림 큐(28번 — 다시 보내기·취소, #29). 크론 상태는 26번 위 카드(`GET /admin/crons`)와 28번 발송 크론 줄. `admin_actions`를 보는 화면은 없음(DB 직접 조회, 일부러 비움).
 - 로그인 막기: `users.disabled_at`. 인증 가드가 요청마다 확인. 탈퇴(`deleted_at`)와 섞지 않는다.
 - 마지막 접속: 인증 가드가 `last_seen_at`이 오늘(KST) 전이면 그때만 갱신(하루 1번 쓰기).
 - 관리자도 남의 기록 시각·내용은 기본으로 안 본다(합계만). 문의 처리에 필요할 때만, 그 열람도 `admin_actions`에 남긴다.
-- `login_events`는 90일 뒤 정리(들어감, 0.5GB 아끼기). 보낸 알림 30일은 ③. **지운 기록 30일 정리는 아직 없음** — 정리 마일스톤에서. 그 전까지 `deleted_at` 행은 남는다(11-02).
+- `login_events`는 90일 뒤 정리(들어감, 0.5GB 아끼기). 보낸·취소·실패 알림 30일도 정리(11-04 #29). 지운 기록(`deleted_at`)은 30일 뒤 정리 크론이 실제로 지운다(11-04 #124). 같은 clientEventId 가 그 뒤 다시 와도 '지난 주보다 옛날'이라 400.
 
 **탈퇴**
-- 접속 차단(`token_version` +1) → 푸시 구독 삭제, 대기 알림 취소 → 이름·이메일 삭제, 닉네임은 "나간 사람" → 확정된 집계 숫자만 남김. 그룹 주인이면 가장 오래된 멤버에게 넘기고, 없으면 그룹 닫기.
+- `DELETE /me` → admin `AccountService.withdraw` 한 트랜잭션(#90): users 행 잠금 → `token_version` +1(접속 차단) · `name`·`email`·`types`·`custom_type` 비움 · 닉네임 `'나간 사람 {id}'`(unique 라 id 를 붙임, 화면엔 "나간 사람") · `deleted_at` → 그룹 나가기(그룹 챌린지 참여 끊기, 주인이면 남은 사람 `joined_at` 첫 사람에게, 없으면 `closed_at`) → records 전부 DELETE(켜진 타이머 포함, 타이머 알림은 FK 따라) → suggestion_dismissals DELETE, 혼자 챌린지·닫힌 그룹 챌린지는 이름 '(탈퇴)'·`category_id` null·보관 → monthly_goals DELETE(기간 연결은 SET NULL) → notifications·push_subscriptions·notification_prefs DELETE → categories DELETE → week_exceptions·week_shifts DELETE → timetable_blocks DELETE · timetables 이름 가림('(탈퇴 id 앞 8자)') · shift_codes DELETE → 문의 본문 '(탈퇴)'·`client`·`user_agent` null(답변은 남김). 남는 것: users 행(이름 없음), user_weeks·member_periods 확정 숫자, 열린 그룹의 그룹 챌린지 이름, login_events(90일 정리) (11-04 #124)
 - 일부러 비움: 카테고리 순서 바꾸기(`sort` = 만든 순서), 알림 요일 바꾸기(`weekday` 고정값) — MVP 화면 없음, 칸은 나중을 위해 유지.

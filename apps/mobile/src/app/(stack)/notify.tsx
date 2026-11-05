@@ -3,7 +3,7 @@
 // 알림은 딱 5개 — 무엇을 언제 보내는지 다 보여 주고 허락받는다(스토리보드 5). 설정 저장은 서버(PUT /notification-prefs), 기기 허용 여부는 저장하지 않음(기기가 기준).
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { AppState, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, Chip, Loading, Pressable, Text } from '@/components/ui';
@@ -34,6 +34,13 @@ export default function NotifyScreen() {
     void pushState().then(setDevice);
   }, []);
   useEffect(readDevice, [readDevice]);
+  // 22 — 설정 앱에서 허용하고 돌아오면 기기 값을 다시 읽는다(#124). 허용으로 바뀌었으면 '알림 켜기'가 보여 한 번 눌러 등록
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') readDevice();
+    });
+    return () => sub.remove();
+  }, [readDevice]);
 
   if (prefs.error instanceof ApiError && prefs.error.status === 401) return <Redirect href="/" />;
   const web = Platform.OS === 'web';

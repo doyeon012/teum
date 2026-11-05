@@ -20,22 +20,6 @@ export interface paths {
         patch: operations["MeController_update_v1"];
         trace?: never;
     };
-    "/v1/me/logout-all": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["MeController_logoutAll_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/auth/google": {
         parameters: {
             query?: never;
@@ -756,6 +740,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rankings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RankingsController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -910,6 +910,22 @@ export interface paths {
         get: operations["AdminCronsController_list_v1"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/logout-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountController_logoutAll_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1965,9 +1981,14 @@ export interface components {
         SendCheerDto: {
             /**
              * Format: uuid
-             * @description 그룹 진행률 멤버 줄의 memberId
+             * @description 그룹 진행률 멤버 줄의 memberId — 이것 또는 toUserId 하나
              */
-            memberId: string;
+            memberId?: string;
+            /**
+             * Format: uuid
+             * @description 순위(30번)에서 사람에게 — 지금 같은 그룹에 있는 사람(#124)
+             */
+            toUserId?: string;
             /** @enum {string} */
             emoji: "👏" | "🔥" | "💪" | "❤️";
         };
@@ -2234,6 +2255,55 @@ export interface components {
             goals: components["schemas"]["MonthGoalResultDto"][];
             /** @description 그 달 달 챌린지 결과 */
             challenges: components["schemas"]["MonthChallengeResultDto"][];
+        };
+        MyRankDto: {
+            /** @description 쉬는 주·틈 없음이면 null */
+            rank: number | null;
+            rate: number | null;
+            /** @description 채운 시간(분, 틈까지) */
+            filledMinutes: number;
+            /** @description 틈(분) */
+            gapMinutes: number;
+            /** @description 쉬어가는 중 — 순위에서 빠짐 */
+            resting: boolean;
+            /** @description 설정 '순위에 안 나오기' — 남의 목록·인원 수에서 빠짐 */
+            hidden: boolean;
+        };
+        RankItemDto: {
+            /**
+             * Format: uuid
+             * @description 응원 보낼 때(POST /cheers toUserId)
+             */
+            userId: string;
+            nickname: string;
+            /** @description 같은 %면 같은 순위 */
+            rank: number;
+            /** @description 채움률 0~1(100%에서 멈춤) */
+            rate: number;
+            isMe: boolean;
+        };
+        RankingDto: {
+            /** @enum {string} */
+            scope: "friends" | "group";
+            /** @enum {string} */
+            period: "week" | "month";
+            /**
+             * @description 이번 주 월요일
+             * @example 2026-11-02
+             */
+            weekStart: string;
+            /**
+             * @description 이번 달(목요일 기준)
+             * @example 2026-11
+             */
+            month: string;
+            /** @description 전부 확정된 숫자인지 — 아니면 "집계 중" */
+            finalized: boolean;
+            me: components["schemas"]["MyRankDto"];
+            /** @description 숨긴 사람 빼고, 순위 → 이름순 */
+            items: components["schemas"]["RankItemDto"][];
+            /** @description 목록 인원(나 포함, 숨긴 사람 뺌) — 1명이면 "같이 할 사람을 초대하면 순위가 생겨요" */
+            total: number;
         };
         HealthDto: {
             /** @example true */
@@ -2512,24 +2582,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MeDto"];
                 };
-            };
-        };
-    };
-    MeController_logoutAll_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 모든 기기에서 로그아웃. 이 기기도 다시 로그인 */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -3991,6 +4043,33 @@ export interface operations {
             };
         };
     };
+    RankingsController_get_v1: {
+        parameters: {
+            query?: {
+                /** @description 친구 = 지금 같은 그룹에 있는 사람 전부, 그룹 = groupId 그룹 안 */
+                scope?: "friends" | "group";
+                /** @description 이번 주 · 이번 달 누적(목요일 규칙 주) */
+                period?: "week" | "month";
+                /** @description scope=group 일 때 — 내가 지금 멤버인 그룹 */
+                groupId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 닉네임·채움률만(기록 시각·챌린지 안 나감). 숨긴 사람은 목록·인원 수에서 빠짐. 그룹 범위는 내 그룹만(아니면 404) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RankingDto"];
+                };
+            };
+        };
+    };
     HealthController_get_v1: {
         parameters: {
             query?: {
@@ -4317,6 +4396,24 @@ export interface operations {
             };
             /** @description 관리자가 아님 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountController_logoutAll_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 모든 기기에서 로그아웃 — 토큰 전부 무효 + 내 푸시 구독 삭제·대기 알림 취소. 이 기기도 다시 로그인 */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

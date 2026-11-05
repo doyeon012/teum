@@ -9,7 +9,7 @@ export async function weekFacts(db: Executor, userId: string, weekStart: string,
   const weeks = (await db.query(
     `SELECT DISTINCT to_char(date_trunc('week', ended_at AT TIME ZONE 'Asia/Seoul'), 'YYYY-MM-DD') AS w
        FROM records WHERE user_id = $1 AND deleted_at IS NULL AND ended_at IS NOT NULL
-        AND created_at <= $2 AND ended_at < ($3::date + 7)::timestamp AT TIME ZONE 'Asia/Seoul'`,
+        AND COALESCE(changed_at, created_at) <= $2 AND ended_at < ($3::date + 7)::timestamp AT TIME ZONE 'Asia/Seoul'`,
     [userId, deadline, weekStart],
   )) as { w: string }[];
   const rows = (await db.query(

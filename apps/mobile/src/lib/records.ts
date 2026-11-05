@@ -126,7 +126,6 @@ async function flushLoop(): Promise<void> {
     const batch = queue().slice(0, BATCH);
     const ids = new Set(batch.map((x) => x.clientEventId));
     const wasSent = new Set(batch.filter((x) => x.sent).map((x) => x.clientEventId));
-    const before = queue().length;
     ids.forEach((id) => inFlight.add(id));
     writeQueue(markSent(queue(), ids)); // 보내기 전에 표시 — 응답을 못 받으면 서버에 들어갔을 수 있어 합치지 않게
     let res: SyncResponse;
@@ -179,7 +178,8 @@ async function flushLoop(): Promise<void> {
       rejectedNotice = { count: (rejectedNotice?.count ?? 0) + lost + conflicted, message: parts.join(' · ') };
       listeners.forEach((l) => l());
     }
-    if (queue().length >= before) return; // 하나도 안 빠졌으면 멈춤 — 같은 묶음을 쉬지 않고 다시 보내지 않게(리뷰 11-02)
+    // 이 묶음에서 하나도 안 빠졌으면 멈춤 — 같은 묶음을 쉬지 않고 다시 보내지 않게(리뷰 11-02). 길이로 보면 보내는 사이 새로 넣은 항목 때문에 멈춰 버려서 id 로(#124)
+    if (![...ids].some((id) => settled.has(id))) return;
   }
 }
 

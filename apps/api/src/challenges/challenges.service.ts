@@ -757,7 +757,7 @@ export class ChallengesService {
         if (p.finalized_at) throw apiError('PERIOD_FINALIZED');
         if (t.target > p.target) throw apiError('VALIDATION', '조정은 목표를 줄이기만 해요');
         await em.query(
-          `UPDATE member_periods SET original_target = COALESCE(original_target, target), target = $2, adjusted_at = $3, gap_at_adjust = $4 WHERE id = $1`,
+          `UPDATE member_periods SET original_target = COALESCE(original_target, target), target = $2, adjusted_at = $3, gap_at_adjust = $4 WHERE id = $1 AND finalized_at IS NULL`,
           [p.id, t.target, now, week.gap.gapMinutes],
         );
       }

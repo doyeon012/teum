@@ -15,7 +15,7 @@ const MD = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 
 export function BattleSection({ group }: { group: Group }) {
   const c = usePalette();
-  const battle = useApi((signal) => getGroupBattle(group.id, signal), [group.id]);
+  const battle = useApi((signal) => getGroupBattle(group.id, signal), [group]); // 그룹 묶음을 다시 불러오면(탭 포커스 등) 대결 칸도 — 상대 수락·주 바뀜(#124)
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'avg' | 'challenge'>('avg');
   const [challengeId, setChallengeId] = useState<string | null>(null);

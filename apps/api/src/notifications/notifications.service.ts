@@ -123,6 +123,7 @@ export class NotificationsService {
   private async claim(now: Date): Promise<Claimed[]> {
     const r = (await this.db.query(
       `WITH c AS (SELECT id FROM notifications WHERE status = 'pending' AND send_at <= $1 AND (expires_at IS NULL OR expires_at > $1)
+                    AND EXISTS (SELECT 1 FROM users u WHERE u.id = notifications.user_id AND u.disabled_at IS NULL AND u.deleted_at IS NULL) -- 막힌 사람 것은 안 집음 → 만료로 취소(#124)
                   ORDER BY send_at LIMIT ${BATCH} FOR UPDATE SKIP LOCKED)
        UPDATE notifications n SET status = 'sending', attempts = n.attempts + 1, claimed_at = $1 FROM c WHERE n.id = c.id
        RETURNING n.id, n.user_id, n.kind, n.record_id, n.send_at, n.attempts`,
@@ -261,9 +262,7 @@ export class NotificationsService {
   }
 
   // 알림 설정(#28) — 5개 전부, 행이 없으면 기본값. 기기 수(구독)도 같이
-  async prefsOf(
-    userId: string,
-  ): Promise<{
+  async prefsOf(userId: string): Promise<{
     prefs: { kind: Kind; enabled: boolean; weekday: number | null; hour: number | null }[];
     devices: number;
   }> {
@@ -373,13 +372,29 @@ export class NotificationsService {
     return { before: n.status, after: 'canceled' };
   }
 
-  // 정리 크론 — 보낸·취소·실패 30일 지난 것
-  async cleanup(now = new Date()): Promise<number> {
-    const r = (await this.db.query(
-      `DELETE FROM notifications WHERE status IN ('sent', 'canceled', 'failed') AND created_at < $1 RETURNING id`,
-      [new Date(now.getTime() - KEEP_DAYS * 86_400_000)],
-    )) as [unknown[], number];
-    return rows(r).length;
+  // 정리 크론 — 보낸·취소·실패 30일 지난 것. 1000줄씩 최대 rounds 번(인프라 7장 — 긴 잠금 방지, #124)
+  async cleanup(now = new Date(), rounds = 20): Promise<number> {
+    const before = new Date(now.getTime() - KEEP_DAYS * 86_400_000);
+    let total = 0;
+    for (let i = 0; i < rounds; i++) {
+      const [, n] = (await this.db.query(
+        `DELETE FROM notifications WHERE id IN (SELECT id FROM notifications
+          WHERE status IN ('sent', 'canceled', 'failed') AND created_at < $1 ORDER BY created_at LIMIT 1000)`,
+        [before],
+      )) as [unknown, number];
+      total += n;
+      if (n < 1000) break;
+    }
+    return total;
+  }
+
+  // 모든 기기에서 로그아웃(#124) — 잃어버린 폰에 알림이 더 가지 않게 구독을 지우고 대기 알림을 취소. admin AccountService 가 한 트랜잭션에서
+  async dropDevices(em: EntityManager, userId: string): Promise<void> {
+    await em.query('DELETE FROM push_subscriptions WHERE user_id = $1', [userId]);
+    await em.query(
+      `UPDATE notifications SET status = 'canceled', last_error = 'logout_all' WHERE user_id = $1 AND status = 'pending'`,
+      [userId],
+    );
   }
 
   // 탈퇴(#90 A안) — admin AccountService 가 한 트랜잭션(em)에서. 구독·설정·알림 모두

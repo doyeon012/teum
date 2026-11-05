@@ -17,6 +17,11 @@ export function weekStartOf(date: string): string {
   return addDays(date, dow === 0 ? -6 : 1 - dow);
 }
 
+// 그 날짜의 KST 00:00 시각
+export function kstMidnight(date: string): Date {
+  return new Date(`${date}T00:00:00+09:00`);
+}
+
 export function kstWeekStart(at: Date): string {
   return weekStartOf(kstDate(at));
 }

@@ -5,6 +5,7 @@ import { Public } from '../auth/public.decorator.js';
 import { apiError } from '../common/errors.js';
 import { FinalizeService } from '../review/finalize.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { RecordsService } from '../records/records.service.js';
 import { CronRunsService } from './cron-runs.service.js';
 import { CronSecretGuard } from './cron-secret.guard.js';
 
@@ -20,6 +21,7 @@ export class InternalController {
     private readonly loginEvents: LoginEventsService,
     private readonly finalizer: FinalizeService,
     private readonly notifications: NotificationsService,
+    private readonly records: RecordsService,
     private readonly runs: CronRunsService,
   ) {}
 
@@ -63,7 +65,7 @@ export class InternalController {
     }
   }
 
-  // 보존 기한 지난 행 삭제(인프라 7장). 지금은 login_events 90일만 — 알림·기록은 그 테이블이 생길 때.
+  // 보존 기한 지난 행 삭제(인프라 7장) — login_events 90일 · 보낸 알림 30일(#29) · 지운 기록 30일(#124).
   @Post('cleanup')
   @HttpCode(200)
   async cleanup(): Promise<RunSummary> {
@@ -72,8 +74,9 @@ export class InternalController {
     try {
       const n = await this.loginEvents.cleanup();
       const m = await this.notifications.cleanup(); // 보낸·취소·실패 알림 30일(#29)
+      const k = await this.records.cleanupDeleted(); // 지운 기록 30일(#124)
       ok = true;
-      return summary('cleanup', Date.now() - started, `login_events ${n}줄 · 알림 ${m}줄 삭제`);
+      return summary('cleanup', Date.now() - started, `login_events ${n}줄 · 알림 ${m}줄 · 지운 기록 ${k}줄 삭제`);
     } finally {
       await this.runs.record('cleanup', ok);
     }

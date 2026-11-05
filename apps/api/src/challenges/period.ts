@@ -30,6 +30,24 @@ export function periodForWeek(period: Period, weekStart: string): PeriodRange {
   return period === 'week' ? periodOf('week', weekStart) : periodOf('month', monthAnchorOf(weekStart));
 }
 
+// 기록을 세는 범위(#124). 주는 그대로. 달은 그 달에 속한 주(목요일이 그 달인 주)의 첫 월요일 ~ 마지막 일요일 —
+// 기록이 어느 달 기간에 붙는지(periodForWeek)와 같은 규칙이라, 달을 걸친 주(9/29~10/5)의 9/29 기록도 10월로 센다.
+// 기간 행의 period_start·period_end 는 1일·말일 그대로(이름표). 세기·마감(deadlineOf)은 이 범위의 끝으로.
+export function countRange(period: Period, range: PeriodRange): PeriodRange {
+  if (period === 'week') return range;
+  return monthSpan(range.start);
+}
+
+// 그 달(1일)의 목요일 규칙 주 범위 — 첫 월요일(목요일이 1일 이후) ~ 마지막 주 일요일(목요일이 말일 이전)
+export function monthSpan(monthStart: string): PeriodRange {
+  const monthEnd = addDays(`${nextMonth(monthStart)}-01`, -1);
+  let first = weekStartOf(monthStart);
+  if (addDays(first, 3) < monthStart) first = addDays(first, 7);
+  let last = weekStartOf(monthEnd);
+  if (addDays(last, 3) > monthEnd) last = addDays(last, -7);
+  return { start: first, end: addDays(last, 6) };
+}
+
 // 경로 {week} 가 이번 주 또는 다음 주 월요일인지(이어하기 — 지난 주에 몰래 깔지 못하게).
 export function isCurrentOrNextWeek(weekStart: string, now: Date): boolean {
   const cur = weekStartOf(kstDate(now));

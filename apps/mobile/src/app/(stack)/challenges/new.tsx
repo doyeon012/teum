@@ -3,7 +3,7 @@
 // 수정 모드(?id=): 이름·카테고리·반복·이번 기간 목표만 고치고, 측정·기간·습관은 잠금(새로 만든다). 아래 '끝내기'. ?name= 은 첫 주 추천에서 이름만 채워 옴.
 // 그룹(#38): '누구랑'에서 혼자·내 그룹 고르기(?groupId= 로 미리 고름). 남이 만든 그룹 챌린지를 고치면 내 목표만(isOwner false).
 // 참여 모드(?join=챌린지): 그룹 챌린지에 내 목표로 들어가기 — 측정·이름은 잠그고 목표만. 초대 링크(?c=)·챌린지 탭 '같이 하기'가 여기로.
-// 언제(when_hint)·월 목표 연결은 ④.
+// 언제(when_hint, #124): 출퇴근·저녁·주말·아무 때나 — 오늘 화면 '제안 한 줄'이 그 틈에 권함. 월 목표 연결(#37).
 import { Redirect, router, type Href, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -43,6 +43,8 @@ import {
   periodGapEstimate,
   recommendRange,
   timeStep,
+  WHEN_LABEL,
+  type WhenHint,
 } from '@/lib/challenge-draft';
 import { inviteUrl, shareInvite } from '@/lib/invite';
 import { useSession } from '@/lib/session';
@@ -196,6 +198,9 @@ function ChallengeForm({
   const [name, setName] = useState(joinTarget?.name ?? initial?.name ?? prefillName);
   const [categoryId, setCategoryId] = useState<string | null>(initial?.categoryId ?? prefill.categoryId ?? null);
   const [openTop, setOpenTop] = useState<string | null>(null); // 소분류를 펼친 대분류
+  const [whenHint, setWhenHint] = useState<WhenHint | null>(
+    initial?.whenHint && initial.whenHint in WHEN_LABEL ? (initial.whenHint as WhenHint) : null,
+  );
   const [groupId, setGroupId] = useState<string | null>(initGroupId); // 만들기에서 '누구랑' — null 이면 혼자
   const [measure, setMeasure] = useState<Measure>(shape?.measure ?? prefill.measure ?? 'time');
   const [period, setPeriod] = useState<Period>(shape?.period ?? prefill.period ?? 'week');
@@ -263,6 +268,7 @@ function ChallengeForm({
         const patch: Parameters<typeof patchChallenge>[1] = {};
         if (trimmed !== initial.name) patch.name = trimmed;
         if (categoryId !== initial.categoryId) patch.categoryId = categoryId;
+        if (whenHint !== (initial.whenHint ?? null)) patch.whenHint = whenHint;
         if (repeats !== initial.repeats) patch.repeats = repeats;
         const ch = Object.keys(patch).length ? await patchChallenge(initial.id, patch) : initial;
         const minArg = measure === 'count_min' ? minSession : null;
@@ -286,6 +292,7 @@ function ChallengeForm({
       const res = await createChallenge({
         name: trimmed,
         categoryId,
+        whenHint,
         measure,
         period,
         repeats,
@@ -477,6 +484,22 @@ function ChallengeForm({
               openTop={openTop}
               setOpenTop={setOpenTop}
             />
+          </Card>
+        ) : null}
+
+        {/* 언제(#124, 선택) — 그룹 챌린지는 만든 사람 것이라 참여자에겐 숨김 */}
+        {!ownerOnly ? (
+          <Card>
+            <Text kind="strong">언제 할까요</Text>
+            <Text kind="xs" color="inkSub">
+              고르면 그 틈에 오늘 화면이 이 챌린지를 권해요
+            </Text>
+            <View style={styles.chips}>
+              <Chip label="아무 때나" on={whenHint === null} onPress={() => setWhenHint(null)} />
+              {(Object.keys(WHEN_LABEL) as WhenHint[]).map((w) => (
+                <Chip key={w} label={WHEN_LABEL[w]} on={whenHint === w} onPress={() => setWhenHint(w)} />
+              ))}
+            </View>
           </Card>
         ) : null}
 

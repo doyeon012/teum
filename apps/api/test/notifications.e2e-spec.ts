@@ -219,4 +219,16 @@ describe('알림 큐 · 발송 크론', () => {
     expect(JSON.stringify(r.body).length).toBeLessThan(300);
     expect(r.body).toMatchObject({ ok: true, job: 'dispatch' });
   });
+  it('막힌 사람 것은 안 보냄 — 대기로 남았다가 만료(#124)', async () => {
+    await db.query(`UPDATE users SET disabled_at = now() WHERE id = $1`, [uid.gina]);
+    const [{ id }] = (await db.query(
+      `INSERT INTO notifications (user_id, kind, send_at, expires_at, status) VALUES ($1, 'midweek_nudge', $2, $3, 'pending') RETURNING id`,
+      [uid.gina, kst('2026-11-12T20:00:00'), kst('2026-11-12T23:59:00')],
+    )) as [{ id: string }];
+    const before = push.sent.length;
+    await svc.dispatch(kst('2026-11-12T20:05:00'));
+    expect(push.sent.slice(before).some((m) => m.to === 'ExponentPushToken[ok-gina-phone]')).toBe(false);
+    expect((await db.query('SELECT status FROM notifications WHERE id = $1', [id]))[0].status).toBe('pending');
+    await db.query(`UPDATE users SET disabled_at = NULL WHERE id = $1`, [uid.gina]);
+  });
 });
