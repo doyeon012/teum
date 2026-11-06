@@ -25,6 +25,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     for (const k of ['JWT_SECRET', 'CRON_SECRET'] as const) {
       if (String(raw[k]).startsWith('change-me')) throw new Error(`${k}가 예시 값입니다 — 운영 비밀로 바꾸세요`);
     }
+    // 크론 비밀도 운영은 32자 이상 — /internal/* 를 지키는 유일한 값(#87, 11-06)
+    if (String(raw.CRON_SECRET).length < 32) throw new Error('CRON_SECRET이 너무 짧습니다 (운영 32자 이상, openssl rand -hex 32)');
   }
   // 운영 DB 는 TLS 만(#124 보안). pg 8 은 sslmode 가 없으면 평문으로 붙는다 → 없으면 verify-full 을 붙이고, 끄는 값이면 시작 거부.
   // (pg-connection-string 2.x 는 require 도 인증서까지 검사 — verify-full 과 같음)

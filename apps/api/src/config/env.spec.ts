@@ -5,7 +5,7 @@ describe('validateEnv', () => {
     DATABASE_URL: 'postgresql://x',
     PORT: '4000',
     WEB_ORIGIN: 'http://localhost:8081',
-    CRON_SECRET: 'x',
+    CRON_SECRET: 'c'.repeat(64),
     JWT_SECRET: 'x'.repeat(32),
     GOOGLE_CLIENT_IDS: 'a.apps.googleusercontent.com, b.apps.googleusercontent.com',
   };
@@ -47,6 +47,12 @@ describe('validateEnv', () => {
       /CRON_SECRET/,
     );
     expect(() => validateEnv({ ...ok, NODE_ENV: 'production' })).not.toThrow();
+  });
+
+  it('운영에서 CRON_SECRET이 32자 미만이면 멈춘다, 로컬은 그대로(#87)', () => {
+    expect(() => validateEnv({ ...ok, CRON_SECRET: 'short-secret' })).not.toThrow();
+    expect(() => validateEnv({ ...ok, CRON_SECRET: 'short-secret', NODE_ENV: 'production' })).toThrow(/CRON_SECRET이 너무 짧/);
+    expect(() => validateEnv({ ...ok, CRON_SECRET: 'a'.repeat(32), NODE_ENV: 'production' })).not.toThrow();
   });
 
   it('운영 DB 는 TLS 만 — sslmode 없으면 verify-full 을 붙이고, 끄는 값이면 멈춘다(#124)', () => {
