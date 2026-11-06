@@ -15,7 +15,9 @@ describe('validateEnv', () => {
       ...ok,
       PORT: 4000,
       GOOGLE_CLIENT_IDS: ['a.apps.googleusercontent.com', 'b.apps.googleusercontent.com'],
+      EXPO_ACCESS_TOKEN: null,
     });
+    expect(validateEnv({ ...ok, EXPO_ACCESS_TOKEN: 'e' }).EXPO_ACCESS_TOKEN).toBe('e');
   });
 
   it('하나라도 없으면 시작에서 멈춘다', () => {
@@ -45,5 +47,25 @@ describe('validateEnv', () => {
       /CRON_SECRET/,
     );
     expect(() => validateEnv({ ...ok, NODE_ENV: 'production' })).not.toThrow();
+  });
+
+  it('운영 DB 는 TLS 만 — sslmode 없으면 verify-full 을 붙이고, 끄는 값이면 멈춘다(#124)', () => {
+    const prod = { ...ok, NODE_ENV: 'production' };
+    expect(validateEnv({ ...prod, DATABASE_URL: 'postgresql://u:p@h/db' }).DATABASE_URL).toBe(
+      'postgresql://u:p@h/db?sslmode=verify-full',
+    );
+    expect(validateEnv({ ...prod, DATABASE_URL: 'postgresql://u:p@h/db?a=1' }).DATABASE_URL).toBe(
+      'postgresql://u:p@h/db?a=1&sslmode=verify-full',
+    );
+    expect(validateEnv({ ...prod, DATABASE_URL: 'postgresql://u:p@h/db?sslmode=require' }).DATABASE_URL).toContain(
+      'sslmode=require',
+    );
+    expect(() => validateEnv({ ...prod, DATABASE_URL: 'postgresql://u:p@h/db?sslmode=disable' })).toThrow(
+      /sslmode=disable/,
+    );
+    expect(() => validateEnv({ ...prod, DATABASE_URL: 'postgresql://u:p@h/db?sslmode=prefer' })).toThrow(/TLS/);
+    expect(
+      validateEnv({ ...ok, DATABASE_URL: 'postgresql://teum:teum@localhost:5433/teum' }).DATABASE_URL,
+    ).not.toContain('sslmode'); // 로컬 그대로
   });
 });

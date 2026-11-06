@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Post, Put, Query, Req } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { ApiBearerAuth, ApiNoContentResponse, ApiOkResponse, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiNoContentResponse, ApiOkResponse, ApiQuery, ApiTags, ApiConflictResponse } from '@nestjs/swagger';
 import type { AuthedRequest } from '../auth/auth.guard.js';
 import { apiError } from '../common/errors.js';
 import {
@@ -38,7 +38,8 @@ export class NotificationsController {
 
   @Put('push-subscriptions')
   @HttpCode(204)
-  @ApiNoContentResponse({ description: '이 기기 Expo 푸시 토큰 등록(토큰 기준 멱등, 다른 계정이 쓰던 기기면 옮김)' })
+  @ApiNoContentResponse({ description: '이 기기 Expo 푸시 토큰 등록(토큰 기준 멱등). 다른 계정이 쓰던 토큰은 그 계정이 탈퇴·막힘·30일 넘게 안 왔을 때만 옮김' })
+  @ApiConflictResponse({ description: 'PUSH_TOKEN_TAKEN — 아직 쓰는 다른 계정의 기기(#124)' })
   async subscribe(@Req() req: AuthedRequest, @Body() body: PutPushSubscriptionDto): Promise<void> {
     await this.notifications.subscribe(req.user.id, body.token, body.platform);
   }

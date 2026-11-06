@@ -8,14 +8,20 @@ const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 헷갈리는 I O 0 1 뺌
 const LENGTH = 8;
 const TTL_MS = 5 * 60_000;
 
-type Entry = { userId: string; tokenVersion: number; expiresAt: number };
+// authTime: 코드를 만든 웹 세션의 구글 로그인 시각(초). 앱 토큰도 이 값을 이어받는다 — 코드를 거듭 만들어 90일 상한을 늘리지 못하게(#124 보안)
+type Entry = { userId: string; tokenVersion: number; authTime: number; expiresAt: number };
 
 @Injectable()
 export class LinkCodes {
   private readonly byCode = new Map<string, Entry>();
   private readonly byUser = new Map<string, string>();
 
-  issue(userId: string, tokenVersion: number, now = Date.now()): { code: string; expiresAt: Date } {
+  issue(
+    userId: string,
+    tokenVersion: number,
+    now = Date.now(),
+    authTime = Math.floor(now / 1000),
+  ): { code: string; expiresAt: Date } {
     this.sweep(now);
     const old = this.byUser.get(userId);
     if (old) this.byCode.delete(old);
@@ -23,7 +29,7 @@ export class LinkCodes {
     do code = Array.from({ length: LENGTH }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
     while (this.byCode.has(code));
     const expiresAt = now + TTL_MS;
-    this.byCode.set(code, { userId, tokenVersion, expiresAt });
+    this.byCode.set(code, { userId, tokenVersion, authTime, expiresAt });
     this.byUser.set(userId, code);
     return { code, expiresAt: new Date(expiresAt) };
   }

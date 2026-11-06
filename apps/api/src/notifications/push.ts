@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Expo, type ExpoPushMessage } from 'expo-server-sdk';
+import type { Env } from '../config/env.js';
 
 export type PushMessage = { to: string; title: string; body: string; data?: Record<string, unknown> };
 // 토큰마다 결과 — ok, 기기가 사라짐(구독을 지워야 함), 그 밖 실패(이유 문구)
@@ -10,7 +12,16 @@ export type PushResult = { to: string; ok: true } | { to: string; ok: false; gon
 @Injectable()
 export class PushService {
   private readonly log = new Logger(PushService.name);
-  private readonly expo = new Expo();
+  private readonly expo: Expo;
+
+  // EXPO_ACCESS_TOKEN(#124 보안): Expo 대시보드에서 'Enhanced Security for Push' 를 켜고 넣는다 — 그러면 우리 서버만 이 앱 기기로 보낼 수 있다.
+  // 앱 빌드(#27) 전엔 없어도 됨. 값은 로그에 안 찍는다.
+  constructor(config: ConfigService<Env, true>) {
+    const accessToken = config.get('EXPO_ACCESS_TOKEN', { infer: true });
+    this.expo = new Expo(accessToken ? { accessToken } : {});
+    if (!accessToken && process.env.NODE_ENV === 'production')
+      this.log.warn('EXPO_ACCESS_TOKEN 없음 — 푸시 보안 강화 꺼짐');
+  }
 
   async send(messages: PushMessage[]): Promise<PushResult[]> {
     const out: PushResult[] = [];

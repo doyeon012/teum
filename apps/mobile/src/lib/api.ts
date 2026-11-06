@@ -472,6 +472,10 @@ export function patchAdminUser(
 ): Promise<components['schemas']['AdminUserDto']> {
   return call(`/v1/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
 }
+// 막힌 사람 대신 탈퇴(#124)
+export function withdrawAdminUser(id: string, reason?: string): Promise<void> {
+  return call<void>(`/v1/admin/users/${id}/withdraw`, { method: 'POST', body: JSON.stringify({ reason }) });
+}
 
 // 26번 위 크론 카드(cron_runs).
 // 관리자 28번 알림 큐(#29)

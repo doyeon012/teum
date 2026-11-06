@@ -31,6 +31,15 @@ describe('aggregate', () => {
     expect(progressOf('count', true, null, [habit], week)).toBe(1);
   });
 
+  it('월 00:00 정각에 끝난 기록 — 시간은 일요일 몫(앞 주), 횟수는 끝난 시각 주(다음 주). 두 주에서 두 번 세지 않음(API.md /records 규칙, #124 확인)', () => {
+    const r = rec('2026-10-25T23:00:00+09:00', '2026-10-26T00:00:00+09:00');
+    const next = msRange('2026-10-26', '2026-11-01');
+    expect(progressOf('time', false, null, [r], week)).toBe(60);
+    expect(progressOf('time', false, null, [r], next)).toBe(0);
+    expect(progressOf('count', false, null, [r], week)).toBe(0);
+    expect(progressOf('count', false, null, [r], next)).toBe(1);
+  });
+
   it('방금 끝 추정: 1회 최소 → 최근 3번 평균(5분 단위) → 30분', () => {
     expect(estimateMinutes('count_min', false, 45, [10])).toBe(45);
     expect(estimateMinutes('time', false, null, [22, 18, 30, 90])).toBe(25); // 70/3 = 23.3 → 25

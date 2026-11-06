@@ -1274,7 +1274,10 @@
         },
         "responses": {
           "204": {
-            "description": "이 기기 Expo 푸시 토큰 등록(토큰 기준 멱등, 다른 계정이 쓰던 기기면 옮김)"
+            "description": "이 기기 Expo 푸시 토큰 등록(토큰 기준 멱등). 다른 계정이 쓰던 토큰은 그 계정이 탈퇴·막힘·30일 넘게 안 왔을 때만 옮김"
+          },
+          "409": {
+            "description": "PUSH_TOKEN_TAKEN — 아직 쓰는 다른 계정의 기기(#124)"
           }
         },
         "security": [
@@ -2484,6 +2487,53 @@
           },
           "409": {
             "description": "ADMIN_SELF — 내 계정 막기·내리기"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/users/{id}/withdraw": {
+      "post": {
+        "operationId": "AdminUsersController_withdraw_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminWithdrawDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "대신 탈퇴 — DELETE /me 와 같은 정리. 이미 탈퇴면 그대로 204"
+          },
+          "400": {
+            "description": "VALIDATION — 막히지 않은 사람(본인이 설정에서 탈퇴)"
+          },
+          "404": {
+            "description": "관리자가 아니거나 없는 사용자"
+          },
+          "409": {
+            "description": "ADMIN_SELF — 내 계정"
           }
         },
         "security": [
@@ -7216,6 +7266,16 @@
           "role",
           "createdAt"
         ]
+      },
+      "AdminWithdrawDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "왜 대신 탈퇴하는지(예: 문의 번호) — admin_actions.detail 에 남김"
+          }
+        }
       },
       "LoginEventDto": {
         "type": "object",

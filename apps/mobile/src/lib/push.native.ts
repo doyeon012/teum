@@ -58,6 +58,7 @@ export async function enablePush(): Promise<EnableResult> {
   if (!projectId) return { ok: false, reason: 'no-project' };
   try {
     const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+    await retryPushCleanup(); // 앞 계정이 오프라인으로 로그아웃해 남은 구독을 먼저 지운다 — 남아 있으면 서버가 409(PUSH_TOKEN_TAKEN, #124 보안)
     await putPushSubscription(token, Platform.OS === 'ios' ? 'ios' : 'android');
     kvSet(KEY, token);
     return { ok: true };

@@ -178,4 +178,25 @@ describe('GET /v1/admin/users · GET /v1/admin/crons', () => {
     const nineDaysLater = new Date(now.getTime() + 9 * 86_400_000);
     expect((await crons.list(nineDaysLater))[0]!.warn).toBe(true); // 한 주 넘게 안 돎
   });
+
+  it('막힌 사람 대신 탈퇴(#124) — 막힌 사람만, 내 계정·관리자 아님은 안 됨, 탈퇴와 같은 정리 + admin_actions', async () => {
+    const cat = await idOf('cat');
+    await http().post(`/v1/admin/users/${cat}/withdraw`).set(as(ann)).send({}).expect(404); // 관리자 아님
+    expect((await http().post(`/v1/admin/users/${cat}/withdraw`).set(as(admin)).send({}).expect(400)).body.error.code).toBe(
+      'VALIDATION',
+    ); // 안 막힌 사람은 본인이 설정에서
+    expect(
+      (await http().post(`/v1/admin/users/${await idOf('adm')}/withdraw`).set(as(admin)).send({}).expect(409)).body.error.code,
+    ).toBe('ADMIN_SELF');
+    await http().patch(`/v1/admin/users/${cat}`).set(as(admin)).send({ disabled: true }).expect(200);
+    await http().post(`/v1/admin/users/${cat}/withdraw`).set(as(admin)).send({ reason: '문의 #3 삭제 요청' }).expect(204);
+    await http().post(`/v1/admin/users/${cat}/withdraw`).set(as(admin)).send({}).expect(204); // 멱등 — 기록은 한 번
+    const [u] = await db.query(`SELECT name, email, deleted_at FROM users WHERE id = $1`, [cat]);
+    expect(u.name).toBeNull();
+    expect(u.email).toBeNull();
+    expect(u.deleted_at).not.toBeNull();
+    const acts = await db.query(`SELECT action, detail FROM admin_actions WHERE target_id = $1 AND action = 'withdraw_user'`, [cat]);
+    expect(acts).toEqual([{ action: 'withdraw_user', detail: { reason: '문의 #3 삭제 요청' } }]);
+    await http().post(`/v1/admin/users/00000000-0000-4000-8000-000000000000/withdraw`).set(as(admin)).send({}).expect(404);
+  });
 });

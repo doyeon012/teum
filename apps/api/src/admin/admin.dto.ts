@@ -34,6 +34,17 @@ export class UpdateAdminUserDto {
   reason?: string;
 }
 
+export class AdminWithdrawDto {
+  @ApiPropertyOptional({
+    maxLength: 200,
+    description: '왜 대신 탈퇴하는지(예: 문의 번호) — admin_actions.detail 에 남김',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  reason?: string;
+}
+
 export class AdminUsersQuery {
   @ApiPropertyOptional({ maxLength: 50, description: '닉네임·이름·이메일 일부(대소문자 무시)' })
   @IsOptional()

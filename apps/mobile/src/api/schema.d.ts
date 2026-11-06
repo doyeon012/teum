@@ -836,6 +836,22 @@ export interface paths {
         patch: operations["AdminUsersController_update_v1"];
         trace?: never;
     };
+    "/v1/admin/users/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminUsersController_withdraw_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/login-events": {
         parameters: {
             query?: never;
@@ -2442,6 +2458,10 @@ export interface components {
              */
             deletedAt?: string | null;
         };
+        AdminWithdrawDto: {
+            /** @description 왜 대신 탈퇴하는지(예: 문의 번호) — admin_actions.detail 에 남김 */
+            reason?: string;
+        };
         LoginEventDto: {
             id: string;
             /** Format: date-time */
@@ -3385,8 +3405,15 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 이 기기 Expo 푸시 토큰 등록(토큰 기준 멱등, 다른 계정이 쓰던 기기면 옮김) */
+            /** @description 이 기기 Expo 푸시 토큰 등록(토큰 기준 멱등). 다른 계정이 쓰던 토큰은 그 계정이 탈퇴·막힘·30일 넘게 안 왔을 때만 옮김 */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PUSH_TOKEN_TAKEN — 아직 쓰는 다른 계정의 기기(#124) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4221,6 +4248,51 @@ export interface operations {
                 content?: never;
             };
             /** @description ADMIN_SELF — 내 계정 막기·내리기 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminUsersController_withdraw_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminWithdrawDto"];
+            };
+        };
+        responses: {
+            /** @description 대신 탈퇴 — DELETE /me 와 같은 정리. 이미 탈퇴면 그대로 204 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION — 막히지 않은 사람(본인이 설정에서 탈퇴) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 관리자가 아니거나 없는 사용자 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ADMIN_SELF — 내 계정 */
             409: {
                 headers: {
                     [name: string]: unknown;
