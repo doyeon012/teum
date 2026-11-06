@@ -13,6 +13,7 @@ const BATCH = 100;
 const STUCK_MS = 15 * 60_000; // 'sending' 으로 15분 넘게 그대로면 서버가 보내다 죽은 것
 const MAX_ATTEMPTS = 3;
 const KEEP_DAYS = 30; // 보낸·취소·실패 알림 보존
+const TAKEOVER_IDLE_MS = 30 * 86_400_000; // 남의 구독을 옮겨도 되는 '안 온 기간' = 토큰 수명(API 1-1)
 
 export type DispatchResult = {
   filled: number;
@@ -306,13 +307,20 @@ export class NotificationsService {
     });
   }
 
-  // 이 기기 구독(#28) — 토큰 기준 멱등. 같은 기기에서 다른 계정으로 로그인하면 그 사람 것으로 옮김
+  // 이 기기 구독(#28) — 토큰 기준 멱등.
+  // 다른 계정의 토큰이면 그 계정이 더는 못 쓸 때만 옮긴다(#124 보안 — 토큰만 알면 남의 폰 구독을 가져가 그 사람 알림을 끊을 수 있어서):
+  //   탈퇴·막힘이거나, 30일 넘게 안 왔음(토큰 수명 30일 — 그 사람 로그인이 다 끝나 앱이 지우기를 못 함). 정상 로그아웃은 앱이 구독을 먼저 지운다.
+  //   아니면 409 PUSH_TOKEN_TAKEN(앱이 남은 지우기를 먼저 해 보고 부름).
   async subscribe(userId: string, token: string, platform: 'ios' | 'android', now = new Date()): Promise<void> {
-    await this.db.query(
-      `INSERT INTO push_subscriptions (user_id, token, platform, last_seen_at) VALUES ($1, $2, $3, $4)
-       ON CONFLICT ON CONSTRAINT uq_push_subscriptions_token DO UPDATE SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, last_seen_at = EXCLUDED.last_seen_at`,
-      [userId, token, platform, now],
-    );
+    const r = (await this.db.query(
+      `INSERT INTO push_subscriptions AS s (user_id, token, platform, last_seen_at) VALUES ($1, $2, $3, $4)
+       ON CONFLICT ON CONSTRAINT uq_push_subscriptions_token DO UPDATE SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, last_seen_at = EXCLUDED.last_seen_at
+        WHERE s.user_id = EXCLUDED.user_id
+           OR NOT EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id AND u.deleted_at IS NULL AND u.disabled_at IS NULL AND u.last_seen_at > $5)
+       RETURNING s.id`,
+      [userId, token, platform, now, new Date(now.getTime() - TAKEOVER_IDLE_MS)],
+    )) as unknown[] | [unknown[], number];
+    if (rows(r).length === 0) throw apiError('PUSH_TOKEN_TAKEN');
   }
 
   // 이 기기 구독 삭제(로그아웃·끄기) — 내 것일 때만(아니면 false → 404)

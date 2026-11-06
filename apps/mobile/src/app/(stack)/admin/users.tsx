@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdminHeader } from '@/components/admin-header';
 import { Button, Card, Empty, Loading, Pressable, Text, Warn } from '@/components/ui';
-import { ApiError, getAdminCrons, getAdminUsers, patchAdminUser, type AdminUserRow, type AdminUsersPage } from '@/lib/api';
+import { ApiError, getAdminCrons, getAdminUsers, patchAdminUser, withdrawAdminUser, type AdminUserRow, type AdminUsersPage } from '@/lib/api';
 import { cronLine, lastSeenKo, mdKo } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 import { radius, space } from '@/lib/theme';
@@ -13,12 +13,14 @@ import { useApi } from '@/lib/use-api';
 import { usePaged } from '@/lib/use-paged';
 import { usePalette } from '@/lib/use-palette';
 
-type Action = 'disable' | 'enable' | 'promote' | 'demote';
+type Action = 'disable' | 'enable' | 'promote' | 'demote' | 'withdraw';
 const ACTION: Record<Action, { label: string; confirm: string; body: { disabled?: boolean; role?: 'user' | 'admin' } }> = {
   disable: { label: '로그인 막기', confirm: '다음 요청부터 바로 로그아웃돼요. 기록은 그대로고 다시 풀 수 있어요', body: { disabled: true } },
   enable: { label: '막기 풀기', confirm: '같은 로그인으로 다시 쓸 수 있게 돼요', body: { disabled: false } },
   promote: { label: '관리자로', confirm: '관리자 화면을 다 볼 수 있게 돼요', body: { role: 'admin' } },
   demote: { label: '일반으로', confirm: '관리자 화면을 못 보게 돼요', body: { role: 'user' } },
+  // 막힌 사람은 로그인이 안 돼 스스로 탈퇴를 못 한다 — 삭제 요청(문의)을 받으면 대신(#124). 되돌릴 수 없음
+  withdraw: { label: '대신 탈퇴', confirm: '이름·이메일·기록을 지우고 되돌릴 수 없어요. 확정 숫자만 남아요', body: {} },
 };
 const WIDE = 1024;
 
@@ -179,15 +181,23 @@ function UserRow({
   const gone = !!u.deletedAt;
   const blocked = !!u.disabledAt;
   // 세션을 아직 모르면(me 없음) 버튼을 안 보인다 — 내 줄에 막기가 잠깐 뜨지 않게. 확인창이 열려 있으면 다른 동작은 숨김(이유가 따라가지 않게)
-  const actions: Action[] = gone || self || meUnknown || pending ? [] : [blocked ? 'enable' : 'disable', u.role === 'admin' ? 'demote' : 'promote'];
+  const actions: Action[] =
+    gone || self || meUnknown || pending
+      ? []
+      : [blocked ? 'enable' : 'disable', u.role === 'admin' ? 'demote' : 'promote', ...(blocked ? (['withdraw'] as const) : [])];
 
   const run = async () => {
     if (!pending || busy) return;
     setBusy(true);
     setErr(null);
     try {
-      const next = await patchAdminUser(u.id, { ...ACTION[pending].body, reason: reason.trim() || undefined });
-      onChanged({ ...u, ...next });
+      if (pending === 'withdraw') {
+        await withdrawAdminUser(u.id, reason.trim() || undefined);
+        onChanged({ ...u, deletedAt: new Date().toISOString(), name: null, email: null });
+      } else {
+        const next = await patchAdminUser(u.id, { ...ACTION[pending].body, reason: reason.trim() || undefined });
+        onChanged({ ...u, ...next });
+      }
       setPending(null);
       setReason('');
     } catch (e) {

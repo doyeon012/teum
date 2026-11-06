@@ -6,7 +6,7 @@ import type { Env } from '../config/env.js';
 const DAY = 24 * 60 * 60;
 const LIFETIME = 30 * DAY; // API 1-1: 수명 30일
 const RENEW_WITHIN = 7 * DAY; // 만료 7일 안이면 X-New-Token
-const MAX_SINCE_LOGIN = 90 * DAY; // 구글 로그인한 날부터 90일까지만 연장
+export const MAX_SINCE_LOGIN = 90 * DAY; // 구글 로그인한 날부터 90일까지만 연장
 
 export type TokenClaims = { sub: string; tv: number; authTime: number; exp: number };
 

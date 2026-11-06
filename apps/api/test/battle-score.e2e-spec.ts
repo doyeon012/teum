@@ -235,6 +235,19 @@ describe('팀 대결 점수 · 확정 · 다음 주 이어짐', () => {
     expect(b.lastResult).toMatchObject({ finalized: true, opponentName: '토익 팀' }); // 가장 최근 확정 — 크론이 이어 만든 뒤 주(기간 목표 없음 → 비김)일 수 있음
   });
 
+  it('나갔다 챌린지 없이 다시 들어온 팀원의 옛 기간은 점수에서 빠짐 — 그룹 진행률과 같게(#124)', async () => {
+    // 민수: 그룹은 다시 들어왔지만 챌린지 참여는 끊긴 채(challenge_members.left_at) — 이번 주 기간 행(0/60)은 남아 있음
+    await db.query('UPDATE challenge_members SET left_at = now() WHERE id = $1', [await memberOf(id.ca, 'sc-a2')]);
+    const b = (await http().get(`/v1/groups/${id.ga}/battle`).set(auth(t.a1)).expect(200)).body.battle;
+    expect(b.live.members.map((m: { nickname: string; state: string }) => [m.nickname, m.state])).toEqual([
+      ['도연', 'ok'],
+      ['민수', 'noTarget'],
+      ['하은', 'ok'],
+    ]);
+    expect(b.live.myScore).toBeCloseTo(0.5 / 2, 4); // 도연 50% · 하은 0% — 민수의 0% 가 섞이지 않음
+    await db.query('UPDATE challenge_members SET left_at = NULL WHERE id = $1', [await memberOf(id.ca, 'sc-a2')]);
+  });
+
   it('월 시즌 팀 순위(#44) — 이번 달 확정 대결로 승패, 우리 그룹 + 맞붙은 그룹, 승 → 패 적은 순', async () => {
     await db.query(`DELETE FROM battles`);
     const C = (await http().post('/v1/groups').set(auth(t.b2)).send({ name: '새벽반' }).expect(201)).body.id as string;

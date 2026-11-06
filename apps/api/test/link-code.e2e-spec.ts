@@ -6,6 +6,8 @@ import type { DataSource } from 'typeorm';
 import { AppModule } from './../src/app.module.js';
 import { GoogleVerifier, type GoogleProfile } from './../src/auth/google-verifier.js';
 import { setupApp } from './../src/setup.js';
+import { decodeJwt } from 'jose';
+import { TokenService } from './../src/auth/token.service.js';
 
 class FakeGoogle {
   async verify(idToken: string): Promise<GoogleProfile> {
@@ -43,7 +45,8 @@ describe('POST /v1/auth/link-code · POST /v1/auth/link', () => {
   });
 
   const issue = (token = web) => http().post('/v1/auth/link-code').set('Authorization', `Bearer ${token}`);
-  const link = (code: string) => http().post('/v1/auth/link').set('X-Forwarded-For', IP).set('X-Client', 'ios/1.0.0').send({ code });
+  const link = (code: string) =>
+    http().post('/v1/auth/link').set('X-Forwarded-For', IP).set('X-Client', 'ios/1.0.0').send({ code });
 
   it('코드 만들기는 로그인해야, 코드를 넣으면 같은 사람 토큰 + login_events 성공(ios)', async () => {
     await http().post('/v1/auth/link-code').expect(401);
@@ -78,5 +81,23 @@ describe('POST /v1/auth/link-code · POST /v1/auth/link', () => {
     const second = (await issue().expect(201)).body.code;
     await db.query(`UPDATE users SET disabled_at = now() WHERE id = $1`, [userId]);
     expect((await link(second).expect(403)).body.error.code).toBe('LOGIN_BLOCKED');
+  });
+
+  it('앱 토큰은 웹 로그인 시각을 이어받는다 — 코드로 90일 상한을 늘릴 수 없음, 상한에 닿은 웹 세션의 코드는 401(#124 보안)', async () => {
+    await db.query(`UPDATE users SET disabled_at = NULL WHERE id = $1`, [userId]);
+    const [{ token_version: tv }] = await db.query(`SELECT token_version FROM users WHERE id = $1`, [userId]);
+    const tokens = app.get(TokenService);
+    const now = Math.floor(Date.now() / 1000);
+    const old = now - 80 * 86400; // 80일 전에 구글 로그인한 웹
+    const oldWeb = await tokens.sign(userId, tv, old);
+    const { code } = (await issue(oldWeb).expect(201)).body;
+    const res = await link(code).expect(200);
+    const claims = decodeJwt(res.body.token);
+    expect(claims.auth_time).toBe(old);
+    expect(claims.exp).toBe(old + 90 * 86400); // 새로 90일이 아니라 남은 10일
+
+    const edge = await tokens.sign(userId, tv, now - 90 * 86400 + 30, now - 60); // 상한 30초 전
+    const late = (await issue(edge).expect(201)).body.code;
+    await link(late).expect(401);
   });
 });

@@ -190,6 +190,10 @@ export class WeeksService {
       if (list.length)
         await em.getRepository(WeekShift).insert(list.map((x) => ({ userId, onDate: x.date, shiftCodeId: x.codeId })));
     });
+    // 일요일 밤 근무·근무 뒤 잠은 다음 주 월요일로 넘어간다 — 다음 주 행이 이미 있으면(다음 주 틈 보기) 그 저장 틈도 지금 맞춘다(#124).
+    // 안 그러면 다음 주에 앱을 안 열 때 순위 분모·확정 크론이 옛 틈을 읽는다
+    const next = addDays(weekStart, 7);
+    if (await this.db.getRepository(UserWeek).existsBy({ userId, weekStart: next })) await this.get(userId, next, mealsAsGap);
     return this.get(userId, weekStart, mealsAsGap);
   }
 

@@ -126,7 +126,7 @@ describe('PUT /v1/push-subscriptions · /v1/notification-prefs · 테스트 알�
       .expect(400); // 요일은 못 바꿈
   });
 
-  it('구독 — 토큰 기준 멱등, 다른 계정으로 로그인하면 옮김, 지우기는 내 것만', async () => {
+  it('구독 — 토큰 기준 멱등, 지금 쓰는 다른 계정의 기기는 409(#124 보안), 그 계정이 30일 넘게 안 왔거나 막혔으면 옮김, 지우기는 내 것만', async () => {
     await http().put('/v1/push-subscriptions').set(auth(gina)).send({ token: TOKEN, platform: 'ios' }).expect(204);
     await http().put('/v1/push-subscriptions').set(auth(gina)).send({ token: TOKEN, platform: 'ios' }).expect(204);
     expect((await http().get('/v1/notification-prefs').set(auth(gina)).expect(200)).body.devices).toBe(1);
@@ -136,7 +136,23 @@ describe('PUT /v1/push-subscriptions · /v1/notification-prefs · 테스트 알�
       .send({ token: 'not-a-token', platform: 'ios' })
       .expect(400);
     await http().put('/v1/push-subscriptions').set(auth(gina)).send({ token: TOKEN, platform: 'web' }).expect(400); // 웹 푸시는 안 함
-    await http().put('/v1/push-subscriptions').set(auth(hank)).send({ token: TOKEN, platform: 'ios' }).expect(204); // 같은 폰, 다른 계정
+    // 같은 폰, 다른 계정 — gina 가 아직 쓰는 중(오프라인 로그아웃으로 구독이 남음)이면 못 가져감
+    const taken = await http()
+      .put('/v1/push-subscriptions')
+      .set(auth(hank))
+      .send({ token: TOKEN, platform: 'ios' })
+      .expect(409);
+    expect(taken.body.error.code).toBe('PUSH_TOKEN_TAKEN');
+    expect((await http().get('/v1/notification-prefs').set(auth(gina)).expect(200)).body.devices).toBe(1);
+    // gina 가 막혔으면 옮김
+    await db.query(`UPDATE users SET disabled_at = now() WHERE google_sub = 'pp-gina'`);
+    await http().put('/v1/push-subscriptions').set(auth(hank)).send({ token: TOKEN, platform: 'ios' }).expect(204);
+    await db.query(`UPDATE users SET disabled_at = NULL WHERE google_sub = 'pp-gina'`);
+    // hank 가 31일 안 왔으면 gina 가 다시 가져감(그 사이 hank 토큰은 다 끝남 — 앱이 지울 수 없는 구독)
+    await db.query(`UPDATE users SET last_seen_at = now() - interval '31 days' WHERE google_sub = 'pp-hank'`);
+    await http().put('/v1/push-subscriptions').set(auth(gina)).send({ token: TOKEN, platform: 'ios' }).expect(204);
+    await db.query(`UPDATE users SET last_seen_at = now() - interval '31 days' WHERE google_sub = 'pp-gina'`);
+    await http().put('/v1/push-subscriptions').set(auth(hank)).send({ token: TOKEN, platform: 'ios' }).expect(204);
     expect((await http().get('/v1/notification-prefs').set(auth(gina)).expect(200)).body.devices).toBe(0);
     await http()
       .delete(`/v1/push-subscriptions?token=${encodeURIComponent(TOKEN)}`)

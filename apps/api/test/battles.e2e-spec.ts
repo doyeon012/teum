@@ -174,4 +174,19 @@ describe('팀 대결 초대 · 수락 · 그만두기', () => {
     await http().delete(`/v1/groups/${solo}/members/me`).set(auth(t.x)).expect(204); // 마지막 사람 → 닫힘
     await http().get(`/v1/battles/invite/${code}`).set(auth(t.ob)).expect(404);
   });
+
+  it('초대한 뒤 그쪽이 1명으로 줄면 수락 409 — 1인 팀 대결이 안 생김(#124)', async () => {
+    t.od = await tokenOf('bt-od');
+    t.md = await tokenOf('bt-md');
+    t.oe = await tokenOf('bt-oe');
+    t.me2 = await tokenOf('bt-me2');
+    const d = await groupWith('od', 'md', '줄어든반');
+    const e = await groupWith('oe', 'me2', '받는반');
+    const code = (await http().post(`/v1/groups/${d}/battles`).set(auth(t.od)).send({ mode: 'avg' }).expect(201)).body
+      .inviteCode as string;
+    await http().delete(`/v1/groups/${d}/members/me`).set(auth(t.md)).expect(204); // 초대한 쪽이 1명
+    const r = await http().post(`/v1/battles/invite/${code}/accept`).set(auth(t.oe)).send({ groupId: e }).expect(409);
+    expect(r.body.error.code).toBe('GROUP_TOO_SMALL');
+    expect((await battleOf('od', d)).status).toBe('invited'); // 초대는 그대로 — 다시 2명이 되면 받을 수 있음
+  });
 });

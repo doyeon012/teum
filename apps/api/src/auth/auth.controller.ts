@@ -55,7 +55,7 @@ export class AuthController {
   @ApiBearerAuth()
   @ApiCreatedResponse({ type: LinkCodeDto })
   linkCode(@Req() req: AuthedRequest): LinkCodeDto {
-    return this.auth.issueLinkCode(req.user);
+    return this.auth.issueLinkCode(req.user, req.authTime);
   }
 
   // Expo Go 앱이 코드를 넣으면 같은 계정 토큰. 맞히기를 막으려고 로그인처럼 1분 10회.

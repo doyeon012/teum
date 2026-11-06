@@ -272,7 +272,7 @@ erDiagram
   admin_actions {
     uuid id PK
     uuid admin_id FK
-    text action "disable_user·enable_user·change_role·answer_inquiry·close_inquiry·resend_notification·cancel_notification"
+    text action "disable_user·enable_user·change_role·withdraw_user·answer_inquiry·close_inquiry·resend_notification·cancel_notification"
     text target_type "user·inquiry·notification"
     uuid target_id
     jsonb detail "바꾸기 전·후 + 이유"

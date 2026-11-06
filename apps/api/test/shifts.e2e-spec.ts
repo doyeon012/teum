@@ -172,4 +172,25 @@ describe('PUT /v1/shift-codes · PUT /v1/weeks/{week}/shifts', () => {
     await db.query('UPDATE user_weeks SET finalized_at = now() WHERE week_start = $1', [cur]);
     expect((await putShifts([]).expect(409)).body.error.code).toBe('PERIOD_FINALIZED');
   });
+
+  it('일요일 밤 근무를 넣으면 이미 만든 다음 주 행의 저장 틈도 바로 줄어든다(월요일로 넘어온 몫, #124)', async () => {
+    const next = addDays(cur, 7);
+    await http().put('/v1/shift-codes').set(auth(other)).send({ codes: CODES }).expect(200);
+    const mine = (await http().get('/v1/timetables').set(auth(other)).expect(200)).body.shiftCodes as {
+      id: string;
+      code: string;
+    }[];
+    await http().get(`/v1/weeks/${next}`).set(auth(other)).expect(200); // '다음 주 틈 보기'로 행이 생김
+    const gapOf = async () =>
+      (
+        (await db.query(
+          `SELECT gap_minutes FROM user_weeks w JOIN users u ON u.id = w.user_id WHERE u.google_sub = 'other' AND w.week_start = $1`,
+          [next],
+        )) as { gap_minutes: number }[]
+      )[0].gap_minutes;
+    const before = await gapOf();
+    const N = mine.find((c) => c.code === 'N')!.id;
+    await putShifts([{ date: addDays(cur, 6), codeId: N }], 'current', other).expect(200); // 이번 주 일요일 N
+    expect(await gapOf()).toBeLessThan(before); // 월 00:00–07:30 근무 + 08:00–15:00 잠
+  });
 });

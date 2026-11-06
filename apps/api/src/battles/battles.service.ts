@@ -127,6 +127,13 @@ export class BattlesService {
       if (!b) throw apiError('NOT_FOUND', '끝난 초대예요');
       const a = await this.groups.groupInfoTx(em, b.group_a);
       if (!a) throw apiError('NOT_FOUND', '끝난 초대예요');
+      // 초대한 뒤 그쪽이 1명으로 줄었거나 지정 챌린지가 끝났으면 성립 안 함 — canContinue 와 같은 조건을 수락 때도(#124)
+      if (a.memberCount < 2) throw apiError('GROUP_TOO_SMALL', '초대한 그룹이 1명이 돼서 대결할 수 없어요');
+      if (
+        b0.mode === 'challenge' &&
+        !(b0.challengeA && (await this.challenges.groupChallengeName(b.group_a, b0.challengeA)))
+      )
+        throw apiError('NOT_FOUND', '끝난 초대예요');
       const g = await this.ownedTx(em, me.id, dto.groupId);
       if (g.memberCount < 2) throw apiError('GROUP_TOO_SMALL', '대결은 2명 이상인 그룹부터예요');
       await this.assertFree(em, dto.groupId);
@@ -332,7 +339,7 @@ export class BattlesService {
       `SELECT cm.user_id, cm.id AS member_id, p.target, p.min_session_minutes, p.achieved_rate, p.finalized_at, c.measure, c.is_habit
          FROM challenges c JOIN challenge_members cm ON cm.challenge_id = c.id
          JOIN member_periods p ON p.member_id = cm.id AND p.period_start = $2::date
-        WHERE c.group_id = $1 AND c.period = 'week' AND ($3::uuid IS NULL OR c.id = $3)`,
+        WHERE c.group_id = $1 AND c.period = 'week' AND ($3::uuid IS NULL OR c.id = $3) AND cm.left_at IS NULL`, // 나갔다 챌린지 없이 다시 들어온 사람의 옛 기간은 빼고 — 그룹 진행률과 같게(#124)
       [groupId, weekStart, challengeId],
     )) as {
       user_id: string;

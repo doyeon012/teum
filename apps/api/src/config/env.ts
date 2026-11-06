@@ -6,6 +6,7 @@ export type Env = {
   CRON_SECRET: string;
   JWT_SECRET: string;
   GOOGLE_CLIENT_IDS: string[];
+  EXPO_ACCESS_TOKEN: string | null; // 선택 — Expo 푸시 보안 강화(Enhanced Security) 켜면 필수. 없으면 토큰만 알면 누구나 그 기기로 보낼 수 있음
 };
 
 const REQUIRED = ['DATABASE_URL', 'PORT', 'WEB_ORIGIN', 'CRON_SECRET', 'JWT_SECRET', 'GOOGLE_CLIENT_IDS'] as const;
@@ -25,16 +26,27 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       if (String(raw[k]).startsWith('change-me')) throw new Error(`${k}가 예시 값입니다 — 운영 비밀로 바꾸세요`);
     }
   }
+  // 운영 DB 는 TLS 만(#124 보안). pg 8 은 sslmode 가 없으면 평문으로 붙는다 → 없으면 verify-full 을 붙이고, 끄는 값이면 시작 거부.
+  // (pg-connection-string 2.x 는 require 도 인증서까지 검사 — verify-full 과 같음)
+  let databaseUrl = String(raw.DATABASE_URL);
+  if (raw.NODE_ENV === 'production') {
+    const mode = new URL(databaseUrl).searchParams.get('sslmode');
+    if (mode === null) databaseUrl += (databaseUrl.includes('?') ? '&' : '?') + 'sslmode=verify-full';
+    else if (!['require', 'verify-ca', 'verify-full'].includes(mode))
+      throw new Error(`DATABASE_URL sslmode=${mode} — 운영은 TLS 만(require 이상)`);
+  }
   const clientIds = String(raw.GOOGLE_CLIENT_IDS)
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
   return {
-    DATABASE_URL: String(raw.DATABASE_URL),
+    DATABASE_URL: databaseUrl,
     PORT: port,
     WEB_ORIGIN: String(raw.WEB_ORIGIN),
     CRON_SECRET: String(raw.CRON_SECRET),
     JWT_SECRET: jwtSecret,
     GOOGLE_CLIENT_IDS: clientIds,
+    EXPO_ACCESS_TOKEN:
+      typeof raw.EXPO_ACCESS_TOKEN === 'string' && raw.EXPO_ACCESS_TOKEN !== '' ? raw.EXPO_ACCESS_TOKEN : null,
   };
 }
