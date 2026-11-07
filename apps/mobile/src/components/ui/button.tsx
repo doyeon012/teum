@@ -43,8 +43,8 @@ export function Button({ kind = 'primary', onPress, disabled, busy, children, st
 
 const styles = StyleSheet.create({
   base: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.m, paddingHorizontal: space.xl - 4 },
-  primary: { height: 56, alignSelf: 'stretch' },
-  secondary: { height: 48 },
-  text: { height: 44, paddingHorizontal: space.m },
+  primary: { height: 48, alignSelf: 'stretch' },
+  secondary: { height: 42 },
+  text: { height: 40, paddingHorizontal: space.m },
   primaryText: { fontWeight: '700' },
 });

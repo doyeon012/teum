@@ -9,7 +9,7 @@ export function TeumRatio({ percent }: { percent: number }) {
   const c = usePalette();
   return (
     <View style={[styles.pill, { backgroundColor: c.soft }]}>
-      <Text kind="sub" color="accent" num style={styles.text}>
+      <Text kind="sub" color="teum" num style={styles.text}>
         틈의 {Math.round(percent)}%
       </Text>
     </View>

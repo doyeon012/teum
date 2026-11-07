@@ -116,11 +116,11 @@ export function TimerStaleSheet({
         {staleText(elapsed)}
       </Text>
       {tooOld ? (
-        <Text kind="body2">너무 오래돼서 기록으로 남길 수 없어요. 지난 주까지만 기록할 수 있어요.</Text>
+        <Text kind="strong">너무 오래돼서 기록할 수 없어요. 지난주까지만 돼요</Text>
       ) : (
         <>
           <Text kind="strong">실제로 한 시간은?</Text>
-          <Text kind="body2" num>
+          <Text kind="strong" num>
             {clockKo(timer.startedAt)} → {clockKo(endIso)} · {minutesKo(minutes)}
           </Text>
           <Stepper

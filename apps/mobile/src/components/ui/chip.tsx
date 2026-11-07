@@ -27,6 +27,7 @@ export function Chip({
   return (
     <Pressable
       onPress={onPress}
+      hitSlop={5}
       disabled={disabled || fixed}
       accessibilityRole="checkbox"
       accessibilityLabel={accessibilityLabel}
@@ -48,12 +49,12 @@ export function Chip({
 const styles = StyleSheet.create({
   chip: {
     borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingHorizontal: space.l,
-    paddingVertical: space.m,
-    minHeight: 44,
+    borderRadius: radius.m,
+    paddingHorizontal: space.m,
+    paddingVertical: 6,
+    minHeight: 34,
     justifyContent: 'center',
   },
-  label: { fontWeight: '600' },
+  label: { fontWeight: '500' },
   disabled: { opacity: 0.5 },
 });

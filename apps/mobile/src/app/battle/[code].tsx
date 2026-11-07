@@ -87,7 +87,7 @@ export default function BattleInviteScreen() {
     setErr(null);
     try {
       await acceptBattle(code, { groupId: picked.id, ...(needChallenge && challengeId ? { challengeId } : {}) });
-      router.replace('/challenges');
+      router.replace('/groups');
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) preview.reload();
       setErr(e instanceof ApiError ? e.message : '수락하지 못했어요');
@@ -135,7 +135,7 @@ export default function BattleInviteScreen() {
                     },
                   ]}
                 >
-                  <Text kind="body2" style={styles.grow}>
+                  <Text kind="strong" style={styles.grow}>
                     {g.name}
                   </Text>
                   <Text kind="xs" color="inkSub" num>

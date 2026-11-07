@@ -1,5 +1,6 @@
-// 아래 탭 4개(스토리보드 18번 바닥줄): 오늘 / 이번 주 / 챌린지 / 설정. 아이콘 라이브러리 없이 글자 탭(가볍게, 10-24).
-// 오늘(9번)·챌린지(12번)는 다음 이슈까지 빈 화면 한 장. 로그인·시간표 분기는 index.tsx 가 한다.
+// 아래 탭 4개(11-07 #131): 홈(오늘 기록) / 이번 주(틈 + 내 챌린지 = 내 계획) / 그룹(다른 사람: 그룹·남들 진행·대결·순위·응원) / 설정.
+// 기준 하나 — 내 목표·기록은 홈·이번 주, 남과 얽힌 건 그룹. 자주 여는 순서대로 왼쪽부터.
+// 아이콘 라이브러리 없이 글자 탭(가볍게, 10-24). 로그인·시간표 분기는 index.tsx 가 한다.
 import { Redirect, Tabs } from 'expo-router';
 import { useEffect, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -14,9 +15,9 @@ import { usePalette } from '@/lib/use-palette';
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
 const TABS = [
-  { name: 'today', title: '오늘' },
+  { name: 'today', title: '홈' },
   { name: 'week', title: '이번 주' },
-  { name: 'challenges', title: '챌린지' },
+  { name: 'groups', title: '그룹' },
   { name: 'settings', title: '설정' },
 ] as const;
 
@@ -57,7 +58,7 @@ function TabBar({ state, navigateToTab, insets }: TabBarProps) {
             accessibilityLabel={title}
             style={styles.tab}
           >
-            <Text kind={on ? 'strong' : 'body'} color={on ? 'accent' : 'inkSub'}>
+            <Text kind={on ? 'strong' : 'sub'} color={on ? 'accent' : 'inkSub'}>
               {title}
             </Text>
           </Pressable>
@@ -69,5 +70,5 @@ function TabBar({ state, navigateToTab, insets }: TabBarProps) {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
-  tab: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingVertical: space.s },
+  tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: space.s },
 });

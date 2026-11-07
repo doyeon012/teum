@@ -1,4 +1,5 @@
 // 9 오늘(홈) — GET /today 한 장(화면별데이터 9번). 앱을 열면 바로 여기, 3초 안에 기록하고 닫는다.
+// (11-07 #131) 위(스크롤): 날짜·틈 · 비는 시간 한 줄 띠 · 진행. 아래(탭 바로 위 고정): 기록 줄 [챌린지 ▾] +15 +30 +60 ▶ + 작은 줄(방금 끝 · +5분).
 // 오늘 틈 + 남은 틈 + 연속 → 제안 한 줄 → 진행 3개(+접힘) → 챌린지 고르기 → +5/+15/+30/+60 · 방금 끝(횟수면 +1/+2/+3) → 토스트 되돌리기.
 // 빈 상태(19번): 시간표 없음 → 3번, 챌린지 없음 → 챌린지 탭. 고치기(10번 시트)는 토스트 '고치기' 또는 진행 카드 → 이번 주 기록 목록 → 한 줄.
 // 타이머: 기록 카드 맨 아래 줄(▶ 타이머 / 진행 중 · 끝), 6시간 넘게 켜져 있으면 24번 시트. 켜져 있어도 +N분은 막지 않는다(10-26).
@@ -14,8 +15,9 @@ import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { RestBanner } from '@/components/rest-week';
 import { TimerRow } from '@/components/timer-row';
 import { TodayGaps } from '@/components/today-gaps';
+import { TodayRecords } from '@/components/today-records';
 import { TimerStaleSheet } from '@/components/timer-stale-sheet';
-import { Button, Card, Chip, Empty, Loading, Pressable, ProgressBar, QuickAdd, Text, Toast } from '@/components/ui';
+import { Button, Card, Chip, Empty, Loading, Pressable, ProgressBar, Text, Toast } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import {
   createRecord,
@@ -32,12 +34,12 @@ import {
 } from '@/lib/records';
 import { elapsedMs, MIN_KEEP_MS, STALE_MS } from '@/lib/timer';
 import { clockKo, minutesKo, spanKo } from '@/lib/time';
-import { space } from '@/lib/theme';
+import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 
-const TIME_OPTIONS = [5, 15, 30, 60].map((v) => ({ label: `+${v}분`, value: v }));
-const COUNT_OPTIONS = [1, 2, 3].map((v) => ({ label: `+${v}회`, value: v }));
+const TIME_OPTIONS = [15, 30, 60].map((v) => ({ label: `+${v}`, a11y: `${v}분`, value: v })); // +5분은 아래 작은 줄
+const COUNT_OPTIONS = [1, 2, 3].map((v) => ({ label: `+${v}회`, a11y: `${v}회`, value: v }));
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 
 // 조정 제안(주 + 그때 틈 + 이유) — 탭을 오가도 같은 제안은 한 번만 저절로 뜬다
@@ -53,6 +55,7 @@ export default function TodayScreen() {
   const today = useApi((signal) => getToday(signal));
   const [picked, setPicked] = useState<string | null>(null); // 고른 챌린지(없으면 마지막 기록 것)
   const [showAll, setShowAll] = useState(false);
+  const [pickOpen, setPickOpen] = useState(false); // 기록 줄의 챌린지 고르기 펼침
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false); // 두 번 탭이 같은 렌더 안에 들어와도 한 번만(리뷰 10-26)
   const [toast, setToast] = useState<{ text: string; recordId: string | null; pendingId?: string } | null>(null);
@@ -128,7 +131,7 @@ export default function TodayScreen() {
                   ? `오늘 틈 ${minutesKo(d.todayGapMinutes)}. 이 중 얼마를 쓸지 정해 보세요`
                   : undefined
               }
-              action={{ label: '챌린지 정하기', onPress: () => router.navigate('/challenges') }}
+              action={{ label: '챌린지 정하기', onPress: () => router.navigate('/week') }}
             />
           )}
         </View>
@@ -301,19 +304,12 @@ export default function TodayScreen() {
   const justEnded = current && !isCount ? `방금 끝 · ${minutesKo(current.estimateMinutes)}` : null;
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.screen, { backgroundColor: c.bg }]}>
+      <View style={styles.body}>
       <ScrollView contentContainerStyle={styles.pad}>
         {/* 1 오늘 틈 + 연속 */}
         <View style={styles.head}>
           <Text kind="title">{dateText(d.date)}</Text>
-          <Text kind="sub" color="inkSub" num>
-            오늘 틈 {minutesKo(d.todayGapMinutes ?? 0)} · 이번 주 남은 틈 {minutesKo(d.weekRemainingMinutes ?? 0)}
-          </Text>
-          {d.streakWeeks > 0 ? (
-            <Text kind="xs" color="accent" num>
-              {d.streakWeeks}주 연속 이어가는 중
-            </Text>
-          ) : null}
           {d.offline || pending > 0 ? (
             <Text kind="xs" color="inkSub" num accessibilityLiveRegion="polite">
               {d.offline ? '연결 안 됨 · 마지막으로 본 화면이에요' : ''}
@@ -323,8 +319,31 @@ export default function TodayScreen() {
           ) : null}
         </View>
 
-        {/* 오늘 비는 시간 — 언제 하면 되는지(#96) */}
-        <TodayGaps pieces={d.todayPieces ?? []} date={d.date} offsetMs={d.offsetMs} />
+        {/* 오늘 틈 큰 숫자 + 비는 시간 띠(#96) — 한 카드(#131) */}
+        {/* 요약 한 카드(토스식, #131): 오늘 틈 · 이번 주 남은 틈 · 연속 · 비는 시간 띠 */}
+        <Card>
+          <View style={styles.sumRow}>
+            <View style={styles.grow}>
+              <Text kind="sub" color="inkSub">
+                오늘 틈
+              </Text>
+              <Text kind="title" num>
+                {minutesKo(d.todayGapMinutes ?? 0)}
+              </Text>
+            </View>
+            <View style={styles.sumRight}>
+              <Text kind="xs" color="inkSub" num>
+                이번 주 남은 {minutesKo(d.weekRemainingMinutes ?? 0)}
+              </Text>
+              {d.streakWeeks > 0 ? (
+                <Text kind="xs" color="accent" num>
+                  {d.streakWeeks}주 연속
+                </Text>
+              ) : null}
+            </View>
+          </View>
+          <TodayGaps pieces={d.todayPieces ?? []} date={d.date} offsetMs={d.offsetMs} />
+        </Card>
 
         {/* 회고 진입 — 일요일 저녁엔 이번 주, 그 뒤엔 안 닫은 지난주부터(15번) */}
         {d.reviewPrompt ? (
@@ -367,9 +386,12 @@ export default function TodayScreen() {
 
         {/* 3 진행률 — 오늘 할 만한 것 3개, 나머지 접힘. 쉬는 주면 맨 위에 한 줄 + 주 챌린지는 숨김 */}
         <Card>
+          <Text kind="sub" color="inkSub">
+            이번 주 진행
+          </Text>
           {resting ? <RestBanner onChanged={today.reload} /> : null}
-          {top.map((ch) => (
-            <View key={ch.id}>
+          {top.map((ch, i) => (
+            <View key={ch.id} style={i > 0 ? [styles.divider, { borderTopColor: c.line }] : undefined}>
               <ProgressRow
                 ch={ch}
                 open={openList === ch.id}
@@ -392,50 +414,9 @@ export default function TodayScreen() {
           ) : null}
         </Card>
 
-        {/* 4·5·6 고르기 + 바로 저장 */}
-        <Card>
-          <Text kind="strong">기록</Text>
-          <View style={styles.chips}>
-            {d.challenges.map((ch) => (
-              <Chip key={ch.id} label={ch.name} on={current?.id === ch.id} onPress={() => setPicked(ch.id)} />
-            ))}
-          </View>
-          {current ? (
-            <>
-              <QuickAdd
-                options={isCount ? (current.isHabit ? COUNT_OPTIONS.slice(0, 1) : COUNT_OPTIONS) : TIME_OPTIONS}
-                disabled={busy}
-                onPick={(v) => void (isCount ? record({ qty: v }) : record({ minutes: v }))}
-              />
-              {justEnded ? (
-                <Pressable
-                  onPress={() => void record({})}
-                  disabled={busy}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${justEnded} 기록`}
-                  style={[styles.justEnded, { borderColor: c.track }]}
-                >
-                  <Text kind="strong" color="accent">
-                    {justEnded}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </>
-          ) : null}
-          <TimerRow
-            timer={d.timer}
-            offsetMs={d.offsetMs}
-            canStart={!!current && current.measure !== 'count' && !current.isHabit}
-            busy={busy}
-            onStart={() => void start()}
-            onStop={() => void stop()}
-          />
-          {err ? (
-            <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
-              {err}
-            </Text>
-          ) : null}
-        </Card>
+        {/* 오늘 기록(#131) — 기록하면 바로 여기 쌓임, 누르면 10번 */}
+        <TodayRecords date={d.date} reloadKey={`${d.fetchedAt}:${listKey}`} onPick={setEditing} />
+
       </ScrollView>
       <Toast
         message={toast?.text ?? null}
@@ -446,6 +427,117 @@ export default function TodayScreen() {
         onAction2={() => void editLast()}
         onDismiss={() => setToast(null)}
       />
+      </View>
+
+      {/* 4·5·6 기록 줄 — 탭 바로 위 고정(#131). 타이머가 켜져 있으면 그 줄이 맨 위 */}
+      <View style={[styles.dock, { backgroundColor: c.surface, borderTopColor: c.line }]}>
+        {d.timer ? (
+          <TimerRow
+            timer={d.timer}
+            offsetMs={d.offsetMs}
+            canStart={false}
+            busy={busy}
+            onStart={() => undefined}
+            onStop={() => void stop()}
+          />
+        ) : null}
+        {pickOpen && d.challenges.length > 1 ? (
+          <View style={styles.chips}>
+            {d.challenges.map((ch) => (
+              <Chip
+                key={ch.id}
+                label={ch.name}
+                on={current?.id === ch.id}
+                onPress={() => {
+                  setPicked(ch.id);
+                  setPickOpen(false);
+                }}
+              />
+            ))}
+          </View>
+        ) : null}
+        <View style={styles.dockRow}>
+          <Pressable
+            onPress={() => setPickOpen((v) => !v)}
+            disabled={d.challenges.length < 2}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: pickOpen }}
+            accessibilityLabel={`기록할 챌린지 ${current?.name ?? ''}${d.challenges.length > 1 ? ', 바꾸기' : ''}`}
+            style={[styles.pick, { backgroundColor: c.accent }]}
+          >
+            <Text kind="strong" color="onAccent" numberOfLines={1} style={styles.pickText}>
+              {current?.name ?? ''}
+            </Text>
+            {d.challenges.length > 1 ? (
+              <Text kind="xs" color="onAccent" aria-hidden>
+                {pickOpen ? '▴' : '▾'}
+              </Text>
+            ) : null}
+          </Pressable>
+          {current
+            ? (isCount ? (current.isHabit ? COUNT_OPTIONS.slice(0, 1) : COUNT_OPTIONS) : TIME_OPTIONS).map((o) => (
+                <Pressable
+                  key={o.label}
+                  onPress={() => void (isCount ? record({ qty: o.value }) : record({ minutes: o.value }))}
+                  disabled={busy}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${current.name} ${o.a11y} 기록`}
+                  style={[styles.add, { backgroundColor: c.soft, opacity: busy ? 0.5 : 1 }]}
+                >
+                  <Text kind="strong" color="accent" num>
+                    {o.label}
+                  </Text>
+                </Pressable>
+              ))
+            : null}
+          {!d.timer && current && current.measure !== 'count' && !current.isHabit ? (
+            <Pressable
+              onPress={() => void start()}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={`${current.name} 타이머 시작`}
+              style={[styles.add, styles.timerBtn, { borderColor: c.line }]}
+            >
+              <Text kind="strong" color="accent" aria-hidden>
+                ▶
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+        {justEnded ? (
+          <View style={styles.subRow}>
+            <Pressable
+              onPress={() => void record({})}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={`${justEnded} 기록`}
+              hitSlop={6}
+              style={styles.small}
+            >
+              <Text kind="sub" color="accent" num>
+                {justEnded} 기록
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => void record({ minutes: 5 })}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={`${current?.name ?? ''} 5분 기록`}
+              hitSlop={6}
+              style={styles.small}
+            >
+              <Text kind="sub" color="inkSub" num>
+                +5분
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {err ? (
+          <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+            {err}
+          </Text>
+        ) : null}
+      </View>
       {adj && adjShown ? (
         <AdjustSheet
           adjustment={adj}
@@ -498,17 +590,25 @@ function ProgressRow({ ch, open, onPress }: { ch: TodayChallenge; open: boolean;
       style={styles.progress}
     >
       <View style={styles.progressHead}>
-        <Text kind="strong" style={styles.grow}>
+        <Text kind="strong" numberOfLines={1} style={styles.grow}>
           {ch.name}
         </Text>
         <Text kind="sub" color="inkSub" num>
           {ch.target ? `${fmt(ch.progress)} / ${fmt(ch.target)}` : `${fmt(ch.progress)} · 목표 없음`}
+        </Text>
+        <Text kind="sub" color="inkSub" aria-hidden>
+          {open ? '▴' : '▾'}
         </Text>
       </View>
       {ch.target ? (
         <View accessible={false} importantForAccessibility="no-hide-descendants">
           <ProgressBar ratio={ratio} />
         </View>
+      ) : null}
+      {ch.target ? (
+        <Text kind="xs" color={ch.progress >= ch.target ? 'ok' : 'inkSub'} num>
+          {ch.progress >= ch.target ? '다 채웠어요' : `${fmt(ch.target - ch.progress)} 남음`}
+        </Text>
       ) : null}
     </Pressable>
   );
@@ -569,10 +669,15 @@ function RecordsList({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m, paddingBottom: 96 },
+  pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m, paddingBottom: space.xxl },
+  body: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center' },
+  sumRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.s },
+  sumRight: { alignItems: 'flex-end', paddingBottom: 4 },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth },
   head: { gap: space.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
-  progress: { gap: space.xs, paddingVertical: space.xs },
+  progress: { gap: space.xs, paddingVertical: space.s },
   progressHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   grow: { flex: 1 },
   listPad: { marginLeft: space.s, paddingLeft: space.m, borderLeftWidth: 2, gap: 2 },
@@ -586,5 +691,27 @@ const styles = StyleSheet.create({
     padding: space.l,
     minHeight: 56,
   },
-  justEnded: { minHeight: 48, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  dock: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: space.l,
+    paddingTop: space.s,
+    paddingBottom: space.xs,
+    gap: space.s,
+  },
+  dockRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  pick: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    minHeight: 40,
+    maxWidth: 112,
+    flexShrink: 1,
+    paddingHorizontal: space.m,
+    borderRadius: radius.m,
+  },
+  pickText: { flexShrink: 1 },
+  add: { flex: 1, minWidth: 40, minHeight: 40, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center' },
+  timerBtn: { flex: 0, width: 40, borderWidth: 1 },
+  subRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  small: { minHeight: 32, justifyContent: 'center' },
 });

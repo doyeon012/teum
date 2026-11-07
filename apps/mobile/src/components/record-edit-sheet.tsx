@@ -219,7 +219,7 @@ export function Stepper({ label, text, onDec, onInc }: { label: string; text: st
         <Button kind="secondary" onPress={onDec} accessibilityLabel={`${label} 줄이기`} style={styles.pm}>
           −
         </Button>
-        <Text kind="body2" num style={styles.value}>
+        <Text kind="strong" num style={styles.value}>
           {text}
         </Text>
         <Button kind="secondary" onPress={onInc} accessibilityLabel={`${label} 늘리기`} style={styles.pm}>

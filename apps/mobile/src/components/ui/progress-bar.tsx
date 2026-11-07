@@ -13,7 +13,7 @@ export function ProgressBar({ ratio, width }: { ratio: number; width?: number })
       accessibilityValue={{ min: 0, max: 100, now: Math.round(r * 100) }}
       style={[styles.track, { backgroundColor: c.track }, width !== undefined && { width }]}
     >
-      <View style={[styles.fill, { width: `${r * 100}%`, backgroundColor: r >= 1 ? c.ok : c.accent }]} />
+      <View style={[styles.fill, { width: `${r * 100}%`, backgroundColor: r >= 1 ? c.ok : c.teum }]} />
     </View>
   );
 }

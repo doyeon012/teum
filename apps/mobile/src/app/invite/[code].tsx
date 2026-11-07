@@ -59,7 +59,7 @@ export default function InviteScreen() {
       const target = challengeId ? res.group.challenges.find((x) => x.id === challengeId && !x.joined) : undefined;
       if (target) router.replace({ pathname: '/challenges/new', params: { join: target.id } });
       else if (me?.types === null || hasTimetable === false) router.replace('/' as Href);
-      else router.replace('/challenges');
+      else router.replace('/groups');
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) preview.reload(); // 그 사이 링크가 바뀜 → '끝난 초대'
       setErr(e instanceof ApiError ? e.message : '들어가지 못했어요');
@@ -78,7 +78,7 @@ export default function InviteScreen() {
           <Text kind="sub" color="inkSub" num>
             지금 {p.memberCount}명 · 목표는 각자 내 틈에 맞춰 정해요
           </Text>
-          {p.challenge ? <Text kind="body2">같이 할 챌린지 · {p.challenge.name}</Text> : null}
+          {p.challenge ? <Text kind="strong">같이 할 챌린지 · {p.challenge.name}</Text> : null}
         </Card>
 
         {p.full ? <Warn>그룹이 가득 찼어요(10명). 이미 멤버가 아니면 못 들어가요</Warn> : null}

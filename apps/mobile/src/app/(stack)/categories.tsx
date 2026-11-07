@@ -75,11 +75,11 @@ export default function CategoriesScreen() {
             hitSlop={12}
             style={styles.back}
           >
-            <Text color="accent">‹ 설정</Text>
+            <Text kind="sub" color="accent">‹ 뒤로</Text>
           </Pressable>
           <Text kind="title">카테고리</Text>
           <Text kind="sub" color="inkSub">
-            대분류는 숨기기만, 소분류는 만들고 이름을 바꿀 수 있어요. 지우지 않고 숨겨요.
+            대분류는 숨기기만 돼요. 소분류는 만들고 이름을 바꿀 수 있어요
           </Text>
         </View>
 
