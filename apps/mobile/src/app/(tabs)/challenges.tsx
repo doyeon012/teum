@@ -155,7 +155,7 @@ export default function ChallengesScreen() {
           />
         ) : null}
 
-        {/* 1 틈 사용량 — 챌린지를 넣을수록 남은 틈이 줄어든다. 넘쳐도 막지 않고 경고만 */}
+        {/* 1 틈 사용량 — 챌린지를 넣을수록 '아직 안 정한 틈'이 줄어든다(오늘 탭 '남은 틈'은 기록 기준이라 이름을 나눔, 11-07 #88). 넘쳐도 막지 않고 경고만 */}
         <Card>
           {gap === null ? (
             <Text kind="sub" color="inkSub">
@@ -168,7 +168,7 @@ export default function ChallengesScreen() {
               </Text>
               <ProgressBar ratio={gap ? d.usedMinutes / gap : 0} />
               <Text kind="sub" color="inkSub" num>
-                {over ? `틈보다 ${minutesKo(d.usedMinutes - gap)} 많아요` : `남은 틈 ${minutesKo(gap - d.usedMinutes)}`}
+                {over ? `틈보다 ${minutesKo(d.usedMinutes - gap)} 많아요` : `아직 안 정한 틈 ${minutesKo(gap - d.usedMinutes)}`}
               </Text>
             </>
           )}
