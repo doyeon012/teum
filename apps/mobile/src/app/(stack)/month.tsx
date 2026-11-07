@@ -1,12 +1,12 @@
 // 17 다음 달 목표(#37) — ?month=YYYY-MM(정할 달, 없으면 이번 달). 한 달 방향을 추상적으로: 문장만 써도 되고 숫자는 선택.
-// 위: 그 전 달 돌아보기(GET /months/{전 달}/review — 목표마다 쌓인 시간·횟수, '끝냈어요'). 사실만.
-// 아래: 그 달 목표(더하기·고치기·지우기) · 지난달 목표 불러오기 · '첫 주 정하러 가기'(8번). 3~5개 권장, 막지는 않음(서버 10개).
+// 위: 그 달 목표(줄을 누르면 고치기·지우기 시트, '+ 목표') · 지난달 목표 불러오기 · '첫 주 정하러 가기'(8번). 3~5개 권장, 막지는 않음(서버 10개).
+// 아래: 그 전 달 돌아보기(GET /months/{전 달}/review — 목표마다 쌓인 시간·횟수, '끝냈어요'). 사실만.
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, Loading, Pressable, ProgressBar, Sheet, Text } from '@/components/ui';
+import { Button, Card, Chip, ListRow, Loading, Pressable, ProgressBar, Section, Sheet, Text } from '@/components/ui';
 import {
   ApiError,
   createMonthlyGoal,
@@ -34,7 +34,6 @@ export default function MonthScreen() {
   const past = useApi((signal) => getMonthReview(prev, signal), [prev, key]);
   const prevGoals = useApi((signal) => getMonthlyGoals(prev, signal), [prev, key]);
   const [editing, setEditing] = useState<MonthlyGoal | 'new' | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const reload = () => setKey((k) => k + 1);
@@ -73,120 +72,112 @@ export default function MonthScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/week'))} accessibilityRole="button" accessibilityLabel="뒤로" style={styles.back}>
-          <Text kind="sub" color="accent">
-            ‹ 뒤로
-          </Text>
-        </Pressable>
-
-        {/* 1 지난달 돌아보기 — 사실만 */}
-        {showPast ? (
-          <Card>
-            <Text kind="strong">{monthLabel(prev)} 돌아보기</Text>
-            {!r.finalized ? (
-              <Text kind="xs" color="inkSub">
-                {monthLabel(month)} 1일 낮 12시에 확정돼요. 그 전엔 숫자가 바뀔 수 있어요
-              </Text>
-            ) : null}
-            {r.goals.map((g) => (
-              <View key={g.id} style={styles.pastRow}>
-                <View style={styles.grow}>
-                  <Text kind="strong">{g.sentence}</Text>
-                  <Text kind="xs" color="inkSub" num>
-                    {goalProgressText(g.minutes, g.count, g.target, g.unit)}
-                    {g.challenges.length ? ` · ${g.challenges.join(', ')}` : ''}
-                  </Text>
-                </View>
-                <Chip
-                  label={g.doneAt ? '끝냈어요 ✓' : '끝냈어요'}
-                  on={!!g.doneAt}
-                  onPress={() => void run(() => patchMonthlyGoal(g.id, { done: !g.doneAt }))}
-                />
-              </View>
-            ))}
-            {r.challenges.map((ch) => (
-              <View key={ch.id} style={styles.monthCh}>
-                <View style={styles.rowBetween}>
-                  <Text kind="strong">{ch.name}</Text>
-                  <Text kind="sub" color="inkSub" num>
-                    {ch.measure === 'time' && !ch.isHabit ? `${minutesKo(ch.progress)} / ${minutesKo(ch.target)}` : `${ch.progress} / ${ch.target}회`}
-                  </Text>
-                </View>
-                {ch.achievedRate !== null ? <ProgressBar ratio={ch.achievedRate} /> : null}
-              </View>
-            ))}
-          </Card>
-        ) : null}
-
-        {/* 2 그 달 목표 */}
-        <Text kind="title">{monthLabel(month)}엔 뭘 하고 싶어요?</Text>
-        <Text kind="sub" color="inkSub">
-          문장만 써도 돼요. 챌린지와 이으면 시간이 쌓여요
-        </Text>
-        {list.map((g) => (
-          <Card key={g.id}>
-            <View style={styles.rowBetween}>
-              <View style={styles.grow}>
-                <Text kind="strong">{g.sentence}</Text>
-                <Text kind="xs" color="inkSub" num>
-                  {goalTargetText(g.target, g.unit) ?? '숫자 없음'}
-                  {g.doneAt ? ' · 끝냈어요 ✓' : ''}
-                </Text>
-              </View>
-              <Button kind="text" onPress={() => setEditing(g)} disabled={busy}>
-                고치기
-              </Button>
-              {confirmDelete !== g.id ? (
-                <Button kind="text" onPress={() => setConfirmDelete(g.id)} disabled={busy}>
-                  지우기
-                </Button>
-              ) : null}
-            </View>
-            {confirmDelete === g.id ? (
-              <View style={styles.rowEnd}>
-                <Text kind="xs" color="inkSub" style={styles.grow}>
-                  지워도 챌린지는 그대로 있어요
-                </Text>
-                <Button kind="text" onPress={() => setConfirmDelete(null)} disabled={busy}>
-                  취소
-                </Button>
-                <Button kind="secondary" onPress={() => void run(async () => (await deleteMonthlyGoal(g.id), setConfirmDelete(null)))} busy={busy}>
-                  지우기
-                </Button>
-              </View>
-            ) : null}
-          </Card>
-        ))}
-
-        {/* 3 + 목표 · 지난달 불러오기 */}
-        <Button kind="secondary" onPress={() => setEditing('new')} disabled={busy}>
-          + 목표
-        </Button>
-        {importable.length ? (
-          <View style={styles.import}>
-            <Text kind="xs" color="inkSub">
-              {monthLabel(prev)} 목표 이어가기
+        <View>
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/week'))}
+            accessibilityRole="button"
+            accessibilityLabel="뒤로"
+            hitSlop={12}
+            style={styles.back}
+          >
+            <Text kind="sub" color="accent">
+              ‹ 뒤로
             </Text>
-            <View style={styles.chips}>
-              {importable.map((g) => (
-                <Chip key={g.id} label={`+ ${g.sentence}`} onPress={() => void run(() => createMonthlyGoal({ month, copyFrom: g.id }))} />
-              ))}
+          </Pressable>
+          <Text kind="title">{monthLabel(month)}엔 뭘 하고 싶어요?</Text>
+          <Text kind="sub" color="inkSub">
+            문장만 써도 돼요. 챌린지와 이으면 시간이 쌓여요
+          </Text>
+        </View>
+
+        {/* 1 그 달 목표 — 한 카드 안 목록 줄. 누르면 고치기 시트(지우기도 거기서) */}
+        <Section title="목표">
+          <Card style={styles.listCard}>
+            {list.map((g, i) => (
+              <ListRow
+                key={g.id}
+                first={i === 0}
+                title={g.sentence}
+                sub={g.doneAt ? '끝냈어요 ✓' : undefined}
+                right={goalTargetText(g.target, g.unit) ?? undefined}
+                onPress={busy ? undefined : () => setEditing(g)}
+                a11y={`${g.sentence} 고치기`}
+              />
+            ))}
+            <ListRow first={list.length === 0} title="+ 목표" accent onPress={busy ? undefined : () => setEditing('new')} />
+          </Card>
+          {importable.length ? (
+            <View style={styles.import}>
+              <Text kind="xs" color="inkSub">
+                {monthLabel(prev)} 목표 이어가기
+              </Text>
+              <View style={styles.chips}>
+                {importable.map((g) => (
+                  <Chip key={g.id} label={`+ ${g.sentence}`} onPress={() => void run(() => createMonthlyGoal({ month, copyFrom: g.id }))} />
+                ))}
+              </View>
             </View>
-          </View>
-        ) : null}
+          ) : null}
+        </Section>
         {err ? (
           <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
             {err}
           </Text>
         ) : null}
 
-        {/* 4 첫 주로 */}
+        {/* 2 지난달 돌아보기 — 사실만 */}
+        {showPast ? (
+          <Section title={`${monthLabel(prev)} 돌아보기`}>
+            <Card style={styles.listCard}>
+              {r.goals.map((g, i) => (
+                <View key={g.id} style={[styles.pastRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+                  <View style={styles.grow}>
+                    <Text kind="strong">{g.sentence}</Text>
+                    <Text kind="xs" color="inkSub" num>
+                      {goalProgressText(g.minutes, g.count, g.target, g.unit)}
+                      {g.challenges.length ? ` · ${g.challenges.join(', ')}` : ''}
+                    </Text>
+                  </View>
+                  <Chip
+                    label={g.doneAt ? '끝냈어요 ✓' : '끝냈어요'}
+                    on={!!g.doneAt}
+                    onPress={() => void run(() => patchMonthlyGoal(g.id, { done: !g.doneAt }))}
+                  />
+                </View>
+              ))}
+              {r.challenges.map((ch, i) => (
+                <View
+                  key={ch.id}
+                  style={[styles.monthCh, (i > 0 || r.goals.length > 0) && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
+                >
+                  <View style={styles.rowBetween}>
+                    <Text kind="strong" style={styles.grow} numberOfLines={1}>
+                      {ch.name}
+                    </Text>
+                    <Text kind="sub" color="inkSub" num>
+                      {ch.measure === 'time' && !ch.isHabit ? `${minutesKo(ch.progress)} / ${minutesKo(ch.target)}` : `${ch.progress} / ${ch.target}회`}
+                    </Text>
+                  </View>
+                  {ch.achievedRate !== null ? <ProgressBar ratio={ch.achievedRate} /> : null}
+                </View>
+              ))}
+            </Card>
+            {!r.finalized ? (
+              <Text kind="xs" color="inkSub" style={styles.foot}>
+                {monthLabel(month)} 1일 낮 12시에 확정돼요
+              </Text>
+            ) : null}
+          </Section>
+        ) : null}
+
+        {/* 3 첫 주로 */}
         <Button onPress={() => router.navigate('/week')}>{month === thisMonth ? '이번 주 챌린지 정하러 가기' : `${monthLabel(month)} 첫 주 정하러 가기`}</Button>
       </ScrollView>
 
       {editing ? (
         <GoalSheet
           goal={editing === 'new' ? null : editing}
+          busy={busy}
           onClose={() => setEditing(null)}
           onSave={(body) =>
             run(async () => {
@@ -194,6 +185,15 @@ export default function MonthScreen() {
               else await patchMonthlyGoal(editing.id, body);
               setEditing(null);
             })
+          }
+          onDelete={
+            editing === 'new'
+              ? undefined
+              : () =>
+                  run(async () => {
+                    await deleteMonthlyGoal(editing.id);
+                    setEditing(null);
+                  })
           }
         />
       ) : null}
@@ -204,11 +204,25 @@ export default function MonthScreen() {
 type GoalBody = { sentence: string; target: number | null; unit: 'minutes' | 'count' | null };
 
 // 목표 한 개 — 문장 + 숫자(선택: 없음 · 시간 · 횟수). '지원 10곳'의 '곳' 같은 단위 글자는 문장에(기획노트).
-function GoalSheet({ goal, onClose, onSave }: { goal: MonthlyGoal | null; onClose: () => void; onSave: (b: GoalBody) => void }) {
+// 고칠 때는 아래 '지우기'(한 번 더 묻기) — 지워도 챌린지는 그대로.
+function GoalSheet({
+  goal,
+  busy,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  goal: MonthlyGoal | null;
+  busy: boolean;
+  onClose: () => void;
+  onSave: (b: GoalBody) => void;
+  onDelete?: () => void;
+}) {
   const c = usePalette();
   const [sentence, setSentence] = useState(goal?.sentence ?? '');
   const [unit, setUnit] = useState<GoalBody['unit']>(goal?.unit ?? null);
   const [num, setNum] = useState(goal?.target == null ? '' : String(goal.unit === 'minutes' ? Math.round(goal.target / 60) : goal.target));
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const n = Number.parseInt(num, 10);
   const numOk = unit === null || (Number.isFinite(n) && n > 0);
   const ok = sentence.trim().length > 0 && numOk;
@@ -219,63 +233,92 @@ function GoalSheet({ goal, onClose, onSave }: { goal: MonthlyGoal | null; onClos
       onClose={onClose}
       title={goal ? '목표 고치기' : '목표 더하기'}
       footer={
-        <Button onPress={() => onSave({ sentence: sentence.trim(), unit, target: unit === null ? null : unit === 'minutes' ? n * 60 : n })} disabled={!ok}>
-          저장
-        </Button>
+        <View style={styles.footer}>
+          <Button onPress={() => onSave({ sentence: sentence.trim(), unit, target: unit === null ? null : unit === 'minutes' ? n * 60 : n })} disabled={!ok} busy={busy}>
+            저장
+          </Button>
+          {onDelete ? (
+            confirmDelete ? (
+              <View style={styles.rowEnd}>
+                <Text kind="xs" color="inkSub" style={styles.grow}>
+                  지워도 챌린지는 그대로 있어요
+                </Text>
+                <Button kind="text" onPress={() => setConfirmDelete(false)} disabled={busy}>
+                  취소
+                </Button>
+                <Button kind="secondary" onPress={onDelete} busy={busy}>
+                  지우기
+                </Button>
+              </View>
+            ) : (
+              <Button kind="text" onPress={() => setConfirmDelete(true)} disabled={busy}>
+                지우기
+              </Button>
+            )
+          ) : null}
+        </View>
       }
     >
-      <Text kind="sub" color="inkSub" nativeID="goal-sentence">
-        목표
-      </Text>
-      <TextInput
-        value={sentence}
-        onChangeText={setSentence}
-        placeholder="예: 이직 서류 10곳 넣기"
-        placeholderTextColor={c.inkSub}
-        maxLength={60}
-        accessibilityLabelledBy="goal-sentence"
-        style={inputStyle}
-      />
-      <Text kind="sub" color="inkSub">
-        숫자 (선택)
-      </Text>
-      <View style={styles.chips} accessibilityRole="radiogroup">
-        <Chip label="없음" on={unit === null} onPress={() => setUnit(null)} />
-        <Chip label="시간" on={unit === 'minutes'} onPress={() => setUnit('minutes')} />
-        <Chip label="횟수" on={unit === 'count'} onPress={() => setUnit('count')} />
+      <View style={styles.field}>
+        <Text kind="sub" color="inkSub" nativeID="goal-sentence">
+          목표
+        </Text>
+        <TextInput
+          value={sentence}
+          onChangeText={setSentence}
+          placeholder="예: 이직 서류 10곳 넣기"
+          placeholderTextColor={c.inkSub}
+          maxLength={60}
+          accessibilityLabelledBy="goal-sentence"
+          style={inputStyle}
+        />
       </View>
-      {unit ? (
-        <View style={styles.numRow}>
-          <TextInput
-            value={num}
-            onChangeText={(t) => setNum(t.replace(/[^0-9]/g, '').slice(0, 4))}
-            keyboardType="number-pad"
-            inputMode="numeric"
-            placeholder={unit === 'minutes' ? '10' : '8'}
-            placeholderTextColor={c.inkSub}
-            accessibilityLabel={unit === 'minutes' ? '몇 시간' : '몇 회'}
-            style={[...inputStyle, styles.num]}
-          />
-          <Text kind="strong">{unit === 'minutes' ? '시간' : '회'}</Text>
+      <View style={styles.field}>
+        <Text kind="sub" color="inkSub">
+          숫자 · 선택
+        </Text>
+        <View style={styles.chips} accessibilityRole="radiogroup">
+          <Chip label="없음" on={unit === null} onPress={() => setUnit(null)} />
+          <Chip label="시간" on={unit === 'minutes'} onPress={() => setUnit('minutes')} />
+          <Chip label="횟수" on={unit === 'count'} onPress={() => setUnit('count')} />
         </View>
-      ) : null}
+        {unit ? (
+          <View style={styles.numRow}>
+            <TextInput
+              value={num}
+              onChangeText={(t) => setNum(t.replace(/[^0-9]/g, '').slice(0, 4))}
+              keyboardType="number-pad"
+              inputMode="numeric"
+              placeholder={unit === 'minutes' ? '10' : '8'}
+              placeholderTextColor={c.inkSub}
+              accessibilityLabel={unit === 'minutes' ? '몇 시간' : '몇 회'}
+              style={[...inputStyle, styles.num]}
+            />
+            <Text kind="strong">{unit === 'minutes' ? '시간' : '회'}</Text>
+          </View>
+        ) : null}
+      </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingTop: space.l, paddingBottom: space.xl, gap: space.m },
-  back: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xxl, gap: space.xl },
+  back: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
   grow: { flex: 1 },
-  pastRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
-  monthCh: { gap: space.xs },
+  listCard: { paddingVertical: space.xs, gap: 0 },
+  pastRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 46, paddingVertical: space.s },
+  monthCh: { gap: space.xs, paddingVertical: space.s },
   rowBetween: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   rowEnd: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.s, flexWrap: 'wrap' },
-  import: { gap: space.xs },
+  import: { gap: space.xs, marginTop: space.m },
+  foot: { marginTop: space.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  field: { gap: space.s },
+  footer: { gap: space.xs },
   numRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   num: { width: 96 },
   inputSize: { fontSize: 16 }, // 16 미만이면 iOS 웹에서 확대(mobile-native)
-  input: { borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.l, paddingVertical: space.m, minHeight: 48 },
+  input: { borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.s, minHeight: 46 },
 });

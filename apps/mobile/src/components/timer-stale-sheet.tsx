@@ -112,17 +112,21 @@ export function TimerStaleSheet({
         </View>
       }
     >
-      <Text kind="sub" color="inkSub" num>
+      <Text kind="xs" color="inkSub" num>
         {staleText(elapsed)}
       </Text>
       {tooOld ? (
-        <Text kind="strong">너무 오래돼서 기록할 수 없어요. 지난주까지만 돼요</Text>
+        <Text kind="strong">너무 오래돼서 기록할 수 없어요 · 지난주까지만 돼요</Text>
       ) : (
-        <>
-          <Text kind="strong">실제로 한 시간은?</Text>
-          <Text kind="strong" num>
-            {clockKo(timer.startedAt)} → {clockKo(endIso)} · {minutesKo(minutes)}
-          </Text>
+        <View>
+          <View style={styles.line}>
+            <Text kind="sub" color="inkSub" style={styles.grow}>
+              실제로 한 시간
+            </Text>
+            <Text kind="strong" num>
+              {clockKo(timer.startedAt)} → {clockKo(endIso)}
+            </Text>
+          </View>
           <Stepper
             label="길이"
             text={minutesKo(minutes)}
@@ -130,17 +134,12 @@ export function TimerStaleSheet({
             onInc={() => setMinutes((v) => Math.min(cap, v + 5))}
           />
           <Text kind="xs" color="inkSub">
-            최근 기록으로 맞춰뒀어요 · 길이를 바꿔서 고쳐요
+            {crossesMidnight ? '자정 넘긴 시간은 두 날로 나눠 들어가요' : '최근 기록에 맞춰뒀어요'}
           </Text>
-          {crossesMidnight ? (
-            <Text kind="xs" color="inkSub">
-              자정 넘긴 시간은 두 날로 나눠 들어가요
-            </Text>
-          ) : null}
-        </>
+        </View>
       )}
       {err ? (
-        <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+        <Text kind="xs" accessibilityLiveRegion="polite">
           {err}
         </Text>
       ) : null}
@@ -151,4 +150,5 @@ export function TimerStaleSheet({
 const styles = StyleSheet.create({
   footer: { flexDirection: 'row', gap: space.s, alignItems: 'center' },
   grow: { flex: 1 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 36 },
 });

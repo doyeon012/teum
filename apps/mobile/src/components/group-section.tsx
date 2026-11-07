@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { BattleSection } from '@/components/battle-section';
-import { Button, Card, ProgressBar, Pressable, Text } from '@/components/ui';
+import { Button, Card, ListRow, ProgressBar, Pressable, Section, Text } from '@/components/ui';
 import {
   ApiError,
   CHEER_EMOJIS,
@@ -72,7 +72,7 @@ export function CreateGroup({ onCreated }: { onCreated: () => void }) {
     <Card>
       <Text kind="strong">그룹 만들기</Text>
       <Text kind="xs" color="inkSub">
-        만든 뒤 초대 링크를 보내요. 10명까지, 목표는 각자 정해요
+        10명까지 · 목표는 각자 정해요
       </Text>
       <TextInput
         value={name}
@@ -120,9 +120,9 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
     setShownUrl(r === 'failed' ? url : null);
     setNote(
       r === 'copied'
-        ? '링크를 복사했어요. 카톡에 붙여 넣어 보내요'
+        ? '링크를 복사했어요 · 카톡에 붙여 넣어 보내요'
         : r === 'failed'
-          ? '복사가 안 돼요. 아래 링크를 길게 눌러 복사해요'
+          ? '복사가 안 돼요 · 아래 링크를 길게 눌러 복사해요'
           : null,
     );
   };
@@ -132,7 +132,7 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
     try {
       await regenerateInviteCode(group.id);
       setConfirmNew(false);
-      setNote('새 링크를 만들었어요. 예전 링크로는 이제 못 들어와요');
+      setNote('새 링크를 만들었어요 · 예전 링크는 막혔어요');
       setShownUrl(null);
       onChanged();
     } catch (e) {
@@ -156,117 +156,124 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
   const alone = group.members.length === 1;
 
   return (
-    <Card>
-      <View style={styles.head}>
-        <Text kind="strong" style={styles.grow}>
+    <View style={styles.card}>
+      <View>
+        <Text kind="title" numberOfLines={2}>
           {group.name}
         </Text>
-        <Text kind="xs" color="inkSub" num>
-          {group.members.length}명
+        <Text kind="sub" color="inkSub" num>
+          {group.members.length}명 · {members}
         </Text>
       </View>
-      <Text kind="sub" color="inkSub">
-        {members}
-      </Text>
 
-      <Button kind="secondary" onPress={() => void copy()}>
-        초대 링크 복사
-      </Button>
-      {note ? (
-        <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
-          {note}
-        </Text>
-      ) : null}
-      {shownUrl ? (
-        <Text kind="xs" selectable>
-          {shownUrl}
-        </Text>
-      ) : null}
+      <View style={styles.inviteBlock}>
+        <Button kind="secondary" onPress={() => void copy()} style={styles.stretch}>
+          초대 링크 복사
+        </Button>
+        {note ? (
+          <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+            {note}
+          </Text>
+        ) : null}
+        {shownUrl ? (
+          <Text kind="xs" selectable>
+            {shownUrl}
+          </Text>
+        ) : null}
+      </View>
 
       {/* 받은 응원(#40) — 사실만, 최근 3줄 */}
       {group.cheers.length ? (
-        <View
-          style={[styles.cheers, { backgroundColor: c.soft }]}
-          accessibilityLabel={`받은 응원 ${group.cheers.length}개`}
-        >
-          {group.cheers.slice(0, 3).map((x, i) => (
-            <Text key={i} kind="xs" color="accent" numberOfLines={1}>
-              {x.emoji} {x.fromNickname} · {x.challengeName} · {dayKo(x.onDate)}
-            </Text>
-          ))}
-        </View>
+        <Section title="받은 응원">
+          <View style={styles.cheers} accessibilityLabel={`받은 응원 ${group.cheers.length}개`}>
+            {group.cheers.slice(0, 3).map((x, i) => (
+              <Text key={i} kind="sub" numberOfLines={1}>
+                {x.emoji} {x.fromNickname}
+                <Text kind="xs" color="inkSub">
+                  {` · ${x.challengeName} · ${dayKo(x.onDate)}`}
+                </Text>
+              </Text>
+            ))}
+          </View>
+        </Section>
       ) : null}
 
       {/* 같이 하는 챌린지(#39) — 남들 진행만. 내 목표·기록은 이번 주·홈 탭 */}
-      <Text kind="sub" color="inkSub" style={styles.label}>
-        같이 하는 챌린지
-      </Text>
-      {group.challenges.map((ch) => (
-        <ChallengeProgress key={ch.id} ch={ch} />
-      ))}
-      <Button
-        kind="text"
-        onPress={() => router.push({ pathname: '/challenges/new', params: { groupId: group.id } } as Href)}
-      >
-        + 같이 할 챌린지
-      </Button>
+      <Section title="같이 하는 챌린지">
+        {group.challenges.map((ch, i) => (
+          <ChallengeProgress key={ch.id} ch={ch} first={i === 0} />
+        ))}
+        <ListRow
+          first={group.challenges.length === 0}
+          accent
+          title="+ 같이 할 챌린지"
+          onPress={() => router.push({ pathname: '/challenges/new', params: { groupId: group.id } } as Href)}
+        />
+      </Section>
 
       <BattleSection group={group} />
 
-      <View style={styles.rowWrap}>
-        {group.isOwner && !confirmNew ? (
-          <Button kind="text" onPress={() => setConfirmNew(true)}>
-            링크 다시 만들기
-          </Button>
+      <View style={[styles.footer, { borderTopColor: c.line }]}>
+        <View style={styles.rowWrap}>
+          {group.isOwner && !confirmNew ? (
+            <Button kind="text" onPress={() => setConfirmNew(true)} style={styles.textBtn}>
+              링크 다시 만들기
+            </Button>
+          ) : null}
+          {group.isOwner && !confirmNew && !confirmLeave ? (
+            <Text kind="xs" color="inkSub" aria-hidden>
+              ·
+            </Text>
+          ) : null}
+          {!confirmLeave ? (
+            <Button kind="text" onPress={() => setConfirmLeave(true)} style={styles.textBtn}>
+              그룹 나가기
+            </Button>
+          ) : null}
+        </View>
+        {confirmLeave ? (
+          <View style={styles.confirm}>
+            <Text kind="sub">
+              {alone
+                ? '혼자 남은 그룹이라 나가면 그룹과 초대 링크가 닫혀요 · 기록은 남아요'
+                : `같이 하던 챌린지에서도 빠져요 · 기록은 남아요${group.isOwner ? ' · 주인은 먼저 들어온 사람에게 넘어가요' : ''}`}
+            </Text>
+            <View style={styles.rowEnd}>
+              <Button kind="text" onPress={() => setConfirmLeave(false)} disabled={busy}>
+                취소
+              </Button>
+              <Button kind="secondary" onPress={() => void leave()} busy={busy}>
+                나가기
+              </Button>
+            </View>
+          </View>
         ) : null}
-        {!confirmLeave ? (
-          <Button kind="text" onPress={() => setConfirmLeave(true)}>
-            그룹 나가기
-          </Button>
+        {confirmNew ? (
+          <View style={styles.confirm}>
+            <Text kind="sub">예전 링크는 바로 막혀요</Text>
+            <View style={styles.rowEnd}>
+              <Button kind="text" onPress={() => setConfirmNew(false)} disabled={busy}>
+                취소
+              </Button>
+              <Button kind="secondary" onPress={() => void regenerate()} busy={busy}>
+                다시 만들기
+              </Button>
+            </View>
+          </View>
         ) : null}
       </View>
-      {confirmLeave ? (
-        <View style={styles.confirm}>
-          <Text kind="sub">
-            {alone
-              ? '혼자 남은 그룹이라 나가면 그룹이 닫히고 초대 링크도 끝나요. 기록은 남아요'
-              : `같이 하던 챌린지에서도 빠져요. 기록은 남고, 이어 하려면 혼자 챌린지를 새로 만들어요${group.isOwner ? '. 주인은 먼저 들어온 사람에게 넘어가요' : ''}`}
-          </Text>
-          <View style={styles.rowEnd}>
-            <Button kind="text" onPress={() => setConfirmLeave(false)} disabled={busy}>
-              취소
-            </Button>
-            <Button kind="secondary" onPress={() => void leave()} busy={busy}>
-              나가기
-            </Button>
-          </View>
-        </View>
-      ) : null}
-      {confirmNew ? (
-        <View style={styles.confirm}>
-          <Text kind="sub">링크가 엉뚱한 데 퍼졌을 때 써요. 예전 링크는 바로 막혀요</Text>
-          <View style={styles.rowEnd}>
-            <Button kind="text" onPress={() => setConfirmNew(false)} disabled={busy}>
-              취소
-            </Button>
-            <Button kind="secondary" onPress={() => void regenerate()} busy={busy}>
-              다시 만들기
-            </Button>
-          </View>
-        </View>
-      ) : null}
-    </Card>
+    </View>
   );
 }
 
 // 그룹 챌린지 하나: 이름·기간·평균 + 멤버 줄. 안 들어갔으면 '같이 하기 ›'(누르면 13번 참여 모드)
-function ChallengeProgress({ ch }: { ch: GroupChallenge }) {
+function ChallengeProgress({ ch, first }: { ch: GroupChallenge; first: boolean }) {
   const c = usePalette();
   const pct = (r: number) => `${Math.floor(r * 100 + 1e-9)}%`; // 서버가 이미 내림(다 채우기 전엔 100% 아님)
   return (
-    <View style={[styles.block, { borderColor: c.line }]}>
+    <View style={[styles.block, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
       <View style={styles.head}>
-        <Text kind="strong" style={styles.grow}>
+        <Text kind="strong" style={styles.grow} numberOfLines={1}>
           {ch.name}
           <Text kind="xs" color="inkSub">
             {`  ${PERIOD_LABEL[ch.period]}`}
@@ -279,7 +286,7 @@ function ChallengeProgress({ ch }: { ch: GroupChallenge }) {
         ) : null}
       </View>
       {ch.members.map((m, i) => (
-        <View key={`${i}-${m.nickname}`}>
+        <View key={`${i}-${m.nickname}`} style={styles.member}>
           <View
             style={styles.memberRow}
             accessible
@@ -318,9 +325,9 @@ function ChallengeProgress({ ch }: { ch: GroupChallenge }) {
           onPress={() => router.push({ pathname: '/challenges/new', params: { join: ch.id } })}
           accessibilityRole="button"
           accessibilityLabel={`${ch.name} 같이 하기`}
-          style={[styles.joinRow, { backgroundColor: c.soft }]}
+          style={styles.joinRow}
         >
-          <Text kind="sub" color="accent">
+          <Text kind="strong" color="accent">
             나도 같이 하기 ›
           </Text>
         </Pressable>
@@ -388,7 +395,7 @@ export function CheerRow({
               { borderColor: on ? c.accent : c.line, backgroundColor: on ? c.soft : 'transparent' },
             ]}
           >
-            <Text kind="sub">{e}</Text>
+            <Text kind="xs">{e}</Text>
           </Pressable>
         );
       })}
@@ -403,13 +410,16 @@ export function CheerRow({
 
 const styles = StyleSheet.create({
   list: { gap: space.s },
-  cheers: { borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.s, gap: 2 },
+  card: { gap: space.xl },
+  inviteBlock: { gap: space.xs },
+  stretch: { alignSelf: 'stretch' },
+  cheers: { gap: 2, paddingTop: space.xs },
   cheerRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexWrap: 'wrap' }, // 320 폭에서 4개가 한 줄에(이름 칸만큼 들이면 두 줄로 꺾임)
   cheerBtn: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.pill,
-    minWidth: 44,
-    minHeight: 32,
+    minWidth: 40,
+    minHeight: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -422,21 +432,15 @@ const styles = StyleSheet.create({
     paddingVertical: space.s,
     minHeight: 44,
   },
-  joinRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.s,
-    borderRadius: radius.m,
-    paddingHorizontal: space.m,
-    minHeight: 44,
-  },
-  label: { marginTop: space.s },
-  block: { gap: space.s, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.m },
-  memberRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 24 },
-  name: { width: 104 },
-  pct: { width: 40, textAlign: 'right' },
-  rowEnd: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.s },
-  rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  joinRow: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
+  block: { gap: space.s, paddingVertical: space.m },
+  member: { gap: space.xs },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 22 },
+  name: { width: 88 },
+  pct: { width: 36, textAlign: 'right' },
+  rowEnd: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.s, flexWrap: 'wrap' },
+  rowWrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.s },
+  footer: { gap: space.s, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.s },
+  textBtn: { paddingHorizontal: 0, height: 36 },
   confirm: { gap: space.s },
 });

@@ -30,9 +30,9 @@ export function BattleSection({ group }: { group: Group }) {
     setShownUrl(r === 'failed' ? url : null);
     setNote(
       r === 'copied'
-        ? '대결 링크를 복사했어요. 상대 그룹 주인에게 보내요'
+        ? '대결 링크를 복사했어요 · 상대 그룹 주인에게 보내요'
         : r === 'failed'
-          ? '복사가 안 돼요. 아래 링크를 길게 눌러 복사해요'
+          ? '복사가 안 돼요 · 아래 링크를 길게 눌러 복사해요'
           : null,
     );
   };
@@ -56,7 +56,9 @@ export function BattleSection({ group }: { group: Group }) {
 
   return (
     <View style={[styles.box, { borderColor: c.line }]}>
-      <Text kind="strong">다른 그룹과 대결</Text>
+      <Text kind="sub" color="inkSub">
+        다른 그룹과 대결
+      </Text>
       {!b ? (
         !canStart ? (
           <Text kind="xs" color="inkSub">
@@ -65,13 +67,13 @@ export function BattleSection({ group }: { group: Group }) {
               : '그룹 주인이 다른 그룹에 대결을 신청할 수 있어요'}
           </Text>
         ) : !open ? (
-          <Button kind="text" onPress={() => setOpen(true)}>
+          <Button kind="text" onPress={() => setOpen(true)} style={styles.textBtn}>
             다른 그룹에 대결 신청
           </Button>
         ) : (
           <View style={styles.form}>
             <Text kind="xs" color="inkSub">
-              시간이 많은 팀이 아니라 각자 목표를 잘 채운 팀이 이겨요(평균 달성률)
+              시간보다 목표를 잘 채운 팀이 이겨요 · 평균 달성률
             </Text>
             <View style={styles.chips}>
               <Chip label="그룹 챌린지 전부 평균" on={mode === 'avg'} onPress={() => setMode('avg')} />
@@ -195,7 +197,7 @@ export function BattleSection({ group }: { group: Group }) {
                 </Button>
               </View>
             ) : (
-              <Button kind="text" onPress={() => setConfirmStop(true)}>
+              <Button kind="text" onPress={() => setConfirmStop(true)} style={styles.textBtn}>
                 대결 그만두기
               </Button>
             )
@@ -246,7 +248,8 @@ export function BattleSection({ group }: { group: Group }) {
 }
 
 const styles = StyleSheet.create({
-  box: { gap: space.s, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.m },
+  box: { gap: space.xs, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.m },
+  textBtn: { alignSelf: 'flex-start', paddingHorizontal: 0, height: 36 },
   form: { gap: space.s },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   rowEnd: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.s, flexWrap: 'wrap' },

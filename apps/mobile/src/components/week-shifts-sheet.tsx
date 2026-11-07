@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Loading, Pressable, Sheet, Text, Warn } from '@/components/ui';
+import { Button, Loading, Pressable, Sheet, Text } from '@/components/ui';
 import { ApiError, getShiftCodes, putWeekShifts, type Week } from '@/lib/api';
 import { addDaysIso } from '@/lib/review';
 import { codeSummary, nextCode } from '@/lib/shifts';
@@ -55,9 +55,13 @@ export function WeekShiftsSheet({
       footer={
         list.length ? (
           <View style={styles.footer}>
-            {err ? <Warn>{err}</Warn> : null}
+            {err ? (
+              <Text kind="xs" accessibilityLiveRegion="polite">
+                {err}
+              </Text>
+            ) : null}
             <Button onPress={() => void save()} busy={busy}>
-              저장 · 이번 주 틈 다시 계산
+              저장
             </Button>
           </View>
         ) : undefined
@@ -68,7 +72,7 @@ export function WeekShiftsSheet({
       ) : list.length === 0 ? (
         <View style={styles.empty}>
           <Text kind="sub" color="inkSub">
-            먼저 근무 코드(D·E·N·OFF)를 만들어요
+            근무 코드(D·E·N·OFF)부터 만들어요
           </Text>
           <Button
             kind="secondary"
@@ -82,8 +86,8 @@ export function WeekShiftsSheet({
         </View>
       ) : (
         <>
-          <Text kind="sub" color="inkSub">
-            요일을 누를 때마다 코드가 바뀌어요. 비운 날은 시간표대로예요
+          <Text kind="xs" color="inkSub">
+            누를 때마다 코드가 바뀌어요 · 비운 날은 시간표대로
           </Text>
           <View style={styles.week}>
             {days.map((d, i) => {
@@ -99,26 +103,28 @@ export function WeekShiftsSheet({
                   }
                   accessibilityRole="button"
                   accessibilityLabel={`${DAY_NAMES[i]}요일 ${cur ? nameOf(cur) : '비움'}, 눌러서 바꾸기`}
-                  style={[
-                    styles.day,
-                    { borderColor: cur ? c.accent : c.line, backgroundColor: cur ? c.soft : 'transparent' },
-                  ]}
+                  style={[styles.day, { backgroundColor: cur ? c.accent : c.soft }]}
                 >
-                  <Text kind="xs" color="inkSub">
+                  <Text kind="xs" color={cur ? 'onAccent' : 'inkSub'}>
                     {DAY_NAMES[i]}
                   </Text>
-                  <Text kind="strong" color={cur ? 'accent' : 'inkSub'}>
+                  <Text kind="strong" color={cur ? 'onAccent' : 'inkSub'} numberOfLines={1}>
                     {nameOf(cur)}
                   </Text>
                 </Pressable>
               );
             })}
           </View>
-          <View style={styles.legend}>
-            {list.map((x) => (
-              <Text key={x.id} kind="xs" color="inkSub" num>
-                {x.code} {codeSummary(x)}
-              </Text>
+          <View>
+            {list.map((x, i) => (
+              <View key={x.id} style={[styles.legend, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+                <Text kind="strong" style={styles.code} numberOfLines={1}>
+                  {x.code}
+                </Text>
+                <Text kind="sub" color="inkSub" num style={styles.grow} numberOfLines={1}>
+                  {codeSummary(x)}
+                </Text>
+              </View>
             ))}
           </View>
         </>
@@ -128,17 +134,18 @@ export function WeekShiftsSheet({
 }
 
 const styles = StyleSheet.create({
-  footer: { gap: space.s, paddingTop: space.s },
+  footer: { gap: space.xs },
   empty: { gap: space.s },
   week: { flexDirection: 'row', gap: space.xs },
   day: {
     flex: 1,
-    borderWidth: 1,
     borderRadius: radius.m,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 56,
-    gap: 2,
+    minHeight: 48,
+    gap: 0,
   },
-  legend: { gap: 2 },
+  legend: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 36 },
+  code: { width: 40 },
+  grow: { flex: 1 },
 });

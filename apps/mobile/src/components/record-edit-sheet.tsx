@@ -2,13 +2,14 @@
 // 끝 시각 + 길이로 고친다(시작은 자동 — 이 앱의 피커는 ± 스테퍼뿐이고, 추정이 틀린 건 길이라서. 10-26 결정). 횟수는 개수.
 // 겹치면 경고만, 삭제는 한 번 더 누르면. 저장은 PATCH 한 번, baseRev 가 어긋나면 서버본으로 바꾸고 알림.
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button, Chip, Sheet, Text, TimeStepper, Warn } from '@/components/ui';
+import { Button, Chip, Pressable, Section, Sheet, Text, TimeStepper } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { deleteRecord, patchRecord, type RecordItem, type RecordResult, type TodayChallenge } from '@/lib/records';
 import { minutesKo } from '@/lib/time';
-import { space } from '@/lib/theme';
+import { radius, space } from '@/lib/theme';
+import { usePalette } from '@/lib/use-palette';
 
 const DAY_MS = 86_400_000;
 const KST = 9 * 3_600_000;
@@ -111,7 +112,7 @@ export function RecordEditSheet({
           setQty(next.qty);
         }
         onConflict();
-        setErr('다른 기기에서 먼저 고쳤어요. 최신 내용으로 바꿨으니 확인하고 다시 저장해 주세요');
+        setErr('다른 기기에서 먼저 고쳤어요 · 바뀐 내용을 보고 다시 저장해 주세요');
       } else
         setErr(
           e instanceof ApiError && e.code === 'FUTURE_TIME'
@@ -148,7 +149,7 @@ export function RecordEditSheet({
               <Button kind="text" onPress={() => setConfirmDel(false)} disabled={busy}>
                 취소
               </Button>
-              <Button kind="secondary" onPress={() => void remove()} busy={busy} style={styles.grow}>
+              <Button onPress={() => void remove()} busy={busy} style={styles.grow}>
                 정말 지우기
               </Button>
             </>
@@ -166,42 +167,50 @@ export function RecordEditSheet({
       }
     >
       {/* 1 챌린지 바꾸기 */}
-      <Text kind="sub" color="inkSub">
-        챌린지
-      </Text>
-      <View style={styles.chips}>
-        {challenges.map((x) => (
-          <Chip key={x.id} label={x.name} on={challengeId === x.id} onPress={() => setChallengeId(x.id)} />
-        ))}
-      </View>
+      <Section title="챌린지">
+        <View style={styles.chips}>
+          {challenges.map((x) => (
+            <Chip key={x.id} label={x.name} on={challengeId === x.id} onPress={() => setChallengeId(x.id)} />
+          ))}
+        </View>
+      </Section>
 
-      {/* 2 끝난 날·시각 + 길이(또는 개수) */}
-      <Text kind="sub" color="inkSub">
-        끝난 날
-      </Text>
-      <View style={styles.chips}>
-        {days.map((d) => (
-          <Chip key={d} label={dayLabel(d, today)} on={date === d} onPress={() => setDate(d)} />
-        ))}
-      </View>
+      {/* 2 끝난 날(옆으로 넘김 — 2주치라 줄을 쌓지 않게)·시각 + 길이(또는 개수) */}
+      <Section title="끝난 날">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.days}>
+          {days.map((d) => (
+            <Chip key={d} label={dayLabel(d, today)} on={date === d} onPress={() => setDate(d)} />
+          ))}
+        </ScrollView>
+      </Section>
       <TimeStepper label="끝 시각" value={endMin} onChange={setEndMin} minuteStep={5} />
-      {future ? <Warn>끝 시각은 지금보다 뒤로 옮길 수 없어요</Warn> : null}
-      {isCount ? (
-        <Stepper label="개수" text={`${qty}회`} onDec={() => setQty((v) => Math.max(1, v - 1))} onInc={() => setQty((v) => Math.min(99, v + 1))} />
+      {future ? (
+        <Text kind="xs" accessibilityLiveRegion="polite">
+          끝 시각은 지금보다 뒤로 옮길 수 없어요
+        </Text>
       ) : null}
-      {!isCount || ch?.measure === 'count_min' ? (
-        <Stepper label="길이" text={minutesKo(minutes)} onDec={() => setMinutes((v) => Math.max(0, v - 5))} onInc={() => setMinutes((v) => Math.min(1440, v + 5))} />
-      ) : null}
+      <View>
+        {isCount ? (
+          <Stepper label="개수" text={`${qty}회`} onDec={() => setQty((v) => Math.max(1, v - 1))} onInc={() => setQty((v) => Math.min(99, v + 1))} />
+        ) : null}
+        {!isCount || ch?.measure === 'count_min' ? (
+          <Stepper label="길이" text={minutesKo(minutes)} onDec={() => setMinutes((v) => Math.max(0, v - 5))} onInc={() => setMinutes((v) => Math.min(1440, v + 5))} />
+        ) : null}
+      </View>
       {ch ? (
         <Text kind="xs" color="inkSub" num>
-          {isCount ? `${qty}회` : minutesKo(minutes)} · {ch.period === 'week' ? '이번 주' : '이번 달'} {ch.name}에 더해져요
+          {ch.period === 'week' ? '이번 주' : '이번 달'} {ch.name}에 {isCount ? `${qty}회` : minutesKo(minutes)} 더해져요
         </Text>
       ) : null}
 
       {/* 3 겹침 — 막지 않음 */}
-      {overlap ? <Warn>같은 시간대에 다른 기록이 있어요. 그대로 저장해도 돼요</Warn> : null}
+      {overlap ? (
+        <Text kind="xs" color="inkSub">
+          같은 시간대에 다른 기록이 있어요 · 그대로 저장해도 돼요
+        </Text>
+      ) : null}
       {err ? (
-        <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+        <Text kind="xs" accessibilityLiveRegion="polite">
           {err}
         </Text>
       ) : null}
@@ -209,23 +218,26 @@ export function RecordEditSheet({
   );
 }
 
+// 이름 왼쪽 · − 값 + 오른쪽 한 줄(타이머 24번도 같이 씀)
 export function Stepper({ label, text, onDec, onInc }: { label: string; text: string; onDec: () => void; onInc: () => void }) {
+  const c = usePalette();
+  const btn = (sign: string, onPress: () => void, a11y: string) => (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} style={[styles.pm, { backgroundColor: c.soft }]}>
+      <Text kind="strong" color="accent">
+        {sign}
+      </Text>
+    </Pressable>
+  );
   return (
     <View style={styles.stepper}>
-      <Text kind="sub" color="inkSub">
+      <Text kind="sub" color="inkSub" style={styles.grow}>
         {label}
       </Text>
-      <View style={styles.row}>
-        <Button kind="secondary" onPress={onDec} accessibilityLabel={`${label} 줄이기`} style={styles.pm}>
-          −
-        </Button>
-        <Text kind="strong" num style={styles.value}>
-          {text}
-        </Text>
-        <Button kind="secondary" onPress={onInc} accessibilityLabel={`${label} 늘리기`} style={styles.pm}>
-          +
-        </Button>
-      </View>
+      {btn('−', onDec, `${label} 줄이기`)}
+      <Text kind="strong" num style={styles.value}>
+        {text}
+      </Text>
+      {btn('+', onInc, `${label} 늘리기`)}
     </View>
   );
 }
@@ -233,9 +245,9 @@ export function Stepper({ label, text, onDec, onInc }: { label: string; text: st
 const styles = StyleSheet.create({
   footer: { flexDirection: 'row', gap: space.s, alignItems: 'center' },
   grow: { flex: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
-  stepper: { gap: space.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.s },
-  pm: { width: 48, minHeight: 44, paddingHorizontal: 0 },
-  value: { minWidth: 96, textAlign: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  days: { flexDirection: 'row', gap: space.xs },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 48 },
+  pm: { width: 44, height: 40, borderRadius: radius.s, alignItems: 'center', justifyContent: 'center' },
+  value: { minWidth: 80, textAlign: 'center' },
 });

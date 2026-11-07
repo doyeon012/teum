@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Text } from '@/components/ui';
+import { Button, ListRow, Text } from '@/components/ui';
 import { ApiError, putWeekRest } from '@/lib/api';
 import { space } from '@/lib/theme';
 
@@ -36,14 +36,11 @@ export function RestToggle({ onChanged }: { onChanged: () => void }) {
   });
   return (
     <View style={styles.box}>
-      {!confirm ? (
-        <Button kind="text" onPress={() => setConfirm(true)}>
-          이번 주는 쉬어갈래요
-        </Button>
-      ) : (
+      <ListRow title="이번 주는 쉬어갈래요" onPress={confirm ? undefined : () => setConfirm(true)} />
+      {confirm ? (
         <View style={styles.confirm}>
-          <Text kind="sub">
-            이번 주 챌린지를 쉬어요. 연속은 끊기지 않고 멈추고, 그룹 평균에서도 빠져요. 이번 달 챌린지는 쉬는 주만큼 목표가 줄어요. 기록은 그래도 할 수 있고, 다음 주엔 자동으로 돌아와요
+          <Text kind="xs" color="inkSub">
+            연속은 멈춰만 있어요 · 그룹 평균에서 빠지고 이번 달 목표는 그만큼 줄어요
           </Text>
           <View style={styles.rowEnd}>
             <Button kind="text" onPress={() => setConfirm(false)} disabled={busy}>
@@ -54,9 +51,9 @@ export function RestToggle({ onChanged }: { onChanged: () => void }) {
             </Button>
           </View>
         </View>
-      )}
+      ) : null}
       {err ? (
-        <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+        <Text kind="xs" accessibilityLiveRegion="polite">
           {err}
         </Text>
       ) : null}
@@ -82,7 +79,7 @@ function RestLine({ busy, err, onRestart }: { busy: boolean; err: string | null;
         </Button>
       </View>
       {err ? (
-        <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+        <Text kind="xs" accessibilityLiveRegion="polite">
           {err}
         </Text>
       ) : null}
@@ -92,7 +89,7 @@ function RestLine({ busy, err, onRestart }: { busy: boolean; err: string | null;
 
 const styles = StyleSheet.create({
   box: { gap: space.xs },
-  confirm: { gap: space.s },
+  confirm: { gap: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   rowEnd: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.s },
   grow: { flex: 1 },

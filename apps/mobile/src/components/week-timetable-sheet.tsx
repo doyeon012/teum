@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, Loading, Pressable, Sheet, Text } from '@/components/ui';
 import { ApiError, getTimetables, putWeekTimetable } from '@/lib/api';
-import { radius, space } from '@/lib/theme';
+import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 
@@ -31,36 +31,51 @@ export function WeekTimetableSheet({ currentId, onClose, onSaved }: { currentId:
 
   return (
     <Sheet open onClose={onClose} title="이번 주 시간표">
-      <Text kind="sub" color="inkSub">
-        이번 주만 바뀌어요. 다음 주부터는 기본 시간표로 돌아가요
+      <Text kind="xs" color="inkSub">
+        이번 주만 바뀌고 다음 주엔 기본으로 돌아가요
       </Text>
       {!list.data ? (
         <Loading error={list.error} onRetry={list.reload} />
       ) : (
-        list.data.map((t) => {
-          const on = t.id === currentId;
-          return (
-            <Pressable
-              key={t.id}
-              onPress={() => void pick(t.id)}
-              disabled={!!busy}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on, busy: busy === t.id }}
-              accessibilityLabel={`${t.name}${t.isDefault ? ', 기본' : ''}`}
-              style={[styles.item, { borderColor: on ? c.accent : c.line, backgroundColor: on ? c.soft : 'transparent' }]}
-            >
-              <Text kind="strong" style={styles.grow} numberOfLines={1}>
-                {t.name}
-              </Text>
-              <Text kind="sub" color={on ? 'accent' : 'inkSub'}>
-                {busy === t.id ? '바꾸는 중…' : on ? '이번 주' : t.isDefault ? '기본' : ''}
-              </Text>
-            </Pressable>
-          );
-        })
+        <View>
+          {list.data.map((t, i) => {
+            const on = t.id === currentId;
+            return (
+              <Pressable
+                key={t.id}
+                onPress={() => void pick(t.id)}
+                disabled={!!busy}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on, busy: busy === t.id }}
+                accessibilityLabel={`${t.name}${t.isDefault ? ', 기본' : ''}`}
+                style={[styles.item, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
+              >
+                <View style={styles.grow}>
+                  <Text kind="strong" numberOfLines={1}>
+                    {t.name}
+                  </Text>
+                  {t.isDefault ? (
+                    <Text kind="xs" color="inkSub">
+                      기본
+                    </Text>
+                  ) : null}
+                </View>
+                {busy === t.id ? (
+                  <Text kind="xs" color="inkSub">
+                    바꾸는 중…
+                  </Text>
+                ) : on ? (
+                  <Text kind="strong" aria-hidden>
+                    ✓
+                  </Text>
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
       )}
       {err ? (
-        <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+        <Text kind="xs" accessibilityLiveRegion="polite">
           {err}
         </Text>
       ) : null}
@@ -80,7 +95,7 @@ export function WeekTimetableSheet({ currentId, onClose, onSaved }: { currentId:
 }
 
 const styles = StyleSheet.create({
-  item: { flexDirection: 'row', alignItems: 'center', gap: space.m, borderWidth: 1, borderRadius: radius.m, padding: space.m, minHeight: 44 },
-  grow: { flex: 1 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 46, paddingVertical: space.s },
+  grow: { flex: 1, gap: 2 },
   more: { alignItems: 'center' },
 });

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, Loading, Pressable, Text, Toast, Warn } from '@/components/ui';
+import { Button, Chip, Loading, Pressable, Section, Text, Toast, Warn } from '@/components/ui';
 import { ApiError, createInquiry, getInquiries, type Inquiry } from '@/lib/api';
 import { BODY_MAX, KINDS, agoKo, kindLabel, statusKo, type InquiryKind } from '@/lib/inquiries';
 import { radius, space } from '@/lib/theme';
@@ -45,7 +45,7 @@ export default function InquiryScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-        <View style={styles.head}>
+        <View>
           <Pressable
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
             accessibilityRole="button"
@@ -61,54 +61,52 @@ export default function InquiryScreen() {
           </Text>
         </View>
 
-        <Card>
-          <Text kind="xs" color="inkSub">
-            어떤 일인가요
-          </Text>
+        <Section title="어떤 일인가요">
           <View style={styles.chips} accessibilityRole="radiogroup">
             {KINDS.map((k) => (
               <Chip key={k.key} label={k.label} on={kind === k.key} onPress={() => setKind(k.key)} />
             ))}
           </View>
-          <Text kind="xs" color="inkSub" style={styles.gapTop}>
-            내용
-          </Text>
-          <TextInput
-            value={body}
-            onChangeText={setBody}
-            placeholder="어떤 화면에서 무엇을 했더니 어떻게 됐는지 적어 주세요"
-            placeholderTextColor={c.inkSub}
-            multiline
-            maxLength={BODY_MAX}
-            accessibilityLabel="문의 내용"
-            style={[styles.input, { borderColor: c.line, color: c.ink, backgroundColor: c.bg }]}
-          />
-          <Text kind="xs" color="inkSub" num style={styles.count}>
-            {body.length} / {BODY_MAX}
-          </Text>
-          <Text kind="xs" color="inkSub">
-            앱 버전과 기기만 같이 가요. 기록은 안 가요
-          </Text>
-          <View accessibilityLiveRegion="polite" aria-live="polite">
-            {err ? <Warn>{err}</Warn> : null}
-          </View>
-          <Button onPress={() => void send()} disabled={!ready || busy} busy={busy}>
-            보내기
-          </Button>
-        </Card>
+        </Section>
 
-        <Card>
-          <Text kind="xs" color="inkSub">
-            내 문의
-          </Text>
+        <Section title="내용">
+          <View style={styles.form}>
+            <TextInput
+              value={body}
+              onChangeText={setBody}
+              placeholder="어떤 화면에서 무엇을 했더니 어떻게 됐는지"
+              placeholderTextColor={c.inkSub}
+              multiline
+              maxLength={BODY_MAX}
+              accessibilityLabel="문의 내용"
+              style={[styles.input, { color: c.ink, backgroundColor: c.surface }]}
+            />
+            <View style={styles.meta}>
+              <Text kind="xs" color="inkSub" style={styles.grow}>
+                앱 버전과 기기만 같이 가요
+              </Text>
+              <Text kind="xs" color="inkSub" num>
+                {body.length} / {BODY_MAX}
+              </Text>
+            </View>
+            <View accessibilityLiveRegion="polite" aria-live="polite">
+              {err ? <Warn>{err}</Warn> : null}
+            </View>
+            <Button onPress={() => void send()} disabled={!ready || busy} busy={busy}>
+              보내기
+            </Button>
+          </View>
+        </Section>
+
+        <Section title="내 문의">
           {!list.items ? (
             <Loading error={list.error} onRetry={list.reload} />
           ) : list.items.length === 0 ? (
-            <Text kind="sub" color="inkSub">
+            <Text kind="sub" color="inkSub" style={styles.empty}>
               아직 보낸 문의가 없어요
             </Text>
           ) : (
-            list.items.map((i) => {
+            list.items.map((i, idx) => {
               const expanded = open === i.id;
               const done = !!i.answer;
               return (
@@ -118,13 +116,13 @@ export default function InquiryScreen() {
                   accessibilityRole="button"
                   accessibilityState={{ expanded }}
                   accessibilityLabel={`${kindLabel(i.kind)} 문의, ${statusKo(i)}`}
-                  style={[styles.item, { borderTopColor: c.line }]}
+                  style={[styles.item, idx > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
                 >
                   <View style={styles.itemTop}>
-                    <Text kind="sub" numberOfLines={expanded ? undefined : 1} style={styles.grow}>
+                    <Text kind="strong" numberOfLines={expanded ? undefined : 1} style={styles.grow}>
                       {i.body}
                     </Text>
-                    <Text kind="xs" color={done ? 'accent' : 'inkSub'}>
+                    <Text kind="sub" color={done ? 'ink' : 'inkSub'}>
                       {statusKo(i)}
                       {done ? (expanded ? ' ⌃' : ' ›') : ''}
                     </Text>
@@ -133,7 +131,7 @@ export default function InquiryScreen() {
                     {kindLabel(i.kind)} · {agoKo(i.createdAt)}
                   </Text>
                   {expanded && i.answer ? (
-                    <View style={[styles.answer, { backgroundColor: c.soft }]}>
+                    <View style={[styles.answer, { backgroundColor: c.surface }]}>
                       <Text kind="xs" color="inkSub">
                         답변{i.answeredAt ? ` · ${agoKo(i.answeredAt)}` : ''}
                       </Text>
@@ -150,7 +148,7 @@ export default function InquiryScreen() {
               더 보기
             </Button>
           ) : null}
-        </Card>
+        </Section>
       </ScrollView>
       <Toast message={toast} onDismiss={() => setToast(null)} />
     </SafeAreaView>
@@ -159,23 +157,22 @@ export default function InquiryScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m, maxWidth: 640, width: '100%', alignSelf: 'center' },
-  head: { gap: space.xs },
-  back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
-  gapTop: { marginTop: space.s },
+  pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.xl, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  back: { minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, paddingTop: space.xs },
+  form: { gap: space.s, paddingTop: space.xs },
   input: {
-    borderWidth: 1,
-    borderRadius: radius.m,
-    paddingHorizontal: space.m,
+    borderRadius: radius.l,
+    paddingHorizontal: space.l,
     paddingVertical: space.m,
-    minHeight: 120,
+    minHeight: 112,
     fontSize: 16, // 16 아래면 iOS 사파리가 확대
     textAlignVertical: 'top',
   },
-  count: { textAlign: 'right' },
-  item: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: space.m, gap: space.xs, minHeight: 44 },
-  itemTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  empty: { paddingVertical: space.s },
+  item: { paddingVertical: space.m, gap: 2, minHeight: 46 },
+  itemTop: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   grow: { flex: 1 },
-  answer: { borderRadius: radius.m, padding: space.m, gap: space.xs, marginTop: space.xs },
+  answer: { borderRadius: radius.m, padding: space.m, gap: space.xs, marginTop: space.s },
 });

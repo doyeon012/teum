@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdminHeader } from '@/components/admin-header';
-import { Button, Card, Chip, Empty, Loading, Text } from '@/components/ui';
+import { Button, Chip, Empty, Loading, Text } from '@/components/ui';
 import { ApiError, getLoginEvents, type LoginEvent } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { space } from '@/lib/theme';
@@ -69,7 +69,7 @@ export default function LoginEventsScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <AdminHeader tab="logins" title="로그인 기록" sub="성공·실패 한 줄씩. 90일만 남아요. 기록 내용은 안 나와요." />
+        <AdminHeader tab="logins" title="로그인 기록" sub="성공·실패 한 줄씩 · 90일만 남아요" />
         {userId ? (
           <View style={styles.who}>
             <Text kind="sub">{name ?? '이 사람'} 것만</Text>
@@ -90,7 +90,7 @@ export default function LoginEventsScreen() {
         ) : items.length === 0 ? (
           <Empty title="아직 기록이 없어요" />
         ) : (
-          <Card style={styles.table}>
+          <View>
             {/* 폰 폭에선 표만 가로로 넘긴다(칸을 줄이면 결과가 잘림). PC 폭에선 그냥 다 보임 */}
             <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={styles.tableInner}>
               <View style={styles.tableBody}>
@@ -114,7 +114,7 @@ export default function LoginEventsScreen() {
                 끝이에요
               </Text>
             )}
-          </Card>
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -183,12 +183,11 @@ function fmtClient(client: string | null): string {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m, maxWidth: 960, width: '100%', alignSelf: 'center' },
-  chips: { flexDirection: 'row', gap: space.s },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   who: { flexDirection: 'row', alignItems: 'center', gap: space.s },
-  table: { gap: 0, padding: space.m },
   tableInner: { minWidth: '100%' },
   tableBody: { flex: 1, minWidth: 560 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.s, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   headRow: { paddingTop: 0 },
   cWhen: { width: 88 },
   cWho: { flex: 1, minWidth: 72 },

@@ -700,7 +700,7 @@ function LifeRow({
         <Text kind="strong" style={styles.lifeLabel}>
           {label}
         </Text>
-        <Text kind="body" num color={dim ? 'inkSub' : 'ink'} style={styles.grow}>
+        <Text kind="sub" num color={dim ? 'inkSub' : 'ink'} style={styles.grow}>
           {value}
         </Text>
         {onPress ? (
@@ -716,16 +716,16 @@ function LifeRow({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.xl - 4, paddingTop: space.xl },
-  top: { paddingHorizontal: space.l, paddingTop: space.l, gap: space.s },
-  basicRow: { borderRadius: radius.m, paddingHorizontal: space.m },
+  pad: { paddingHorizontal: space.l, paddingTop: space.xl },
+  top: { paddingHorizontal: space.l, paddingTop: space.m, gap: space.xs },
+  basicRow: { borderRadius: radius.m, paddingHorizontal: space.m, minHeight: 40 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
-  pick: { borderRadius: radius.pill, paddingHorizontal: space.m, gap: space.xs, maxWidth: 180 },
+  pick: { borderRadius: radius.m, paddingHorizontal: space.m, gap: space.xs, maxWidth: 180, minHeight: 36 },
   pickName: { flexShrink: 1 },
   chipRow: { flexGrow: 0, marginTop: space.s },
   chips: { flexDirection: 'row', gap: space.s, paddingHorizontal: space.l },
-  hint: { paddingHorizontal: space.l, marginTop: space.s },
-  grid: { flex: 1, marginTop: space.s, marginHorizontal: space.s, borderRadius: radius.m, overflow: 'hidden' },
+  hint: { paddingHorizontal: space.l, marginTop: space.xs },
+  grid: { flex: 1, marginTop: space.s, marginHorizontal: space.s, borderRadius: radius.l, overflow: 'hidden' },
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }, // 요일 7개가 320~390 폭에서 넘치지 않게 줄바꿈(#97)
   // 7칸이 320 폭에서도 한 줄에 (칸 높이 44는 유지)
   day: { flex: 1, paddingHorizontal: 0, alignItems: 'center' },
@@ -742,7 +742,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.m,
     minHeight: 48,
   },
-  actions: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.l, gap: space.s },
+  actions: { paddingHorizontal: space.l, paddingTop: space.s, paddingBottom: space.m, gap: space.xs },
   footer: { gap: space.s },
   sheetActions: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   sheetButton: { alignSelf: 'stretch' },
