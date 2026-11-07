@@ -70,5 +70,5 @@ function TabBar({ state, navigateToTab, insets }: TabBarProps) {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
-  tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: space.s },
+  tab: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', paddingVertical: space.s }, // 탭 바는 줄이지 않는다 — 엄지 자리(11-07 #131 뒤 도연 "너무 낮음")
 });
