@@ -2,7 +2,7 @@
 // GET /me(세션) + GET /timetables. 알림·카테고리·그룹 칸은 그 이슈(③·⑤·'카테고리')에서 채운다. 시간표 여러 개 관리는 3번 목록(#32).
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, Chip, Loading, Pressable, Text, Warn } from '@/components/ui';
@@ -14,6 +14,7 @@ import {
   getNotificationPrefs,
   getTimetables,
   logoutAll,
+  patchMe,
 } from '@/lib/api';
 import { prefsSummary } from '@/lib/notify';
 import { useSession } from '@/lib/session';
@@ -103,15 +104,13 @@ export default function SettingsScreen() {
       <ScrollView contentContainerStyle={styles.pad}>
         <Text kind="title">설정</Text>
 
-        {/* 1 내 정보 + 유형. 이름·이메일은 구글 것 그대로(수정 없음). 닉네임·순위는 보기만 — 고치기는 순위 화면(30번) 때 */}
+        {/* 1 내 정보 + 유형. 이름·이메일은 구글 것 그대로(수정 없음). 닉네임·순위 나오기는 여기서 고친다(PATCH /me — 그룹·순위에 보이는 이름, 11-07 #88) */}
         <Section title="내 정보">
           <Text kind="strong">{me.name ?? '이름 없음'}</Text>
           <Text kind="sub" color="inkSub">
             구글 · {me.email ?? ''}
           </Text>
-          <Text kind="sub" color="inkSub" style={styles.gapTop}>
-            닉네임 {me.nickname} · 순위에 {me.hideFromRanking ? '안 나와요' : '나와요'}
-          </Text>
+          <NicknameEdit nickname={me.nickname} hideFromRanking={me.hideFromRanking} onSaved={refresh} />
           <Row label="유형" value={typeText} onPress={() => router.push('/types')} hint="유형 바꾸기" />
         </Section>
 
@@ -231,6 +230,105 @@ export default function SettingsScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+// 닉네임(2~12자, 겹치면 409 NICKNAME_TAKEN) · 순위에 나오기. 저장하면 세션 me 를 다시 불러온다
+function NicknameEdit({
+  nickname,
+  hideFromRanking,
+  onSaved,
+}: {
+  nickname: string;
+  hideFromRanking: boolean;
+  onSaved: () => Promise<unknown>;
+}) {
+  const c = usePalette();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(nickname);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const trimmed = name.trim();
+  const valid = trimmed.length >= 2 && trimmed.length <= 12;
+
+  const save = async (body: { nickname?: string; hideFromRanking?: boolean }) => {
+    if (busy) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await patchMe(body);
+      await onSaved();
+      setOpen(false);
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : '저장하지 못했어요');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <>
+        <Row
+          label="닉네임"
+          value={nickname}
+          onPress={() => {
+            setName(nickname);
+            setErr(null);
+            setOpen(true);
+          }}
+          hint="닉네임 고치기"
+        />
+        <View style={styles.chips}>
+          <Chip
+            label="순위에 나오기"
+            on={!hideFromRanking}
+            onPress={() => void save({ hideFromRanking: !hideFromRanking })}
+          />
+        </View>
+        <Text kind="xs" color="inkSub">
+          그룹·순위에서 이 이름으로 보여요.{hideFromRanking ? ' 지금은 순위에 안 나와요(나에게만 보임)' : ''}
+        </Text>
+        {err ? (
+          <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+            {err}
+          </Text>
+        ) : null}
+      </>
+    );
+  }
+  return (
+    <View style={styles.gapTop}>
+      <TextInput
+        value={name}
+        onChangeText={setName}
+        placeholder="2~12자"
+        placeholderTextColor={c.inkSub}
+        maxLength={12}
+        autoFocus
+        autoComplete="off"
+        autoCorrect={false}
+        returnKeyType="done"
+        onSubmitEditing={() => valid && void save({ nickname: trimmed })}
+        accessibilityLabel="닉네임"
+        style={[styles.input, { borderColor: c.line, color: c.ink, backgroundColor: c.bg }]}
+      />
+      <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+        {err ?? '2~12자, 다른 사람과 겹치면 안 돼요'}
+      </Text>
+      <View style={styles.confirmRow}>
+        <Button kind="text" onPress={() => setOpen(false)} disabled={busy}>
+          취소
+        </Button>
+        <Button
+          onPress={() => void save({ nickname: trimmed })}
+          busy={busy}
+          disabled={!valid || trimmed === nickname}
+        >
+          저장
+        </Button>
+      </View>
+    </View>
   );
 }
 
@@ -362,4 +460,12 @@ const styles = StyleSheet.create({
   confirm: { borderRadius: radius.m, padding: space.m, gap: space.s },
   confirmRow: { flexDirection: 'row', gap: space.s },
   grow: { flex: 1 },
+  input: {
+    borderWidth: 1,
+    borderRadius: radius.m,
+    paddingHorizontal: space.m,
+    paddingVertical: space.s,
+    minHeight: 44,
+    marginBottom: space.xs,
+  },
 });

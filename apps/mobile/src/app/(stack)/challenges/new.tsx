@@ -1,5 +1,5 @@
 // 13 챌린지 만들기 — 혼자·그룹. GET /categories + GET /weeks/current(틈) + GET /groups → POST /challenges (화면별데이터 13번).
-// 틈이 엔진: 목표를 고르는 동안 "이번 주 틈의 12%" 와 "네 틈 기준 2시간 30분~4시간" 이 같이 움직인다. 틈보다 커도 막지 않고 한 줄 경고.
+// 틈이 엔진: 목표를 고르는 동안 "이번 주 틈의 12%" 와 "내 틈 기준 2시간 30분~4시간" 이 같이 움직인다. 틈보다 커도 막지 않고 한 줄 경고.
 // 수정 모드(?id=): 이름·카테고리·반복·이번 기간 목표만 고치고, 측정·기간·습관은 잠금(새로 만든다). 아래 '끝내기'. ?name= 은 첫 주 추천에서 이름만 채워 옴.
 // 그룹(#38): '누구랑'에서 혼자·내 그룹 고르기(?groupId= 로 미리 고름). 남이 만든 그룹 챌린지를 고치면 내 목표만(isOwner false).
 // 참여 모드(?join=챌린지): 그룹 챌린지에 내 목표로 들어가기 — 측정·이름은 잠그고 목표만. 초대 링크(?c=)·챌린지 탭 '같이 하기'가 여기로.
@@ -591,7 +591,7 @@ function ChallengeForm({
               text={minutesKo(minutes)}
               onDec={() => setMinutes((v) => timeStep(v, -1))}
               onInc={() => setMinutes((v) => timeStep(v, 1))}
-              hint={range && !isHabit ? `네 틈 기준 ${minutesKo(range[0])}~${minutesKo(range[1])}` : undefined}
+              hint={range && !isHabit ? `내 틈 기준 ${minutesKo(range[0])}~${minutesKo(range[1])}` : undefined}
             />
           ) : (
             <Stepper

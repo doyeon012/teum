@@ -200,7 +200,8 @@ export class ReviewService {
       yearChallenges,
       streak,
       bestStreak: Math.max(best, streak),
-      advice: week?.is_rest ? null : adviceOf(hadRecords, firstWeek, challenges, weekStart === cur),
+      // 이번 주는 일요일(회고 열리는 날)부터만 — 주중에 주소로 열면 "목표가 컸나요?"가 이르다 (11-07 #88)
+      advice: week?.is_rest || (weekStart === cur && !canSubmit) ? null : adviceOf(hadRecords, firstWeek, challenges, weekStart === cur),
       reviewedAt: week?.reviewed_at ?? null,
       battle: firstWeek ? null : await this.battles.resultFor(me.id, weekStart), // 팀 결과(#43) — 이겼든 졌든 '같이 ○% 채웠어요'
     };
