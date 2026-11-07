@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Chip, Pressable, Sheet, Text, TimeStepper, Warn } from '@/components/ui';
+import { Button, Chip, Pressable, Sheet, Text, TimeStepper } from '@/components/ui';
 import { ApiError, putShiftCodes, type ShiftCode } from '@/lib/api';
 import { type CodeDraft, codeSummary, DEFAULT_CODES } from '@/lib/shifts';
 import { radius, space, text } from '@/lib/theme';
@@ -51,19 +51,23 @@ export function ShiftCodesSheet({
       title="근무 코드"
       footer={
         <View style={styles.footer}>
-          {dup ? <Warn>같은 코드가 두 번 있어요</Warn> : null}
-          {err ? <Warn>{err}</Warn> : null}
+          {dup || err ? (
+            <Text kind="xs" accessibilityLiveRegion="polite">
+              {dup ? '같은 코드가 두 번 있어요' : err}
+            </Text>
+          ) : null}
           <Button onPress={() => void save()} busy={busy} disabled={dup || empty}>
             저장
           </Button>
         </View>
       }
     >
-      <Text kind="sub" color="inkSub">
-        코드마다 근무 시간과 근무 뒤 잠을 넣어요. 매주 근무표는 이번 주 탭에서 요일마다 코드를 눌러 넣어요
+      <Text kind="xs" color="inkSub">
+        코드마다 근무 시간과 근무 뒤 잠을 넣어요
       </Text>
+      <View>
       {list.map((x, i) => (
-        <View key={x.id ?? `new-${i}`} style={[styles.item, { borderColor: open === i ? c.accent : c.line }]}>
+        <View key={x.id ?? `new-${i}`} style={i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}>
           <Pressable
             onPress={() => setOpen(open === i ? null : i)}
             accessibilityRole="button"
@@ -73,10 +77,10 @@ export function ShiftCodesSheet({
             <Text kind="strong" style={styles.code}>
               {x.code || '?'}
             </Text>
-            <Text kind="sub" color="inkSub" style={styles.grow} num>
+            <Text kind="sub" color="inkSub" style={styles.grow} num numberOfLines={1}>
               {codeSummary(x)}
             </Text>
-            <Text kind="sub" color="accent">
+            <Text kind="sub" color="inkSub">
               {open === i ? '접기' : '고치기'}
             </Text>
           </Pressable>
@@ -90,12 +94,7 @@ export function ShiftCodesSheet({
                 accessibilityLabel="코드 이름"
                 placeholder="예: D"
                 placeholderTextColor={c.inkSub}
-                style={[
-                  styles.input,
-                  text.body,
-                  styles.inputSize,
-                  { color: c.ink, backgroundColor: c.surface, borderColor: c.track },
-                ]}
+                style={[styles.input, text.body, styles.inputSize, { color: c.ink, backgroundColor: c.soft }]}
               />
               <View style={styles.chips}>
                 <Chip
@@ -162,9 +161,7 @@ export function ShiftCodesSheet({
                         label="잠 끝"
                         value={x.sleepEndMin % 1440}
                         onChange={(v) => set(i, { sleepEndMin: v === 0 ? 1440 : v })}
-                        hint={
-                          x.sleepEndMin <= x.sleepStartMin ? '잠은 하루 안에서 시작이 끝보다 앞이어야 해요' : undefined
-                        }
+                        hint={x.sleepEndMin <= x.sleepStartMin ? '시작보다 뒤여야 해요' : undefined}
                       />
                     </>
                   ) : null}
@@ -177,9 +174,10 @@ export function ShiftCodesSheet({
           ) : null}
         </View>
       ))}
+      </View>
       {list.length < 10 ? (
         <Button
-          kind="secondary"
+          kind="text"
           onPress={() => {
             setList((l) => [
               ...l,
@@ -203,20 +201,12 @@ export function ShiftCodesSheet({
 }
 
 const styles = StyleSheet.create({
-  footer: { gap: space.s, paddingTop: space.s },
-  item: { borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 44 },
+  footer: { gap: space.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 46 },
   code: { width: 40 },
   grow: { flex: 1 },
-  edit: { gap: space.s, paddingBottom: space.s },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  edit: { gap: space.s, paddingBottom: space.m },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   inputSize: { fontSize: 16 }, // 16 미만이면 iOS 웹에서 확대(mobile-native)
-  input: {
-    borderWidth: 1,
-    borderRadius: radius.m,
-    paddingHorizontal: space.l,
-    paddingVertical: space.m,
-    minHeight: 48,
-    width: 120,
-  },
+  input: { borderRadius: radius.m, paddingHorizontal: space.m, height: 42, width: 120 },
 });

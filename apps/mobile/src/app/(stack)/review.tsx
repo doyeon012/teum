@@ -6,14 +6,14 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, Loading, Pressable, ProgressBar, Text } from '@/components/ui';
+import { Button, Card, Chip, ListRow, Loading, Pressable, ProgressBar, Section, Text } from '@/components/ui';
 import { ApiError, getReview, type ReviewChallenge, submitReview } from '@/lib/api';
 import { kstMondayOf, kstToday } from '@/lib/challenge-draft';
 import { adjustLine, initialChoices, resultLine, streakLine, weekRangeKo } from '@/lib/review';
 import { isLastWeekOfMonth, monthLabel, monthOfWeek, shiftMonth } from '@/lib/month';
 import { battleLine } from '@/lib/battle';
 import { minutesKo } from '@/lib/time';
-import { radius, space } from '@/lib/theme';
+import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 
@@ -68,7 +68,7 @@ export default function ReviewScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <View style={styles.head}>
+        <View>
           <Pressable
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/today'))}
             accessibilityRole="button"
@@ -88,48 +88,43 @@ export default function ReviewScreen() {
           <Text kind="sub" color="inkSub" num>
             {weekRangeKo(d.weekStart, d.weekEnd)}
             {/* 주 행이 없으면(시간표 없음) 확정될 일도 없어 안내를 안 띄운다 */}
-            {!d.finalized && d.gapMinutes !== null ? ' · 월요일 12시에 확정돼요. 그 전엔 숫자가 바뀔 수 있어요' : ''}
+            {!d.finalized && d.gapMinutes !== null ? ' · 월요일 12시 전엔 바뀔 수 있어요' : ''}
           </Text>
         </View>
 
-        {d.isRest ? (
-          <Card>
-            <Text kind="strong">쉬어간 주예요</Text>
-            <Text kind="sub" color="inkSub">
-              연속은 끊기지 않고 그대로예요
-            </Text>
-          </Card>
-        ) : null}
-
-        {/* 1 의도대로 쓴 시간 · 기록 안 된 시간(첫 주는 뺌) */}
+        {/* 1 의도대로 쓴 시간 · 기록 안 된 시간(첫 주는 뺌) — 이 화면에서 하나만 크게 */}
         <Card>
-          <Text kind="sub" color="inkSub">
-            의도대로 쓴 시간
-          </Text>
-          <Text kind="hero" num>
-            {minutesKo(d.usedMinutes)}
-          </Text>
+          {d.isRest ? (
+            <Text kind="strong">쉬어간 주예요 · 연속은 그대로예요</Text>
+          ) : null}
+          <View>
+            <Text kind="sub" color="inkSub">
+              의도대로 쓴 시간
+            </Text>
+            <Text kind="hero" num>
+              {minutesKo(d.usedMinutes)}
+            </Text>
+          </View>
           {!d.firstWeek && d.unrecordedMinutes !== null ? (
             <Text kind="sub" color="inkSub" num>
               틈 {minutesKo(d.gapMinutes ?? 0)} 중 기록 안 된 시간 {minutesKo(d.unrecordedMinutes)}
             </Text>
           ) : null}
-          {d.advice ? <Text kind="body">{d.advice}</Text> : null}
+          {d.advice ? <Text kind="sub">{d.advice}</Text> : null}
         </Card>
 
-        {/* 2 카테고리 막대 — accent 한 색, 이름 글자를 붙인다(UI방향) */}
+        {/* 2 카테고리 막대 — 채운 틈 색 한 색, 이름 글자를 붙인다(UI방향) */}
         {!d.firstWeek && d.categories.length ? (
-          <Card>
-            <Text kind="strong">어디에 썼나</Text>
-            {d.categories.map((cat) => (
+          <Section title="어디에 썼나">
+            {d.categories.map((cat, i) => (
               <View
                 key={cat.id ?? 'none'}
-                style={styles.catRow}
+                style={[styles.catRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
                 accessible
                 accessibilityLabel={`${cat.name} ${minutesKo(cat.minutes)}`}
               >
                 <View style={styles.catHead}>
-                  <Text kind="sub" style={styles.grow}>
+                  <Text kind="strong" numberOfLines={1} style={styles.grow}>
                     {cat.name}
                   </Text>
                   <Text kind="sub" color="inkSub" num>
@@ -139,82 +134,73 @@ export default function ReviewScreen() {
                 <ProgressBar ratio={cat.minutes / maxCat} />
               </View>
             ))}
-          </Card>
+          </Section>
         ) : null}
 
         {/* 3 챌린지 결과 — 주 챌린지는 다음 주로 / 여기까지, 달 챌린지는 진행만(월 회고 ④) */}
         {weekChallenges.length || monthChallenges.length ? (
-          <Card>
-            <Text kind="strong">챌린지</Text>
-            {weekChallenges.map((ch) => (
+          <Section title="챌린지">
+            {weekChallenges.map((ch, i) => (
               <ResultRow
                 key={ch.id}
                 ch={ch}
+                first={i === 0}
                 choice={choices[ch.id]}
                 onChoose={(o) => setPicked((cur) => ({ ...cur, [ch.id]: o }))}
               />
             ))}
-            {monthChallenges.map((ch) => (
-              <ResultRow key={ch.id} ch={ch} />
+            {monthChallenges.map((ch, i) => (
+              <ResultRow key={ch.id} ch={ch} first={i === 0 && !weekChallenges.length} />
             ))}
-          </Card>
+          </Section>
         ) : null}
 
         {/* 5 쌓인 것 · 연속 */}
-        <Card>
-          <Text kind="strong">쌓인 것</Text>
+        <Section title="쌓인 것">
+          <ListRow first title="올해 해본 챌린지" right={`${d.yearChallenges}개`} />
+          {streak ? <ListRow title="연속" right={streak} /> : null}
           {!d.firstWeek && d.monthCategories.length ? (
-            <Text kind="sub" num>
-              이번 달 {d.monthCategories.map((x) => `${x.name} ${minutesKo(x.minutes)}`).join(' · ')}
-            </Text>
+            <View style={[styles.textRow, { borderTopColor: c.line }]}>
+              <Text kind="strong">이번 달</Text>
+              <Text kind="sub" color="inkSub" num>
+                {d.monthCategories.map((x) => `${x.name} ${minutesKo(x.minutes)}`).join(' · ')}
+              </Text>
+            </View>
           ) : null}
-          <Text kind="sub" num>
-            올해 해본 챌린지 {d.yearChallenges}개
-          </Text>
-          {streak ? (
-            <Text kind="sub" color="accent" num>
-              {streak}
-            </Text>
-          ) : null}
-        </Card>
+        </Section>
 
         {/* 팀 결과(#43) — 이겼든 졌든 '같이 ○% 채웠어요' */}
         {d.battle ? (
-          <Card>
-            <Text kind="strong">팀 대결</Text>
-            <Text kind="strong" color={d.battle.result === 'win' && d.battle.finalized ? 'accent' : 'ink'} num>
+          <Section title="팀 대결">
+            <Text kind="strong" num style={styles.line}>
               {battleLine(d.battle, '우리 팀')}
             </Text>
-          </Card>
+          </Section>
         ) : null}
 
         {/* 월 마지막 주(다음 주 목요일이 다른 달)면 월 회고 + 다음 달 목표(17번, #37) */}
         {isLastWeekOfMonth(d.weekStart) ? (
-          <Pressable
-            onPress={() =>
-              router.push({ pathname: '/month', params: { month: shiftMonth(monthOfWeek(d.weekStart), 1) } })
-            }
-            accessibilityRole="button"
-            style={[styles.monthCard, { backgroundColor: c.soft }]}
-          >
-            <Text kind="strong" color="accent" style={styles.grow}>
-              {monthLabel(monthOfWeek(d.weekStart))} 돌아보기 · {monthLabel(shiftMonth(monthOfWeek(d.weekStart), 1))}{' '}
-              목표
-            </Text>
-            <Text kind="sub" color="accent">
-              ›
-            </Text>
-          </Pressable>
+          <Card style={styles.monthCard}>
+            <ListRow
+              first
+              title={`${monthLabel(monthOfWeek(d.weekStart))} 돌아보기 · ${monthLabel(shiftMonth(monthOfWeek(d.weekStart), 1))} 목표`}
+              onPress={() =>
+                router.push({ pathname: '/month', params: { month: shiftMonth(monthOfWeek(d.weekStart), 1) } })
+              }
+            />
+          </Card>
         ) : null}
 
-        <Button onPress={() => void finish()} busy={busy}>
-          {d.reviewedAt ? '다시 저장하고 다음 주 틈 보기' : '다음 주 틈 보기'}
-        </Button>
-        {err ? (
-          <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
-            {err}
-          </Text>
-        ) : null}
+        <View style={styles.foot}>
+          <Button onPress={() => void finish()} busy={busy}>
+            {d.reviewedAt ? '다시 저장하고 다음 주 틈 보기' : '다음 주 틈 보기'}
+          </Button>
+          {err ? (
+            <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+              {err}
+            </Text>
+          ) : null}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -223,20 +209,23 @@ export default function ReviewScreen() {
 // 결과 한 줄 + (주 챌린지면) 다음 주로 / 여기까지
 function ResultRow({
   ch,
+  first,
   choice,
   onChoose,
 }: {
   ch: ReviewChallenge;
+  first?: boolean;
   choice?: Outcome;
   onChoose?: (o: Outcome) => void;
 }) {
+  const c = usePalette();
   return (
-    <View style={styles.result}>
+    <View style={[styles.result, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
       <View style={styles.catHead}>
-        <Text kind="strong" style={styles.grow}>
+        <Text kind="strong" numberOfLines={1} style={styles.grow}>
           {ch.name}
         </Text>
-        <Text kind="sub" color={ch.achievedRate !== null && ch.achievedRate >= 1 ? 'accent' : 'inkSub'} num>
+        <Text kind="sub" color={ch.achievedRate !== null && ch.achievedRate >= 1 ? 'teum' : 'inkSub'} num>
           {resultLine(ch, minutesKo)}
         </Text>
       </View>
@@ -266,21 +255,16 @@ function ResultRow({
 }
 
 const styles = StyleSheet.create({
-  monthCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.s,
-    borderRadius: radius.m,
-    padding: space.m,
-    minHeight: 44,
-  },
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m, paddingBottom: 96 },
-  head: { gap: space.xs },
-  back: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
-  catRow: { gap: space.xs },
+  pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: 96, gap: space.xl },
+  back: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
+  catRow: { gap: space.xs, paddingVertical: space.s },
   catHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   grow: { flex: 1 },
-  result: { gap: space.s, paddingVertical: space.xs },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  result: { gap: space.xs, paddingVertical: space.s },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, paddingTop: space.xs },
+  textRow: { gap: 2, paddingVertical: space.s, borderTopWidth: StyleSheet.hairlineWidth },
+  line: { paddingVertical: space.s },
+  monthCard: { paddingVertical: 0 },
+  foot: { gap: space.s },
 });

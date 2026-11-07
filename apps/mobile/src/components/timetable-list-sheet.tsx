@@ -64,89 +64,95 @@ export function TimetableListSheet({
 
   return (
     <Sheet open onClose={onClose} title="내 시간표">
-      <Text kind="sub" color="inkSub">
-        평소·시험 기간·방학처럼 여러 개를 두고 골라요. 기본은 다음 주부터 쓰여요
+      <Text kind="xs" color="inkSub">
+        기본 시간표는 다음 주부터 쓰여요
       </Text>
-      {timetables.map((t) => {
-        const picked = t.id === currentId;
-        return (
-          <View key={t.id} style={[styles.item, { borderColor: picked ? c.accent : c.line }]}>
-            <Pressable
-              onPress={() => onPick(t.id)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: picked }}
-              accessibilityLabel={`${t.name}${t.isDefault ? ', 기본' : ''}${picked ? ', 지금 고치는 중' : ', 고치기'}`}
-              style={styles.row}
-            >
-              <Text kind="strong" style={styles.grow} numberOfLines={1}>
-                {t.name}
-              </Text>
-              {t.isDefault ? (
-                <View style={[styles.tag, { backgroundColor: c.soft }]}>
-                  <Text kind="xs" color="accent">
-                    기본
+      <View>
+        {timetables.map((t, i) => {
+          const picked = t.id === currentId;
+          const sub = [t.isDefault ? '기본' : null, picked ? '고치는 중' : null].filter(Boolean).join(' · ');
+          return (
+            <View key={t.id} style={i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}>
+              <View style={styles.row}>
+                <Pressable
+                  onPress={() => onPick(t.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: picked }}
+                  accessibilityLabel={`${t.name}${t.isDefault ? ', 기본' : ''}${picked ? ', 지금 고치는 중' : ', 고치기'}`}
+                  style={styles.name}
+                >
+                  <Text kind="strong" numberOfLines={1}>
+                    {picked ? '✓ ' : ''}
+                    {t.name}
                   </Text>
+                  {sub ? (
+                    <Text kind="xs" color="inkSub">
+                      {sub}
+                    </Text>
+                  ) : null}
+                </Pressable>
+                {!t.isDefault && confirmDelete !== t.id ? (
+                  <>
+                    <Pressable onPress={() => void makeDefault(t.id)} disabled={busy} accessibilityRole="button" style={styles.act}>
+                      <Text kind="sub" color="inkSub">
+                        기본으로
+                      </Text>
+                    </Pressable>
+                    <Pressable onPress={() => setConfirmDelete(t.id)} disabled={busy} accessibilityRole="button" style={styles.act}>
+                      <Text kind="sub" color="inkSub">
+                        지우기
+                      </Text>
+                    </Pressable>
+                  </>
+                ) : null}
+              </View>
+              {!t.isDefault && confirmDelete === t.id ? (
+                <View style={styles.confirm}>
+                  <Text kind="xs" color="inkSub" style={styles.grow}>
+                    다음 주부터 빠져요 · 지난 기록은 그대로
+                  </Text>
+                  <Pressable onPress={() => setConfirmDelete(null)} disabled={busy} accessibilityRole="button" style={styles.act}>
+                    <Text kind="sub" color="inkSub">
+                      취소
+                    </Text>
+                  </Pressable>
+                  <Pressable onPress={() => void remove(t.id)} disabled={busy} accessibilityRole="button" accessibilityState={{ busy }} style={styles.act}>
+                    <Text kind="strong">{busy ? '지우는 중…' : '지우기'}</Text>
+                  </Pressable>
                 </View>
               ) : null}
-              <Text kind="sub" color={picked ? 'accent' : 'inkSub'}>
-                {picked ? '고치는 중' : '고치기 ›'}
-              </Text>
-            </Pressable>
-            {!t.isDefault ? (
-              confirmDelete === t.id ? (
-                <View style={styles.rowEnd}>
-                  <Text kind="xs" color="inkSub" style={styles.grow}>
-                    지우면 다음 주부터 빠져요. 지난 기록은 그대로예요
-                  </Text>
-                  <Button kind="text" onPress={() => setConfirmDelete(null)} disabled={busy}>
-                    취소
-                  </Button>
-                  <Button kind="secondary" onPress={() => void remove(t.id)} busy={busy}>
-                    지우기
-                  </Button>
-                </View>
-              ) : (
-                <View style={styles.rowEnd}>
-                  <Button kind="text" onPress={() => void makeDefault(t.id)} disabled={busy}>
-                    기본으로
-                  </Button>
-                  <Button kind="text" onPress={() => setConfirmDelete(t.id)} disabled={busy}>
-                    지우기
-                  </Button>
-                </View>
-              )
-            ) : null}
-          </View>
-        );
-      })}
+            </View>
+          );
+        })}
+      </View>
 
       <View style={styles.field}>
         <Text kind="sub" color="inkSub" nativeID="tt-new-name">
-          새로 만들기 — {current ? `'${current.name}' 저장된 것을 복사해요` : '빈 시간표'}
+          새로 만들기
         </Text>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          placeholder="예: 방학, 시험 기간"
-          placeholderTextColor={c.inkSub}
-          maxLength={20}
-          autoComplete="off"
-          autoCorrect={false}
-          returnKeyType="done"
-          accessibilityLabelledBy="tt-new-name"
-          style={[styles.input, text.body, styles.inputSize, { color: c.ink, backgroundColor: c.surface, borderColor: c.track }]}
-        />
-        {taken ? (
-          <Text kind="xs" color="inkSub">
-            같은 이름이 있어요
-          </Text>
-        ) : null}
-        <Button kind="secondary" onPress={() => void copy()} busy={busy} disabled={!trimmed || taken}>
-          복사해서 만들기
-        </Button>
+        <View style={styles.newRow}>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            placeholder="예: 방학, 시험 기간"
+            placeholderTextColor={c.inkSub}
+            maxLength={20}
+            autoComplete="off"
+            autoCorrect={false}
+            returnKeyType="done"
+            accessibilityLabelledBy="tt-new-name"
+            style={[styles.input, text.body, styles.inputSize, { color: c.ink, backgroundColor: c.soft }]}
+          />
+          <Button kind="secondary" onPress={() => void copy()} busy={busy} disabled={!trimmed || taken}>
+            만들기
+          </Button>
+        </View>
+        <Text kind="xs" color="inkSub">
+          {taken ? '같은 이름이 있어요' : current ? `'${current.name}' 복사해서 만들어요` : '빈 시간표로 만들어요'}
+        </Text>
       </View>
       {err ? (
-        <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+        <Text kind="xs" accessibilityLiveRegion="polite">
           {err}
         </Text>
       ) : null}
@@ -155,12 +161,13 @@ export function TimetableListSheet({
 }
 
 const styles = StyleSheet.create({
-  item: { borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 44 },
-  rowEnd: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.s, flexWrap: 'wrap' },
-  tag: { borderRadius: radius.pill, paddingHorizontal: space.s, paddingVertical: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 46 },
+  name: { flex: 1, gap: 2, paddingVertical: space.s, minHeight: 44, justifyContent: 'center' },
+  act: { minHeight: 44, paddingHorizontal: space.xs, justifyContent: 'center' },
+  confirm: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingBottom: space.xs },
   grow: { flex: 1 },
-  field: { gap: space.s, marginTop: space.s },
+  field: { gap: space.xs },
+  newRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   inputSize: { fontSize: 16 }, // 16 미만이면 iOS 웹에서 확대(mobile-native)
-  input: { borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.l, paddingVertical: space.m, minHeight: 48 },
+  input: { flex: 1, minWidth: 0, borderRadius: radius.m, paddingHorizontal: space.m, height: 42 },
 });

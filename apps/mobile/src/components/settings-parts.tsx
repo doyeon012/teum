@@ -1,5 +1,5 @@
 // 설정·계정 화면이 같이 쓰는 조각(#131): 상자 없는 칸(Section) · 닉네임·순위에 나오기 · 앱에 연결 코드 · 한 번 더 묻기.
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button, Chip, ListRow, Text, Warn } from '@/components/ui';
@@ -7,19 +7,8 @@ import { ApiError, createLinkCode, patchMe } from '@/lib/api';
 import { radius, space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 
-// 토스식 칸: 상자·테두리 없이 바탕 위에 칸 이름(작게) + 목록 줄. 칸 사이는 여백만(11-07 도연 "상자들이 촌스러움")
-export function Section({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <View style={styles.section}>
-      {title ? (
-        <Text kind="sub" color="inkSub" style={styles.sectionTitle}>
-          {title}
-        </Text>
-      ) : null}
-      {children}
-    </View>
-  );
-}
+export { Section } from '@/components/ui';
+
 
 // 닉네임(2~12자, 겹치면 409 NICKNAME_TAKEN) · 순위에 나오기. 저장하면 세션 me 를 다시 불러온다
 export function NicknameEdit({
@@ -193,8 +182,6 @@ export function ConfirmBox({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: 0 },
-  sectionTitle: { marginBottom: 2 },
   gapTop: { marginTop: space.xs },
   confirm: { borderRadius: radius.m, padding: space.m, gap: space.s, marginVertical: space.xs },
   confirmRow: { flexDirection: 'row', gap: space.s },

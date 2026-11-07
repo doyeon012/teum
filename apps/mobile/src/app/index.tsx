@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GoogleSignIn } from '@/components/google-sign-in';
-import { Button, Card, Loading, Text } from '@/components/ui';
+import { Button, Loading, Section, Text } from '@/components/ui';
 import { apiBaseUrl, getHealth } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { space } from '@/lib/theme';
@@ -22,18 +22,17 @@ export default function Index() {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
-      <Card>
+      <View style={styles.hero}>
         <Text kind="hero">틈</Text>
-        <Text color="inkSub">내 틈에 맞춰 하는 챌린지</Text>
-      </Card>
-
-      <Card>
-        <Text kind="xs" color="inkSub">
-          로그인
+        <Text kind="sub" color="inkSub">
+          내 틈에 맞춰 하는 챌린지
         </Text>
+      </View>
+
+      <Section title="로그인">
         {status === 'in' && me ? (
-          <>
-            <Text>
+          <View style={styles.body}>
+            <Text kind="strong">
               {me.nickname} · {me.name ?? '이름 없음'}
             </Text>
             <Text kind="xs" color="inkSub">
@@ -53,28 +52,28 @@ export default function Index() {
                 로그아웃
               </Button>
             </View>
-          </>
+          </View>
         ) : status === 'checking' ? (
-          <Text color="inkSub">확인하는 중…</Text>
+          <Text kind="sub" color="inkSub">
+            확인하는 중…
+          </Text>
         ) : (
-          <>
-            {notice ? <Text color="inkSub">{notice}</Text> : null}
-            <GoogleSignIn onIdToken={(t) => signIn(t).catch(() => undefined)} />{' '}
+          <View style={styles.body}>
+            {notice ? (
+              <Text kind="sub" color="inkSub">
+                {notice}
+              </Text>
+            ) : null}
             {/* 막힌 계정 등 실패는 notice 로 보인다 */}
-          </>
+            <GoogleSignIn onIdToken={(t) => signIn(t).catch(() => undefined)} />
+          </View>
         )}
-      </Card>
+      </Section>
 
       {health.data ? (
-        <Card>
-          <Text kind="xs" color="inkSub">
-            API
-          </Text>
-          <Text color="ok">연결됨 · {health.data.version}</Text>
-          <Text kind="xs" color="inkSub">
-            {apiBaseUrl}
-          </Text>
-        </Card>
+        <Text kind="xs" color="inkSub" numberOfLines={1}>
+          API 연결됨 · {health.data.version} · {apiBaseUrl}
+        </Text>
       ) : (
         <Loading error={health.error} onRetry={health.reload} />
       )}
@@ -83,6 +82,8 @@ export default function Index() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: space.xl - 4, paddingTop: space.xl, gap: space.m },
+  screen: { flex: 1, paddingHorizontal: space.l, paddingTop: space.xxl, gap: space.xl },
+  hero: { gap: 2 },
+  body: { gap: space.s, paddingTop: space.xs },
   row: { flexDirection: 'row', marginTop: space.xs },
 });

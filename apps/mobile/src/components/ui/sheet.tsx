@@ -10,6 +10,7 @@ type Props = { open: boolean; onClose: () => void; title: string; children: Reac
 
 // 바텀 시트 (UI방향 10-21). 첫 사용은 시간표 블록(#14). 움직임은 플랫폼 Modal 의 slide — 손으로 끌어 닫기는 기록(#20)에서 필요하면.
 // 바깥(어두운 곳)을 누르거나 뒤로 가기 = 닫기. 안의 내용은 저장 버튼을 누를 때만 반영된다.
+// 토스식(#133): 안은 상자 없이 칸 이름(sub·inkSub) + 얇은 선 줄 · 칩. 여백은 짧게 — 시트가 되도록 낮게.
 export function Sheet({ open, onClose, title, children, footer }: Props) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
@@ -18,7 +19,7 @@ export function Sheet({ open, onClose, title, children, footer }: Props) {
       <View style={styles.wrap}>
         <RNPressable style={styles.dim} onPress={onClose} accessibilityRole="button" accessibilityLabel="닫기" />
         <View
-          style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: space.l + insets.bottom }]}
+          style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: space.m + insets.bottom }]}
           accessibilityViewIsModal
         >
           <View style={[styles.handle, { backgroundColor: c.track }]} />
@@ -49,6 +50,6 @@ const styles = StyleSheet.create({
     maxWidth: 560,
     alignSelf: 'center',
   },
-  handle: { width: 36, height: 4, borderRadius: radius.pill, alignSelf: 'center', marginBottom: space.s },
-  body: { gap: space.l, paddingBottom: space.s },
+  handle: { width: 36, height: 4, borderRadius: radius.pill, alignSelf: 'center' },
+  body: { gap: space.m, paddingBottom: space.xs },
 });

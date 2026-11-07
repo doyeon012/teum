@@ -7,7 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GoogleSignIn } from '@/components/google-sign-in';
-import { Button, Card, Empty, Loading, Text, Warn } from '@/components/ui';
+import { Button, Card, Empty, Loading, Section, Text, Warn } from '@/components/ui';
 import { acceptInvite, ApiError, getInvite } from '@/lib/api';
 import { parseInviteCode } from '@/lib/invite';
 import { useSession } from '@/lib/session';
@@ -30,7 +30,7 @@ export default function InviteScreen() {
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={styles.pad}>
-          <Empty title="끝난 초대예요" body="링크가 바뀌었거나 그룹이 닫혔어요. 보낸 사람에게 새 링크를 받아요" />
+          <Empty title="끝난 초대예요" body="보낸 사람에게 새 링크를 받아 주세요" />
           <Button kind="secondary" onPress={() => router.replace('/')}>
             틈 열기
           </Button>
@@ -71,7 +71,7 @@ export default function InviteScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <View style={styles.pad}>
         <Text kind="hero">틈</Text>
-        <Card>
+        <Card style={styles.hero}>
           <Text kind="title2">
             {p.inviterNickname}님이 ‘{p.groupName}’에 초대했어요
           </Text>
@@ -81,17 +81,22 @@ export default function InviteScreen() {
           {p.challenge ? <Text kind="strong">같이 할 챌린지 · {p.challenge.name}</Text> : null}
         </Card>
 
-        {p.full ? <Warn>그룹이 가득 찼어요(10명). 이미 멤버가 아니면 못 들어가요</Warn> : null}
+        {p.full ? <Warn>그룹이 가득 찼어요(10명) · 멤버가 아니면 못 들어가요</Warn> : null}
         {status === 'checking' ? (
-          <Text color="inkSub">확인하는 중…</Text>
+          <Text kind="sub" color="inkSub">
+            확인하는 중…
+          </Text>
         ) : status === 'out' ? (
-          <Card>
-            <Text kind="sub" color="inkSub">
-              로그인하면 바로 들어가요
-            </Text>
-            {notice ? <Text color="inkSub">{notice}</Text> : null}
-            <GoogleSignIn onIdToken={(t) => signIn(t).catch(() => undefined)} />
-          </Card>
+          <Section title="로그인하면 바로 들어가요">
+            <View style={styles.login}>
+              {notice ? (
+                <Text kind="sub" color="inkSub">
+                  {notice}
+                </Text>
+              ) : null}
+              <GoogleSignIn onIdToken={(t) => signIn(t).catch(() => undefined)} />
+            </View>
+          </Section>
         ) : (
           <>
             <Button onPress={() => void enter()} busy={busy}>
@@ -116,5 +121,7 @@ export default function InviteScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.xl - 4, paddingTop: space.xl, gap: space.m },
+  pad: { paddingHorizontal: space.l, paddingTop: space.xxl, gap: space.l },
+  hero: { gap: space.xs },
+  login: { gap: space.s, paddingTop: space.xs },
 });

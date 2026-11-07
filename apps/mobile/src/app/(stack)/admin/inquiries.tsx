@@ -4,7 +4,7 @@ import { Linking, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdminHeader } from '@/components/admin-header';
-import { Button, Card, Chip, Empty, Loading, Text, Warn } from '@/components/ui';
+import { Button, Chip, Empty, Loading, Text, Warn } from '@/components/ui';
 import { ApiError, getAdminInquiries, updateInquiry, type AdminInquiry } from '@/lib/api';
 import { BODY_MAX, agoKo, deviceKo, githubIssueUrl, kindLabel, type InquiryStatus } from '@/lib/inquiries';
 import { useSession } from '@/lib/session';
@@ -36,7 +36,7 @@ export default function AdminInquiriesScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-        <AdminHeader tab="inquiries" title="문의 답변" sub="답을 보내면 그 사람 문의 목록에 ‘답변 왔어요’로 보여요. 알림은 안 가요." />
+        <AdminHeader tab="inquiries" title="문의 답변" sub="보낸 답은 그 사람 문의 목록에 보여요 · 알림은 안 가요" />
 
         <View style={styles.chips} accessibilityRole="radiogroup">
           {TABS.map((t) => (
@@ -49,7 +49,11 @@ export default function AdminInquiriesScreen() {
         ) : list.items.length === 0 ? (
           <Empty title={tab === 'open' ? '답할 문의가 없어요' : '아직 없어요'} />
         ) : (
-          list.items.map((i) => <InquiryCard key={i.id} i={i} onChanged={changed} />)
+          <View>
+            {list.items.map((i, n) => (
+              <InquiryCard key={i.id} i={i} first={n === 0} onChanged={changed} />
+            ))}
+          </View>
         )}
         {list.items && list.error ? <Warn>{list.error.message}</Warn> : null}
         {list.items && list.hasMore ? (
@@ -62,7 +66,7 @@ export default function AdminInquiriesScreen() {
   );
 }
 
-function InquiryCard({ i, onChanged }: { i: AdminInquiry; onChanged: (next: AdminInquiry) => void }) {
+function InquiryCard({ i, first, onChanged }: { i: AdminInquiry; first: boolean; onChanged: (next: AdminInquiry) => void }) {
   const c = usePalette();
   const [draft, setDraft] = useState(i.answer ?? '');
   const [busy, setBusy] = useState(false);
@@ -84,14 +88,14 @@ function InquiryCard({ i, onChanged }: { i: AdminInquiry; onChanged: (next: Admi
   };
 
   return (
-    <Card>
+    <View style={[styles.item, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
       <View style={styles.top}>
         <Text kind="strong">{kindLabel(i.kind)}</Text>
         <Text kind="xs" color="inkSub" style={styles.grow} numberOfLines={1}>
           {i.nickname} · {agoKo(i.createdAt)}
         </Text>
       </View>
-      <Text>{i.body}</Text>
+      <Text kind="sub">{i.body}</Text>
       <Text kind="xs" color="inkSub">
         {deviceKo(i.client, i.userAgent)}
       </Text>
@@ -103,7 +107,7 @@ function InquiryCard({ i, onChanged }: { i: AdminInquiry; onChanged: (next: Admi
         multiline
         maxLength={BODY_MAX}
         accessibilityLabel="답변"
-        style={[styles.input, { borderColor: c.line, color: c.ink, backgroundColor: c.bg }]}
+        style={[styles.input, { borderColor: c.line, color: c.ink, backgroundColor: c.surface }]}
       />
       <View accessibilityLiveRegion="polite" aria-live="polite">
         {err ? <Warn>{err}</Warn> : null}
@@ -123,22 +127,23 @@ function InquiryCard({ i, onChanged }: { i: AdminInquiry; onChanged: (next: Admi
           GitHub 이슈로 옮기기 ↗
         </Button>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m, maxWidth: 720, width: '100%', alignSelf: 'center' },
-  chips: { flexDirection: 'row', gap: space.s },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  item: { paddingVertical: space.m, gap: space.s },
   top: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   grow: { flex: 1 },
   input: {
     borderWidth: 1,
     borderRadius: radius.m,
     paddingHorizontal: space.m,
-    paddingVertical: space.m,
-    minHeight: 88,
+    paddingVertical: space.s,
+    minHeight: 72,
     fontSize: 16, // 16 아래면 iOS 사파리가 확대
     textAlignVertical: 'top',
   },

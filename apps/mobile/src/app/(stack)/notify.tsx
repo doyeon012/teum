@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, Loading, Pressable, Text } from '@/components/ui';
+import { Button, Chip, Loading, Pressable, Section, Text } from '@/components/ui';
 import { ApiError, getNotificationPrefs, type NotificationPref, putNotificationPrefs, sendTestPush } from '@/lib/api';
 import { KIND_TEXT, stepHour, whenText } from '@/lib/notify';
 import { enablePush, type PushState, pushState, savedPushToken } from '@/lib/push';
@@ -88,116 +88,129 @@ export default function NotifyScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        {!first ? (
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
-            accessibilityRole="button"
-            accessibilityLabel="뒤로"
-            style={styles.back}
-          >
-            <Text kind="sub" color="accent">
-              ‹ 뒤로
-            </Text>
-          </Pressable>
-        ) : null}
-        <Text kind="title">{first ? '이 5가지만 알려드려요' : '알림'}</Text>
-        <Text kind="sub" color="inkSub">
-          알림은 이 5개만 보내요
-        </Text>
+        <View>
+          {!first ? (
+            <Pressable
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
+              accessibilityRole="button"
+              accessibilityLabel="뒤로"
+              hitSlop={12}
+              style={styles.back}
+            >
+              <Text kind="sub" color="accent">
+                ‹ 뒤로
+              </Text>
+            </Pressable>
+          ) : null}
+          <Text kind="title">{first ? '이 5가지만 알려드려요' : '알림'}</Text>
+          <Text kind="sub" color="inkSub">
+            알림은 이 5개만 보내요
+          </Text>
+        </View>
 
         {/* 이 기기 상태 */}
-        <Card>
-          {web ? (
-            <Text kind="sub" color="inkSub">
-              {WHY.unsupported}
-            </Text>
-          ) : device === null ? (
-            <Text kind="sub" color="inkSub">
-              확인하는 중…
-            </Text>
-          ) : subscribed ? (
-            <View style={styles.row}>
-              <Text kind="strong" style={styles.grow}>
-                이 폰 · 알림 받는 중
+        <Section title="이 기기">
+          <View style={styles.device}>
+            {web ? (
+              <Text kind="sub" color="inkSub">
+                {WHY.unsupported}
               </Text>
-              <Button kind="text" onPress={() => void test()} busy={busy === 'test'}>
-                테스트 알림
+            ) : device === null ? (
+              <Text kind="sub" color="inkSub">
+                확인하는 중…
+              </Text>
+            ) : subscribed ? (
+              <View style={styles.row}>
+                <Text kind="strong" style={styles.grow}>
+                  이 폰 · 알림 받는 중
+                </Text>
+                <Button kind="text" onPress={() => void test()} busy={busy === 'test'}>
+                  테스트 알림
+                </Button>
+              </View>
+            ) : device === 'denied' ? (
+              <>
+                <Text kind="sub">{WHY.denied}</Text>
+                <Button kind="secondary" onPress={() => void Linking.openSettings()}>
+                  설정 앱 열기
+                </Button>
+              </>
+            ) : (
+              <Button onPress={() => void turnOn()} busy={busy === 'on'}>
+                알림 켜기
               </Button>
-            </View>
-          ) : device === 'denied' ? (
-            <>
-              <Text kind="sub">{WHY.denied}</Text>
-              <Button kind="secondary" onPress={() => void Linking.openSettings()}>
-                설정 앱 열기
-              </Button>
-            </>
-          ) : (
-            <Button onPress={() => void turnOn()} busy={busy === 'on'}>
-              알림 켜기
-            </Button>
-          )}
-        </Card>
+            )}
+            {note ? (
+              <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+                {note}
+              </Text>
+            ) : null}
+          </View>
+        </Section>
 
-        {note ? (
-          <Text kind="sub" color="inkSub" accessibilityLiveRegion="polite">
-            {note}
-          </Text>
-        ) : null}
-
-        {/* 알림 5개 */}
+        {/* 알림 5개 — 한 줄씩: 이름 + 예시 · 오른쪽 켜짐/꺼짐 · 켜졌을 때만 시각 조절 */}
         {!prefs.data ? (
           <Loading error={prefs.error} onRetry={prefs.reload} />
         ) : (
-          prefs.data.prefs.map((p) => {
-            const t = KIND_TEXT[p.kind];
-            const when = whenText(p.weekday, p.hour);
-            return (
-              <Card key={p.kind}>
-                <View style={styles.row}>
-                  <Text kind="strong" style={styles.grow}>
-                    {t?.title ?? p.kind}
-                  </Text>
-                  <Chip
-                    label={p.enabled ? '켜짐' : '꺼짐'}
-                    on={p.enabled}
-                    onPress={() => void save(p, { enabled: !p.enabled })}
-                  />
-                </View>
-                <Text kind="xs" color="inkSub">
-                  {t?.example}
-                </Text>
-                {when && p.hour !== null ? (
-                  <View style={[styles.time, { opacity: p.enabled ? 1 : 0.5 }]}>
-                    <Text kind="sub" num style={styles.grow}>
-                      {when}
-                    </Text>
-                    <Pressable
-                      onPress={() => void save(p, { hour: stepHour(p.hour as number, -1) })}
-                      disabled={!p.enabled || busy === p.kind}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${t?.title} 한 시간 앞으로`}
-                      style={[styles.step, { backgroundColor: c.soft }]}
-                    >
-                      <Text kind="strong" color="accent">
-                        −
+          <Section title="받을 알림">
+            {prefs.data.prefs.map((p, i) => {
+              const t = KIND_TEXT[p.kind];
+              const when = whenText(p.weekday, p.hour);
+              return (
+                <View
+                  key={p.kind}
+                  style={[styles.item, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
+                >
+                  <View style={styles.row}>
+                    <View style={styles.grow}>
+                      <Text kind="strong" numberOfLines={1}>
+                        {t?.title ?? p.kind}
                       </Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => void save(p, { hour: stepHour(p.hour as number, 1) })}
-                      disabled={!p.enabled || busy === p.kind}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${t?.title} 한 시간 뒤로`}
-                      style={[styles.step, { backgroundColor: c.soft }]}
-                    >
-                      <Text kind="strong" color="accent">
-                        +
-                      </Text>
-                    </Pressable>
+                      {t?.example ? (
+                        <Text kind="xs" color="inkSub">
+                          {t.example}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Chip
+                      label={p.enabled ? '켜짐' : '꺼짐'}
+                      on={p.enabled}
+                      onPress={() => void save(p, { enabled: !p.enabled })}
+                    />
                   </View>
-                ) : null}
-              </Card>
-            );
-          })
+                  {p.enabled && when && p.hour !== null ? (
+                    <View style={styles.row}>
+                      <Text kind="sub" color="inkSub" num style={styles.grow}>
+                        {when}
+                      </Text>
+                      <Pressable
+                        onPress={() => void save(p, { hour: stepHour(p.hour as number, -1) })}
+                        disabled={busy === p.kind}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${t?.title} 한 시간 앞으로`}
+                        style={[styles.step, { backgroundColor: c.soft }]}
+                      >
+                        <Text kind="strong" color="accent">
+                          −
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => void save(p, { hour: stepHour(p.hour as number, 1) })}
+                        disabled={busy === p.kind}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${t?.title} 한 시간 뒤로`}
+                        style={[styles.step, { backgroundColor: c.soft }]}
+                      >
+                        <Text kind="strong" color="accent">
+                          +
+                        </Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </Section>
         )}
 
         {first ? (
@@ -212,10 +225,11 @@ export default function NotifyScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingTop: space.l, paddingBottom: space.xl, gap: space.m },
-  back: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.xl },
+  back: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
+  device: { gap: space.s, paddingTop: space.xs },
+  item: { gap: space.xs, paddingVertical: space.s },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   grow: { flex: 1 },
-  time: { flexDirection: 'row', alignItems: 'center', gap: space.s, marginTop: space.xs },
-  step: { width: 44, height: 36, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center' },
+  step: { width: 40, height: 32, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center' },
 });

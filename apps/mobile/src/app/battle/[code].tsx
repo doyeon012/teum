@@ -6,10 +6,10 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GoogleSignIn } from '@/components/google-sign-in';
-import { Button, Card, Chip, Empty, Loading, Pressable, Text } from '@/components/ui';
+import { Button, Card, Chip, Empty, Loading, Pressable, Section, Text } from '@/components/ui';
 import { acceptBattle, ApiError, getBattleInvite } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { radius, space } from '@/lib/theme';
+import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 
@@ -33,7 +33,7 @@ export default function BattleInviteScreen() {
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={styles.pad}>
-          <Empty title="끝난 대결 초대예요" body="이미 수락했거나 초대한 팀이 취소했어요. 새 링크를 받아요" />
+          <Empty title="끝난 대결 초대예요" body="이미 수락했거나 초대한 팀이 취소했어요" />
           <Button kind="secondary" onPress={() => router.replace('/')}>
             틈 열기
           </Button>
@@ -45,7 +45,9 @@ export default function BattleInviteScreen() {
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={styles.pad}>
-          <Text color="inkSub">확인하는 중…</Text>
+          <Text kind="sub" color="inkSub">
+            확인하는 중…
+          </Text>
         </View>
       </SafeAreaView>
     );
@@ -55,14 +57,18 @@ export default function BattleInviteScreen() {
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={styles.pad}>
           <Text kind="hero">틈</Text>
-          <Card>
+          <View>
             <Text kind="title2">팀 대결 초대가 왔어요</Text>
             <Text kind="sub" color="inkSub">
-              그룹 주인이 로그인하면 우리 팀으로 받을 수 있어요
+              그룹 주인이 로그인하면 받을 수 있어요
             </Text>
-            {notice ? <Text color="inkSub">{notice}</Text> : null}
-            <GoogleSignIn onIdToken={(t) => signIn(t).catch(() => undefined)} />
-          </Card>
+          </View>
+          {notice ? (
+            <Text kind="sub" color="inkSub">
+              {notice}
+            </Text>
+          ) : null}
+          <GoogleSignIn onIdToken={(t) => signIn(t).catch(() => undefined)} />
         </View>
       </SafeAreaView>
     );
@@ -99,25 +105,25 @@ export default function BattleInviteScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
         <Text kind="hero">틈</Text>
-        <Card>
+        <Card style={styles.hero}>
           <Text kind="title2">‘{p.groupName}’이 팀 대결을 신청했어요</Text>
           <Text kind="sub" color="inkSub" num>
             {p.ownerNickname}님 팀 · {p.memberCount}명 ·{' '}
             {p.mode === 'avg' ? '그룹 챌린지 전부 평균' : `챌린지 ‘${p.challengeName ?? ''}’`}
           </Text>
           <Text kind="xs" color="inkSub">
-            각자 목표를 얼마나 채웠는지(평균 달성률)로 겨뤄요. 수락하면 다음 주 월요일부터, 매주 이어져요
+            평균 달성률로 겨뤄요 · 다음 주 월요일부터 매주
           </Text>
         </Card>
 
         {p.myGroups.length === 0 ? (
           <Text kind="sub" color="inkSub">
-            내가 주인인 그룹이 없어요. 대결은 그룹 주인이 받아요
+            대결은 그룹 주인이 받아요 · 내가 주인인 그룹이 없어요
           </Text>
         ) : (
           <>
-            <Text kind="strong">우리 팀</Text>
-            {p.myGroups.map((g) => {
+            <Section title="우리 팀">
+            {p.myGroups.map((g, i) => {
               const on = picked?.id === g.id;
               return (
                 <Pressable
@@ -128,26 +134,26 @@ export default function BattleInviteScreen() {
                   accessibilityState={{ checked: on, disabled: !!g.blocked }}
                   style={[
                     styles.item,
-                    {
-                      borderColor: on ? c.accent : c.line,
-                      backgroundColor: on ? c.soft : 'transparent',
-                      opacity: g.blocked ? 0.5 : 1,
-                    },
+                    i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+                    g.blocked ? styles.off : null,
                   ]}
                 >
-                  <Text kind="strong" style={styles.grow}>
+                  <Text kind="strong" style={styles.grow} numberOfLines={1}>
                     {g.name}
                   </Text>
-                  <Text kind="xs" color="inkSub" num>
+                  <Text kind="xs" color="inkSub" num numberOfLines={1} style={styles.shrink}>
                     {g.blocked ?? `${g.memberCount}명`}
+                  </Text>
+                  <Text kind="strong" color={on ? 'accent' : 'inkSub'} aria-hidden style={styles.check}>
+                    {on ? '✓' : ''}
                   </Text>
                 </Pressable>
               );
             })}
+            </Section>
             {needChallenge && picked ? (
               picked.challenges.length ? (
-                <>
-                  <Text kind="strong">우리 팀 챌린지</Text>
+                <Section title="우리 팀 챌린지">
                   <View style={styles.chips}>
                     {picked.challenges.map((ch) => (
                       <Chip
@@ -158,10 +164,10 @@ export default function BattleInviteScreen() {
                       />
                     ))}
                   </View>
-                </>
+                </Section>
               ) : (
                 <Text kind="sub" color="inkSub">
-                  챌린지 대결이라 그룹 챌린지가 하나 있어야 해요. 그룹에서 먼저 만들어요
+                  그룹 챌린지가 하나 있어야 받을 수 있어요
                 </Text>
               )
             ) : null}
@@ -187,16 +193,12 @@ export default function BattleInviteScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.xl - 4, paddingTop: space.xl, paddingBottom: space.xl, gap: space.m },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.m,
-    borderWidth: 1,
-    borderRadius: radius.m,
-    padding: space.m,
-    minHeight: 44,
-  },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  pad: { paddingHorizontal: space.l, paddingTop: space.xxl, paddingBottom: space.xl, gap: space.l },
+  hero: { gap: space.xs },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 46, paddingVertical: space.s },
+  off: { opacity: 0.5 },
+  check: { width: 16, textAlign: 'right' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, paddingTop: space.xs },
   grow: { flex: 1 },
+  shrink: { flexShrink: 1, maxWidth: '50%' },
 });

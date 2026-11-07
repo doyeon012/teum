@@ -39,7 +39,7 @@ export function AdminHeader({ tab, title, sub }: { tab: AdminTab; title: string;
               accessibilityState={{ selected: on }}
               style={[styles.tab, on && { borderBottomColor: c.accent }]}
             >
-              <Text kind={on ? 'strong' : 'body'} color={on ? 'ink' : 'inkSub'}>
+              <Text kind={on ? 'strong' : 'sub'} color={on ? 'ink' : 'inkSub'}>
                 {t.label}
               </Text>
             </Pressable>
@@ -58,7 +58,7 @@ export function AdminHeader({ tab, title, sub }: { tab: AdminTab; title: string;
 
 const styles = StyleSheet.create({
   head: { gap: space.xs },
-  back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  back: { minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' },
   tabs: { flexDirection: 'row', gap: space.l, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: space.s },
-  tab: { minHeight: 44, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  tab: { minHeight: 40, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
 });

@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 're
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdminHeader } from '@/components/admin-header';
-import { Button, Card, Empty, Loading, Pressable, Text, Warn } from '@/components/ui';
+import { Button, Card, Empty, Loading, Pressable, Section, Text, Warn } from '@/components/ui';
 import { ApiError, getAdminCrons, getAdminUsers, patchAdminUser, withdrawAdminUser, type AdminUserRow, type AdminUsersPage } from '@/lib/api';
 import { cronLine, lastSeenKo, mdKo } from '@/lib/admin';
 import { useSession } from '@/lib/session';
@@ -58,25 +58,7 @@ export default function AdminUsersScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-        <AdminHeader tab="users" title="사용자" sub="숫자만 봐요. 기록 시각·챌린지 이름은 안 나와요." />
-
-        {/* 크론 — 조용한 것(할 게 없음)과 멈춘 것을 구분 */}
-        <Card>
-          <Text kind="xs" color="inkSub">
-            크론
-          </Text>
-          {!crons.data ? (
-            <Loading error={crons.error} onRetry={crons.reload} />
-          ) : (
-            crons.data.map((x) => (
-              <Text key={x.name} kind="sub" color={x.warn ? 'ink' : 'inkSub'}>
-                {x.warn ? '⚠ ' : ''}
-                {cronLine(x)}
-              </Text>
-            ))
-          )}
-          {warned ? <Warn>cron-job.org 에 등록됐는지, 실패 메일이 왔는지 확인해 주세요</Warn> : null}
-        </Card>
+        <AdminHeader tab="users" title="사용자" sub="숫자만 보여요 · 기록 시각·챌린지 이름은 안 나와요" />
 
         {/* 요약 3칸 */}
         <Card style={styles.summary}>
@@ -84,6 +66,26 @@ export default function AdminUsersScreen() {
           <Cell label="이번 주 기록" value={summary?.recordedThisWeek} />
           <Cell label="답 안 한 문의" value={summary?.openInquiries} onPress={() => router.replace('/admin/inquiries')} />
         </Card>
+
+        {/* 크론 — 조용한 것(할 게 없음)과 멈춘 것을 구분 */}
+        <Section title="크론">
+          {!crons.data ? (
+            <Loading error={crons.error} onRetry={crons.reload} />
+          ) : (
+            crons.data.map((x, i) => (
+              <Text
+                key={x.name}
+                kind="xs"
+                color={x.warn ? 'ink' : 'inkSub'}
+                style={[styles.cron, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
+              >
+                {x.warn ? '⚠ ' : ''}
+                {cronLine(x)}
+              </Text>
+            ))
+          )}
+          {warned ? <Warn>cron-job.org 등록·실패 메일을 확인해 주세요</Warn> : null}
+        </Section>
 
         <TextInput
           value={input}
@@ -101,19 +103,20 @@ export default function AdminUsersScreen() {
         ) : list.items.length === 0 ? (
           <Empty title={q ? '맞는 사람이 없어요' : '아직 사용자가 없어요'} />
         ) : (
-          <Card style={styles.listCard}>
+          <View>
             {wide ? <HeadRow /> : null}
-            {list.items.map((u) => (
+            {list.items.map((u, i) => (
               <UserRow
                 key={u.id}
                 u={u}
+                first={i === 0 && !wide}
                 wide={wide}
                 self={u.id === me?.id}
                 meUnknown={!me}
                 onChanged={(next) => list.replace((it) => (it.id === next.id ? { ...it, ...next, challengeCount: it.challengeCount } : it))}
               />
             ))}
-          </Card>
+          </View>
         )}
         {list.items && list.error ? <Warn>{list.error.message}</Warn> : null}
         {list.items && list.hasMore ? (
@@ -162,12 +165,14 @@ function HeadRow() {
 
 function UserRow({
   u,
+  first,
   wide,
   self,
   meUnknown,
   onChanged,
 }: {
   u: AdminUserRow;
+  first: boolean;
   wide: boolean;
   self: boolean;
   meUnknown: boolean;
@@ -217,7 +222,7 @@ function UserRow({
   ));
 
   return (
-    <View style={[styles.item, { borderBottomColor: c.line }, (gone || blocked) && styles.faded]}>
+    <View style={[styles.item, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }, (gone || blocked) && styles.faded]}>
       {wide ? (
         <View style={styles.tRow}>
           <Pressable onPress={open} accessibilityRole="link" accessibilityLabel={`${who} 로그인 기록`} style={[COLS[0], styles.nameCell]}>
@@ -295,12 +300,12 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m, maxWidth: 960, width: '100%', alignSelf: 'center' },
   summary: { flexDirection: 'row', gap: space.m },
-  cell: { flex: 1, gap: space.xs, minHeight: 44 },
-  input: { borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.s, minHeight: 44, fontSize: 16 },
-  listCard: { gap: 0 },
-  item: { paddingVertical: space.m, gap: space.s, borderBottomWidth: StyleSheet.hairlineWidth },
+  cell: { flex: 1, gap: 2, minHeight: 40 },
+  cron: { paddingVertical: 6 },
+  input: { borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: 6, minHeight: 38, fontSize: 16 },
+  item: { paddingVertical: space.s, gap: space.xs },
   faded: { opacity: 0.55 },
-  cardTop: { gap: space.xs, minHeight: 44 },
+  cardTop: { gap: 2, minHeight: 40, justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   grow: { flex: 1 },
   btns: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, alignItems: 'center' },

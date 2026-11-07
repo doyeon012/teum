@@ -67,7 +67,7 @@ export default function CategoriesScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-        <View style={styles.head}>
+        <View>
           <Pressable
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
             accessibilityRole="button"
@@ -79,15 +79,16 @@ export default function CategoriesScreen() {
           </Pressable>
           <Text kind="title">카테고리</Text>
           <Text kind="sub" color="inkSub">
-            대분류는 숨기기만 돼요. 소분류는 만들고 이름을 바꿀 수 있어요
+            소분류는 만들고 이름을 바꿀 수 있어요
           </Text>
         </View>
 
         <Card style={styles.card}>
-          {list.data.map((top) => (
+          {list.data.map((top, i) => (
             <TopRow
               key={top.id}
               top={top}
+              first={i === 0}
               open={open === top.id}
               onToggle={() => {
                 setOpen(open === top.id ? null : top.id);
@@ -119,6 +120,7 @@ type Editing = { parentId: string; id: string | null; name: string };
 
 function TopRow({
   top,
+  first,
   open,
   onToggle,
   editing,
@@ -129,6 +131,7 @@ function TopRow({
   err,
 }: {
   top: TopCategory;
+  first?: boolean;
   open: boolean;
   onToggle: () => void;
   editing: Editing | null;
@@ -141,7 +144,7 @@ function TopRow({
   const c = usePalette();
   const count = top.children.length;
   return (
-    <View style={[styles.top, { borderTopColor: c.line }]}>
+    <View style={[styles.top, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
       <View style={styles.row}>
         <Pressable
           onPress={onToggle}
@@ -150,7 +153,7 @@ function TopRow({
           accessibilityState={{ expanded: open }}
           style={styles.grow}
         >
-          <Text color={top.hidden ? 'inkSub' : 'ink'}>
+          <Text kind="strong" color={top.hidden ? 'inkSub' : 'ink'} numberOfLines={1}>
             {top.name}
             {top.hidden ? ' · 숨김' : ''}
           </Text>
@@ -165,7 +168,7 @@ function TopRow({
           accessibilityLabel={`${top.name} ${top.hidden ? '다시 보이기' : '숨기기'}`}
           hitSlop={8}
         >
-          <Text kind="sub" color="accent">
+          <Text kind="sub" color="inkSub">
             {top.hidden ? '보이기' : '숨기기'}
           </Text>
         </Pressable>
@@ -184,14 +187,14 @@ function TopRow({
                 busy={busy}
               />
             ) : (
-              <View key={sub.id} style={styles.row}>
+              <View key={sub.id} style={[styles.subRow, { borderTopColor: c.line }]}>
                 <Pressable
                   onPress={() => setEditing({ parentId: top.id, id: sub.id, name: sub.name })}
                   accessibilityRole="button"
                   accessibilityLabel={`${sub.name} 이름 바꾸기`}
                   style={styles.grow}
                 >
-                  <Text kind="sub" color={sub.hidden ? 'inkSub' : 'ink'}>
+                  <Text kind="sub" color={sub.hidden ? 'inkSub' : 'ink'} numberOfLines={1}>
                     {sub.name}
                     {sub.hidden ? ' · 숨김' : ''}
                   </Text>
@@ -203,7 +206,7 @@ function TopRow({
                   accessibilityLabel={`${sub.name} ${sub.hidden ? '다시 보이기' : '숨기기'}`}
                   hitSlop={8}
                 >
-                  <Text kind="xs" color="accent">
+                  <Text kind="xs" color="inkSub">
                     {sub.hidden ? '보이기' : '숨기기'}
                   </Text>
                 </Pressable>
@@ -228,7 +231,7 @@ function TopRow({
               onPress={() => setEditing({ parentId: top.id, id: null, name: '' })}
               accessibilityRole="button"
               accessibilityLabel={`${top.name}에 소분류 추가`}
-              style={styles.add}
+              style={[styles.add, { borderTopColor: c.line }]}
             >
               <Text kind="sub" color="accent">
                 + 소분류
@@ -270,7 +273,7 @@ function NameInput({
         returnKeyType="done"
         onSubmitEditing={onSave}
         accessibilityLabel="소분류 이름"
-        style={[styles.input, { borderColor: c.line, color: c.ink, backgroundColor: c.bg }]}
+        style={[styles.input, { color: c.ink, backgroundColor: c.soft }]}
       />
       <View style={styles.inputActions}>
         <Button kind="text" onPress={onCancel} disabled={busy}>
@@ -286,19 +289,24 @@ function NameInput({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m },
-  head: { gap: space.xs },
-  back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  card: { gap: 0 },
-  top: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: space.s },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 44 },
+  pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.xl },
+  back: { minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' },
+  card: { gap: 0, paddingVertical: space.xs },
+  top: { paddingVertical: space.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 46 },
+  subRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    minHeight: 40,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   grow: { flex: 1 },
-  children: { paddingLeft: space.l, gap: space.xs, paddingTop: space.xs },
-  add: { minHeight: 44, justifyContent: 'center' },
-  inputBlock: { gap: space.s, paddingVertical: space.xs },
+  children: { paddingLeft: space.l, paddingBottom: space.xs },
+  add: { minHeight: 40, justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth },
+  inputBlock: { gap: space.s, paddingVertical: space.s },
   inputActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.s },
   input: {
-    borderWidth: 1,
     borderRadius: radius.m,
     paddingHorizontal: space.m,
     paddingVertical: space.s,

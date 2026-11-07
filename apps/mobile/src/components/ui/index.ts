@@ -14,3 +14,4 @@ export { Sheet } from './sheet';
 export { TimeStepper } from './time-stepper';
 export { Toast } from './toast';
 export { ListRow } from './list-row';
+export { Section } from './section';

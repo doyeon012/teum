@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Chip, Pressable, Sheet, Text, TimeStepper, Warn } from '@/components/ui';
+import { Button, Chip, Pressable, Section, Sheet, Text, TimeStepper } from '@/components/ui';
 import { ApiError, putWeekExceptions, type Week, type WeekException } from '@/lib/api';
 import { space } from '@/lib/theme';
 import { addDaysIso } from '@/lib/review';
@@ -73,79 +73,99 @@ export function WeekExceptionsSheet({
       title="이번 주만 다른 일정"
       footer={
         <View style={styles.footer}>
-          {err ? <Warn>{err}</Warn> : null}
+          {err ? (
+            <Text kind="xs" accessibilityLiveRegion="polite">
+              {err}
+            </Text>
+          ) : null}
           <Button onPress={() => void save()} busy={busy} disabled={!changed}>
-            저장 · 이번 주 틈 다시 계산
+            저장
           </Button>
         </View>
       }
     >
       <Text kind="xs" color="inkSub">
-        매주 시간표는 그대로예요. 이 주에만 바빠지거나(야근·여행) 비는(휴가 — 근무·수업 같은 고정 일정이 빠짐) 시간을 넣어요
+        매주 시간표는 그대로 두고 이번 주만 바꿔요
       </Text>
 
       {/* 넣은 것 */}
       {list.length ? (
-        list.map((x, i) => (
-          <View key={`${x.date}-${x.startMin}-${i}`} style={[styles.item, { borderColor: c.line }]}>
-            <Text kind="sub" num style={styles.grow}>
-              {DAY_NAMES[dayOf(weekStart, x.date)]} {x.startMin === 0 && x.endMin === 1440 ? '하루 종일' : `${clock(x.startMin)}–${x.endMin === 1440 ? '24:00' : clock(x.endMin)}`} ·{' '}
-              {x.label} · {x.removes ? '비어요' : '바빠요'}
-            </Text>
-            <Pressable
-              onPress={() => setList((l) => l.filter((_, k) => k !== i))}
-              accessibilityRole="button"
-              accessibilityLabel={`${DAY_NAMES[dayOf(weekStart, x.date)]} ${x.label} 지우기`}
-              style={styles.del}
+        <View>
+          {list.map((x, i) => (
+            <View
+              key={`${x.date}-${x.startMin}-${i}`}
+              style={[styles.item, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
             >
-              <Text kind="xs" color="accent">
-                지우기
-              </Text>
-            </Pressable>
-          </View>
-        ))
-      ) : (
-        <Text kind="xs" color="inkSub">
-          아직 없어요
-        </Text>
-      )}
+              <View style={styles.grow}>
+                <Text kind="strong" num numberOfLines={1}>
+                  {DAY_NAMES[dayOf(weekStart, x.date)]}{' '}
+                  {x.startMin === 0 && x.endMin === 1440 ? '하루 종일' : `${clock(x.startMin)}–${x.endMin === 1440 ? '24:00' : clock(x.endMin)}`}
+                </Text>
+                <Text kind="xs" color="inkSub" numberOfLines={1}>
+                  {x.label} · {x.removes ? '비어요' : '바빠요'}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setList((l) => l.filter((_, k) => k !== i))}
+                accessibilityRole="button"
+                accessibilityLabel={`${DAY_NAMES[dayOf(weekStart, x.date)]} ${x.label} 지우기`}
+                style={styles.del}
+              >
+                <Text kind="sub" color="inkSub">
+                  지우기
+                </Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      ) : null}
 
       {/* 더하기 */}
-      <Text kind="strong">더하기</Text>
-      <View style={styles.row}>
-        {DAY_NAMES.map((d, i) => (
-          <Chip key={d} label={d} on={day === i} onPress={() => setDay(i)} accessibilityLabel={`${d}요일`} style={styles.day} />
-        ))}
-      </View>
-      <View style={styles.row}>
-        <Chip label="바빠요" on={!removes} onPress={() => pickRemoves(false)} />
-        <Chip label="비어요" on={removes} onPress={() => pickRemoves(true)} />
-        <Chip label="하루 종일" on={allDay} onPress={() => setAllDay((v) => !v)} />
-      </View>
+      <Section title="요일">
+        <View style={styles.days}>
+          {DAY_NAMES.map((d, i) => (
+            <Chip key={d} label={d} on={day === i} onPress={() => setDay(i)} accessibilityLabel={`${d}요일`} style={styles.day} />
+          ))}
+        </View>
+      </Section>
+      <Section title="이 시간은">
+        <View style={styles.row}>
+          <Chip label="바빠요" on={!removes} onPress={() => pickRemoves(false)} />
+          <Chip label="비어요" on={removes} onPress={() => pickRemoves(true)} />
+          <Chip label="하루 종일" on={allDay} onPress={() => setAllDay((v) => !v)} />
+        </View>
+      </Section>
       {!allDay ? (
         <>
           <TimeStepper label="시작" value={start} onChange={setStart} />
           <TimeStepper label="끝" value={end} onChange={setEnd} />
         </>
       ) : null}
-      <View style={styles.row}>
-        {LABELS.map((l) => (
-          <Chip key={l} label={l} on={label === l} onPress={() => setLabel(l)} />
-        ))}
-      </View>
-      {bad ? <Warn>{bad}</Warn> : null}
+      <Section title="이름">
+        <View style={styles.row}>
+          {LABELS.map((l) => (
+            <Chip key={l} label={l} on={label === l} onPress={() => setLabel(l)} />
+          ))}
+        </View>
+      </Section>
+      {bad ? (
+        <Text kind="xs" accessibilityLiveRegion="polite">
+          {bad}
+        </Text>
+      ) : null}
       <Button kind="secondary" onPress={add} disabled={!!bad}>
-        목록에 더하기
+        + 목록에 더하기
       </Button>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  footer: { gap: space.s },
-  item: { flexDirection: 'row', alignItems: 'center', gap: space.s, borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 44 },
+  footer: { gap: space.xs },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 46, paddingVertical: space.xs },
   grow: { flex: 1 },
-  del: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
+  del: { minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  days: { flexDirection: 'row', gap: space.xs },
   day: { flex: 1, paddingHorizontal: 0, alignItems: 'center' },
 });

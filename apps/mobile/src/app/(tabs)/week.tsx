@@ -184,58 +184,59 @@ export default function WeekScreen() {
 
         {/* 8 내 챌린지 — 요약 바로 아래(#131) */}
         <WeekChallenges week={ch} />
-
       </ScrollView>
       <Sheet open={changeOpen} onClose={() => setChangeOpen(false)} title="이번 주 바꾸기">
-        <ListRow
-          first
-          title="이번 주만 다른 일정"
-          right={week.data.exceptions?.length ? `${week.data.exceptions.length}개` : undefined}
-          onPress={() => {
-            setChangeOpen(false);
-            setExOpen(true);
-          }}
-        />
-        {me?.types?.includes('shift') || week.data.shifts.length ? (
+        <View>
           <ListRow
-            title="이번 주 근무표"
-            right={week.data.shifts.length ? week.data.shifts.map((x) => x.code).join(' ') : undefined}
-            onPress={
-              week.data.finalizedAt
-                ? undefined
-                : () => {
-                    setChangeOpen(false);
-                    setShiftsOpen(true);
-                  }
-            }
-          />
-        ) : null}
-        {!week.data.finalizedAt ? (
-          <ListRow
-            title="이번 주 시간표 바꾸기"
-            right={week.data.timetableName}
+            first
+            title="이번 주만 다른 일정"
+            right={week.data.exceptions?.length ? `${week.data.exceptions.length}개` : undefined}
             onPress={() => {
               setChangeOpen(false);
-              setTtOpen(true);
+              setExOpen(true);
             }}
           />
-        ) : null}
-        <ListRow
-          title="시간표 고치기"
-          sub="다음 주부터"
-          onPress={() => {
-            setChangeOpen(false);
-            router.push('/timetable');
-          }}
-        />
-        {!week.data.isRest ? (
-          <RestToggle
-            onChanged={() => {
+          {me?.types?.includes('shift') || week.data.shifts.length ? (
+            <ListRow
+              title="이번 주 근무표"
+              right={week.data.shifts.length ? week.data.shifts.map((x) => x.code).join(' ') : undefined}
+              onPress={
+                week.data.finalizedAt
+                  ? undefined
+                  : () => {
+                      setChangeOpen(false);
+                      setShiftsOpen(true);
+                    }
+              }
+            />
+          ) : null}
+          {!week.data.finalizedAt ? (
+            <ListRow
+              title="이번 주 시간표 바꾸기"
+              right={week.data.timetableName}
+              onPress={() => {
+                setChangeOpen(false);
+                setTtOpen(true);
+              }}
+            />
+          ) : null}
+          <ListRow
+            title="시간표 고치기"
+            sub="다음 주부터"
+            onPress={() => {
               setChangeOpen(false);
-              reloadAll();
+              router.push('/timetable');
             }}
           />
-        ) : null}
+          {!week.data.isRest ? (
+            <RestToggle
+              onChanged={() => {
+                setChangeOpen(false);
+                reloadAll();
+              }}
+            />
+          ) : null}
+        </View>
       </Sheet>
       {exOpen ? (
         <WeekExceptionsSheet
@@ -372,7 +373,14 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.m },
   titleRow: { flexDirection: 'row', alignItems: 'center' },
   chart: { flexDirection: 'row', gap: 2, marginTop: space.xs },
-  col: { flex: 1, alignItems: 'center', gap: space.xs, paddingVertical: space.xs, borderRadius: radius.s, minHeight: 44 },
+  col: {
+    flex: 1,
+    alignItems: 'center',
+    gap: space.xs,
+    paddingVertical: space.xs,
+    borderRadius: radius.s,
+    minHeight: 44,
+  },
   used: { gap: space.xs, marginTop: space.xs },
   foot: { flexDirection: 'row', alignItems: 'center', gap: space.s, marginTop: space.xs },
   changeBtn: { minHeight: 36, paddingHorizontal: space.m, borderRadius: radius.pill, justifyContent: 'center' },

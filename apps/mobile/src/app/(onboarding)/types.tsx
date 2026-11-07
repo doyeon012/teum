@@ -63,12 +63,12 @@ function TypesForm({ me }: { me: Me }) {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text kind="title">나는?</Text>
-        <Text color="inkSub">
-          {editing
-            ? '바꿔도 시간표와 챌린지는 그대로예요'
-            : '여러 개 골라도 돼요'}
-        </Text>
+        <View>
+          <Text kind="title">나는?</Text>
+          <Text kind="sub" color="inkSub">
+            {editing ? '바꿔도 시간표와 챌린지는 그대로예요' : '여러 개 골라도 돼요'}
+          </Text>
+        </View>
 
         <View style={styles.chips}>
           {USER_TYPE_OPTIONS.map((o) => (
@@ -93,7 +93,7 @@ function TypesForm({ me }: { me: Me }) {
               accessibilityLabelledBy="custom-type-label"
               style={[
                 styles.input,
-                text.body,
+                text.sub,
                 styles.inputSize,
                 { color: c.ink, backgroundColor: c.surface, borderColor: c.track },
               ]}
@@ -111,13 +111,13 @@ function TypesForm({ me }: { me: Me }) {
             <Text kind="xs" color="inkSub">
               시간표 칩
             </Text>
-            <Text>{chips.join(' · ')}</Text>
+            <Text kind="sub">{chips.join(' · ')}</Text>
             <Text kind="xs" color="inkSub" style={styles.gapTop}>
               추천 챌린지
             </Text>
-            <Text>{challenges.join(', ')}</Text>
+            <Text kind="sub">{challenges.join(', ')}</Text>
             {notes.map((n) => (
-              <Text key={n} kind="sub" color="inkSub" style={styles.gapTop}>
+              <Text key={n} kind="xs" color="inkSub" style={styles.gapTop}>
                 {n}
               </Text>
             ))}
@@ -153,19 +153,19 @@ function TypesForm({ me }: { me: Me }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  scroll: { paddingHorizontal: space.xl - 4, paddingTop: space.xl, paddingBottom: space.xxl, gap: space.m },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, marginTop: space.s },
+  scroll: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.l },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   field: { gap: space.xs },
   // 16 미만이면 iOS 웹에서 입력칸 누를 때 화면이 확대된다 (mobile-native)
   inputSize: { fontSize: 16 },
   input: {
     borderWidth: 1,
     borderRadius: radius.m,
-    paddingHorizontal: space.l,
-    paddingVertical: space.m,
-    minHeight: 48,
+    paddingHorizontal: space.m,
+    paddingVertical: space.s,
+    minHeight: 42,
   },
-  gapTop: { marginTop: space.s },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.l, paddingBottom: space.xl },
+  gapTop: { marginTop: space.xs },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: space.l, paddingTop: space.s, paddingBottom: space.l },
   next: { flex: 1, alignSelf: 'auto' },
 });

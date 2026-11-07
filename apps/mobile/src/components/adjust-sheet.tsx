@@ -55,70 +55,82 @@ export function AdjustSheet({ adjustment: a, onClose, onDone }: { adjustment: Ad
       footer={
         <View style={styles.footer}>
           {err ? (
-            <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+            <Text kind="xs" accessibilityLiveRegion="polite">
               {err}
             </Text>
           ) : null}
+          <Button onPress={() => void run('apply')} busy={busy === 'apply'} disabled={on.size === 0 || (!!busy && busy !== 'apply')}>
+            이렇게 맞추기
+          </Button>
           <View style={styles.row}>
-            <Button kind="secondary" style={styles.grow} onPress={() => void run('keep')} busy={busy === 'keep'} disabled={!!busy && busy !== 'keep'}>
+            <Button kind="text" style={styles.half} onPress={() => void run('keep')} busy={busy === 'keep'} disabled={!!busy && busy !== 'keep'}>
               그대로 둘게요
             </Button>
-            <Button style={styles.grow} onPress={() => void run('apply')} busy={busy === 'apply'} disabled={on.size === 0 || (!!busy && busy !== 'apply')}>
-              이렇게 맞추기
+            <Button kind="text" style={styles.half} onPress={() => void run('rest')} busy={busy === 'rest'} disabled={!!busy && busy !== 'rest'}>
+              이번 주는 쉬어갈래요
             </Button>
           </View>
-          <Button kind="text" onPress={() => void run('rest')} busy={busy === 'rest'} disabled={!!busy && busy !== 'rest'}>
-            이번 주는 쉬어갈래요
-          </Button>
         </View>
       }
     >
-      <Text kind="sub" color="inkSub">
-        미리 맞춰둘까요? 고른 것만 바뀌어요
+      <Text kind="xs" color="inkSub">
+        고른 목표만 줄여요
       </Text>
-      {a.items.map((x) => {
-        const can = x.to < x.from;
-        const picked = on.has(x.challengeId);
-        return (
-          <Pressable
-            key={x.challengeId}
-            onPress={can ? () => toggle(x.challengeId) : undefined}
-            disabled={!can}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: can && picked, disabled: !can }}
-            accessibilityLabel={`${x.name} ${can ? `${amount(x.measure, x.from)}에서 ${withRo(amount(x.measure, x.to))}` : `${amount(x.measure, x.from)} 그대로`}`}
-            style={[styles.item, { borderColor: can && picked ? c.accent : c.line, backgroundColor: can && picked ? c.soft : 'transparent' }]}
-          >
-            <View style={styles.grow}>
-              <Text kind="strong">{x.name}</Text>
-              {x.isGroup ? (
-                <Text kind="xs" color="inkSub">
-                  그룹 챌린지 · 내 목표만 바뀌어요
+      <View>
+        {a.items.map((x, i) => {
+          const can = x.to < x.from;
+          const picked = on.has(x.challengeId);
+          return (
+            <Pressable
+              key={x.challengeId}
+              onPress={can ? () => toggle(x.challengeId) : undefined}
+              disabled={!can}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: can && picked, disabled: !can }}
+              accessibilityLabel={`${x.name} ${can ? `${amount(x.measure, x.from)}에서 ${withRo(amount(x.measure, x.to))}` : `${amount(x.measure, x.from)} 그대로`}`}
+              style={[styles.item, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
+            >
+              <View style={[styles.check, { backgroundColor: can && picked ? c.accent : 'transparent', borderColor: can ? (picked ? c.accent : c.track) : 'transparent' }]}>
+                {can && picked ? (
+                  <Text kind="xs" color="onAccent" aria-hidden>
+                    ✓
+                  </Text>
+                ) : null}
+              </View>
+              <View style={styles.grow}>
+                <Text kind="strong" numberOfLines={1}>
+                  {x.name}
                 </Text>
-              ) : null}
-            </View>
-            <Text kind="sub" num color={can && picked ? 'accent' : 'inkSub'}>
-              {can ? `${amount(x.measure, x.from)} → ${amount(x.measure, x.to)}` : `${amount(x.measure, x.from)} 그대로`}
-            </Text>
-          </Pressable>
-        );
-      })}
-      <View style={[styles.preview, { backgroundColor: c.soft }]}>
-        <Text kind="sub" color="accent">
-          남은 틈 {slack >= 0 ? '여유' : '모자람'}
-        </Text>
-        <Text kind="strong" color="accent" num>
-          {minutesKo(Math.abs(slack))}
-        </Text>
+                {x.isGroup ? (
+                  <Text kind="xs" color="inkSub">
+                    그룹 · 내 목표만 바뀌어요
+                  </Text>
+                ) : null}
+              </View>
+              <Text kind="sub" num color={can && picked ? 'ink' : 'inkSub'}>
+                {can ? `${amount(x.measure, x.from)} → ${amount(x.measure, x.to)}` : `${amount(x.measure, x.from)} 그대로`}
+              </Text>
+            </Pressable>
+          );
+        })}
+        <View style={[styles.item, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+          <Text kind="sub" color="inkSub" style={styles.grow}>
+            남은 틈 {slack >= 0 ? '여유' : '모자람'}
+          </Text>
+          <Text kind="strong" num>
+            {minutesKo(Math.abs(slack))}
+          </Text>
+        </View>
       </View>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  footer: { gap: space.s, paddingTop: space.s },
-  row: { flexDirection: 'row', gap: space.s },
-  grow: { flex: 1 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: space.m, borderWidth: 1, borderRadius: radius.m, padding: space.m, minHeight: 44 },
-  preview: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderRadius: radius.m, padding: space.m },
+  footer: { gap: space.xs },
+  row: { flexDirection: 'row' },
+  half: { flex: 1, paddingHorizontal: space.xs },
+  grow: { flex: 1, gap: 2 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 46, paddingVertical: space.s },
+  check: { width: 20, height: 20, borderRadius: radius.s, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
 });

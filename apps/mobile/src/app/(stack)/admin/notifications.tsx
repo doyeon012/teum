@@ -68,7 +68,7 @@ export default function AdminNotificationsScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <AdminHeader tab="notifications" title="알림 큐" sub="종류·시각만 보여요. 보낸 것은 30일 뒤 지워져요." />
+        <AdminHeader tab="notifications" title="알림 큐" sub="종류·시각만 보여요 · 보낸 건 30일 뒤 지워져요" />
         {!list.data ? (
           <Loading error={list.error} onRetry={list.reload} />
         ) : (
@@ -99,8 +99,9 @@ export default function AdminNotificationsScreen() {
                 body={status === 'pending' ? '보낼 알림이 아직 없어요' : '이 상태의 알림이 없어요'}
               />
             ) : (
-              list.data.items.map((n) => (
-                <Card key={n.id}>
+              <View>
+              {list.data.items.map((n, i) => (
+                <View key={n.id} style={[styles.item, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
                   <View style={styles.row}>
                     <Text kind="strong" style={styles.grow}>
                       {KIND[n.kind] ?? n.kind}
@@ -133,8 +134,9 @@ export default function AdminNotificationsScreen() {
                       ) : null}
                     </View>
                   ) : null}
-                </Card>
-              ))
+                </View>
+              ))}
+              </View>
             )}
           </>
         )}
@@ -155,6 +157,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  item: { paddingVertical: space.s, gap: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   rowEnd: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.s },
   grow: { flex: 1 },

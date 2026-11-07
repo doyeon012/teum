@@ -7,7 +7,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CheerRow } from '@/components/group-section';
-import { Card, Chip, Loading, Pressable, Text } from '@/components/ui';
+import { Card, Chip, ListRow, Loading, Pressable, Section, Text } from '@/components/ui';
 import { ApiError, getGroups, getRankings } from '@/lib/api';
 import { ratePct } from '@/lib/ranking';
 import { space } from '@/lib/theme';
@@ -33,30 +33,35 @@ export default function RankingsScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <Pressable
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/groups'))}
-          accessibilityRole="button"
-          accessibilityLabel="뒤로"
-          style={styles.back}
-        >
-          <Text kind="sub" color="accent">
-            ‹ 뒤로
+        <View>
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/groups'))}
+            accessibilityRole="button"
+            accessibilityLabel="뒤로"
+            hitSlop={12}
+            style={styles.back}
+          >
+            <Text kind="sub" color="accent">
+              ‹ 뒤로
+            </Text>
+          </Pressable>
+          <Text kind="title">순위</Text>
+          <Text kind="sub" color="inkSub">
+            시간이 많은 사람보다 자기 틈을 잘 채운 사람이 1등
           </Text>
-        </Pressable>
-        <Text kind="title">순위</Text>
-        <Text kind="sub" color="inkSub">
-          시간이 많은 사람이 아니라 자기 틈을 잘 채운 사람이 1등이에요
-        </Text>
-
-        <View style={styles.chips}>
-          <Chip label="친구" on={groupId === null} onPress={() => setGroupId(null)} />
-          {list.map((g) => (
-            <Chip key={g.id} label={g.name} on={groupId === g.id} onPress={() => setGroupId(g.id)} />
-          ))}
         </View>
-        <View style={styles.chips}>
-          <Chip label="이번 주" on={period === 'week'} onPress={() => setPeriod('week')} />
-          <Chip label="이번 달 누적" on={period === 'month'} onPress={() => setPeriod('month')} />
+
+        <View style={styles.filters}>
+          <View style={styles.chips}>
+            <Chip label="친구" on={groupId === null} onPress={() => setGroupId(null)} />
+            {list.map((g) => (
+              <Chip key={g.id} label={g.name} on={groupId === g.id} onPress={() => setGroupId(g.id)} />
+            ))}
+          </View>
+          <View style={styles.chips}>
+            <Chip label="이번 주" on={period === 'week'} onPress={() => setPeriod('week')} />
+            <Chip label="이번 달 누적" on={period === 'month'} onPress={() => setPeriod('month')} />
+          </View>
         </View>
 
         {!r.data ? (
@@ -66,64 +71,72 @@ export default function RankingsScreen() {
             {/* 내 자리 */}
             <Card>
               {r.data.me.resting ? (
-                <Text kind="strong">쉬어가는 중 — 이번 주는 순위에서 빠져요</Text>
+                <Text kind="strong">쉬어가는 중 · 이번 주는 순위에서 빠져요</Text>
               ) : r.data.me.rank === null ? (
                 <Text kind="sub" color="inkSub">
                   이번 {period === 'week' ? '주' : '달'} 틈이 아직 없어요
                 </Text>
               ) : (
-                <>
-                  <Text kind="strong">
-                    나 · {r.data.me.rank}위 {ratePct(r.data.me.rate)}
+                <View style={styles.me}>
+                  <View style={styles.grow}>
+                    <Text kind="sub" color="inkSub">
+                      내 순위
+                    </Text>
+                    <Text kind="title2" num>
+                      {r.data.me.rank}위
+                    </Text>
+                  </View>
+                  <Text kind="title2" color="teum" num>
+                    {ratePct(r.data.me.rate)}
                   </Text>
-                  <Text kind="xs" color="inkSub" num>
-                    {period === 'week' ? '이번 주' : '이번 달'} 틈 {minutesKo(r.data.me.gapMinutes)} 중{' '}
-                    {minutesKo(r.data.me.filledMinutes)} 채움
-                    {r.data.me.hidden ? ' · 순위에 안 나오기 — 나에게만 보여요' : ''}
-                  </Text>
-                </>
+                </View>
               )}
+              {r.data.me.rank !== null && !r.data.me.resting ? (
+                <Text kind="xs" color="inkSub" num>
+                  틈 {minutesKo(r.data.me.gapMinutes)} 중 {minutesKo(r.data.me.filledMinutes)} 채움
+                  {r.data.me.hidden ? ' · 순위엔 안 나와요' : ''}
+                </Text>
+              ) : null}
               <Text kind="xs" color="inkSub">
-                {r.data.finalized ? '확정' : '집계 중 · 월요일 낮 12시에 확정돼요'}
+                {r.data.finalized ? '확정' : '집계 중 · 월요일 낮 12시 확정'}
               </Text>
             </Card>
 
             {r.data.total < 2 ? (
-              <Card>
-                <Text kind="sub">같이 할 사람을 초대하면 순위가 생겨요</Text>
-                <Pressable onPress={() => router.push('/groups')} accessibilityRole="button" style={styles.back}>
-                  <Text kind="sub" color="accent">
-                    그룹에서 초대 링크 보내기 ›
-                  </Text>
-                </Pressable>
-              </Card>
+              <Section>
+                <Text kind="sub" color="inkSub">
+                  같이 할 사람을 초대하면 순위가 생겨요
+                </Text>
+                <ListRow first title="그룹에서 초대 링크 보내기" onPress={() => router.push('/groups')} />
+              </Section>
             ) : (
-              <Card>
-                {r.data.items.map((it) => (
-                  <View key={it.userId} style={styles.item}>
+              <Section title={period === 'week' ? '이번 주' : '이번 달 누적'}>
+                {r.data.items.map((it, i) => (
+                  <View key={it.userId} style={i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}>
                     <Pressable
                       onPress={() => (it.isMe ? undefined : setOpen(open === it.userId ? null : it.userId))}
                       accessibilityRole="button"
                       accessibilityLabel={`${it.rank}위 ${it.nickname} ${ratePct(it.rate)}${it.isMe ? ', 나' : ', 눌러서 응원'}`}
                       style={styles.row}
                     >
-                      <Text kind="sub" num style={styles.rank}>
+                      <Text kind="strong" num style={styles.rank}>
                         {it.rank}
                       </Text>
-                      <Text kind={it.isMe ? 'strong' : 'body2'} style={styles.grow}>
-                        {it.nickname}
-                        {it.isMe ? ' (나)' : ''}
+                      <Text kind="strong" numberOfLines={1} style={styles.grow}>
+                        {it.isMe ? `${it.nickname}(나)` : it.nickname}
                       </Text>
                       <Text kind="sub" num>
                         {ratePct(it.rate)}
                       </Text>
                     </Pressable>
                     {open === it.userId ? (
-                      <CheerRow toUserId={it.userId} nickname={it.nickname} sentToday={[]} />
+                      <View style={styles.cheer}>
+                        <CheerRow toUserId={it.userId} nickname={it.nickname} sentToday={[]} />
+                      </View>
                     ) : null}
                   </View>
                 ))}
-              </Card>
+              </Section>
             )}
           </>
         )}
@@ -134,11 +147,13 @@ export default function RankingsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingTop: space.l, paddingBottom: space.xl, gap: space.m },
-  back: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.xl },
+  back: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
+  filters: { gap: space.s },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
-  item: { gap: space.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 44 },
+  me: { flexDirection: 'row', alignItems: 'flex-end', gap: space.s },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 44 },
   rank: { width: 24 },
   grow: { flex: 1 },
+  cheer: { paddingBottom: space.s },
 });

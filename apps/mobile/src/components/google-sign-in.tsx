@@ -35,7 +35,7 @@ export function GoogleSignIn(_props: Props) {
   return (
     <View style={styles.wrap}>
       <Text kind="sub" color="inkSub">
-        웹 설정 › 앱에 연결에서 받은 8자리 코드를 넣어 주세요
+        웹 설정 › 앱에 연결에서 받은 8자리 코드
       </Text>
       <TextInput
         value={code}
@@ -47,7 +47,7 @@ export function GoogleSignIn(_props: Props) {
         maxLength={12}
         accessibilityLabel="연결 코드"
         onSubmitEditing={() => void go()}
-        style={[styles.input, { borderColor: c.line, color: c.ink, backgroundColor: c.bg }]}
+        style={[styles.input, { borderColor: c.line, color: c.ink, backgroundColor: c.surface }]}
       />
       {err ? <Warn>{err}</Warn> : null}
       <Button onPress={() => void go()} disabled={clean.length !== 8 || busy} busy={busy}>
@@ -63,8 +63,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.m,
     paddingHorizontal: space.m,
-    minHeight: 48,
-    fontSize: 20,
+    minHeight: 44,
+    fontSize: 18,
     letterSpacing: 4,
     textAlign: 'center',
   },

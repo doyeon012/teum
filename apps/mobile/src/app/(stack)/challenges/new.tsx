@@ -5,11 +5,11 @@
 // 참여 모드(?join=챌린지): 그룹 챌린지에 내 목표로 들어가기 — 측정·이름은 잠그고 목표만. 초대 링크(?c=)·챌린지 탭 '같이 하기'가 여기로.
 // 언제(when_hint, #124): 출퇴근·저녁·주말·아무 때나 — 오늘 화면 '제안 한 줄'이 그 틈에 권함. 월 목표 연결(#37).
 import { Redirect, router, type Href, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, Loading, Pressable, TeumRatio, Text, Warn } from '@/components/ui';
+import { Button, Card, Chip, Loading, Pressable, Section, TeumRatio, Text, Warn } from '@/components/ui';
 import {
   ApiError,
   archiveChallenge,
@@ -49,7 +49,7 @@ import {
 import { inviteUrl, shareInvite } from '@/lib/invite';
 import { useSession } from '@/lib/session';
 import { minutesKo } from '@/lib/time';
-import { radius, space } from '@/lib/theme';
+import { radius, space, text } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 
@@ -388,7 +388,7 @@ function ChallengeForm({
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-        <View style={styles.head}>
+        <View>
           <Pressable
             onPress={goBack}
             accessibilityRole="button"
@@ -396,16 +396,18 @@ function ChallengeForm({
             hitSlop={12}
             style={styles.back}
           >
-            <Text kind="sub" color="accent">‹ 뒤로</Text>
+            <Text kind="sub" color="accent">
+              ‹ 뒤로
+            </Text>
           </Pressable>
           <Text kind="title">{join ? '같이 하기' : edit ? '챌린지 고치기' : '챌린지 만들기'}</Text>
           <Text kind="sub" color="inkSub">
             {join
-              ? `${joinTarget.groupName}에서 같이 하는 챌린지예요. 목표는 각자 정해요`
+              ? `${joinTarget.groupName} · 목표는 각자 정해요`
               : ownerOnly
-                ? '그룹 챌린지는 만든 사람이 이름을 정해요. 내 목표만 바꿀 수 있어요'
+                ? '그룹 챌린지는 내 목표만 바꿀 수 있어요'
                 : edit
-                  ? '측정·기간은 못 바꿔요(지난 달성률 보호) — 바꾸려면 새로 만들어요'
+                  ? '세는 법·기간·습관은 못 바꿔요'
                   : '이번 주 틈 중 얼마를 쓸지 정해요'}
           </Text>
         </View>
@@ -413,24 +415,21 @@ function ChallengeForm({
         {/* 참여·남의 그룹 챌린지: 못 바꾸는 칸을 늘어놓지 않고 요약 한 장 → 바로 내 목표(11-02 ego-lite) */}
         {ownerOnly ? (
           <Card>
-            <Text kind="title2">{name}</Text>
+            <Text kind="strong">{name}</Text>
             <Text kind="sub" color="inkSub">
               {[
                 isHabit ? '습관 · 틈 0분' : MEASURE_LABEL[measure],
                 PERIOD_LABEL[period],
                 repeats ? '이어하기' : '끝나면 끝',
+                `그룹 ${groupLabel ?? ''}`,
               ].join(' · ')}
-            </Text>
-            <Text kind="sub" color="inkSub">
-              그룹 · {groupLabel}
             </Text>
           </Card>
         ) : null}
 
         {/* 1 이름 */}
         {!ownerOnly ? (
-          <Card>
-            <Text kind="strong">이름</Text>
+          <Field title="이름">
             <TextInput
               value={name}
               onChangeText={setName}
@@ -441,29 +440,30 @@ function ChallengeForm({
               autoCorrect={false}
               returnKeyType="done"
               accessibilityLabel="챌린지 이름"
-              style={[styles.input, { borderColor: c.line, color: c.ink, backgroundColor: c.bg }]}
+              style={[styles.input, text.body, styles.inputSize, { borderColor: c.track, color: c.ink, backgroundColor: c.surface }]}
             />
-          </Card>
+          </Field>
         ) : null}
 
         {/* 누구랑 — 만들 때만 고름(scope 는 못 바꿈). 고친·참여 땐 그룹 이름만 보여 줌 */}
         {!locked ? (
-          <Card>
-            <Text kind="strong">누구랑</Text>
+          <Field
+            title="누구랑"
+            hint={
+              groups.length === 0
+                ? '같이 하려면 그룹 탭에서 그룹부터 만들어요'
+                : groupId
+                  ? '목표는 각자 정해요'
+                  : undefined
+            }
+          >
             <View style={styles.chips}>
               <Chip label="혼자" on={groupId === null} onPress={() => setGroupId(null)} />
               {groups.map((g) => (
                 <Chip key={g.id} label={g.name} on={groupId === g.id} onPress={() => setGroupId(g.id)} />
               ))}
             </View>
-            <Text kind="xs" color="inkSub">
-              {groups.length === 0
-                ? '같이 할 사람이 있으면 ‘그룹’ 탭에서 그룹을 먼저 만들어요'
-                : groupId
-                  ? '그룹 사람들이 같이 할 수 있어요. 목표는 각자 정해요'
-                  : '나만 보는 챌린지예요'}
-            </Text>
-          </Card>
+          </Field>
         ) : !ownerOnly && groupLabel ? (
           <Text kind="sub" color="inkSub">
             그룹 · {groupLabel}
@@ -472,11 +472,7 @@ function ChallengeForm({
 
         {/* 2 카테고리 — 대분류 칩, 누르면 그 밑 소분류 칩이 펼쳐짐. 선택은 하나. 그룹 챌린지는 만든 사람 것이라 참여자에겐 숨김 */}
         {!ownerOnly ? (
-          <Card>
-            <Text kind="strong">카테고리</Text>
-            <Text kind="xs" color="inkSub">
-              없어도 돼요
-            </Text>
+          <Field title="카테고리">
             <CategoryPicker
               tops={cats}
               value={categoryId}
@@ -484,188 +480,195 @@ function ChallengeForm({
               openTop={openTop}
               setOpenTop={setOpenTop}
             />
-          </Card>
+          </Field>
         ) : null}
 
         {/* 언제(#124, 선택) — 그룹 챌린지는 만든 사람 것이라 참여자에겐 숨김 */}
         {!ownerOnly ? (
-          <Card>
-            <Text kind="strong">언제 할까요</Text>
-            <Text kind="xs" color="inkSub">
-              고르면 그 시간에 홈에서 알려 줘요
-            </Text>
+          <Field title="언제" hint={whenHint ? '그 시간에 홈에서 권해 줘요' : undefined}>
             <View style={styles.chips}>
               <Chip label="아무 때나" on={whenHint === null} onPress={() => setWhenHint(null)} />
               {(Object.keys(WHEN_LABEL) as WhenHint[]).map((w) => (
                 <Chip key={w} label={WHEN_LABEL[w]} on={whenHint === w} onPress={() => setWhenHint(w)} />
               ))}
             </View>
-          </Card>
+          </Field>
         ) : null}
 
         {/* 이번 달 목표에 연결(#37, 선택) — 연결하면 이 챌린지 기록이 월 회고에서 그 목표 아래 쌓인다. 참여 화면은 다음 주부터 카드에서 */}
         {monthGoals.length && !join ? (
-          <Card>
-            <Text kind="strong">이번 달 목표에 연결</Text>
-            <Text kind="xs" color="inkSub">
-              이으면 이 시간이 월 목표에 쌓여요
-            </Text>
+          <Field title="이번 달 목표" hint={goalId ? '이 시간이 월 목표에 쌓여요' : undefined}>
             <View style={styles.chips}>
               <Chip label="연결 안 함" on={goalId === null} onPress={() => setGoalId(null)} />
               {monthGoals.map((g) => (
                 <Chip key={g.id} label={g.sentence} on={goalId === g.id} onPress={() => setGoalId(g.id)} />
               ))}
             </View>
-          </Card>
+          </Field>
         ) : null}
 
-        {/* 3 측정 · 기간 · 다음에도 */}
+        {/* 3 측정 · 기간 · 다음에도 · 습관 */}
         {!ownerOnly ? (
-          <Card>
-            <Text kind="strong">어떻게 셀까요</Text>
-            <View style={styles.chips}>
-              {MEASURES.map((m) => (
+          <>
+            <Field
+              title="어떻게 셀까요"
+              hint={
+                measure === 'time'
+                  ? '쓴 시간을 다 더해요'
+                  : measure === 'count'
+                    ? '한 번 할 때마다 1회'
+                    : '최소 시간을 넘겨야 1회'
+              }
+            >
+              <View style={styles.chips}>
+                {MEASURES.map((m) => (
+                  <Chip
+                    key={m}
+                    label={MEASURE_LABEL[m]}
+                    on={measure === m}
+                    onPress={() => setMeasure(m)}
+                    fixed={locked && measure === m}
+                    disabled={locked && measure !== m}
+                  />
+                ))}
+              </View>
+            </Field>
+            <Field title="기간">
+              <View style={styles.chips}>
+                {PERIODS.map((p) => (
+                  <Chip
+                    key={p}
+                    label={PERIOD_LABEL[p]}
+                    on={period === p}
+                    onPress={() => setPeriod(p)}
+                    fixed={locked && period === p}
+                    disabled={locked && period !== p}
+                  />
+                ))}
+              </View>
+            </Field>
+            <Field title="끝나면">
+              <View style={styles.chips}>
+                <Chip label="다음에도 이어하기" on={repeats} onPress={() => setRepeats(true)} />
+                <Chip label="끝나면 끝" on={!repeats} onPress={() => setRepeats(false)} />
+              </View>
+            </Field>
+            <Field title="습관" hint="물 마시기처럼 금방 끝나는 일은 틈에서 안 빼요">
+              <View style={styles.chips}>
                 <Chip
-                  key={m}
-                  label={MEASURE_LABEL[m]}
-                  on={measure === m}
-                  onPress={() => setMeasure(m)}
-                  fixed={locked && measure === m}
-                  disabled={locked && measure !== m}
+                  label="습관 · 틈 0분"
+                  on={isHabit}
+                  onPress={() => setIsHabit((v) => !v)}
+                  fixed={locked && isHabit}
+                  disabled={locked && !isHabit}
                 />
-              ))}
-            </View>
-            <Text kind="xs" color="inkSub">
-              {measure === 'time'
-                ? '쓴 시간을 다 더해요'
-                : measure === 'count'
-                  ? '한 번 할 때마다 1회'
-                  : '1회에 최소 몇 분은 해야 1회로 쳐요'}
-            </Text>
-            <Text kind="strong" style={styles.gapTop}>
-              기간
-            </Text>
-            <View style={styles.chips}>
-              {PERIODS.map((p) => (
-                <Chip
-                  key={p}
-                  label={PERIOD_LABEL[p]}
-                  on={period === p}
-                  onPress={() => setPeriod(p)}
-                  fixed={locked && period === p}
-                  disabled={locked && period !== p}
-                />
-              ))}
-            </View>
-            <Text kind="strong" style={styles.gapTop}>
-              끝나면
-            </Text>
-            <View style={styles.chips}>
-              <Chip label="다음에도 이어하기" on={repeats} onPress={() => setRepeats(true)} />
-              <Chip label="끝나면 끝" on={!repeats} onPress={() => setRepeats(false)} />
-            </View>
-            <Text kind="strong" style={styles.gapTop}>
-              습관인가요
-            </Text>
-            <View style={styles.chips}>
-              <Chip
-                label="습관 · 틈 0분"
-                on={isHabit}
-                onPress={() => setIsHabit((v) => !v)}
-                fixed={locked && isHabit}
-                disabled={locked && !isHabit}
-              />
-            </View>
-            <Text kind="xs" color="inkSub">
-              물 마시기처럼 금방 끝나는 일은 틈에서 안 빼요
-            </Text>
-          </Card>
+              </View>
+            </Field>
+          </>
         ) : null}
 
-        {/* 4 내 목표 + 틈 기준 */}
-        <Card>
-          <Text kind="strong">내 목표</Text>
-          {measure === 'time' ? (
-            <Stepper
-              label="시간"
-              text={minutesKo(minutes)}
-              onDec={() => setMinutes((v) => timeStep(v, -1))}
-              onInc={() => setMinutes((v) => timeStep(v, 1))}
-              hint={range && !isHabit ? `내 틈 기준 ${minutesKo(range[0])}~${minutesKo(range[1])}` : undefined}
-            />
-          ) : (
-            <Stepper
-              label="횟수"
-              text={`${count}회`}
-              onDec={() => setCount((v) => Math.max(isHabit ? 0 : 1, v - 1))}
-              onInc={() => setCount((v) => Math.min(1000, v + 1))}
-            />
-          )}
-          {measure === 'count_min' ? (
-            <Stepper
-              label="1회 최소"
-              text={minutesKo(minSession)}
-              onDec={() => setMinSession((v) => Math.max(10, timeStep(v, -1)))}
-              onInc={() => setMinSession((v) => Math.min(1440, timeStep(v, 1)))}
-            />
-          ) : null}
-          {percent !== null ? (
-            <View style={styles.row}>
-              <TeumRatio percent={percent} />
+        {/* 4 내 목표 + 틈 기준 — 한 카드 */}
+        <Field title="내 목표">
+          <Card>
+            {measure === 'time' ? (
+              <Stepper
+                label="시간"
+                text={minutesKo(minutes)}
+                onDec={() => setMinutes((v) => timeStep(v, -1))}
+                onInc={() => setMinutes((v) => timeStep(v, 1))}
+                hint={range && !isHabit ? `추천 ${minutesKo(range[0])}~${minutesKo(range[1])}` : undefined}
+              />
+            ) : (
+              <Stepper
+                label="횟수"
+                text={`${count}회`}
+                onDec={() => setCount((v) => Math.max(isHabit ? 0 : 1, v - 1))}
+                onInc={() => setCount((v) => Math.min(1000, v + 1))}
+              />
+            )}
+            {measure === 'count_min' ? (
+              <Stepper
+                label="1회 최소"
+                text={minutesKo(minSession)}
+                onDec={() => setMinSession((v) => Math.max(10, timeStep(v, -1)))}
+                onInc={() => setMinSession((v) => Math.min(1440, timeStep(v, 1)))}
+              />
+            ) : null}
+            {percent !== null ? (
+              <View style={[styles.ratio, { borderTopColor: c.line }]}>
+                <TeumRatio percent={percent} />
+                <Text kind="xs" color="inkSub" num style={styles.grow}>
+                  {period === 'week' ? '이번 주 틈' : '이번 달 틈(어림)'} {minutesKo(periodGap ?? 0)} 중 {minutesKo(use)}
+                </Text>
+              </View>
+            ) : isHabit ? (
               <Text kind="xs" color="inkSub">
-                {period === 'week' ? '이번 주 틈' : '이번 달 틈(어림)'} {minutesKo(periodGap ?? 0)} 중 {minutesKo(use)}
+                습관은 틈에서 안 빼요
               </Text>
-            </View>
-          ) : null}
-          {isHabit ? (
-            <Text kind="xs" color="inkSub">
-              습관은 틈에서 안 빼요
-            </Text>
-          ) : measure === 'count' ? (
-            <Text kind="xs" color="inkSub">
-              횟수만 세면 틈의 %는 안 나와요
-            </Text>
-          ) : weekGap === null ? (
-            <Text kind="xs" color="inkSub">
-              시간표를 넣으면 추천이 보여요
-            </Text>
-          ) : null}
-          {overGap ? <Warn>틈보다 큰 목표예요. 그대로 만들어도 돼요</Warn> : null}
-        </Card>
+            ) : measure === 'count' ? (
+              <Text kind="xs" color="inkSub">
+                횟수만 세면 틈의 %는 안 나와요
+              </Text>
+            ) : weekGap === null ? (
+              <Text kind="xs" color="inkSub">
+                시간표를 넣으면 추천이 보여요
+              </Text>
+            ) : null}
+            {overGap ? <Warn>틈보다 큰 목표예요. 그대로 만들어도 돼요</Warn> : null}
+          </Card>
+        </Field>
 
         {err ? (
           <Text kind="sub" color="inkSub" accessibilityLiveRegion="polite">
             {err}
           </Text>
         ) : null}
-        <Button onPress={() => void submit()} busy={busy} disabled={!name.trim() || (target === 0 && !isHabit)}>
-          {join ? '같이 하기' : edit ? '저장' : '만들기'}
-        </Button>
-        {edit && initial.isOwner ? (
-          confirmEnd ? (
-            <Card>
-              <Text kind="sub">
-                {initial.scope === 'group'
-                  ? '그룹 모두에게서 끝나요. 기록은 남고, 다시 살릴 수는 없어요'
-                  : '끝내면 목록에서 사라지고, 기록은 남아요. 다시 살릴 수는 없어요'}
-              </Text>
-              <View style={styles.rowEnd}>
-                <Button kind="text" onPress={() => setConfirmEnd(false)} disabled={busy}>
-                  취소
-                </Button>
-                <Button kind="secondary" onPress={() => void end()} busy={busy}>
-                  끝내기
-                </Button>
-              </View>
-            </Card>
-          ) : (
-            <Button kind="text" onPress={() => setConfirmEnd(true)} disabled={busy}>
-              끝내기
-            </Button>
-          )
-        ) : null}
+        <View style={styles.actions}>
+          <Button onPress={() => void submit()} busy={busy} disabled={!name.trim() || (target === 0 && !isHabit)}>
+            {join ? '같이 하기' : edit ? '저장' : '만들기'}
+          </Button>
+          {edit && initial.isOwner ? (
+            confirmEnd ? (
+              <Card>
+                <Text kind="sub">
+                  {initial.scope === 'group'
+                    ? '그룹 모두에게서 끝나요. 기록은 남고, 다시 살릴 수는 없어요'
+                    : '끝내면 목록에서 사라지고, 기록은 남아요. 다시 살릴 수는 없어요'}
+                </Text>
+                <View style={styles.rowEnd}>
+                  <Button kind="text" onPress={() => setConfirmEnd(false)} disabled={busy}>
+                    취소
+                  </Button>
+                  <Button kind="secondary" onPress={() => void end()} busy={busy}>
+                    끝내기
+                  </Button>
+                </View>
+              </Card>
+            ) : (
+              <Button kind="text" onPress={() => setConfirmEnd(true)} disabled={busy}>
+                끝내기
+              </Button>
+            )
+          ) : null}
+        </View>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+// 칸 하나 — 회색 칸 이름 + 내용 + (있으면) 설명 한 줄. 상자 없이 여백으로만 나눔(#133 토스식)
+function Field({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <Section title={title}>
+      <View style={styles.field}>
+        {children}
+        {hint ? (
+          <Text kind="xs" color="inkSub">
+            {hint}
+          </Text>
+        ) : null}
+      </View>
+    </Section>
   );
 }
 
@@ -771,27 +774,37 @@ function Stepper({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m },
-  center: { flex: 1, justifyContent: 'center' },
-  head: { gap: space.xs },
-  back: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xxl, gap: space.xl },
+  center: { flex: 1, justifyContent: 'center', gap: space.m },
+  back: { minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' },
+  field: { gap: space.s, paddingTop: space.xs },
   input: {
     borderWidth: 1,
     borderRadius: radius.m,
     paddingHorizontal: space.m,
     paddingVertical: space.s,
-    minHeight: 44,
+    minHeight: 46,
   },
+  inputSize: { fontSize: 16 }, // 16 미만이면 iOS 웹에서 확대(mobile-native)
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   subChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, paddingLeft: space.m },
   pickerWrap: { gap: space.s },
-  gapTop: { marginTop: space.s },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m },
-  grow: { flex: 1, gap: 2 },
+  ratio: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: space.s,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: space.s,
+    marginTop: space.xs,
+  },
+  grow: { flex: 1, minWidth: 140 },
   stepper: { gap: space.xs },
   labelRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.s, flexWrap: 'wrap' },
-  btn: { width: 44, height: 44, borderRadius: radius.s, alignItems: 'center', justifyContent: 'center' },
+  btn: { width: 40, height: 40, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center' },
   value: { minWidth: 96, textAlign: 'center' },
   doneCard: { gap: space.m },
+  actions: { gap: space.s },
   rowEnd: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.s },
 });
