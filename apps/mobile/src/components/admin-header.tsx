@@ -26,7 +26,7 @@ export function AdminHeader({ tab, title, sub }: { tab: AdminTab; title: string;
         hitSlop={12}
         style={styles.back}
       >
-        <Text color="accent">‹ 설정</Text>
+        <Text kind="sub" color="accent">‹ 뒤로</Text>
       </Pressable>
       <View style={[styles.tabs, { borderBottomColor: c.line }]} accessibilityRole="tablist">
         {TABS.map((t) => {

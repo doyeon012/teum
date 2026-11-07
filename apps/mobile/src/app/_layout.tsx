@@ -5,7 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { usePushRouting } from '@/lib/push';
 import { SessionProvider } from '@/lib/session';
-import { colors } from '@/lib/theme';
+import { colors, WEB_FONT } from '@/lib/theme';
 import { ThemeProvider, useTheme } from '@/lib/theme-context';
 
 // 웹 전역 설정. 앱이 output single 이라 +html.tsx 가 안 쓰여서 여기서 붙인다.
@@ -20,8 +20,14 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
     'html, body { overscroll-behavior: none; }',
     'body { word-break: keep-all; overflow-wrap: anywhere; }',
     '[role="button"], button, a { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }',
+    `body, input, textarea { font-family: ${WEB_FONT}; }`,
   ].join('\n');
   document.head.appendChild(style);
+  // 글꼴(#131): Pretendard 가변 — public/fonts 에 직접 둔다(CSP font-src 'self'). 글자 묶음별로 쓰는 것만 받는다(dynamic subset, OFL)
+  const font = document.createElement('link');
+  font.rel = 'stylesheet';
+  font.href = '/fonts/pretendard/pretendardvariable-dynamic-subset.css';
+  document.head.appendChild(font);
   const viewport = document.querySelector('meta[name="viewport"]');
   if (viewport && !viewport.getAttribute('content')?.includes('viewport-fit')) {
     viewport.setAttribute('content', `${viewport.getAttribute('content')}, viewport-fit=cover`);

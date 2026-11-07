@@ -76,7 +76,7 @@ export default function ReviewScreen() {
             hitSlop={12}
             style={styles.back}
           >
-            <Text color="accent">‹ 뒤로</Text>
+            <Text kind="sub" color="accent">‹ 뒤로</Text>
           </Pressable>
           <Text kind="title">
             {d.firstWeek
@@ -182,7 +182,7 @@ export default function ReviewScreen() {
         {d.battle ? (
           <Card>
             <Text kind="strong">팀 대결</Text>
-            <Text kind="body2" color={d.battle.result === 'win' && d.battle.finalized ? 'accent' : 'ink'} num>
+            <Text kind="strong" color={d.battle.result === 'win' && d.battle.finalized ? 'accent' : 'ink'} num>
               {battleLine(d.battle, '우리 팀')}
             </Text>
           </Card>
@@ -233,7 +233,7 @@ function ResultRow({
   return (
     <View style={styles.result}>
       <View style={styles.catHead}>
-        <Text kind="body2" style={styles.grow}>
+        <Text kind="strong" style={styles.grow}>
           {ch.name}
         </Text>
         <Text kind="sub" color={ch.achievedRate !== null && ch.achievedRate >= 1 ? 'accent' : 'inkSub'} num>

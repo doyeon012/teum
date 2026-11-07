@@ -1,10 +1,16 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 
-import { colors } from '@/lib/theme';
-import { loadThemePref, saveThemePref, type ThemePref } from '@/lib/theme-store';
+import { colors, type TeumColor } from '@/lib/theme';
+import { loadTeumColor, loadThemePref, saveTeumColor, saveThemePref, type ThemePref } from '@/lib/theme-store';
 
-type Theme = { pref: ThemePref; scheme: 'light' | 'dark'; setPref: (p: ThemePref) => void };
+type Theme = {
+  pref: ThemePref;
+  scheme: 'light' | 'dark';
+  setPref: (p: ThemePref) => void;
+  color: TeumColor; // 틈 색(#131)
+  setColor: (c: TeumColor) => void;
+};
 const Ctx = createContext<Theme | null>(null);
 
 // 설정값(이 기기) + 기기 설정 → 실제 scheme 하나. 처음 값은 렌더 전에 동기로 읽어 첫 화면이 깜빡이지 않게(UI방향 "테마").
@@ -12,6 +18,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [pref, setPrefState] = useState<ThemePref>(loadThemePref);
   const device = useColorScheme() === 'dark' ? 'dark' : 'light';
   const scheme = pref === 'auto' ? device : pref;
+  const [color, setColorState] = useState<TeumColor>(loadTeumColor);
+  const setColor = useCallback((c: TeumColor) => {
+    saveTeumColor(c);
+    setColorState(c);
+  }, []);
 
   const setPref = useCallback((p: ThemePref) => {
     saveThemePref(p);
@@ -28,7 +39,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [pref, scheme]);
 
-  const value = useMemo(() => ({ pref, scheme, setPref }), [pref, scheme, setPref]);
+  const value = useMemo(() => ({ pref, scheme, setPref, color, setColor }), [pref, scheme, setPref, color, setColor]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -96,13 +96,13 @@ export default function NotifyScreen() {
             style={styles.back}
           >
             <Text kind="sub" color="accent">
-              ‹ 설정
+              ‹ 뒤로
             </Text>
           </Pressable>
         ) : null}
         <Text kind="title">{first ? '이 5가지만 알려드려요' : '알림'}</Text>
         <Text kind="sub" color="inkSub">
-          이 밖의 알림은 보내지 않아요. 시각은 눌러서 바꿀 수 있어요(정시)
+          알림은 이 5개만 보내요
         </Text>
 
         {/* 이 기기 상태 */}
@@ -117,7 +117,7 @@ export default function NotifyScreen() {
             </Text>
           ) : subscribed ? (
             <View style={styles.row}>
-              <Text kind="body2" style={styles.grow}>
+              <Text kind="strong" style={styles.grow}>
                 이 폰 · 알림 받는 중
               </Text>
               <Button kind="text" onPress={() => void test()} busy={busy === 'test'}>

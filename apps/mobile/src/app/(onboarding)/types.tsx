@@ -63,11 +63,11 @@ function TypesForm({ me }: { me: Me }) {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <Text kind="hero">나는?</Text>
+        <Text kind="title">나는?</Text>
         <Text color="inkSub">
           {editing
-            ? '유형은 시간표 칩과 추천에만 쓰여요. 바꿔도 시간표와 챌린지는 그대로예요.'
-            : '여러 개 골라도 돼요. 고른 대로 시간표 칩과 추천이 달라져요.'}
+            ? '바꿔도 시간표와 챌린지는 그대로예요'
+            : '여러 개 골라도 돼요'}
         </Text>
 
         <View style={styles.chips}>

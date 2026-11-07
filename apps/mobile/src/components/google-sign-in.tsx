@@ -35,7 +35,7 @@ export function GoogleSignIn(_props: Props) {
   return (
     <View style={styles.wrap}>
       <Text kind="sub" color="inkSub">
-        웹에서 로그인한 뒤 설정 › 앱에 연결에서 받은 8자리 코드를 넣어 주세요.
+        웹 설정 › 앱에 연결에서 받은 8자리 코드를 넣어 주세요
       </Text>
       <TextInput
         value={code}

@@ -1,53 +1,75 @@
 // docs/UI방향.md 의 토큰을 그대로 옮긴 것. 값을 바꾸면 문서부터 고친다.
+// (11-07 #131) 검정·회색 + 틈만 초록 — 버튼·칩·링크는 글자색(accent = ink), 색은 '채운 틈'(진행 바 · 비는 시간 띠 · 요일 막대 · 기록)에만(teum).
 export const colors = {
   light: {
-    bg: '#F2F4F6',
+    bg: '#F4F4F2',
     surface: '#FFFFFF',
-    ink: '#191F28',
-    inkSub: '#6B7684',
-    line: '#E5E8EB',
-    accent: '#3D5BD9',
+    ink: '#111111',
+    inkSub: '#767676', // 흰 바탕 4.5:1
+    line: '#E6E6E3',
+    accent: '#111111',
     onAccent: '#FFFFFF',
-    soft: '#EEF1FD',
-    ok: '#2E9E5B',
-    track: '#DDE1E6', // 진행 바 트랙 · 칩 테두리 (line 은 1.2:1 이라 0% 바가 안 보임, 10-21)
-    toastBg: '#191F28',
+    soft: '#F0F0EE',
+    ok: '#2F8F5B',
+    teum: '#2F8F5B',
+    track: '#E3E3E0', // 진행 바 트랙 · 칩 테두리
+    toastBg: '#111111',
     toastInk: '#FFFFFF',
-    cardBorder: 'transparent', // 다크에서만 1px
+    cardBorder: 'transparent',
   },
   dark: {
-    bg: '#17171C',
-    surface: '#222228',
-    ink: '#F2F3F5',
-    inkSub: '#9EA3AD',
-    line: '#33353B',
-    accent: '#8FA2FF',
-    onAccent: '#17171C',
-    soft: '#262B45',
+    bg: '#111111',
+    surface: '#1C1C1C',
+    ink: '#F2F2F2',
+    inkSub: '#9A9A9A',
+    line: '#2A2A2A',
+    accent: '#F2F2F2',
+    onAccent: '#111111',
+    soft: '#262626',
     ok: '#5CC98A',
-    track: '#3A3D45',
-    toastBg: '#F2F3F5',
-    toastInk: '#17171C',
-    cardBorder: '#33353B',
+    teum: '#5CC98A',
+    track: '#2E2E2E',
+    toastBg: '#F2F2F2',
+    toastInk: '#111111',
+    cardBorder: 'transparent', // 테두리 없이 면 밝기로만(토스식)
   },
 } as const;
 
+// 틈 색(#131, 11-07 도연 "각자 고를 수 있게") — 설정 › 화면에서 고르고 이 기기에만 저장. 채운 틈(teum)·다 채움(ok)에만 쓰인다.
+// 라이트 값은 흰 바탕에서 작은 글자('틈의 8%')로도 읽히게 어둡게 골랐다.
+export type TeumColor = 'green' | 'blue' | 'orange' | 'purple' | 'pink' | 'gray';
+export const TEUM_COLORS: { key: TeumColor; label: string; light: string; dark: string }[] = [
+  { key: 'green', label: '초록', light: '#2F8F5B', dark: '#5CC98A' },
+  { key: 'blue', label: '파랑', light: '#2563C9', dark: '#6EA0FF' },
+  { key: 'orange', label: '주황', light: '#C25E0C', dark: '#F2A25C' },
+  { key: 'purple', label: '보라', light: '#6F45C9', dark: '#B095FF' },
+  { key: 'pink', label: '분홍', light: '#C93A6E', dark: '#FF8FB5' },
+  { key: 'gray', label: '회색', light: '#5E5E5E', dark: '#BDBDBD' },
+];
+
 export type Palette = { [K in keyof (typeof colors)['light']]: string };
 
-export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32 } as const;
-export const radius = { s: 8, m: 12, l: 20, pill: 999 } as const;
-export const fontSize = { xs: 12, s: 13, body: 15, m: 17, l: 20, xl: 24, hero: 32 } as const;
+// 크기 한 단계 줄임(11-07 #131, 도연 "폰에서 다 크다 · 스크롤 최소") — 토스·큰 앱 기준: 제목 20 · 본문 14 · 카드 안쪽 14.
+export const space = { xs: 4, s: 8, m: 10, l: 14, xl: 20, xxl: 28 } as const;
+export const radius = { s: 6, m: 8, l: 12, pill: 999 } as const; // 덜 둥글게(#131): 카드 12 · 칩·버튼 8
+export const fontSize = { xs: 12, s: 13, body: 14, m: 15, l: 17, xl: 20, hero: 28 } as const;
+
+// 글꼴(#131): 웹은 Pretendard(public/fonts, 가변 굵기), 앱은 기기 기본(iOS SF·Apple SD 산돌고딕 / 안드로이드 Roboto·Noto) — 앱 빌드(#27) 때 같이 넣는다.
+export const WEB_FONT = "'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
 
 // 글자 변형 (UI방향 10-21). 숫자는 tabular.
+// 역할 고정(#131, 11-07 도연 "크기가 애매하게 섞임") — 탭 화면은 이 다섯만 쓴다:
+//   화면 제목 title · 핵심 숫자(타일) title2 · 항목 이름·버튼 strong · 칸 이름·설명·보조 숫자 sub(칸 이름은 inkSub) · 각주·축 글자 xs.
+//   hero·body2 는 회고·완료 화면처럼 한 화면에 숫자 하나만 크게 보여 줄 때만.
 export const text = {
-  hero: { fontSize: 32, fontWeight: '800' as const, lineHeight: 38 },
-  title: { fontSize: 24, fontWeight: '800' as const, lineHeight: 31 },
-  title2: { fontSize: 20, fontWeight: '700' as const, lineHeight: 26 },
-  body2: { fontSize: 17, fontWeight: '600' as const, lineHeight: 25 },
-  body: { fontSize: 15, fontWeight: '400' as const, lineHeight: 22 },
-  strong: { fontSize: 15, fontWeight: '700' as const, lineHeight: 22 },
-  sub: { fontSize: 13, fontWeight: '400' as const, lineHeight: 19 },
-  xs: { fontSize: 12, fontWeight: '400' as const, lineHeight: 17 },
+  hero: { fontSize: 28, fontWeight: '800' as const, lineHeight: 34 },
+  title: { fontSize: 20, fontWeight: '700' as const, lineHeight: 27 },
+  title2: { fontSize: 17, fontWeight: '700' as const, lineHeight: 23 },
+  body2: { fontSize: 15, fontWeight: '600' as const, lineHeight: 21 },
+  body: { fontSize: 14, fontWeight: '400' as const, lineHeight: 20 },
+  strong: { fontSize: 14, fontWeight: '600' as const, lineHeight: 20 },
+  sub: { fontSize: 13, fontWeight: '400' as const, lineHeight: 18 },
+  xs: { fontSize: 12, fontWeight: '400' as const, lineHeight: 16 },
 } as const;
 export type TextKind = keyof typeof text;
 

@@ -1,4 +1,4 @@
-// 12번 챌린지 탭의 '내 그룹'(#38): 그룹마다 이름·멤버·초대 링크 복사, 아직 안 들어간 그룹 챌린지 '같이 하기', 이 그룹 챌린지 만들기.
+// 12번 그룹 탭의 '내 그룹'(#38): 그룹마다 이름·멤버·초대 링크 복사, 아직 안 들어간 그룹 챌린지 '같이 하기', 이 그룹 챌린지 만들기.
 // #39: 그룹 챌린지마다 멤버 진행(이름순, 순위 없음)과 평균. 쉬는 사람 '—', 목표 전 '목표 전'.
 // #41: 카드 아래 '그룹 나가기'(확인 한 번) — 그룹 일은 카드 한곳에(설정 화면 대신, 11-02).
 // #40: 카드 맨 위 받은 응원(최근 3줄), 멤버 줄(나 말고) 아래 이모지 4개 — 같은 것 하루 한 번, 댓글 없음. 링크 다시 만들기는 주인만(그룹 카드 안 — 그룹 일은 한곳에, 11-02 결정).
@@ -105,7 +105,7 @@ export function CreateGroup({ onCreated }: { onCreated: () => void }) {
   );
 }
 
-function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }) {
+export function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }) {
   const c = usePalette();
   const [note, setNote] = useState<string | null>(null); // 복사 결과 한 줄
   const [shownUrl, setShownUrl] = useState<string | null>(null); // 복사 실패 땐 링크 글자를 보여 줌
@@ -169,26 +169,6 @@ function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }
         {members}
       </Text>
 
-      {/* 받은 응원(#40) — 사실만, 최근 3줄 */}
-      {group.cheers.length ? (
-        <View
-          style={[styles.cheers, { backgroundColor: c.soft }]}
-          accessibilityLabel={`받은 응원 ${group.cheers.length}개`}
-        >
-          {group.cheers.slice(0, 3).map((x, i) => (
-            <Text key={i} kind="xs" color="accent" numberOfLines={1}>
-              {x.emoji} {x.fromNickname} · {x.challengeName} · {dayKo(x.onDate)}
-            </Text>
-          ))}
-        </View>
-      ) : null}
-
-      {group.challenges.map((ch) => (
-        <ChallengeProgress key={ch.id} ch={ch} />
-      ))}
-
-      <BattleSection group={group} />
-
       <Button kind="secondary" onPress={() => void copy()}>
         초대 링크 복사
       </Button>
@@ -203,13 +183,37 @@ function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }
         </Text>
       ) : null}
 
-      <View style={styles.rowWrap}>
-        <Button
-          kind="text"
-          onPress={() => router.push({ pathname: '/challenges/new', params: { groupId: group.id } } as Href)}
+      {/* 받은 응원(#40) — 사실만, 최근 3줄 */}
+      {group.cheers.length ? (
+        <View
+          style={[styles.cheers, { backgroundColor: c.soft }]}
+          accessibilityLabel={`받은 응원 ${group.cheers.length}개`}
         >
-          + 이 그룹 챌린지
-        </Button>
+          {group.cheers.slice(0, 3).map((x, i) => (
+            <Text key={i} kind="xs" color="accent" numberOfLines={1}>
+              {x.emoji} {x.fromNickname} · {x.challengeName} · {dayKo(x.onDate)}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
+      {/* 같이 하는 챌린지(#39) — 남들 진행만. 내 목표·기록은 이번 주·홈 탭 */}
+      <Text kind="sub" color="inkSub" style={styles.label}>
+        같이 하는 챌린지
+      </Text>
+      {group.challenges.map((ch) => (
+        <ChallengeProgress key={ch.id} ch={ch} />
+      ))}
+      <Button
+        kind="text"
+        onPress={() => router.push({ pathname: '/challenges/new', params: { groupId: group.id } } as Href)}
+      >
+        + 같이 할 챌린지
+      </Button>
+
+      <BattleSection group={group} />
+
+      <View style={styles.rowWrap}>
         {group.isOwner && !confirmNew ? (
           <Button kind="text" onPress={() => setConfirmNew(true)}>
             링크 다시 만들기
@@ -262,7 +266,7 @@ function ChallengeProgress({ ch }: { ch: GroupChallenge }) {
   return (
     <View style={[styles.block, { borderColor: c.line }]}>
       <View style={styles.head}>
-        <Text kind="body2" style={styles.grow}>
+        <Text kind="strong" style={styles.grow}>
           {ch.name}
           <Text kind="xs" color="inkSub">
             {`  ${PERIOD_LABEL[ch.period]}`}
@@ -427,7 +431,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.m,
     minHeight: 44,
   },
-  block: { gap: space.s, borderTopWidth: 1, paddingTop: space.m },
+  label: { marginTop: space.s },
+  block: { gap: space.s, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.m },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 24 },
   name: { width: 104 },
   pct: { width: 40, textAlign: 'right' },

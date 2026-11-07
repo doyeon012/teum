@@ -113,12 +113,12 @@ export default function NewChallengeScreen() {
       </SafeAreaView>
     );
   }
-  if (editId && !list.data) return <Redirect href="/challenges" />; // 끝냈거나 남의 것
+  if (editId && !list.data) return <Redirect href="/week" />; // 끝냈거나 남의 것
   // 참여 모드: 내 그룹들의 챌린지 중 그것(그룹 이름과 함께). 없으면(그룹 밖·끝난 챌린지) 챌린지 탭으로
   const myGroups = groups.data ?? [];
   const joinTarget = joinId ? findGroupChallenge(myGroups, joinId) : null;
   if (joinId && !joinTarget)
-    return <Redirect href={me?.types === null || hasTimetable === false ? ('/' as Href) : '/challenges'} />;
+    return <Redirect href={me?.types === null || hasTimetable === false ? ('/' as Href) : '/week'} />;
   const groupId =
     typeof params.groupId === 'string' && myGroups.some((g) => g.id === params.groupId) ? params.groupId : null;
   return (
@@ -245,8 +245,8 @@ function ChallengeForm({
       ? router.replace('/' as Href)
       : router.canGoBack()
         ? router.back()
-        : router.replace('/challenges');
-  const afterDone = () => (join && !needsOnboarding ? router.replace('/challenges') : goBack());
+        : router.replace('/week');
+  const afterDone = () => (join && !needsOnboarding ? router.replace('/week') : goBack());
 
   const submit = async () => {
     const trimmed = name.trim();
@@ -318,7 +318,7 @@ function ChallengeForm({
     setErr(null);
     try {
       await archiveChallenge(initial.id);
-      router.replace('/challenges');
+      router.replace('/week');
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : '끝내지 못했어요');
       setBusy(false);
@@ -345,7 +345,7 @@ function ChallengeForm({
             <Text kind="sub" color="inkSub">
               {p
                 ? `${PERIOD_LABEL[done.challenge.period]} 목표 ${targetText(done.challenge.measure, p.target, p.minSessionMinutes)}`
-                : '이미 같이 하고 있어요. 이번 목표는 챌린지 탭에서 정해요'}
+                : '이미 같이 하고 있어요. 이번 목표는 이번 주 탭에서 정해요'}
             </Text>
             {donePct !== null && !done.challenge.isHabit && done.challenge.measure !== 'count' ? (
               <TeumRatio percent={donePct} />
@@ -379,7 +379,7 @@ function ChallengeForm({
               ) : null}
             </>
           ) : null}
-          <Button onPress={afterDone}>{join && needsOnboarding ? '내 틈 알아보기' : '챌린지 탭으로'}</Button>
+          <Button onPress={afterDone}>{join && needsOnboarding ? '내 틈 알아보기' : '이번 주 탭으로'}</Button>
         </View>
       </SafeAreaView>
     );
@@ -396,17 +396,17 @@ function ChallengeForm({
             hitSlop={12}
             style={styles.back}
           >
-            <Text color="accent">‹ 챌린지</Text>
+            <Text kind="sub" color="accent">‹ 뒤로</Text>
           </Pressable>
           <Text kind="title">{join ? '같이 하기' : edit ? '챌린지 고치기' : '챌린지 만들기'}</Text>
           <Text kind="sub" color="inkSub">
             {join
-              ? `${joinTarget.groupName} 챌린지예요. 목표는 각자 — 내 틈에 맞춰 정해요`
+              ? `${joinTarget.groupName}에서 같이 하는 챌린지예요. 목표는 각자 정해요`
               : ownerOnly
                 ? '그룹 챌린지는 만든 사람이 이름을 정해요. 내 목표만 바꿀 수 있어요'
                 : edit
                   ? '측정·기간은 못 바꿔요(지난 달성률 보호) — 바꾸려면 새로 만들어요'
-                  : '이번 주 틈 중 얼마를 쓸지 정해요.'}
+                  : '이번 주 틈 중 얼마를 쓸지 정해요'}
           </Text>
         </View>
 
@@ -458,7 +458,7 @@ function ChallengeForm({
             </View>
             <Text kind="xs" color="inkSub">
               {groups.length === 0
-                ? '같이 할 사람이 있으면 챌린지 탭에서 그룹을 먼저 만들어요'
+                ? '같이 할 사람이 있으면 ‘그룹’ 탭에서 그룹을 먼저 만들어요'
                 : groupId
                   ? '그룹 사람들이 같이 할 수 있어요. 목표는 각자 정해요'
                   : '나만 보는 챌린지예요'}
@@ -475,7 +475,7 @@ function ChallengeForm({
           <Card>
             <Text kind="strong">카테고리</Text>
             <Text kind="xs" color="inkSub">
-              없어도 돼요. 소분류가 있으면 대분류를 누르면 보여요.
+              없어도 돼요
             </Text>
             <CategoryPicker
               tops={cats}
@@ -492,7 +492,7 @@ function ChallengeForm({
           <Card>
             <Text kind="strong">언제 할까요</Text>
             <Text kind="xs" color="inkSub">
-              고르면 그 틈에 오늘 화면이 이 챌린지를 권해요
+              고르면 그 시간에 홈에서 알려 줘요
             </Text>
             <View style={styles.chips}>
               <Chip label="아무 때나" on={whenHint === null} onPress={() => setWhenHint(null)} />
@@ -508,7 +508,7 @@ function ChallengeForm({
           <Card>
             <Text kind="strong">이번 달 목표에 연결</Text>
             <Text kind="xs" color="inkSub">
-              선택이에요. 연결하면 이 챌린지 시간이 월 목표 아래 쌓여요
+              이으면 이 시간이 월 목표에 쌓여요
             </Text>
             <View style={styles.chips}>
               <Chip label="연결 안 함" on={goalId === null} onPress={() => setGoalId(null)} />
@@ -577,7 +577,7 @@ function ChallengeForm({
               />
             </View>
             <Text kind="xs" color="inkSub">
-              시간이 거의 안 드는 일(물 마시기·스트레칭)은 틈을 안 쓰는 걸로 쳐요
+              물 마시기처럼 금방 끝나는 일은 틈에서 안 빼요
             </Text>
           </Card>
         ) : null}
@@ -619,15 +619,15 @@ function ChallengeForm({
           ) : null}
           {isHabit ? (
             <Text kind="xs" color="inkSub">
-              습관은 틈을 쓰지 않는 걸로 쳐요
+              습관은 틈에서 안 빼요
             </Text>
           ) : measure === 'count' ? (
             <Text kind="xs" color="inkSub">
-              횟수만 세면 틈 대비 %는 안 나와요. 보고 싶으면 ‘횟수 + 최소’로
+              횟수만 세면 틈의 %는 안 나와요
             </Text>
           ) : weekGap === null ? (
             <Text kind="xs" color="inkSub">
-              시간표를 넣으면 틈 기준 추천이 보여요
+              시간표를 넣으면 추천이 보여요
             </Text>
           ) : null}
           {overGap ? <Warn>틈보다 큰 목표예요. 그대로 만들어도 돼요</Warn> : null}
@@ -760,7 +760,7 @@ function Stepper({
       </View>
       <View style={styles.row}>
         {btn('−', onDec, '줄이기')}
-        <Text kind="body2" num style={styles.value} accessibilityLiveRegion="polite">
+        <Text kind="strong" num style={styles.value} accessibilityLiveRegion="polite">
           {text}
         </Text>
         {btn('+', onInc, '늘리기')}

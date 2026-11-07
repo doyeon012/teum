@@ -32,5 +32,5 @@ export function QuickAdd({ options, onPick, disabled }: { options: QuickAddOptio
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
-  item: { flexGrow: 1, flexBasis: 64, minHeight: 44, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center' },
+  item: { flexGrow: 1, flexBasis: 64, minHeight: 40, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center' },
 });

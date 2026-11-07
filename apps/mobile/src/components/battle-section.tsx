@@ -1,5 +1,5 @@
 // 그룹 카드의 '팀 대결' 칸(#42). 팀 단위만 — 개인 순위 없음. 점수·결과는 #43.
-// 없으면 주인에게 '다른 팀에 대결 신청'(평균 · 챌린지 하나 → 초대 링크), 초대 중이면 링크 복사·취소, 수락됐으면 상대·시작 주·그만두기(주인).
+// 없으면 주인에게 '다른 그룹에 대결 신청'(평균 · 챌린지 하나 → 초대 링크), 초대 중이면 링크 복사·취소, 수락됐으면 상대·시작 주·그만두기(주인).
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -7,7 +7,7 @@ import { Button, Chip, Text } from '@/components/ui';
 import { ApiError, type Battle, createBattle, getGroupBattle, type Group, stopBattle } from '@/lib/api';
 import { battleLine, pct } from '@/lib/battle';
 import { battleUrl, shareInvite } from '@/lib/invite';
-import { radius, space } from '@/lib/theme';
+import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 
@@ -56,17 +56,17 @@ export function BattleSection({ group }: { group: Group }) {
 
   return (
     <View style={[styles.box, { borderColor: c.line }]}>
-      <Text kind="strong">팀 대결</Text>
+      <Text kind="strong">다른 그룹과 대결</Text>
       {!b ? (
         !canStart ? (
           <Text kind="xs" color="inkSub">
             {group.isOwner
-              ? '2명 이상이면 다른 팀과 대결할 수 있어요'
-              : '그룹 주인이 다른 팀에 대결을 신청할 수 있어요'}
+              ? '2명부터 다른 그룹과 한 주 겨룰 수 있어요'
+              : '그룹 주인이 다른 그룹에 대결을 신청할 수 있어요'}
           </Text>
         ) : !open ? (
           <Button kind="text" onPress={() => setOpen(true)}>
-            다른 팀에 대결 신청
+            다른 그룹에 대결 신청
           </Button>
         ) : (
           <View style={styles.form}>
@@ -138,7 +138,7 @@ export function BattleSection({ group }: { group: Group }) {
         </>
       ) : (
         <>
-          <Text kind="body2">
+          <Text kind="strong">
             vs {b.opponent?.name ?? '상대 팀'}
             <Text kind="xs" color="inkSub">
               {`  ${b.opponent?.memberCount ?? 0}명`}
@@ -246,7 +246,7 @@ export function BattleSection({ group }: { group: Group }) {
 }
 
 const styles = StyleSheet.create({
-  box: { gap: space.s, borderTopWidth: 1, paddingTop: space.m, borderRadius: radius.m },
+  box: { gap: space.s, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.m },
   form: { gap: space.s },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   rowEnd: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.s, flexWrap: 'wrap' },

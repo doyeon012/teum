@@ -77,7 +77,7 @@ export function WeekTimeline({
                   accessibilityLabel={`${DAY_NAMES[day]} ${s.rec.challengeName} ${clockKo(s.rec.startedAt)}부터 ${minutesKo(s.rec.minutes)}, 고치기`}
                   style={[
                     styles.rec,
-                    { top: top(s.start), height: Math.max(4, (s.end - s.start) * (HOUR_PX / 60)), backgroundColor: c.accent },
+                    { top: top(s.start), height: Math.max(4, (s.end - s.start) * (HOUR_PX / 60)), backgroundColor: c.teum },
                   ]}
                 >
                   {(s.end - s.start) * (HOUR_PX / 60) >= 14 && !s.cont ? (
@@ -95,7 +95,7 @@ export function WeekTimeline({
         <Text kind="xs" color="inkSub">
           빈 틈
         </Text>
-        <View style={[styles.swatch, { backgroundColor: c.accent }]} />
+        <View style={[styles.swatch, { backgroundColor: c.teum }]} />
         <Text kind="xs" color="inkSub">
           채운 기록 · 누르면 고치기
         </Text>

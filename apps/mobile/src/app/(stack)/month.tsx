@@ -73,7 +73,7 @@ export default function MonthScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/challenges'))} accessibilityRole="button" accessibilityLabel="뒤로" style={styles.back}>
+        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/week'))} accessibilityRole="button" accessibilityLabel="뒤로" style={styles.back}>
           <Text kind="sub" color="accent">
             ‹ 뒤로
           </Text>
@@ -91,7 +91,7 @@ export default function MonthScreen() {
             {r.goals.map((g) => (
               <View key={g.id} style={styles.pastRow}>
                 <View style={styles.grow}>
-                  <Text kind="body2">{g.sentence}</Text>
+                  <Text kind="strong">{g.sentence}</Text>
                   <Text kind="xs" color="inkSub" num>
                     {goalProgressText(g.minutes, g.count, g.target, g.unit)}
                     {g.challenges.length ? ` · ${g.challenges.join(', ')}` : ''}
@@ -107,7 +107,7 @@ export default function MonthScreen() {
             {r.challenges.map((ch) => (
               <View key={ch.id} style={styles.monthCh}>
                 <View style={styles.rowBetween}>
-                  <Text kind="body2">{ch.name}</Text>
+                  <Text kind="strong">{ch.name}</Text>
                   <Text kind="sub" color="inkSub" num>
                     {ch.measure === 'time' && !ch.isHabit ? `${minutesKo(ch.progress)} / ${minutesKo(ch.target)}` : `${ch.progress} / ${ch.target}회`}
                   </Text>
@@ -121,13 +121,13 @@ export default function MonthScreen() {
         {/* 2 그 달 목표 */}
         <Text kind="title">{monthLabel(month)}엔 뭘 하고 싶어요?</Text>
         <Text kind="sub" color="inkSub">
-          문장만 써도 돼요. 숫자는 선택이에요. 챌린지를 만들 때 연결하면 시간이 여기 쌓여요
+          문장만 써도 돼요. 챌린지와 이으면 시간이 쌓여요
         </Text>
         {list.map((g) => (
           <Card key={g.id}>
             <View style={styles.rowBetween}>
               <View style={styles.grow}>
-                <Text kind="body2">{g.sentence}</Text>
+                <Text kind="strong">{g.sentence}</Text>
                 <Text kind="xs" color="inkSub" num>
                   {goalTargetText(g.target, g.unit) ?? '숫자 없음'}
                   {g.doneAt ? ' · 끝냈어요 ✓' : ''}
@@ -145,7 +145,7 @@ export default function MonthScreen() {
             {confirmDelete === g.id ? (
               <View style={styles.rowEnd}>
                 <Text kind="xs" color="inkSub" style={styles.grow}>
-                  지우면 연결된 챌린지는 그대로, 연결만 풀려요
+                  지워도 챌린지는 그대로 있어요
                 </Text>
                 <Button kind="text" onPress={() => setConfirmDelete(null)} disabled={busy}>
                   취소
@@ -181,7 +181,7 @@ export default function MonthScreen() {
         ) : null}
 
         {/* 4 첫 주로 */}
-        <Button onPress={() => router.navigate('/challenges')}>{month === thisMonth ? '이번 주 챌린지 정하러 가기' : `${monthLabel(month)} 첫 주 정하러 가기`}</Button>
+        <Button onPress={() => router.navigate('/week')}>{month === thisMonth ? '이번 주 챌린지 정하러 가기' : `${monthLabel(month)} 첫 주 정하러 가기`}</Button>
       </ScrollView>
 
       {editing ? (
@@ -256,7 +256,7 @@ function GoalSheet({ goal, onClose, onSave }: { goal: MonthlyGoal | null; onClos
             accessibilityLabel={unit === 'minutes' ? '몇 시간' : '몇 회'}
             style={[...inputStyle, styles.num]}
           />
-          <Text kind="body2">{unit === 'minutes' ? '시간' : '회'}</Text>
+          <Text kind="strong">{unit === 'minutes' ? '시간' : '회'}</Text>
         </View>
       ) : null}
     </Sheet>

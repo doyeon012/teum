@@ -53,11 +53,11 @@ export default function InquiryScreen() {
             hitSlop={12}
             style={styles.back}
           >
-            <Text color="accent">‹ 설정</Text>
+            <Text kind="sub" color="accent">‹ 뒤로</Text>
           </Pressable>
           <Text kind="title">문의하기</Text>
           <Text kind="sub" color="inkSub">
-            막히거나 바라는 게 있으면 여기로. 읽고 답할게요.
+            막히는 거나 바라는 거 편하게 적어 주세요
           </Text>
         </View>
 
@@ -87,7 +87,7 @@ export default function InquiryScreen() {
             {body.length} / {BODY_MAX}
           </Text>
           <Text kind="xs" color="inkSub">
-            보내면 이 폰 정보(앱 버전·기기)가 같이 가요. 기록 내용은 안 가요.
+            앱 버전과 기기만 같이 가요. 기록은 안 가요
           </Text>
           <View accessibilityLiveRegion="polite" aria-live="polite">
             {err ? <Warn>{err}</Warn> : null}
@@ -105,7 +105,7 @@ export default function InquiryScreen() {
             <Loading error={list.error} onRetry={list.reload} />
           ) : list.items.length === 0 ? (
             <Text kind="sub" color="inkSub">
-              궁금한 게 생기면 여기로
+              아직 보낸 문의가 없어요
             </Text>
           ) : (
             list.items.map((i) => {

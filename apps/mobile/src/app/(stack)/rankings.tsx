@@ -34,7 +34,7 @@ export default function RankingsScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
         <Pressable
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/challenges'))}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/groups'))}
           accessibilityRole="button"
           accessibilityLabel="뒤로"
           style={styles.back}
@@ -91,7 +91,7 @@ export default function RankingsScreen() {
             {r.data.total < 2 ? (
               <Card>
                 <Text kind="sub">같이 할 사람을 초대하면 순위가 생겨요</Text>
-                <Pressable onPress={() => router.push('/challenges')} accessibilityRole="button" style={styles.back}>
+                <Pressable onPress={() => router.push('/groups')} accessibilityRole="button" style={styles.back}>
                   <Text kind="sub" color="accent">
                     그룹에서 초대 링크 보내기 ›
                   </Text>
