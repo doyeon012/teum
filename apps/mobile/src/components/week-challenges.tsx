@@ -116,7 +116,7 @@ export function WeekChallenges({ week }: { week: ApiState<ChallengesWeek> }) {
         ))}
         {d.challenges.length > SHOW ? (
           <Button kind="text" onPress={() => setAll((v) => !v)}>
-            {all ? '접기' : `모두 보기 (${d.challenges.length})`}
+            {all ? '접기' : `${d.challenges.length - SHOW}개 더 보기`}
           </Button>
         ) : null}
         {!d.challenges.length && recs.length ? (
