@@ -8,7 +8,7 @@ export function Section({ title, children }: { title?: string; children: ReactNo
   return (
     <View style={styles.section}>
       {title ? (
-        <Text kind="sub" color="inkSub" style={styles.sectionTitle}>
+        <Text kind="title2" style={styles.sectionTitle}>
           {title}
         </Text>
       ) : null}
@@ -19,5 +19,5 @@ export function Section({ title, children }: { title?: string; children: ReactNo
 
 const styles = StyleSheet.create({
   section: { gap: 0 },
-  sectionTitle: { marginBottom: 2 },
+  sectionTitle: { marginBottom: 4 },
 });

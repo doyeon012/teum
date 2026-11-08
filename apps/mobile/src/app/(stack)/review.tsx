@@ -7,6 +7,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, Chip, ListRow, Loading, Pressable, ProgressBar, Section, Text } from '@/components/ui';
+import { FEATURES } from '@/lib/features';
 import { ApiError, getReview, type ReviewChallenge, submitReview } from '@/lib/api';
 import { kstMondayOf, kstToday } from '@/lib/challenge-draft';
 import { adjustLine, initialChoices, resultLine, streakLine, weekRangeKo } from '@/lib/review';
@@ -179,7 +180,7 @@ export default function ReviewScreen() {
         ) : null}
 
         {/* 월 마지막 주(다음 주 목요일이 다른 달)면 월 회고 + 다음 달 목표(17번, #37) */}
-        {isLastWeekOfMonth(d.weekStart) ? (
+        {FEATURES.monthlyGoals && isLastWeekOfMonth(d.weekStart) ? (
           <Card style={styles.monthCard}>
             <ListRow
               first

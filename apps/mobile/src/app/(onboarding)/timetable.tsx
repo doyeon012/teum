@@ -20,6 +20,7 @@ import {
   type Timetable,
   updateTimetable,
 } from '@/lib/api';
+import { FEATURES } from '@/lib/features';
 import { useSession } from '@/lib/session';
 import { radius, space, text } from '@/lib/theme';
 import {
@@ -74,7 +75,7 @@ export default function TimetableScreen() {
       <Editor
         key={current?.id ?? 'new'}
         current={current}
-        onOpenList={all.length ? () => setListOpen(true) : undefined}
+        onOpenList={FEATURES.multiTimetable && all.length ? () => setListOpen(true) : undefined}
       />
       {listOpen ? (
         <TimetableListSheet

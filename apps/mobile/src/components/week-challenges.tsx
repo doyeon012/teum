@@ -6,6 +6,7 @@ import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button, Card, Chip, ListRow, Loading, Pressable, Text } from '@/components/ui';
+import { FEATURES } from '@/lib/features';
 import { ApiError, type ChallengeCard, type ChallengesWeek, continueWeek, dismissSuggestion, getMonthlyGoals } from '@/lib/api';
 import { monthLabel } from '@/lib/month';
 import { PERIOD_LABEL, percentOfGap } from '@/lib/challenge-draft';
@@ -20,7 +21,7 @@ import { USER_TYPE_OPTIONS } from '@/lib/user-types';
 // week: 이번 주 탭이 부른 GET /challenges — 틈 사용량은 위 숫자 타일이 같이 쓴다(#131)
 const SHOW = 4;
 
-export function WeekChallenges({ week }: { week: ApiState<ChallengesWeek> }) {
+export function WeekChallenges({ week, full = false }: { week: ApiState<ChallengesWeek>; full?: boolean }) {
   const c = usePalette();
   const { me } = useSession();
   const goals = useApi((signal) => getMonthlyGoals('current', signal)); // 6 이번 달 목표(#37) — 실패하면 칸만 숨김
@@ -69,7 +70,7 @@ export function WeekChallenges({ week }: { week: ApiState<ChallengesWeek> }) {
     }
   };
 
-  const sg = d.suggestion;
+  const sg = FEATURES.suggestion ? d.suggestion : null; // 덤(#139)
   const openSuggestion = () =>
     sg &&
     router.push({
@@ -105,16 +106,16 @@ export function WeekChallenges({ week }: { week: ApiState<ChallengesWeek> }) {
         <Text kind="sub" color="inkSub">
           {d.challenges.length ? `이번 주 챌린지 ${d.challenges.length}` : '이번 주 챌린지'}
         </Text>
-        {(all ? d.challenges : d.challenges.slice(0, SHOW)).map((ch, i) => (
+        {(all || full ? d.challenges : d.challenges.slice(0, SHOW)).map((ch, i) => (
           <ChallengeRow
             key={ch.id}
             ch={ch}
             gap={gap}
             first={i === 0}
-            goalName={goals.data?.goals.find((g) => g.id === ch.myPeriod?.monthlyGoalId)?.sentence}
+            goalName={FEATURES.monthlyGoals ? goals.data?.goals.find((g) => g.id === ch.myPeriod?.monthlyGoalId)?.sentence : undefined}
           />
         ))}
-        {d.challenges.length > SHOW ? (
+        {!full && d.challenges.length > SHOW ? (
           <Button kind="text" onPress={() => setAll((v) => !v)}>
             {all ? '접기' : `${d.challenges.length - SHOW}개 더 보기`}
           </Button>
@@ -167,7 +168,7 @@ export function WeekChallenges({ week }: { week: ApiState<ChallengesWeek> }) {
         ) : null}
         <ListRow title="+ 챌린지 추가" accent onPress={() => router.push('/challenges/new')} />
         {/* 6 이번 달 목표(#37, 선택) · 지난주 돌아보기 — 같은 카드 맨 아래 줄 */}
-        {goals.data ? (
+        {FEATURES.monthlyGoals && goals.data ? (
           <ListRow
             title={`${monthLabel(goals.data.month)} 목표`}
             sub={

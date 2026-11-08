@@ -74,7 +74,7 @@ export default function MonthScreen() {
       <ScrollView contentContainerStyle={styles.pad}>
         <View>
           <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/week'))}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/challenges'))}
             accessibilityRole="button"
             accessibilityLabel="뒤로"
             hitSlop={12}
@@ -171,7 +171,7 @@ export default function MonthScreen() {
         ) : null}
 
         {/* 3 첫 주로 */}
-        <Button onPress={() => router.navigate('/week')}>{month === thisMonth ? '이번 주 챌린지 정하러 가기' : `${monthLabel(month)} 첫 주 정하러 가기`}</Button>
+        <Button onPress={() => router.navigate('/challenges')}>{month === thisMonth ? '이번 주 챌린지 정하러 가기' : `${monthLabel(month)} 첫 주 정하러 가기`}</Button>
       </ScrollView>
 
       {editing ? (

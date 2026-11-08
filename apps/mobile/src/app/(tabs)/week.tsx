@@ -1,5 +1,5 @@
 // 6 이번 주 틈 — GET /v1/weeks/current (화면별데이터 6번, grill 10-23). 틈이 엔진이라는 게 드러나는 첫 화면.
-// (11-07 #131 토스식) 요약 한 카드: 틈 · 챌린지로 정한 바 · 요일 7칸(누르면 그날 비는 시간) → 8번 내 챌린지 목록(WeekChallenges).
+// (#139) 이번 주 탭 = 틈만: 요약 한 카드(틈 · 챌린지로 정한 바 · 요일 7칸) → 챌린지 탭으로 가는 줄 하나.
 // 요약 카드 맨 아래 한 줄: 묶음 · '기록 타임라인'(16번). '이번 주 바꾸기'는 제목 옆 버튼 → 시트(7번 예외 · 근무표 · 이번 주 시간표 · 다음 주부터 시간표 · 쉬어가기).
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
@@ -10,11 +10,11 @@ import { AdjustSheet } from '@/components/adjust-sheet';
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { RestBanner, RestToggle } from '@/components/rest-week';
 import { Card, ListRow, Loading, Pressable, ProgressBar, Sheet, Text } from '@/components/ui';
-import { WeekChallenges } from '@/components/week-challenges';
 import { WeekExceptionsSheet } from '@/components/week-exceptions-sheet';
 import { WeekTimeline } from '@/components/week-timeline';
 import { WeekTimetableSheet } from '@/components/week-timetable-sheet';
 import { WeekShiftsSheet } from '@/components/week-shifts-sheet';
+import { FEATURES } from '@/lib/features';
 import { useSession } from '@/lib/session';
 import type { Adjustment } from '@/lib/adjust';
 import { ApiError, type GapPiece, getChallenges, getWeek } from '@/lib/api';
@@ -182,8 +182,17 @@ export default function WeekScreen() {
           {mode === 'timeline' ? <Timeline weekStart={week.data.weekStart} pieces={gap.pieces} /> : null}
         </Card>
 
-        {/* 8 내 챌린지 — 요약 바로 아래(#131) */}
-        <WeekChallenges week={ch} />
+        {/* 챌린지는 자기 탭으로(#139) — 여기선 정한 시간만 보고 넘어가는 줄 하나 */}
+        {ch.data ? (
+          <Card>
+            <ListRow
+              first
+              title={`이번 주 챌린지 ${ch.data.challenges.length}개`}
+              right={`${minutesKo(ch.data.usedMinutes)} 정함`}
+              onPress={() => router.navigate('/challenges')}
+            />
+          </Card>
+        ) : null}
       </ScrollView>
       <Sheet open={changeOpen} onClose={() => setChangeOpen(false)} title="이번 주 바꾸기">
         <View>
@@ -196,7 +205,7 @@ export default function WeekScreen() {
               setExOpen(true);
             }}
           />
-          {me?.types?.includes('shift') || week.data.shifts.length ? (
+          {FEATURES.shifts && (me?.types?.includes('shift') || week.data.shifts.length) ? (
             <ListRow
               title="이번 주 근무표"
               right={week.data.shifts.length ? week.data.shifts.map((x) => x.code).join(' ') : undefined}
@@ -210,7 +219,7 @@ export default function WeekScreen() {
               }
             />
           ) : null}
-          {!week.data.finalizedAt ? (
+          {FEATURES.multiTimetable && !week.data.finalizedAt ? (
             <ListRow
               title="이번 주 시간표 바꾸기"
               right={week.data.timetableName}

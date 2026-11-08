@@ -1,4 +1,4 @@
-// 아래 탭 4개(11-07 #131): 홈(오늘 기록) / 이번 주(틈 + 내 챌린지 = 내 계획) / 그룹(다른 사람: 그룹·남들 진행·대결·순위·응원) / 설정.
+// 아래 탭 5개(11-08 #139): 홈(지금 · 기록) / 이번 주(틈) / 챌린지(내 목표 목록) / 그룹(다른 사람) / 설정. 탭마다 질문 하나.
 // 기준 하나 — 내 목표·기록은 홈·이번 주, 남과 얽힌 건 그룹. 자주 여는 순서대로 왼쪽부터.
 // 아이콘 라이브러리 없이 글자 탭(가볍게, 10-24). 로그인·시간표 분기는 index.tsx 가 한다.
 import { Redirect, Tabs } from 'expo-router';
@@ -17,6 +17,7 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>
 const TABS = [
   { name: 'today', title: '홈' },
   { name: 'week', title: '이번 주' },
+  { name: 'challenges', title: '챌린지' },
   { name: 'groups', title: '그룹' },
   { name: 'settings', title: '설정' },
 ] as const;
