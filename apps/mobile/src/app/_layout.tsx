@@ -1,11 +1,13 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Platform, StyleSheet } from 'react-native';
+import { type ReactNode } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { usePushRouting } from '@/lib/push';
 import { SessionProvider } from '@/lib/session';
-import { colors, WEB_FONT } from '@/lib/theme';
+import { APP_MAX_WIDTH, colors, WEB_FONT } from '@/lib/theme';
+import { usePalette } from '@/lib/use-palette';
 import { ThemeProvider, useTheme } from '@/lib/theme-context';
 
 // 웹 전역 설정. 앱이 output single 이라 +html.tsx 가 안 쓰여서 여기서 붙인다.
@@ -48,13 +50,21 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <ThemeProvider>
         <SessionProvider>
-          <Stack screenOptions={{ headerShown: false }} />
+          <AppFrame>
+            <Stack screenOptions={{ headerShown: false }} />
+          </AppFrame>
           <ThemedStatusBar />
           <PushRouting />
         </SessionProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
   );
+}
+
+// 넓은 화면(태블릿·PC 웹)에서도 폰 폭으로 가운데(#139) — 탭 바·고정 기록 줄까지 같이. 폰에선 그대로 꽉 참
+function AppFrame({ children }: { children: ReactNode }) {
+  const c = usePalette();
+  return <View style={[styles.frame, { backgroundColor: c.bg }]}>{children}</View>;
 }
 
 // 알림을 눌러 열면 그 화면으로(#28, 앱만 — 웹은 빈 함수)
@@ -68,4 +78,7 @@ function ThemedStatusBar() {
   return <StatusBar style={useTheme().scheme === 'dark' ? 'light' : 'dark'} />;
 }
 
-const styles = StyleSheet.create({ root: { flex: 1 } });
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  frame: { flex: 1, width: '100%', maxWidth: APP_MAX_WIDTH, alignSelf: 'center' },
+});

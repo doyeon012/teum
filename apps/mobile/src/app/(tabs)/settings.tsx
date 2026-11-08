@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LinkCodeRow, Section } from '@/components/settings-parts';
 import { Chip, ListRow, Pressable, Text } from '@/components/ui';
+import { FEATURES } from '@/lib/features';
 import { ApiError, getNotificationPrefs, getReview, getTimetables } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { space, TEUM_COLORS } from '@/lib/theme';
@@ -146,7 +147,7 @@ export default function SettingsScreen() {
         <Section title="도움">
           <ListRow first title="카테고리" onPress={() => router.push('/categories')} />
           <ListRow title="문의하기" onPress={() => router.push('/inquiry')} />
-          {Platform.OS === 'web' ? <LinkCodeRow /> : null}
+          {FEATURES.linkCode && Platform.OS === 'web' ? <LinkCodeRow /> : null}
           {me.role === 'admin' ? <ListRow title="관리자" onPress={() => router.push('/admin/users')} /> : null}
         </Section>
 

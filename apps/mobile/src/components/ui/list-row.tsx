@@ -34,7 +34,7 @@ export function ListRow({
       style={[styles.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
     >
       <View style={styles.left}>
-        <Text kind="strong" color={accent ? 'accent' : 'ink'} numberOfLines={1}>
+        <Text kind="body2" color={accent ? 'accent' : 'ink'} numberOfLines={1}>
           {title}
         </Text>
         {sub ? (
@@ -60,6 +60,6 @@ export function ListRow({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 46, paddingVertical: space.s },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 52, paddingVertical: space.s },
   left: { flex: 1, gap: 2 },
 });

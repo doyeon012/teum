@@ -50,6 +50,9 @@ export const TEUM_COLORS: { key: TeumColor; label: string; light: string; dark: 
 export type Palette = { [K in keyof (typeof colors)['light']]: string };
 
 // 크기 한 단계 줄임(11-07 #131, 도연 "폰에서 다 크다 · 스크롤 최소") — 토스·큰 앱 기준: 제목 20 · 본문 14 · 카드 안쪽 14.
+// 앱 폭 상한(#139) — 태블릿·PC 웹에서 끝까지 늘어나지 않게 폰 폭으로 가운데
+export const APP_MAX_WIDTH = 560;
+
 export const space = { xs: 4, s: 8, m: 10, l: 14, xl: 20, xxl: 28 } as const;
 export const radius = { s: 6, m: 8, l: 12, pill: 999 } as const; // 덜 둥글게(#131): 카드 12 · 칩·버튼 8
 export const fontSize = { xs: 12, s: 13, body: 14, m: 15, l: 17, xl: 20, hero: 28 } as const;
@@ -58,16 +61,15 @@ export const fontSize = { xs: 12, s: 13, body: 14, m: 15, l: 17, xl: 20, hero: 2
 export const WEB_FONT = "'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
 
 // 글자 변형 (UI방향 10-21). 숫자는 tabular.
-// 역할 고정(#131, 11-07 도연 "크기가 애매하게 섞임") — 탭 화면은 이 다섯만 쓴다:
-//   화면 제목 title · 핵심 숫자(타일) title2 · 항목 이름·버튼 strong · 칸 이름·설명·보조 숫자 sub(칸 이름은 inkSub) · 각주·축 글자 xs.
-//   hero·body2 는 회고·완료 화면처럼 한 화면에 숫자 하나만 크게 보여 줄 때만.
+// 역할 고정(#139, 11-08 도연 "가독성 — 눈이 걸릴 데가 없음"): 크기 차이로 위계를 만든다.
+//   핵심 숫자 hero 28(화면마다 하나) · 화면 제목 title 22 · 칸 제목 title2 17 · 목록 항목 이름 body2 16 · 본문·버튼 strong/body 15 · 보조 sub 13 · 각주·축 xs 12.
 export const text = {
-  hero: { fontSize: 28, fontWeight: '800' as const, lineHeight: 34 },
-  title: { fontSize: 20, fontWeight: '700' as const, lineHeight: 27 },
-  title2: { fontSize: 17, fontWeight: '700' as const, lineHeight: 23 },
-  body2: { fontSize: 15, fontWeight: '600' as const, lineHeight: 21 },
-  body: { fontSize: 14, fontWeight: '400' as const, lineHeight: 20 },
-  strong: { fontSize: 14, fontWeight: '600' as const, lineHeight: 20 },
+  hero: { fontSize: 28, fontWeight: '800' as const, lineHeight: 34 }, // 화면마다 하나 — 핵심 숫자
+  title: { fontSize: 22, fontWeight: '700' as const, lineHeight: 29 }, // 화면 제목
+  title2: { fontSize: 17, fontWeight: '700' as const, lineHeight: 23 }, // 칸 제목
+  body2: { fontSize: 16, fontWeight: '600' as const, lineHeight: 22 }, // 목록 항목 이름
+  body: { fontSize: 15, fontWeight: '400' as const, lineHeight: 21 },
+  strong: { fontSize: 15, fontWeight: '600' as const, lineHeight: 21 },
   sub: { fontSize: 13, fontWeight: '400' as const, lineHeight: 18 },
   xs: { fontSize: 12, fontWeight: '400' as const, lineHeight: 16 },
 } as const;

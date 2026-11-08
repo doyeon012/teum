@@ -1,5 +1,5 @@
 // 9 오늘(홈) — GET /today 한 장(화면별데이터 9번). 앱을 열면 바로 여기, 3초 안에 기록하고 닫는다.
-// (11-07 #131) 위(스크롤): 날짜·틈 · 비는 시간 한 줄 띠 · 진행. 아래(탭 바로 위 고정): 기록 줄 [챌린지 ▾] +15 +30 +60 ▶ + 작은 줄(방금 끝 · +5분).
+// (#139) 위(스크롤): 지금 카드 · 알림 한 줄 · 이번 주 진행 3개. 아래(탭 바로 위 고정): 기록 줄 [챌린지 ▾] +15 +30 +60 ▶ + 방금 끝 한 줄.
 // 오늘 틈 + 남은 틈 + 연속 → 제안 한 줄 → 진행 3개(+접힘) → 챌린지 고르기 → +5/+15/+30/+60 · 방금 끝(횟수면 +1/+2/+3) → 토스트 되돌리기.
 // 빈 상태(19번): 시간표 없음 → 3번, 챌린지 없음 → 챌린지 탭. 고치기(10번 시트)는 토스트 '고치기' 또는 진행 카드 → 이번 주 기록 목록 → 한 줄.
 // 타이머: 기록 카드 맨 아래 줄(▶ 타이머 / 진행 중 · 끝), 6시간 넘게 켜져 있으면 24번 시트. 켜져 있어도 +N분은 막지 않는다(10-26).
@@ -14,10 +14,9 @@ import { AdjustSheet } from '@/components/adjust-sheet';
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { RestBanner } from '@/components/rest-week';
 import { TimerRow } from '@/components/timer-row';
-import { TodayGaps } from '@/components/today-gaps';
-import { TodayRecords } from '@/components/today-records';
+import { TodayNow } from '@/components/today-now';
 import { TimerStaleSheet } from '@/components/timer-stale-sheet';
-import { Button, Card, Chip, Empty, Loading, Pressable, ProgressBar, Text, Toast } from '@/components/ui';
+import { Card, Chip, Empty, Loading, Pressable, ProgressBar, Text, Toast } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import {
   createRecord,
@@ -38,7 +37,7 @@ import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 
-const TIME_OPTIONS = [15, 30, 60].map((v) => ({ label: `+${v}`, a11y: `${v}분`, value: v })); // +5분은 아래 작은 줄
+const TIME_OPTIONS = [15, 30, 60].map((v) => ({ label: `+${v}`, a11y: `${v}분`, value: v }));
 const COUNT_OPTIONS = [1, 2, 3].map((v) => ({ label: `+${v}회`, a11y: `${v}회`, value: v }));
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -54,7 +53,6 @@ export default function TodayScreen() {
   const c = usePalette();
   const today = useApi((signal) => getToday(signal));
   const [picked, setPicked] = useState<string | null>(null); // 고른 챌린지(없으면 마지막 기록 것)
-  const [showAll, setShowAll] = useState(false);
   const [pickOpen, setPickOpen] = useState(false); // 기록 줄의 챌린지 고르기 펼침
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false); // 두 번 탭이 같은 렌더 안에 들어와도 한 번만(리뷰 10-26)
@@ -131,7 +129,7 @@ export default function TodayScreen() {
                   ? `오늘 틈 ${minutesKo(d.todayGapMinutes)}. 이 중 얼마를 쓸지 정해 보세요`
                   : undefined
               }
-              action={{ label: '챌린지 정하기', onPress: () => router.navigate('/week') }}
+              action={{ label: '챌린지 정하기', onPress: () => router.navigate('/challenges') }}
             />
           )}
         </View>
@@ -142,8 +140,6 @@ export default function TodayScreen() {
   const current = d.challenges.find((x) => x.id === (picked ?? d.lastChallengeId)) ?? d.challenges[0];
   const resting = d.isRest === true; // 옛 캐시(오프라인)엔 칸이 없을 수 있어서
   const shown = resting ? d.challenges.filter((x) => x.period !== 'week') : d.challenges;
-  const top = showAll ? shown : shown.slice(0, 3);
-  const rest = shown.length - 3;
 
   const record = async (body: { minutes?: number; qty?: number }) => {
     if (!current || busyRef.current) return;
@@ -153,7 +149,11 @@ export default function TodayScreen() {
     try {
       const out = await createRecord({ challengeId: current.id, ...body });
       if (out.kind === 'queued') {
-        setToast({ text: `${current.name} 저장했어요 · 연결되면 올릴게요`, recordId: null, pendingId: out.clientEventId });
+        setToast({
+          text: `${current.name} 저장했어요 · 연결되면 올릴게요`,
+          recordId: null,
+          pendingId: out.clientEventId,
+        });
         reload();
         return;
       }
@@ -306,127 +306,97 @@ export default function TodayScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.screen, { backgroundColor: c.bg }]}>
       <View style={styles.body}>
-      <ScrollView contentContainerStyle={styles.pad}>
-        {/* 1 오늘 틈 + 연속 */}
-        <View style={styles.head}>
-          <Text kind="title">{dateText(d.date)}</Text>
-          {d.offline || pending > 0 ? (
-            <Text kind="xs" color="inkSub" num accessibilityLiveRegion="polite">
-              {d.offline ? '연결 안 됨 · 마지막으로 본 화면이에요' : ''}
-              {d.offline && pending > 0 ? ' · ' : ''}
-              {pending > 0 ? `⏳ 올리기 전 기록 ${pending}개 · 연결되면 올릴게요` : ''}
+        <ScrollView contentContainerStyle={styles.pad}>
+          {/* (#139) 홈 = 지금 · 알림 한 줄(있을 때만, 하나만) · 이번 주 진행 3개. 주간 숫자·구간 목록·오늘 기록은 다른 자리로 */}
+          <View style={styles.head}>
+            <Text kind="sub" color="inkSub">
+              {dateText(d.date)}
             </Text>
-          ) : null}
-        </View>
-
-        {/* 오늘 틈 큰 숫자 + 비는 시간 띠(#96) — 한 카드(#131) */}
-        {/* 요약 한 카드(토스식, #131): 오늘 틈 · 이번 주 남은 틈 · 연속 · 비는 시간 띠 */}
-        <Card>
-          <View style={styles.sumRow}>
-            <View style={styles.grow}>
-              <Text kind="sub" color="inkSub">
-                오늘 틈
+            {d.offline || pending > 0 ? (
+              <Text kind="xs" color="inkSub" num accessibilityLiveRegion="polite">
+                {d.offline ? '연결 안 됨 · 마지막으로 본 화면이에요' : ''}
+                {d.offline && pending > 0 ? ' · ' : ''}
+                {pending > 0 ? `⏳ 올리기 전 기록 ${pending}개 · 연결되면 올릴게요` : ''}
               </Text>
-              <Text kind="title" num>
-                {minutesKo(d.todayGapMinutes ?? 0)}
-              </Text>
-            </View>
-            <View style={styles.sumRight}>
-              <Text kind="xs" color="inkSub" num>
-                이번 주 남은 {minutesKo(d.weekRemainingMinutes ?? 0)}
-              </Text>
-              {d.streakWeeks > 0 ? (
-                <Text kind="xs" color="accent" num>
-                  {d.streakWeeks}주 연속
-                </Text>
-              ) : null}
-            </View>
+            ) : null}
           </View>
-          <TodayGaps pieces={d.todayPieces ?? []} date={d.date} offsetMs={d.offsetMs} />
-        </Card>
 
-        {/* 회고 진입 — 일요일 저녁엔 이번 주, 그 뒤엔 안 닫은 지난주부터(15번) */}
-        {d.reviewPrompt ? (
-          <Pressable
-            onPress={() => router.push({ pathname: '/review', params: { week: d.reviewPrompt?.week } })}
-            accessibilityRole="button"
-            style={[styles.prompt, { backgroundColor: c.surface, borderColor: c.cardBorder }]}
-          >
-            <Text kind="strong" style={styles.grow}>
-              {d.reviewPrompt.kind === 'this' ? '이번 주 돌아보기' : '지난주 회고부터 할까요?'}
-            </Text>
-            <Text kind="sub" color="accent">
-              보기 ›
-            </Text>
-          </Pressable>
-        ) : null}
+          {/* 1 지금 — 지금/다음 틈 · 오늘 틈 · 오늘 채운 만큼 */}
+          <TodayNow
+            pieces={d.todayPieces ?? []}
+            date={d.date}
+            offsetMs={d.offsetMs}
+            todayGapMinutes={d.todayGapMinutes ?? 0}
+            hint={d.suggestion}
+          />
 
-        {/* 11 목표 조정 — 시트를 닫았으면 여기서 다시 */}
-        {adj && !adjShown ? (
-          <Pressable
-            onPress={() => setAdjOpen(true)}
-            accessibilityRole="button"
-            style={[styles.prompt, { backgroundColor: c.surface, borderColor: c.cardBorder }]}
-          >
-            <Text kind="strong" style={styles.grow}>
-              이번 주 목표 맞춰볼까요?
-            </Text>
-            <Text kind="sub" color="accent">
-              보기 ›
-            </Text>
-          </Pressable>
-        ) : null}
+          {/* 2 알림 자리 하나 — 돌아보기(15번)가 먼저, 없으면 목표 조정(11번, 시트를 닫았을 때) */}
+          {d.reviewPrompt || (adj && !adjShown) ? (
+            <Pressable
+              onPress={() =>
+                d.reviewPrompt
+                  ? router.push({ pathname: '/review', params: { week: d.reviewPrompt.week } })
+                  : setAdjOpen(true)
+              }
+              accessibilityRole="button"
+              style={[styles.prompt, { backgroundColor: c.surface, borderColor: c.cardBorder }]}
+            >
+              <Text kind="body2" style={styles.grow}>
+                {d.reviewPrompt
+                  ? d.reviewPrompt.kind === 'this'
+                    ? '이번 주 돌아보기'
+                    : '지난주 회고부터 할까요?'
+                  : '이번 주 목표 맞춰볼까요?'}
+              </Text>
+              <Text kind="sub" color="inkSub">
+                ›
+              </Text>
+            </Pressable>
+          ) : null}
 
-        {/* 2 제안 한 줄 — 지금 틈 구간에 '언제'로 걸린 챌린지가 있을 때만 */}
-        {d.suggestion ? (
-          <Text kind="sub" color="inkSub">
-            {d.suggestion}
-          </Text>
-        ) : null}
-
-        {/* 3 진행률 — 오늘 할 만한 것 3개, 나머지 접힘. 쉬는 주면 맨 위에 한 줄 + 주 챌린지는 숨김 */}
-        <Card>
-          <Text kind="sub" color="inkSub">
-            이번 주 진행
-          </Text>
-          {resting ? <RestBanner onChanged={today.reload} /> : null}
-          {top.map((ch, i) => (
-            <View key={ch.id} style={i > 0 ? [styles.divider, { borderTopColor: c.line }] : undefined}>
-              <ProgressRow
-                ch={ch}
-                open={openList === ch.id}
-                onPress={() => setOpenList(openList === ch.id ? null : ch.id)}
-              />
-              {openList === ch.id ? (
-                <RecordsList
-                  challengeId={ch.id}
-                  listKey={listKey}
-                  isCount={ch.measure !== 'time' || ch.isHabit}
-                  onPick={setEditing}
-                />
+          {/* 3 이번 주 진행 — 3개, 나머지는 챌린지 탭. 줄을 누르면 이번 주 기록이 펼쳐짐(→ 10번). 쉬는 주면 맨 위 한 줄 */}
+          <Card>
+            <View style={styles.secHead}>
+              <Text kind="title2" style={styles.grow}>
+                이번 주
+              </Text>
+              {shown.length > 3 ? (
+                <Pressable onPress={() => router.navigate('/challenges')} accessibilityRole="button" hitSlop={8}>
+                  <Text kind="sub" color="inkSub">
+                    {`전체 ${shown.length}개 ›`}
+                  </Text>
+                </Pressable>
               ) : null}
             </View>
-          ))}
-          {rest > 0 ? (
-            <Button kind="text" onPress={() => setShowAll((v) => !v)}>
-              {showAll ? '접기' : `나머지 ${rest}개 ⌄`}
-            </Button>
-          ) : null}
-        </Card>
-
-        {/* 오늘 기록(#131) — 기록하면 바로 여기 쌓임, 누르면 10번 */}
-        <TodayRecords date={d.date} reloadKey={`${d.fetchedAt}:${listKey}`} onPick={setEditing} />
-
-      </ScrollView>
-      <Toast
-        message={toast?.text ?? null}
-        nonce={toast?.recordId ?? toast?.pendingId ?? null}
-        action={toast?.recordId || toast?.pendingId ? '되돌리기' : undefined}
-        onAction={() => void undo()}
-        action2={toast?.recordId ? '고치기' : undefined}
-        onAction2={() => void editLast()}
-        onDismiss={() => setToast(null)}
-      />
+            {resting ? <RestBanner onChanged={today.reload} /> : null}
+            {shown.slice(0, 3).map((ch, i) => (
+              <View key={ch.id} style={i > 0 ? [styles.divider, { borderTopColor: c.line }] : undefined}>
+                <ProgressRow
+                  ch={ch}
+                  open={openList === ch.id}
+                  onPress={() => setOpenList(openList === ch.id ? null : ch.id)}
+                />
+                {openList === ch.id ? (
+                  <RecordsList
+                    challengeId={ch.id}
+                    listKey={listKey}
+                    isCount={ch.measure !== 'time' || ch.isHabit}
+                    onPick={setEditing}
+                  />
+                ) : null}
+              </View>
+            ))}
+          </Card>
+        </ScrollView>
+        <Toast
+          message={toast?.text ?? null}
+          nonce={toast?.recordId ?? toast?.pendingId ?? null}
+          action={toast?.recordId || toast?.pendingId ? '되돌리기' : undefined}
+          onAction={() => void undo()}
+          action2={toast?.recordId ? '고치기' : undefined}
+          onAction2={() => void editLast()}
+          onDismiss={() => setToast(null)}
+        />
       </View>
 
       {/* 4·5·6 기록 줄 — 탭 바로 위 고정(#131). 타이머가 켜져 있으면 그 줄이 맨 위 */}
@@ -516,18 +486,6 @@ export default function TodayScreen() {
             >
               <Text kind="sub" color="accent" num>
                 {justEnded} 기록
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => void record({ minutes: 5 })}
-              disabled={busy}
-              accessibilityRole="button"
-              accessibilityLabel={`${current?.name ?? ''} 5분 기록`}
-              hitSlop={6}
-              style={styles.small}
-            >
-              <Text kind="sub" color="inkSub" num>
-                +5분
               </Text>
             </Pressable>
           </View>
@@ -677,6 +635,7 @@ const styles = StyleSheet.create({
   sumRight: { alignItems: 'flex-end', paddingBottom: 4 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth },
   head: { gap: space.xs },
+  secHead: { flexDirection: 'row', alignItems: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   progress: { gap: space.xs, paddingVertical: space.s },
   progressHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
