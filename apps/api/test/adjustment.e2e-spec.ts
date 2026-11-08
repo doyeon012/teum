@@ -7,6 +7,8 @@ import { AppModule } from './../src/app.module.js';
 import { GoogleVerifier, type GoogleProfile } from './../src/auth/google-verifier.js';
 import { addDays, kstWeekStart } from './../src/common/kst.js';
 import { setupApp } from './../src/setup.js';
+import { RecordsService } from './../src/records/records.service.js';
+import type { Requester } from './../src/challenges/challenges.service.js';
 
 class FakeGoogle {
   async verify(idToken: string): Promise<GoogleProfile> {
@@ -19,7 +21,8 @@ class FakeGoogle {
 const SLEEP = { weekday: 6, startMin: 1410, endMin: 1860, kind: 'sleep', label: '잠' };
 
 // 목표 조정 제안(#33) — /today 의 adjustment + POST /v1/weeks/{week}/adjustment.
-// '목요일부터 뒤처짐(behind)'은 요일에 기대서 단위 테스트(challenges/adjust.spec.ts)로, 여기는 언제 돌려도 같은 '틈이 줄었을 때(gap_cut)'만.
+// '목요일부터 뒤처짐(behind)'은 요일에 기대서 단위 테스트(challenges/adjust.spec.ts)로, 여기는 '틈이 줄었을 때(gap_cut)'만.
+// /today 는 이번 주 수요일 낮으로 고정해 부른다 — 일요일엔 묻지 않아서(11-08 #133) 실제 오늘로 돌리면 요일 따라 갈림.
 describe('목표 조정 제안 · POST /v1/weeks/{week}/adjustment', () => {
   let app: INestApplication;
   let db: DataSource;
@@ -28,7 +31,9 @@ describe('목표 조정 제안 · POST /v1/weeks/{week}/adjustment', () => {
   const auth = () => ({ Authorization: `Bearer ${gina}` });
   const cur = kstWeekStart(new Date());
   const ids: Record<string, string> = {};
-  const today = async () => (await http().get('/v1/today').set(auth()).expect(200)).body;
+  let me: Requester;
+  const wednesday = new Date(`${addDays(cur, 2)}T12:00:00+09:00`);
+  const today = async () => JSON.parse(JSON.stringify(await app.get(RecordsService).today(me, wednesday)));
   const adjust = (body: object, week = 'current') => http().post(`/v1/weeks/${week}/adjustment`).set(auth()).send(body);
   const busy = (days: number[]) =>
     http()
@@ -49,6 +54,7 @@ describe('목표 조정 제안 · POST /v1/weeks/{week}/adjustment', () => {
     await db.query('TRUNCATE users CASCADE');
     gina = (await http().post('/v1/auth/google').send({ idToken: 'google:gina' }).expect(200)).body.token as string;
     await http().post('/v1/timetables').set(auth()).send({ blocks: [SLEEP] }).expect(201);
+    me = { id: (await http().get('/v1/me').set(auth()).expect(200)).body.id as string, mealsAsGap: false };
     const mk = async (body: object) => (await http().post('/v1/challenges').set(auth()).send(body).expect(201)).body.challenge.id as string;
     ids.cv = await mk({ name: '이력서', measure: 'time', period: 'week', repeats: true, target: 120 });
     ids.gym = await mk({ name: '헬스', measure: 'count', period: 'week', repeats: true, target: 3 });
