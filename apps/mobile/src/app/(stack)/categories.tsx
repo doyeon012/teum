@@ -157,9 +157,12 @@ function TopRow({
             {top.name}
             {top.hidden ? ' · 숨김' : ''}
           </Text>
-          <Text kind="xs" color="inkSub">
-            {count ? `소분류 ${count}개` : '소분류 없음'} {open ? '▴' : '▾'}
-          </Text>
+          {count || open ? (
+            <Text kind="xs" color="inkSub">
+              {count ? `소분류 ${count}개 ` : ''}
+              {open ? '▴' : '▾'}
+            </Text>
+          ) : null}
         </Pressable>
         <Pressable
           onPress={() => onHide(top.id, !top.hidden)}
