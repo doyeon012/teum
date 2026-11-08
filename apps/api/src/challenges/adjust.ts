@@ -5,6 +5,7 @@
 // 조정안: 남은 진행에 줄어든 비율(A: 지금 틈/기준 틈, B: 남은 틈/남은 목표, 둘 다면 작은 쪽)을 곱한다.
 //   시간 = 10분 단위 반올림, 횟수+최소 = 횟수 반올림(내림이면 10분 목표가 0 이 돼서), 횟수만·습관 = 그대로(틈을 안 써서). 이미 한 만큼 아래로는 안 줄임.
 // 안 묻는 때(쉬는 주·'그대로'를 고른 주·확정된 주)는 부르는 쪽이 거른다.
+// 여기서도 안 묻는 때(11-08 #133): 일요일(회고가 맡음) · 줄이는 목표가 전부 '남은 0분'("3시간 → 0분"만 늘어선 시트는 할 게 없음).
 import type { Measure } from './challenge.entity.js';
 
 export type AdjustInput = {
@@ -51,6 +52,7 @@ export type AdjustContext = {
 };
 
 const THURSDAY = 3;
+const SUNDAY = 6;
 
 // 그 목표로 남은 진행을 분으로(틈과 견줄 수 있게). 횟수만·습관은 0.
 export function remainMinutes(measure: Measure, isHabit: boolean, minSessionMinutes: number | null, target: number, progress: number): number {
@@ -61,6 +63,7 @@ export function remainMinutes(measure: Measure, isHabit: boolean, minSessionMinu
 }
 
 export function proposeAdjustment(inputs: AdjustInput[], ctx: AdjustContext): Adjustment | null {
+  if (ctx.weekday === SUNDAY) return null;
   const list = inputs.filter((x) => x.target > 0);
   const remains = list.map((x) => remainMinutes(x.measure, x.isHabit, x.minSessionMinutes, x.target, x.progress));
   const demand = remains.reduce((a, b) => a + b, 0);
@@ -92,7 +95,9 @@ export function proposeAdjustment(inputs: AdjustInput[], ctx: AdjustContext): Ad
       remainToMinutes: remainMinutes(x.measure, x.isHabit, x.minSessionMinutes, to, x.progress),
     };
   });
-  if (!items.some((x) => x.to < x.from)) return null;
+  const cutItems = items.filter((x) => x.to < x.from);
+  if (!cutItems.length) return null;
+  if (cutItems.every((x) => x.remainToMinutes === 0)) return null; // 전부 '남은 0분'이면 묻지 않음
 
   const cut = ratioA <= ratioB;
   return {

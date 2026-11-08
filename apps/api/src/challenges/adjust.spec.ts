@@ -34,6 +34,21 @@ describe('목표 조정 제안', () => {
     expect(proposeAdjustment([ch({})], ctx({}))).toBeNull();
   });
 
+  it('일요일엔 안 묻는다 — 회고가 맡음(11-08 #133)', () => {
+    expect(proposeAdjustment([ch({ target: 600 })], ctx({ weekday: 6, futureGapMinutes: 60 }))).toBeNull();
+    expect(proposeAdjustment([ch({ target: 600 })], ctx({ weekday: 5, futureGapMinutes: 60 }))).not.toBeNull();
+  });
+
+  it('줄이는 목표가 전부 남은 0분이면 안 묻는다 — "3시간 → 0분"만 늘어선 시트(11-08 #133)', () => {
+    // 목요일, 남은 틈 4분 → 비율이 작아 10분 반올림이 0
+    expect(
+      proposeAdjustment([ch({ target: 180 }), ch({ challengeId: 'd', target: 60 })], ctx({ weekday: 4, futureGapMinutes: 4 })),
+    ).toBeNull();
+    // 하나라도 남는 목표가 있으면 묻는다
+    const a = proposeAdjustment([ch({ target: 180 }), ch({ challengeId: 'd', target: 60 })], ctx({ weekday: 4, futureGapMinutes: 120 }));
+    expect(a?.items.some((x) => x.remainToMinutes > 0)).toBe(true);
+  });
+
   it('야근으로 틈이 줄면 남은 진행을 같은 비율로 — 10분 반올림, 횟수만은 그대로', () => {
     // 26h30m → 13h15m(절반)
     const a = proposeAdjustment(
