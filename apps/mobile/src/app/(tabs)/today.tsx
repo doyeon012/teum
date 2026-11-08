@@ -538,7 +538,8 @@ export default function TodayScreen() {
           </Text>
         ) : null}
       </View>
-      {adj && adjShown ? (
+      {/* 시트는 한 번에 하나 — 6시간 넘은 타이머(24번)를 먼저, 목표 조정은 그 뒤(#133 점검: 두 시트가 겹쳐 뜸) */}
+      {adj && adjShown && !stale ? (
         <AdjustSheet
           adjustment={adj}
           onClose={closeAdj}

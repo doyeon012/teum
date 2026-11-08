@@ -229,9 +229,20 @@ function ResultRow({
           {resultLine(ch, minutesKo)}
         </Text>
       </View>
-      {ch.achievedRate !== null && ch.achievedRate < 1 ? (
-        <View accessible={false} importantForAccessibility="no-hide-descendants">
-          <ProgressBar ratio={ch.achievedRate} />
+      {/* 진행 바 + (주 챌린지면) '다음 주로' 토글 한 줄 — 칩 두 개를 줄마다 늘어놓지 않게(#133 점검). 끄면 '이번 주는 여기까지' */}
+      {(ch.achievedRate !== null && ch.achievedRate < 1) || (ch.choosable && onChoose) ? (
+        <View style={styles.resultBar}>
+          <View style={styles.grow} accessible={false} importantForAccessibility="no-hide-descendants">
+            {ch.achievedRate !== null && ch.achievedRate < 1 ? <ProgressBar ratio={ch.achievedRate} /> : null}
+          </View>
+          {ch.choosable && onChoose ? (
+            <Chip
+              label={choice === 'carry' ? '다음 주로 ✓' : '다음 주로'}
+              on={choice === 'carry'}
+              onPress={() => onChoose(choice === 'carry' ? 'stop' : 'carry')}
+              accessibilityLabel={`${ch.name} 다음 주로 이어가기 ${choice === 'carry' ? '켜짐' : '꺼짐'}`}
+            />
+          ) : null}
         </View>
       ) : null}
       {adjustLine(ch, minutesKo) ? (
@@ -244,17 +255,12 @@ function ResultRow({
           끝낸 챌린지
         </Text>
       ) : null}
-      {ch.choosable && onChoose ? (
-        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={`${ch.name} 다음 주`}>
-          <Chip label="다음 주로" on={choice === 'carry'} onPress={() => onChoose('carry')} />
-          <Chip label="이번 주는 여기까지" on={choice === 'stop'} onPress={() => onChoose('stop')} />
-        </View>
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  resultBar: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: 96, gap: space.xl },
   back: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },

@@ -140,7 +140,7 @@ export function TimetableGrid({
     p.side
       ? { backgroundColor: c.soft, borderColor: c.surface }
       : p.tone === 'fixed'
-        ? { backgroundColor: c.accent, borderColor: c.surface }
+        ? { backgroundColor: c.inkSub, borderColor: c.surface } // 검정 덩어리 대신 회색(#133 점검) — 눈에 들어오는 건 비는 틈
         : p.tone === 'commute'
           ? { backgroundColor: c.soft, borderColor: c.surface } // 틈이지만 적어 둔 것 — 옅은 파랑(10-23)
           : { backgroundColor: c.bg, borderWidth: 0, borderRadius: 0 };
