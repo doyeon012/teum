@@ -446,7 +446,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <div class="el fill"><i class="m">1</i>
       <div class="small">이번 주 틈</div>
       <div class="big">26시간 30분</div>
-      <div class="small">깨어 있는 115h 30m − 고정 89h</div>
+      <div class="small">챌린지로 16h 정함 · 안 정한 틈 21h 30m</div>
     </div>
     <div class="el"><i class="m">2</i>
       <div class="days">
@@ -571,7 +571,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     </div>
     <div class="el ghost" style="text-align:center;border-style:dashed"><i class="m">4</i>+ 챌린지</div>
     <div class="thumb">
-      <div class="el btn"><i class="m">5</i>이번 주 시작</div>
+      <div class="el btn"><i class="m">5</i>+ 챌린지 추가</div>
     </div>
   </div>
   <div class="notes">
@@ -582,7 +582,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
       <li><span class="n">2</span><div><b>챌린지 카드.</b> 측정·기간·반복·참여(혼자 / 그룹 이름)·카테고리. 습관(아침밥)은 "틈 0분". <span class="tap">누르면 → 13번 수정.</span></div></li>
       <li><span class="n">3</span><div><b>앱 제안 1개.</b> 유형·카테고리·남은 틈을 보고 주간 또는 월간 챌린지 하나. 거절하면 이유를 묻지 않고 사라진다.</div></li>
       <li><span class="n">4</span><div><b>+ 챌린지.</b> <span class="tap">누르면 → 13번 만들기.</span></div></li>
-      <li><span class="n">5</span><div><b>이번 주 시작.</b> <span class="tap">누르면 → 9번 오늘.</span> 주 중간에도 고칠 수 있다.</div></li>
+      <li><span class="n">5</span><div><b>+ 챌린지 추가.</b> <span class="tap">누르면 → 13번.</span> 목록 카드 맨 아래 줄. 정하기는 바로 저장돼서 따로 '시작' 버튼은 없다.</div></li>
       <li><span class="n">6</span><div><b>이번 달 목표.</b> 17번에서 정한 추상적인 월 목표. 챌린지를 만들 때 "어느 월 목표에 연결할까요?"를 고르면, 그 시간이 월 목표 아래에 쌓인다(선택).</div></li>
     </ol>
     <div class="states"><h3>상태</h3><ul>
@@ -741,7 +741,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
 
 <!-- 12 -->
 <section class="screen" id="s12">
-  <div class="screen-head"><h2><span class="sid">화면 12</span> 챌린지 탭</h2><span class="tag">쉬는 시간 · 아래 탭</span></div>
+  <div class="screen-head"><h2><span class="sid">화면 12</span> 그룹 탭</h2><span class="tag">쉬는 시간 · 아래 탭</span></div>
   <div class="phone">
     <div class="status"></div>
     <b style="font-size:16px">같이 하는 챌린지</b>
@@ -960,7 +960,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
       <div class="row"><span>독서</span><span style="flex:none;white-space:nowrap">2h 30m / 2h 30m ✓</span></div>
       <div class="row"><span>헬스</span><span style="flex:none;white-space:nowrap">2 / 3회</span></div>
       <div class="row tight">
-        <span class="el qbtn">다음 주로 1회</span><span class="el qbtn">이번 주는 여기까지</span>
+        <span class="el qbtn">다음 주로</span>
       </div>
       <div class="row"><span>아침밥</span><span style="flex:none;white-space:nowrap">4 / 5회</span></div>
     </div>
@@ -981,7 +981,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <ol class="items">
       <li><span class="n">1</span><div><b>의도대로 쓴 시간 / 기록 안 된 시간.</b> "흘려보낸"이라고 부르지 않는다(깜빡한 사람이 억울하지 않게).</div></li>
       <li><span class="n">2</span><div><b>카테고리별.</b> 챌린지 하나에 카테고리 하나라 합계가 맞다. 막대는 강조색 하나의 진하기로만 나누고, 카테고리는 아래 이름 글자로 구분한다(카테고리마다 색을 주지 않음).</div></li>
-      <li><span class="n">3</span><div><b>챌린지 결과 — 사실만.</b> 다 채운 건 ✓, 못 채운 건 "다음 주로 / 이번 주는 여기까지". 빨간색·"실패" 없음. 안 고르면 "여기까지".</div></li>
+      <li><span class="n">3</span><div><b>챌린지 결과 — 사실만.</b> 다 채운 건 ✓, 못 채운 건 진행 바 옆 '다음 주로' 토글 하나 — 켜면 이어가고, 끄면(기본) 여기까지. 빨간색·"실패" 없음.</div></li>
       <li><span class="n">4</span><div><b>팀 결과.</b> 이겼든 졌든 "같이 ○% 채웠어요".</div></li>
       <li><span class="n">5</span><div><b>쌓인 것.</b> 누적(줄어들지 않음)과 <b>주 단위 연속</b>. 끊겨도 0을 크게 보여주지 않고, 최고 기록은 남는다.</div></li>
       <li><span class="n">6</span><div><b>다음 주 틈 보기.</b> <span class="tap">누르면 → 다음 주 6번.</span> 월 마지막 일요일이면 그 전에 <b>월 회고 한 장 + 17번 다음 달 목표</b>.</div></li>
@@ -1186,7 +1186,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <div class="states"><h3>상태</h3><ul>
       <li>8번도 비어 있을 때: 유형 추천 3개를 회색으로 깔고 "눌러서 담기" (8번 상태와 같음).</li>
       <li>시간표도 없을 때(3번 건너뜀): 1번 칸이 "시간표를 넣으면 틈이 보여요 · 넣기"로 바뀐다 → 3번.</li>
-      <li>챌린지 탭(12번)이 비었을 때: "이번 주 같이 해볼래?" + 만들기 버튼만 (12번 상태에 있음).</li>
+      <li>그룹 탭(12번)이 비었을 때: "이번 주 같이 해볼래?" + 만들기 버튼만 (12번 상태에 있음).</li>
     </ul></div>
   </div>
 </section>
@@ -1203,7 +1203,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     </div>
     <div class="el"><i class="m">2</i>
       <div class="row"><span>독서</span><span style="flex:none;white-space:nowrap">1h 15m / 3h</span></div>
-      <div class="row tight"><span class="el qbtn">다음 주로 1h 45m</span><span class="el qbtn">이번 주는 여기까지</span></div>
+      <div class="row tight"><span class="el qbtn">다음 주로</span></div>
     </div>
     <div class="el fill"><i class="m">3</i>
       <div class="small">쌓인 것</div>
@@ -1583,7 +1583,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     ['s2','s3','다음'],['s3','s4','다음 (웹)'],['s3','s5','다음 (앱)'],['s4','s6','웹으로 계속'],['s5','s6','알림 켜기 · 나중에'],
     ['s6','s7','이번 주만 다른 일정'],['s6','s8','챌린지 정하기'],['s6','s16','타임라인으로'],['s16','s6','요약으로'],
     ['s7','s6','저장'],['s7','s11','저장 후 틈이 줄었으면'],
-    ['s8','s13','카드 · + 챌린지'],['s8','s9','이번 주 시작'],
+    ['s8','s13','카드 · + 챌린지'],['s8','s9','홈 탭'],
     ['s9','s10','토스트 고치기 · 카드 → 기록'],['s9','s11','목요일인데 많이 남았으면'],
     ['s10','s9','저장 · 삭제'],['s11','s9','맞추기 · 그대로'],
     ['s16','s10','칠해진 칸'],
