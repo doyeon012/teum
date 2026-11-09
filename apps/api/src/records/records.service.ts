@@ -558,7 +558,8 @@ export class RecordsService {
     ) {
       return { week: weekStart, kind: 'this' };
     }
-    if (reviewed.has(last) && !reviewed.get(last) && (await this.challenges.hadWeek(userId, last)))
+    // 지난주 회고 카드는 월요일 하루만(11-09 #141 — 한 주 내내 홈에 남지 않게). 그 뒤 회고는 챌린지 탭 '지난주 돌아보기'
+    if (kst.getUTCDay() === 1 && reviewed.has(last) && !reviewed.get(last) && (await this.challenges.hadWeek(userId, last)))
       return { week: last, kind: 'last' };
     return null;
   }
