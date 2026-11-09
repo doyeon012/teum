@@ -3,7 +3,7 @@ import { Platform, Text as RNText, type TextProps as RNTextProps, StyleSheet } f
 import { text, type TextKind, WEB_FONT } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 
-type Props = RNTextProps & { kind?: TextKind; color?: 'ink' | 'inkSub' | 'accent' | 'ok' | 'teum' | 'onAccent' | 'toastInk'; num?: boolean };
+type Props = RNTextProps & { kind?: TextKind; color?: 'ink' | 'inkSub' | 'accent' | 'ok' | 'teum' | 'onAccent' | 'toastInk' | 'danger'; num?: boolean };
 
 // 글자 7변형 (UI방향). 한국어 줄바꿈·확대 1.3배 제한을 기본값으로 — 화면 30개에서 제각각 깨지지 않게.
 export function Text({ kind = 'body', color = 'ink', num, style, ...rest }: Props) {

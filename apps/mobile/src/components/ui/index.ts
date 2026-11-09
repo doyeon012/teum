@@ -15,3 +15,5 @@ export { TimeStepper } from './time-stepper';
 export { Toast } from './toast';
 export { ListRow } from './list-row';
 export { Section } from './section';
+export { Dialog, type DialogAction } from './dialog';
+export { StatePage } from './state-page';

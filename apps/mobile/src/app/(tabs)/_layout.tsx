@@ -11,6 +11,9 @@ import { useSession } from '@/lib/session';
 import { space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 
+// 안쪽 화면이 죽으면(#145) — 테마·세션 Context 안에서 그린다
+export { CrashPage as ErrorBoundary } from '@/components/crash-page';
+
 // bottom-tabs 패키지를 직접 깔지 않고 Tabs 의 tabBar 타입에서 꺼낸다
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 

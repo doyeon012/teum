@@ -16,6 +16,7 @@ export const colors = {
     toastBg: '#111111',
     toastInk: '#FFFFFF',
     cardBorder: 'transparent',
+    danger: '#C62828', // 되돌릴 수 없는 버튼 글자에만(UI방향 v2 #145) — 진행·순위엔 안 씀
   },
   dark: {
     bg: '#111111',
@@ -32,6 +33,7 @@ export const colors = {
     toastBg: '#F2F2F2',
     toastInk: '#111111',
     cardBorder: 'transparent', // 테두리 없이 면 밝기로만(토스식)
+    danger: '#FF8A80',
   },
 } as const;
 

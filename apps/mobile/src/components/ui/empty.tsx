@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from './button';
 import { Card } from './card';
 import { Text } from './text';
+import { errorText } from '@/lib/error-text';
 import { space } from '@/lib/theme';
 
 type Props = { title: string; body?: string; action?: { label: string; onPress: () => void } };
@@ -25,7 +26,11 @@ export function Empty({ title, body, action }: Props) {
 }
 
 export function Loading({ error, onRetry }: { error?: Error | null; onRetry?: () => void }) {
-  if (error) return <Empty title="연결이 안 돼요" body={error.message} action={onRetry ? { label: '다시 시도', onPress: onRetry } : undefined} />;
+  if (error) {
+    // 원인별 문구(#145) — 인터넷 · 서버 · 권한 · 없음. 다시 해도 안 되는 것(403·404)엔 버튼을 안 단다
+    const t = errorText(error);
+    return <Empty title={t.title} body={t.body} action={onRetry && t.retry ? { label: '다시 시도', onPress: onRetry } : undefined} />;
+  }
   return <Empty title="서버 깨우는 중…" body="처음 열면 1분쯤 걸릴 수 있어요" />;
 }
 

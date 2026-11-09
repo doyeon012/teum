@@ -52,6 +52,7 @@ import { useSession } from '@/lib/session';
 import { minutesKo } from '@/lib/time';
 import { radius, space, text } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
+import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { usePalette } from '@/lib/use-palette';
 
 const MEASURES: Measure[] = FEATURES.advancedMeasures ? ['time', 'count', 'count_min'] : ['time', 'count']; // 횟수+최소는 덤(#139)
@@ -264,9 +265,9 @@ function ChallengeForm({
         : router.replace('/challenges');
   const afterDone = () => (join && !needsOnboarding ? router.replace('/challenges') : goBack());
 
-  const submit = async () => {
+  const submit = async (): Promise<boolean> => {
     const trimmed = name.trim();
-    if (!trimmed || busy) return;
+    if (!trimmed || busy) return false;
     setBusy(true);
     setErr(null);
     try {
@@ -277,7 +278,7 @@ function ChallengeForm({
             ...(measure === 'count_min' ? { minSessionMinutes: minSession } : {}),
           }),
         );
-        return;
+        return true;
       }
       if (initial) {
         // 바뀐 칸만 PATCH, 목표는 바뀌었거나 이번 기간 것이 없으면 PUT(그 기간 시작일 = 이번 주 월요일 또는 이번 달 1일)
@@ -303,7 +304,7 @@ function ChallengeForm({
         } else {
           setDone({ challenge: { ...ch, myPeriod: init }, warnings: [], gapMinutes: periodGap });
         }
-        return;
+        return true;
       }
       const res = await createChallenge({
         name: trimmed,
@@ -319,14 +320,27 @@ function ChallengeForm({
         ...(goalId ? { monthlyGoalId: goalId } : {}),
       });
       setDone(res);
+      return true;
     } catch (e) {
       setErr(
         e instanceof ApiError ? e.message : join ? '참여하지 못했어요' : edit ? '저장하지 못했어요' : '만들지 못했어요',
       );
+      return false;
     } finally {
       setBusy(false);
     }
   };
+
+  // 고치다 나갈 때 '저장할까요?'(#145) — 처음 값과 지금 값을 한 줄로 비교. 다 만든 뒤(done)엔 안 묻는다
+  const snap = JSON.stringify([name, categoryId, whenHint, groupId, measure, period, repeats, isHabit, minutes, count, minSession, goalId]);
+  const [snap0] = useState(snap);
+  const guard = useLeaveGuard({
+    dirty: !done && snap !== snap0,
+    onSave: submit,
+    saveLabel: join ? '참여하고 나가기' : edit ? '저장하고 나가기' : '만들고 나가기',
+    canSave: !!name.trim() && !(target === 0 && !isHabit),
+    title: edit ? '고친 내용을 저장할까요?' : join ? '참여하지 않고 나갈까요?' : '만들던 챌린지를 저장할까요?',
+  });
 
   const end = async () => {
     if (!initial || busy) return;
@@ -334,7 +348,7 @@ function ChallengeForm({
     setErr(null);
     try {
       await archiveChallenge(initial.id);
-      router.replace('/challenges');
+      guard.allow(() => router.replace('/challenges'));
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : '끝내지 못했어요');
       setBusy(false);
@@ -699,6 +713,7 @@ function ChallengeForm({
           ) : null}
         </View>
       </ScrollView>
+      {guard.dialog}
     </SafeAreaView>
   );
 }
