@@ -7,6 +7,7 @@ import { Button, Chip, Loading, Pressable, Section, Text, Toast, Warn } from '@/
 import { ApiError, createInquiry, getInquiries, type Inquiry } from '@/lib/api';
 import { BODY_MAX, KINDS, agoKo, kindLabel, statusKo, type InquiryKind } from '@/lib/inquiries';
 import { radius, space } from '@/lib/theme';
+import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { usePaged } from '@/lib/use-paged';
 import { usePalette } from '@/lib/use-palette';
 
@@ -22,11 +23,9 @@ export default function InquiryScreen() {
   const [toast, setToast] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null); // 펼친 문의
 
-  if (list.error instanceof ApiError && list.error.status === 401) return <Redirect href="/" />;
-
   const ready = !!kind && body.trim().length > 0 && body.trim().length <= BODY_MAX;
-  const send = async () => {
-    if (!ready || busy || !kind) return;
+  const send = async (): Promise<boolean> => {
+    if (!ready || busy || !kind) return false;
     setBusy(true);
     setErr(null);
     try {
@@ -35,12 +34,25 @@ export default function InquiryScreen() {
       setKind(null);
       setBody('');
       setToast('받았어요');
+      return true;
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : '연결되면 보낼 수 있어요');
+      return false;
     } finally {
       setBusy(false);
     }
   };
+  // 쓰던 글이 있으면 나갈 때 묻는다(#145)
+  const guard = useLeaveGuard({
+    dirty: body.trim().length > 0,
+    onSave: send,
+    saveLabel: '보내고 나가기',
+    canSave: ready,
+    title: '쓰던 문의를 보낼까요?',
+    dropLabel: '안 보내고 나가기',
+  });
+
+  if (list.error instanceof ApiError && list.error.status === 401) return <Redirect href="/" />;
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
@@ -151,6 +163,7 @@ export default function InquiryScreen() {
         </Section>
       </ScrollView>
       <Toast message={toast} onDismiss={() => setToast(null)} />
+      {guard.dialog}
     </SafeAreaView>
   );
 }
