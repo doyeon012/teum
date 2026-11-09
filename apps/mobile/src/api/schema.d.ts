@@ -1748,7 +1748,7 @@ export interface components {
              */
             week: string;
             /**
-             * @description this = 일요일 18시 뒤 '이번 주 돌아보기', last = '지난주 회고부터'
+             * @description this = 일요일 18시 뒤 '이번 주 돌아보기', last = 월요일 하루 '지난주 회고부터'(#141)
              * @enum {string}
              */
             kind: "this" | "last";

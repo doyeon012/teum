@@ -195,20 +195,20 @@ describe('/v1/weeks/{week}/review · /v1/internal/periods/finalize', () => {
     expect(today.streakWeeks).toBe(1);
   });
 
-  it('회고 진입 카드: 지난주에 주 챌린지가 있었고 회고 안 했으면 last(일요일 18시 뒤엔 this)', async () => {
+  it('회고 진입 카드: 일요일 18시 뒤 this, 월요일엔 회고 안 한 지난주 last, 화요일부터는 없음(11-09 #141)', async () => {
     const last = addDays(cur, -7);
     await period(await memberOf(ids.read), last, 180).catch(() => undefined); // 이미 있으면 그대로
     const timetableId = ((await db.query('SELECT id FROM timetables WHERE user_id = $1', [ginaId])) as { id: string }[])[0].id;
     await db.query('INSERT INTO user_weeks (user_id, week_start, timetable_id, gap_minutes) VALUES ($1, $2, $3, 600) ON CONFLICT DO NOTHING', [ginaId, last, timetableId]);
-    const now = new Date(Date.now() + 9 * 3_600_000);
-    const sundayEvening = now.getUTCDay() === 0 && now.getUTCHours() >= 18;
-    const today = (await http().get('/v1/today').set(auth(gina)).expect(200)).body;
-    expect(today.reviewPrompt).toEqual(sundayEvening ? { week: cur, kind: 'this' } : { week: last, kind: 'last' });
+    const records = app.get(RecordsService);
+    const monday = new Date(kst(cur, '10:00'));
+    const tuesday = new Date(kst(addDays(cur, 1), '10:00'));
+    expect((await records.today(me, monday)).reviewPrompt).toEqual({ week: last, kind: 'last' });
+    expect((await records.today(me, tuesday)).reviewPrompt).toBeNull(); // 한 주 내내 남지 않음
 
-    // 지난주 회고를 끝내면 사라진다(일요일 저녁이면 이번 주 카드는 남음)
+    // 지난주 회고를 끝내면 월요일에도 사라진다
     await http().post(`/v1/weeks/${last}/review`).set(auth(gina)).send({ choices: [] }).expect(200);
-    const after = (await http().get('/v1/today').set(auth(gina)).expect(200)).body;
-    expect(after.reviewPrompt).toEqual(sundayEvening ? { week: cur, kind: 'this' } : null);
+    expect((await records.today(me, monday)).reviewPrompt).toBeNull();
   });
 
   it('회고 끝내기(일요일): carry 는 같은 목표로 다음 주 행, 안 고른 건 stop — 반복 챌린지는 이어하기에 그대로. 덮어쓰기, 범위·모르는 챌린지 400', async () => {
