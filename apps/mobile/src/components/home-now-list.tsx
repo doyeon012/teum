@@ -1,0 +1,116 @@
+// 홈 '지금 하기 좋은 것'(#147, 시안 v2) — 카드 하나에 4줄. 위 '지금 틈' 카드보다 작게(이름 14 · 바 3 · +15 알약 26, 누르는 영역은 44).
+// 줄 = 이름 · '지금' 태그(지금 조각 묶음 = whenHint) · 한/목표 · 얇은 바 · +15(횟수면 +1회). 줄을 누르면 그 챌린지 이번 주 기록 시트.
+// 고르는 규칙은 lib/home-picks.ts. 다 채우면 빈 칸 대신 한 줄.
+import { type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { Card, Pressable, Text } from '@/components/ui';
+import { minutesKo } from '@/lib/time';
+import { bundleKo } from '@/lib/today-gaps';
+import { radius, space } from '@/lib/theme';
+import { usePalette } from '@/lib/use-palette';
+import type { TodayChallenge } from '@/lib/records';
+
+export const isCountCh = (ch: Pick<TodayChallenge, 'measure' | 'isHabit'>) => ch.measure !== 'time' || ch.isHabit;
+
+export function HomeNowList({
+  picks,
+  nowBundle,
+  top,
+  busy,
+  onAdd,
+  onOpen,
+}: {
+  picks: TodayChallenge[];
+  nowBundle: string | null;
+  top?: ReactNode; // 쉬어가는 주 한 줄
+  busy: boolean;
+  onAdd: (ch: TodayChallenge) => void;
+  onOpen: (ch: TodayChallenge) => void;
+}) {
+  const c = usePalette();
+  return (
+    <Card style={styles.card}>
+      {top}
+      {picks.length === 0 ? (
+        <Text kind="sub" color="inkSub" style={styles.empty}>
+          이번 주 목표를 다 채웠어요
+        </Text>
+      ) : (
+        picks.map((ch, i) => {
+          const count = isCountCh(ch);
+          const fmt = (n: number) => (count ? `${n}회` : minutesKo(n));
+          const ratio = ch.target ? Math.min(1, ch.progress / ch.target) : 0;
+          const hint = ch.whenHint ?? null;
+          const now = hint !== null && hint === nowBundle;
+          const plus = count ? '+1' : '+15';
+          return (
+            <View
+              key={ch.id}
+              style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
+            >
+              <Pressable
+                onPress={() => onOpen(ch)}
+                accessibilityRole="button"
+                accessibilityLabel={`${ch.name} ${ch.target ? `${fmt(ch.progress)} / ${fmt(ch.target)}` : fmt(ch.progress)}, 이번 주 기록 보기`}
+                style={styles.main}
+              >
+                <View style={styles.head}>
+                  <Text kind="row" numberOfLines={1} style={styles.name}>
+                    {ch.name}
+                  </Text>
+                  {hint && bundleKo(hint) ? (
+                    <View style={[styles.tag, { backgroundColor: now ? soft(c.teum) : c.soft }]}>
+                      <Text kind="xs" color={now ? 'teum' : 'inkSub'} style={styles.tagText}>
+                        {now ? '지금' : bundleKo(hint)}
+                      </Text>
+                    </View>
+                  ) : null}
+                  <Text kind="xs" color="inkSub" num style={styles.pv}>
+                    {ch.target ? `${fmt(ch.progress)} / ${fmt(ch.target)}` : `${fmt(ch.progress)} · 목표 없음`}
+                  </Text>
+                </View>
+                {ch.target ? (
+                  <View style={[styles.track, { backgroundColor: c.soft }]}>
+                    <View style={[styles.fill, { width: `${ratio * 100}%`, backgroundColor: c.teum }]} />
+                  </View>
+                ) : null}
+              </Pressable>
+              <Pressable
+                onPress={() => onAdd(ch)}
+                disabled={busy}
+                hitSlop={{ top: 9, bottom: 9, left: 2, right: 2 }}
+                accessibilityRole="button"
+                accessibilityLabel={`${ch.name} ${count ? '1회' : '15분'} 기록`}
+                style={[styles.plus, { backgroundColor: c.accent, opacity: busy ? 0.5 : 1 }]}
+              >
+                <Text kind="xs" color="onAccent" style={styles.plusText} num>
+                  {plus}
+                </Text>
+              </Pressable>
+            </View>
+          );
+        })
+      )}
+    </Card>
+  );
+}
+
+// 강조색 옅게(배경용) — 팔레트 값은 #RRGGBB
+export const soft = (hex: string) => (/^#[0-9a-f]{6}$/i.test(hex) ? `${hex}26` : hex);
+
+const styles = StyleSheet.create({
+  card: { paddingVertical: space.xs, paddingHorizontal: space.l, gap: 0 },
+  empty: { paddingVertical: space.m },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: 7 },
+  main: { flex: 1, minWidth: 0, gap: space.xs },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+  name: { flexShrink: 1 },
+  tag: { borderRadius: 5, paddingHorizontal: 5 },
+  tagText: { fontSize: 11, lineHeight: 16, fontWeight: '600' },
+  pv: { marginLeft: 'auto' },
+  track: { height: 3, borderRadius: 2, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 2 },
+  plus: { width: 40, height: 26, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  plusText: { fontWeight: '700' },
+});

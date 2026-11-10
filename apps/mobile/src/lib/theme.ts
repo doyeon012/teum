@@ -60,13 +60,17 @@ export const radius = { s: 6, m: 8, l: 12, pill: 999 } as const; // 덜 둥글�
 export const fontSize = { xs: 12, s: 13, body: 14, m: 15, l: 17, xl: 20, hero: 28 } as const;
 
 // 글꼴(#131): 웹은 Pretendard(public/fonts, 가변 굵기), 앱은 기기 기본(iOS SF·Apple SD 산돌고딕 / 안드로이드 Roboto·Noto) — 앱 빌드(#27) 때 같이 넣는다.
-export const WEB_FONT = "'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
+export const WEB_FONT =
+  "'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif";
 
 // 글자 변형 (UI방향 10-21). 숫자는 tabular.
 // 역할 고정(#139, 11-08 도연 "가독성 — 눈이 걸릴 데가 없음"): 크기 차이로 위계를 만든다.
 //   핵심 숫자 hero 28(화면마다 하나) · 화면 제목 title 22 · 칸 제목 title2 17 · 목록 항목 이름 body2 16 · 본문·버튼 strong/body 15 · 보조 sub 13 · 각주·축 xs 12.
 export const text = {
   hero: { fontSize: 28, fontWeight: '800' as const, lineHeight: 34 }, // 화면마다 하나 — 핵심 숫자
+  // v2(#143) 글자 단계 26/17/15/14/13/12 — 옮긴 화면부터. display = 홈 '지금 틈' 하나, row = 줄 이름(14 굵게)
+  display: { fontSize: 26, fontWeight: '800' as const, lineHeight: 31 },
+  row: { fontSize: 14, fontWeight: '600' as const, lineHeight: 19 },
   title: { fontSize: 22, fontWeight: '700' as const, lineHeight: 29 }, // 화면 제목
   title2: { fontSize: 17, fontWeight: '700' as const, lineHeight: 23 }, // 칸 제목
   body2: { fontSize: 16, fontWeight: '600' as const, lineHeight: 22 }, // 목록 항목 이름

@@ -3,7 +3,7 @@ import { IsIn, IsISO8601, IsInt, IsOptional, IsUUID, Matches, Max, Min } from 'c
 
 // 시각은 오프셋(Z 또는 ±hh:mm)이 있는 ISO 만 — 없으면 서버 시간대로 읽혀 Render(UTC)와 폰(KST)이 9시간 어긋난다. 주 날짜('2026-W43') 같은 ISO 변형도 막는다(리뷰 10-26).
 const OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
-import { MEASURES, type Measure, PERIODS, type Period } from '../challenges/challenge.entity.js';
+import { MEASURES, type Measure, PERIODS, type Period, WHEN_HINTS, type WhenHint } from '../challenges/challenge.entity.js';
 import { type Source } from './record.entity.js';
 import { BUNDLES, type Bundle } from '../weeks/gap.js';
 
@@ -148,6 +148,8 @@ export class TodayChallengeDto {
   @ApiProperty({ enum: MEASURES }) measure: Measure;
   @ApiProperty({ enum: PERIODS }) period: Period;
   @ApiProperty() isHabit: boolean;
+  @ApiProperty({ nullable: true, enum: WHEN_HINTS, description: "하기 좋은 때(13번 '언제') — 홈 '지금' 태그: 지금 틈 조각 묶음과 같으면(#147)" })
+  whenHint: WhenHint | null;
   @ApiProperty({ nullable: true, type: Number, description: '이번 기간 목표(분 또는 회). 아직 안 정했으면 null' })
   target: number | null;
   @ApiProperty({ nullable: true, type: Number }) minSessionMinutes: number | null;

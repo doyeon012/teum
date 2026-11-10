@@ -94,7 +94,7 @@ describe('/v1/records · /v1/today', () => {
     expect(t.body.streakWeeks).toBe(1);
     expect(t.body.lastChallengeId).toBe(ids.read);
     const read = t.body.challenges.find((c: { id: string }) => c.id === ids.read);
-    expect(read).toMatchObject({ target: 180, progress: 15, estimateMinutes: 15 }); // 최근 기록 평균
+    expect(read).toMatchObject({ target: 180, progress: 15, estimateMinutes: 15, whenHint: null }); // 최근 기록 평균
     // 남은 비율 큰 순: 독서(15/180) 가 맨 앞은 아님 — 하나도 안 한 것들이 앞
     expect(t.body.challenges[t.body.challenges.length - 1].id).toBe(ids.read);
   });

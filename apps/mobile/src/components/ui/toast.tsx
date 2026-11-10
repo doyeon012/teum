@@ -43,26 +43,29 @@ export function Toast({
   if (!message) return null;
   return (
     <Animated.View style={[styles.wrap, { transform: [{ translateY: y }] }]} pointerEvents="box-none">
-      <View style={[styles.box, action2 ? styles.stack : null, { backgroundColor: c.toastBg }]} accessibilityLiveRegion="polite">
+      <View
+        style={[styles.box, action2 ? styles.stack : null, { backgroundColor: c.toastBg }]}
+        accessibilityLiveRegion="polite"
+      >
         <Text kind="sub" color="toastInk" style={action2 ? null : styles.msg}>
           {message}
         </Text>
         {/* 버튼이 둘이면 글 아래 한 줄로(320 폭에서 글이 4줄로 접히지 않게, 리뷰 10-26) */}
         <View style={styles.actions}>
-        {action && onAction ? (
-          <Pressable onPress={onAction} accessibilityRole="button" accessibilityLabel={action} style={styles.btn}>
-            <Text kind="strong" color="accent">
-              {action}
-            </Text>
-          </Pressable>
-        ) : null}
-        {action2 && onAction2 ? (
-          <Pressable onPress={onAction2} accessibilityRole="button" accessibilityLabel={action2} style={styles.btn}>
-            <Text kind="strong" color="accent">
-              {action2}
-            </Text>
-          </Pressable>
-        ) : null}
+          {action && onAction ? (
+            <Pressable onPress={onAction} accessibilityRole="button" accessibilityLabel={action} style={styles.btn}>
+              <Text kind="strong" color="toastInk" style={styles.act}>
+                {action}
+              </Text>
+            </Pressable>
+          ) : null}
+          {action2 && onAction2 ? (
+            <Pressable onPress={onAction2} accessibilityRole="button" accessibilityLabel={action2} style={styles.btn}>
+              <Text kind="strong" color="toastInk" style={styles.act}>
+                {action2}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </Animated.View>
@@ -70,8 +73,17 @@ export function Toast({
 }
 
 const styles = StyleSheet.create({
+  act: { fontWeight: '700', textDecorationLine: 'underline' }, // 토스트 바탕(toastBg)과 accent 가 같은 색이라 버튼 글자가 안 보였음(#131 뒤, #147 에서 고침)
   wrap: { position: 'absolute', left: space.l, right: space.l, bottom: space.l },
-  box: { flexDirection: 'row', alignItems: 'center', gap: space.m, borderRadius: radius.m, paddingHorizontal: space.l, paddingVertical: space.s, minHeight: 52 },
+  box: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    borderRadius: radius.m,
+    paddingHorizontal: space.l,
+    paddingVertical: space.s,
+    minHeight: 52,
+  },
   msg: { flex: 1 },
   stack: { flexDirection: 'column', alignItems: 'stretch', gap: 0, paddingVertical: space.m },
   actions: { flexDirection: 'row', justifyContent: 'flex-end' },
