@@ -1,5 +1,5 @@
 // 홈 '지금 하기 좋은 것'(#147, 시안 v2) — 카드 하나에 4줄. 위 '지금 틈' 카드보다 작게(이름 14 · 바 3 · +15 알약 26, 누르는 영역은 44).
-// 줄 = 이름 · '지금' 태그(지금 조각 묶음 = whenHint) · 한/목표 · 얇은 바 · +15(횟수면 +1회). 줄을 누르면 그 챌린지 이번 주 기록 시트.
+// 줄 = 이름 · 그룹/횟수 태그(같은 이름 둘 구분, #163) · '지금' 태그(지금 조각 묶음 = whenHint) · 한/목표 · 얇은 바 · +15분(횟수면 +1회). 줄을 누르면 그 챌린지 이번 주 기록 시트.
 // 고르는 규칙은 lib/home-picks.ts. 다 채우면 빈 칸 대신 한 줄.
 import { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -46,7 +46,7 @@ export function HomeNowList({
           const ratio = ch.target ? Math.min(1, ch.progress / ch.target) : 0;
           const hint = ch.whenHint ?? null;
           const now = hint !== null && hint === nowBundle;
-          const plus = count ? '+1' : `+${quick}`;
+          const plus = count ? '+1회' : `+${quick}분`;
           return (
             <View
               key={ch.id}
@@ -63,6 +63,13 @@ export function HomeNowList({
                   <Text kind="row" numberOfLines={1} style={styles.name}>
                     {ch.name}
                   </Text>
+                  {ch.groupName || count ? (
+                    <View style={[styles.tag, { backgroundColor: c.soft }]}>
+                      <Text kind="xs" color="inkSub" style={styles.tagText} numberOfLines={1}>
+                        {ch.groupName ?? '횟수'}
+                      </Text>
+                    </View>
+                  ) : null}
                   {hint && bundleKo(hint) ? (
                     <View style={[styles.tag, { backgroundColor: now ? soft(c.teum) : c.soft }]}>
                       <Text kind="xs" color={now ? 'teum' : 'inkSub'} style={styles.tagText}>
@@ -115,6 +122,6 @@ const styles = StyleSheet.create({
   pv: { marginLeft: 'auto' },
   track: { height: 3, borderRadius: 2, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 2 },
-  plus: { width: 40, height: 26, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  plus: { minWidth: 48, height: 26, paddingHorizontal: 8, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   plusText: { fontWeight: '700' },
 });

@@ -8,6 +8,7 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdjustSheet } from '@/components/adjust-sheet';
@@ -37,11 +38,12 @@ import { elapsedMs, MIN_KEEP_MS, STALE_MS } from '@/lib/timer';
 import { clockKo, minutesKo, spanKo } from '@/lib/time';
 import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
+import { useSession } from '@/lib/session';
 import { useEdge, useLook, usePalette } from '@/lib/use-palette';
 import { useTheme } from '@/lib/theme-context';
 
 // 기록 줄 빠른 버튼 둘 + ⋯ 안에 하나 더(#147)
-const timeOptions = (vals: readonly number[]) => vals.map((v) => ({ label: `+${v}`, a11y: `${v}분`, value: v }));
+const timeOptions = (vals: readonly number[]) => vals.map((v) => ({ label: `+${v}분`, a11y: `${v}분`, value: v }));
 const COUNT_OPTIONS = [1, 2, 3].map((v) => ({ label: `+${v}회`, a11y: `${v}회`, value: v }));
 
 // 기록 끝 시각의 KST 날짜
@@ -62,6 +64,7 @@ export default function TodayScreen() {
   const edge = useEdge(); // 직접 그린 흰 상자도 카드 테두리(#156)
   const k = useLook();
   const { quickValues } = useTheme(); // 빠른 기록 단위(#155)
+  const { me } = useSession(); // 머리 둘째 줄 닉네임(#163)
   const today = useApi((signal) => getToday(signal));
   const [picked, setPicked] = useState<string | null>(null); // 고른 챌린지(없으면 마지막 기록 것)
   const [pickOpen, setPickOpen] = useState(false); // 기록 줄의 챌린지 고르기 펼침
@@ -179,8 +182,10 @@ export default function TodayScreen() {
       const late = res.warnings.some((w) => w.code === 'LATE_FOR_FINALIZED');
       const isCountNow = current.measure !== 'time' || current.isHabit;
       const label = isCountNow ? `${res.record.qty}회` : minutesKo(res.record.minutes); // 서버가 저장한 값으로(방금 끝 추정과 어긋나지 않게)
+      // 지금이 틈 밖이면 '채움'엔 안 들어간다 — 기록은 됐는데 홈 숫자가 0인 이유를 바로(#163). 시간 기록만(횟수는 채움 자체가 없음)
+      const outside = !isCountNow && !nowPiece.stale && !nowPiece.cur && (today.data?.todayGapMinutes ?? 0) > 0;
       setToast({
-        text: `${current.name} ${label} 기록했어요${overlap ? ' · 겹치는 기록이 있어요' : ''}${late ? ' · 이미 확정된 기간이라 점수에는 안 들어가요' : ''}`,
+        text: `${current.name} ${label} 기록했어요${outside ? ' · 틈 밖이라 채움엔 안 들어가요' : ''}${overlap ? ' · 겹치는 기록이 있어요' : ''}${late ? ' · 이미 확정된 기간이라 점수에는 안 들어가요' : ''}`,
         recordId: res.record.id,
       });
       reload();
@@ -344,7 +349,7 @@ export default function TodayScreen() {
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.screen, { backgroundColor: c.bg }]}>
       <View style={styles.body}>
         <ScrollView contentContainerStyle={[styles.pad, { paddingHorizontal: look.gutter, gap: look.gap }]}>
-          {/* 머리 = 날짜만. 오프라인 · 올리기 전 기록은 검정 띠 한 줄(시안 v2) */}
+          {/* 머리 = 날짜 굵게 / 닉네임 · 연속 N주 + 오른쪽 톱니 → 설정(#163, 아현 의견). 오프라인 · 올리기 전 기록은 검정 띠 한 줄(시안 v2) */}
           {d.offline || pending > 0 ? (
             <View style={[styles.offbar, { backgroundColor: c.ink }]} accessibilityLiveRegion="polite">
               <Text kind="xs" style={[styles.grow, { color: c.bg }]} numberOfLines={1}>
@@ -357,9 +362,30 @@ export default function TodayScreen() {
               ) : null}
             </View>
           ) : null}
-          <Text kind="row" color="inkSub" style={styles.date}>
-            {dateText(d.date)}
-          </Text>
+          <View style={styles.head}>
+            <View style={styles.grow}>
+              <Text kind="strong" accessibilityRole="header">
+                {dateText(d.date)}
+              </Text>
+              <Text kind="xs" color="inkSub" numberOfLines={1}>
+                {me?.nickname ?? ''}
+                {d.streakWeeks > 0 ? (
+                  <Text kind="xs" color="teum" style={styles.bold} num>
+                    {` · 연속 ${d.streakWeeks}주`}
+                  </Text>
+                ) : null}
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => router.push('/settings')}
+              accessibilityRole="button"
+              accessibilityLabel="설정"
+              hitSlop={6}
+              style={[styles.gear, edge, { backgroundColor: c.surface }]}
+            >
+              <GearIcon color={c.ink} />
+            </Pressable>
+          </View>
 
           {/* 1 지금 틈 — 주인공 */}
           <TodayNow pieces={d.todayPieces ?? []} todayGapMinutes={d.todayGapMinutes ?? 0} now={nowPiece} />
@@ -446,7 +472,7 @@ export default function TodayScreen() {
             {d.challenges.map((ch) => (
               <Chip
                 key={ch.id}
-                label={ch.name}
+                label={ch.groupName ? `${ch.name} · ${ch.groupName}` : isCountCh(ch) ? `${ch.name} · 횟수` : ch.name}
                 on={current?.id === ch.id}
                 onPress={() => {
                   setPicked(ch.id);
@@ -701,11 +727,27 @@ function RecordsList({
   );
 }
 
+// 톱니(설정) — 아이콘 세트와 같은 선 굵기(viewBox 20). 색 네모 없이 글자색 선만(머리에 색 덩어리가 또 생기지 않게)
+function GearIcon({ color }: { color: string }) {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 20 20" fill="none" aria-hidden>
+      <Circle cx={10} cy={10} r={2.6} stroke={color} strokeWidth={1.7} />
+      <Path
+        d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"
+        stroke={color}
+        strokeWidth={1.7}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.m, gap: space.m, paddingBottom: space.xl },
   body: { flex: 1 },
-  date: { fontWeight: '500', minHeight: 24, textAlignVertical: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 40 },
+  gear: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   offbar: {
     flexDirection: 'row',
     alignItems: 'center',

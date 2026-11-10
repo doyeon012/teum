@@ -150,6 +150,8 @@ export class TodayChallengeDto {
   @ApiProperty() isHabit: boolean;
   @ApiProperty({ nullable: true, enum: WHEN_HINTS, description: "하기 좋은 때(13번 '언제') — 홈 '지금' 태그: 지금 틈 조각 묶음과 같으면(#147)" })
   whenHint: WhenHint | null;
+  @ApiProperty({ nullable: true, type: String, description: '그룹 챌린지면 그룹 이름 — 홈 줄 · 기록 바 태그(같은 이름 둘 구분, #163)' })
+  groupName: string | null;
   @ApiProperty({ nullable: true, type: Number, description: '이번 기간 목표(분 또는 회). 아직 안 정했으면 null' })
   target: number | null;
   @ApiProperty({ nullable: true, type: Number }) minSessionMinutes: number | null;

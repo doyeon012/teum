@@ -1782,6 +1782,8 @@ export interface components {
              * @enum {string|null}
              */
             whenHint: "commute" | "lunch" | "evening" | "weekend" | null;
+            /** @description 그룹 챌린지면 그룹 이름 — 홈 줄 · 기록 바 태그(같은 이름 둘 구분, #163) */
+            groupName: string | null;
             /** @description 이번 기간 목표(분 또는 회). 아직 안 정했으면 null */
             target: number | null;
             minSessionMinutes: number | null;
