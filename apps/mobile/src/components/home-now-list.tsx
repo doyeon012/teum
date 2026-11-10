@@ -4,7 +4,8 @@
 import { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Card, Pressable, Text } from '@/components/ui';
+import { Card, IconTile, Pressable, Text } from '@/components/ui';
+import { iconFor } from '@/lib/challenge-icon';
 import { minutesKo } from '@/lib/time';
 import { bundleKo } from '@/lib/today-gaps';
 import { radius, space } from '@/lib/theme';
@@ -49,6 +50,7 @@ export function HomeNowList({
               key={ch.id}
               style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
             >
+              <IconTile icon={iconFor(ch.name)} size={30} />
               <Pressable
                 onPress={() => onOpen(ch)}
                 accessibilityRole="button"

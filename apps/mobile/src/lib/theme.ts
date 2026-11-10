@@ -49,6 +49,20 @@ export const TEUM_COLORS: { key: TeumColor; label: string; light: string; dark: 
   { key: 'gray', label: '회색', light: '#5E5E5E', dark: '#BDBDBD' },
 ];
 
+// 아이콘 타일 색(#151, UI방향 v2 '아이콘') — 아이폰 설정식 색 네모 + 흰 선. 색은 타일에만(진행 · 채움은 teum 하나). 라이트 · 다크 같은 값.
+export const ICON_COLORS = {
+  run: '#FF3B30',
+  read: '#FF9500',
+  globe: '#007AFF',
+  code: '#5E5CE6',
+  leaf: '#34C759',
+  music: '#FF2D55',
+  pen: '#AF52DE',
+  heart: '#FF6482',
+  moon: '#3A3A8C',
+  star: '#8E8E93',
+} as const;
+
 export type Palette = { [K in keyof (typeof colors)['light']]: string };
 
 // 크기 한 단계 줄임(11-07 #131, 도연 "폰에서 다 크다 · 스크롤 최소") — 토스·큰 앱 기준: 제목 20 · 본문 14 · 카드 안쪽 14.
