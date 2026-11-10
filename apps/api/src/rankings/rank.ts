@@ -29,3 +29,16 @@ export function rankEntries(entries: Entry[]): { items: Ranked[]; me: { rank: nu
   const mine = scored.find((s) => s.e.isMe);
   return { items, me: mine ? { rank: rankOf(mine.rate), rate: mine.rate } : { rank: null, rate: null } };
 }
+
+// 지난주 대비 순위 변화(#153) — 양수 = 올라감. 지난주에 순위가 없었으면(새로 옴 · 쉬었음 · 틈 0) null.
+export function rankChange(rank: number | null, prevRank: number | undefined | null): number | null {
+  if (rank === null || prevRank === null || prevRank === undefined) return null;
+  return prevRank - rank;
+}
+
+// 내 자리까지 포함한 사람별 순위(숨긴 사람 빼고 + 나)
+export function rankMap(r: ReturnType<typeof rankEntries>, meId: string): Map<string, number> {
+  const m = new Map(r.items.map((x) => [x.userId, x.rank]));
+  if (r.me.rank !== null) m.set(meId, r.me.rank);
+  return m;
+}

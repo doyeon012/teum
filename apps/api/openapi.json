@@ -6820,6 +6820,11 @@
             "type": "number",
             "nullable": true
           },
+          "rankChange": {
+            "type": "number",
+            "nullable": true,
+            "description": "지난주 대비 내 순위 변화(#153)"
+          },
           "filledMinutes": {
             "type": "number",
             "description": "채운 시간(분, 틈까지)"
@@ -6840,6 +6845,7 @@
         "required": [
           "rank",
           "rate",
+          "rankChange",
           "filledMinutes",
           "gapMinutes",
           "resting",
@@ -6867,6 +6873,11 @@
           },
           "isMe": {
             "type": "boolean"
+          },
+          "rankChange": {
+            "type": "number",
+            "nullable": true,
+            "description": "지난주 대비 순위 변화(주만, 양수 = 올라감). 지난주 순위가 없었거나 달이면 null(#153)"
           }
         },
         "required": [
@@ -6874,7 +6885,8 @@
           "nickname",
           "rank",
           "rate",
-          "isMe"
+          "isMe",
+          "rankChange"
         ]
       },
       "RankingDto": {

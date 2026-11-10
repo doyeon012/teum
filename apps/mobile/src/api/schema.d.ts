@@ -2283,6 +2283,8 @@ export interface components {
             /** @description 쉬는 주·틈 없음이면 null */
             rank: number | null;
             rate: number | null;
+            /** @description 지난주 대비 내 순위 변화(#153) */
+            rankChange: number | null;
             /** @description 채운 시간(분, 틈까지) */
             filledMinutes: number;
             /** @description 틈(분) */
@@ -2304,6 +2306,8 @@ export interface components {
             /** @description 채움률 0~1(100%에서 멈춤) */
             rate: number;
             isMe: boolean;
+            /** @description 지난주 대비 순위 변화(주만, 양수 = 올라감). 지난주 순위가 없었거나 달이면 null(#153) */
+            rankChange: number | null;
         };
         RankingDto: {
             /** @enum {string} */
