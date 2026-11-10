@@ -22,3 +22,16 @@ export function hoursShort(min: number): string {
   if (min <= 0) return '–';
   return `${Math.round((min / 60) * 10) / 10}h`;
 }
+
+// 한 주 지도(#168) — 세로 축 범위. 틈 조각이 든 시간만 보이게: 기본 7~24시, 조각이 더 이르면 그 정시부터.
+export function mapHours(pieces: { startMin: number; endMin: number }[]): { from: number; to: number } {
+  const first = pieces.reduce((m, p) => Math.min(m, p.startMin), 7 * 60);
+  const last = pieces.reduce((m, p) => Math.max(m, p.endMin), 22 * 60);
+  return { from: Math.floor(first / 60), to: Math.min(24, Math.ceil(last / 60)) };
+}
+
+// 남은 날 — 오늘 포함(주 밖이면 7 · 0)
+export function daysLeft(todayIdx: number | null): number {
+  if (todayIdx === null || todayIdx < 0) return 7;
+  return Math.max(0, 7 - todayIdx);
+}

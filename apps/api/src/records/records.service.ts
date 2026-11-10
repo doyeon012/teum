@@ -454,6 +454,18 @@ export class RecordsService {
     )) as { w: string }[];
 
     const todayIdx = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7; // 0=월
+    // 이번 주 틈 조각마다 채운 분(#168 한 주 지도) — 오늘 조각과 같은 규칙(구간 경계로 잘라 겹침 한 번)
+    const weekPieces = week
+      ? week.gap.pieces.map((p) => {
+          const day = Date.parse(`${addDays(weekStart, p.weekday)}T00:00:00+09:00`);
+          return {
+            weekday: p.weekday,
+            startMin: p.startMin,
+            endMin: p.endMin,
+            filledMinutes: mergedMinutes(recs, { startMs: day + p.startMin * 60_000, endMs: day + p.endMin * 60_000 }),
+          };
+        })
+      : [];
     return {
       date,
       weekStart,
@@ -477,17 +489,11 @@ export class RecordsService {
       weekGapMinutes: week ? week.gap.gapMinutes : null,
       // 요일별 채운 틈(#149) — 오늘 조각과 같은 규칙(그날 틈 구간마다 겹침 한 번)
       weekFilledMinutes: week
-        ? [0, 1, 2, 3, 4, 5, 6].map((d) => {
-            const day = Date.parse(`${addDays(weekStart, d)}T00:00:00+09:00`);
-            return week.gap.pieces
-              .filter((p) => p.weekday === d)
-              .reduce(
-                (s, p) =>
-                  s + mergedMinutes(recs, { startMs: day + p.startMin * 60_000, endMs: day + p.endMin * 60_000 }),
-                0,
-              );
-          })
+        ? [0, 1, 2, 3, 4, 5, 6].map((d) =>
+            weekPieces.filter((p) => p.weekday === d).reduce((s, p) => s + p.filledMinutes, 0),
+          )
         : null,
+      weekPieces,
       weekRemainingMinutes: week ? Math.max(0, week.gap.gapMinutes - used) : null,
       streakWeeks: streakWeeks(weekStart, new Set(weeksWith.map((x) => x.w)), facts.rest, facts.stored),
       reviewPrompt: await this.reviewPromptOf(me.id, weekStart, now),

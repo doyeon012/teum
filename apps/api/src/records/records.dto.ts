@@ -220,6 +220,13 @@ export class StopTimerDto {
 }
 
 // 오늘 비는 구간 하나(#96) — weeks/gap.ts 의 그 주 틈 조각 중 오늘 것(30분 이상). 분은 KST 그날 0시부터
+export class WeekGapPieceDto {
+  @ApiProperty({ description: '0=월 … 6=일' }) weekday: number;
+  @ApiProperty() startMin: number;
+  @ApiProperty() endMin: number;
+  @ApiProperty({ description: '그 조각 안에서 채운 분(겹침 한 번)' }) filledMinutes: number;
+}
+
 export class TodayGapPieceDto {
   @ApiProperty() startMin: number;
   @ApiProperty({ description: '그날 안에서 끝(최대 1440)' }) endMin: number;
@@ -271,6 +278,11 @@ export class TodayDto {
     description: '요일별 채운 틈(분, 월~일 7칸) — 그날 틈 구간과 겹친 끝난 기록, 겹침 한 번. 이번 주 탭 막대(#149). 시간표 없으면 null',
   })
   weekFilledMinutes: number[] | null;
+  @ApiProperty({
+    type: () => [WeekGapPieceDto],
+    description: '이번 주 틈 조각 전부 + 채운 분(#168 한 주 지도) — 요일·시각 순. 시간표 없으면 []',
+  })
+  weekPieces: WeekGapPieceDto[];
   @ApiProperty({ nullable: true, type: Number, description: '이번 주 틈 − 이번 주 기록(겹침 합침). 0 아래로 안 감' })
   weekRemainingMinutes: number | null;
   @ApiProperty({ description: '연속 주 — 확정된 주는 저장값, 그 뒤는 기록으로(이번 주 아직 없으면 지난 주까지)' })
