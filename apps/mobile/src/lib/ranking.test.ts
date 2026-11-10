@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { rankSummary, ratePct } from './ranking.ts';
+import { nobodyFilled, rankSummary, ratePct } from './ranking.ts';
 
 describe('순위 표시', () => {
   it('채움률 % 내림, 없으면 —', () => {
@@ -14,5 +14,14 @@ describe('순위 표시', () => {
     assert.equal(rankSummary({ me: { rank: 3, rate: 0.72, resting: false }, total: 4 }), '친구 중 3위 · 72%');
     assert.equal(rankSummary({ me: { rank: 1, rate: 0.5, resting: false }, total: 1 }), null);
     assert.equal(rankSummary({ me: { rank: null, rate: null, resting: true }, total: 3 }), '이번 주는 쉬어가는 중');
+  });
+});
+
+describe('아무도 안 채움(#165)', () => {
+  it('모두 0%(또는 null)면 true, 한 명이라도 채웠으면 false, 빈 목록은 false', () => {
+    assert.equal(nobodyFilled([{ rate: 0 }, { rate: 0 }]), true);
+    assert.equal(nobodyFilled([{ rate: 0 }, { rate: null }]), true);
+    assert.equal(nobodyFilled([{ rate: 0 }, { rate: 0.01 }]), false);
+    assert.equal(nobodyFilled([]), false);
   });
 });

@@ -210,12 +210,17 @@ function ChallengeForm({
   const [period, setPeriod] = useState<Period>(shape?.period ?? prefill.period ?? 'week');
   const [repeats, setRepeats] = useState(joinTarget?.repeats ?? initial?.repeats ?? true);
   const [isHabit, setIsHabit] = useState(shape?.isHabit ?? prefill.isHabit ?? false);
-  const [minutes, setMinutes] = useState(
+  const [minutes, setMinutes] = useState(() =>
     init && initial?.measure === 'time'
       ? init.target
       : prefill.measure === 'time' && prefill.target
         ? prefill.target
-        : 180,
+        : // 처음 값 = 추천 범위 아래 끝(#165 한 바퀴 — '추천 4시간~' 옆에 3시간이 떠 있었음). 시간표가 없으면 3시간
+          week
+          ? recommendRange(
+              periodGapEstimate(shape?.period ?? prefill.period ?? 'week', week.gap.gapMinutes, kstToday()),
+            )[0]
+          : 180,
   ); // time 목표(분)
   const [count, setCount] = useState(
     init && initial?.measure !== 'time'

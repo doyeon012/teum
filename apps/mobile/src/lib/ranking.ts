@@ -36,3 +36,8 @@ export function dday(weekStart: string, today: string): string {
   const n = 6 - Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${weekStart}T00:00:00Z`)) / 86_400_000);
   return n <= 0 ? 'D-DAY' : `D-${n}`;
 }
+
+// 아무도 안 채웠으면(주 초 · 모두 0%) 순위를 매기지 않는다(#165 한 바퀴 — 다 같이 1위 + '1위예요 · 지키면 돼요'가 어색했음)
+export function nobodyFilled(items: { rate: number | null }[]): boolean {
+  return items.length > 0 && items.every((x) => !x.rate);
+}
