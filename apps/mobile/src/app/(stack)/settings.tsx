@@ -1,4 +1,4 @@
-// 18 설정 — (#155 시안 v2) 한 화면, 스크롤 없이: 프로필 카드(나의 한 달) → 묶음 둘(유형 · 시간표 · 카테고리 / 알림 · 화면 · 문의 · 관리자) → 바닥 버전.
+// 18 설정 — (#163) 탭이 아니라 홈 오른쪽 위 톱니에서 여는 스택 화면(뒤로 = 홈). (#155 시안 v2) 한 화면, 스크롤 없이: 프로필 카드(나의 한 달) → 묶음 둘(유형 · 시간표 · 카테고리 / 알림 · 화면 · 문의 · 관리자) → 바닥 버전.
 // 줄 = 아이폰 설정식 아이콘 타일 · 이름 · 값 · ›. 화면은 시트(components/look-sheet.tsx). 계정(닉네임 · 순위 · 로그아웃 · 탈퇴)은 프로필 카드를 눌러서.
 import Constants from 'expo-constants';
 import { Redirect, router } from 'expo-router';
@@ -85,9 +85,22 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={[styles.pad, { paddingHorizontal: lk.gutter, gap: lk.gap }]}>
-        <Text kind="title2" accessibilityRole="header" style={styles.title}>
-          설정
-        </Text>
+        <View style={styles.head}>
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/today'))}
+            accessibilityRole="button"
+            accessibilityLabel="홈으로"
+            hitSlop={12}
+            style={styles.back}
+          >
+            <Text kind="sub" color="accent">
+              ‹ 뒤로
+            </Text>
+          </Pressable>
+          <Text kind="title2" accessibilityRole="header" style={styles.title}>
+            설정
+          </Text>
+        </View>
 
         {/* 프로필 카드 = 나의 한 달. 누르면 계정 */}
         <Pressable
@@ -217,6 +230,8 @@ function SettingRow({ r, line }: { r: Row; line: boolean }) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.m },
+  head: { gap: 2 },
+  back: { minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' },
   title: { minHeight: 34, textAlignVertical: 'center' },
   grow: { flex: 1, minWidth: 0 },
   me: { borderRadius: radius.l, padding: space.l, gap: space.m },

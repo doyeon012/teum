@@ -425,6 +425,7 @@ export class RecordsService {
         period: c.period,
         isHabit: c.isHabit,
         whenHint: c.whenHint,
+        groupName: c.groupName,
         // 달 챌린지는 쉰 주만큼 줄인 목표(#34, 회고·확정과 같은 규칙)
         target:
           c.myPeriod == null
