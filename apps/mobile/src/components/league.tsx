@@ -7,7 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { Card, Pressable, Text } from '@/components/ui';
 import { type Ranking } from '@/lib/api';
-import { dday, nextTarget, ratePct } from '@/lib/ranking';
+import { dday, nextTarget, nobodyFilled, ratePct } from '@/lib/ranking';
 import { LEAGUE, radius, space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 
@@ -67,6 +67,7 @@ export function LeagueCard({ data, title, allHref }: { data: Ranking; title: str
   const [now] = useState(() => Date.now());
   const top = data.items.slice(0, 3);
   const next = nextTarget(data.items, data.me);
+  const nobody = nobodyFilled(data.items); // 모두 0%면 순위 · 메달 대신 안내(#165)
   const me = data.me;
   return (
     <Card style={styles.card}>
@@ -98,6 +99,10 @@ export function LeagueCard({ data, title, allHref }: { data: Ranking; title: str
             {me.resting ? (
               <Text kind="sub" color="teum" style={styles.b}>
                 이번 주는 쉬어가는 중
+              </Text>
+            ) : nobody ? (
+              <Text kind="sub" color="teum" style={styles.b}>
+                아직 아무도 안 채웠어요 · 먼저 채우면 1위
               </Text>
             ) : me.rank === null ? (
               <Text kind="sub" color="inkSub">
@@ -135,17 +140,17 @@ export function LeagueCard({ data, title, allHref }: { data: Ranking; title: str
           {/* 상위 3명 — 금은동 */}
           <View>
             {top.map((x) => {
-              const medal = x.rank <= 3 ? LEAGUE.medal[x.rank - 1] : null;
+              const medal = !nobody && x.rank <= 3 ? LEAGUE.medal[x.rank - 1] : null;
               return (
                 <View
                   key={x.userId}
                   style={[styles.brow, x.isMe && { backgroundColor: soft(c.teum) }]}
                   accessible
-                  accessibilityLabel={`${x.rank}위 ${x.nickname}${x.isMe ? '(나)' : ''} ${ratePct(x.rate)}${x.rankChange ? `, 지난주보다 ${Math.abs(x.rankChange)}계단 ${x.rankChange > 0 ? '올라감' : '내려감'}` : ''}`}
+                  accessibilityLabel={`${nobody ? '' : `${x.rank}위 `}${x.nickname}${x.isMe ? '(나)' : ''} ${ratePct(x.rate)}${x.rankChange ? `, 지난주보다 ${Math.abs(x.rankChange)}계단 ${x.rankChange > 0 ? '올라감' : '내려감'}` : ''}`}
                 >
                   <View style={[styles.rkb, medal ? { backgroundColor: medal } : null]}>
                     <Text kind="xs" num style={[styles.rkText, { color: medal ? '#fff' : c.inkSub }]}>
-                      {x.rank}
+                      {nobody ? '–' : x.rank}
                     </Text>
                   </View>
                   <Avatar name={x.nickname} size={30} />
@@ -171,7 +176,7 @@ export function LeagueCard({ data, title, allHref }: { data: Ranking; title: str
                       />
                     </View>
                   </View>
-                  <Change n={x.rankChange} />
+                  <Change n={nobody ? null : x.rankChange} />
                   <Text kind="strong" num color={x.isMe ? 'teum' : 'ink'} style={styles.bp}>
                     {ratePct(x.rate)}
                   </Text>

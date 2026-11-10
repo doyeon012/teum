@@ -162,9 +162,16 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
   // 안내 한 줄: 처음 넣는데 기본 생활을 안 고쳤으면 그게 먼저(23:30–07:00 을 내 값으로 착각하고 저장하지 않게, 10-21),
   // 다음은 유형 안내, 없으면 고정 일정이 0개일 때만(grill Q11)
   const basicUntouched = !current && basic === init.basic;
-  const hint = basicUntouched
-    ? '잠·식사·쉬기·쉬는 날은 기본값이에요. 내 시간으로 고쳐 주세요'
-    : (notes[0] ?? (fixed.length === 0 ? '출퇴근은 틈이에요. 적어 두면 "출퇴근 틈"으로 묶여요' : null));
+  // 처음 넣을 때 유형 칩(근무 · 수업 …)이 아직 하나도 안 들어갔으면 그것부터(#165 한 바퀴 — 근무 없이 저장하면 틈이 77시간처럼 부풀었음).
+  // '틈'이 뭔지도 여기서 처음 말한다 — 틈 숫자가 처음 나오는 화면이라
+  const missing = !current
+    ? chips.find((ch) => !COMMUTE_CHIPS.includes(ch) && !fixed.some((b) => b.label === ch.label))
+    : undefined;
+  const hint = missing
+    ? `${missing.label} 시간부터 넣어 주세요 · 일정과 잠을 빼고 남는 시간이 틈이에요`
+    : basicUntouched
+      ? '일정과 잠을 빼고 남는 시간이 틈이에요 · 잠·식사는 기본값이니 내 시간으로 고쳐 주세요'
+      : (notes[0] ?? (fixed.length === 0 ? '출퇴근은 틈이에요. 적어 두면 "출퇴근 틈"으로 묶여요' : null));
   const basicList = useMemo(() => basicBlocks(basic), [basic]);
 
   const openChip = (chip: TimetableChip) =>
@@ -338,7 +345,7 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
         style={styles.chipRow}
       >
         {chips.map((chip) => (
-          <Chip key={chip.label} label={`+ ${chip.label}`} onPress={() => openChip(chip)} />
+          <Chip key={chip.label} label={`+ ${chip.label}`} on={chip === missing} onPress={() => openChip(chip)} />
         ))}
         <Chip label="+ 넣기" onPress={() => setSeed({ label: '', days: [], start: 19 * 60, end: 20 * 60 })} />
         {/* 교대근무 유형이거나 코드가 있으면 — 근무 시각은 코드로, 매주 근무표는 6번에서(#31) */}
