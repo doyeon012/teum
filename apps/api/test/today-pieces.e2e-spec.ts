@@ -60,6 +60,14 @@ describe('GET /v1/today todayPieces', () => {
     expect((await http().get('/v1/today').set(auth(hugo)).expect(200)).body.todayPieces).toEqual([]);
     expect(t.weekFilledMinutes).toEqual([0, 0, 0, 0, 0, 0, 0]); // 요일별 채운 틈(#149) — 기록 전
     expect((await http().get('/v1/today').set(auth(hugo)).expect(200)).body.weekFilledMinutes).toBeNull();
+    // 이번 주 조각 전부(#168) — 오늘 것은 todayPieces 와 같고, 요일별 합 = 그날 틈 조각 합
+    const wp = t.weekPieces as { weekday: number; startMin: number; endMin: number; filledMinutes: number }[];
+    const wdi = (new Date(`${t.date}T00:00:00Z`).getUTCDay() + 6) % 7;
+    expect(wp.filter((x) => x.weekday === wdi).map((x) => [x.startMin, x.endMin])).toEqual(
+      (t.todayPieces as { startMin: number; endMin: number }[]).map((x) => [x.startMin, x.endMin]),
+    );
+    for (const x of wp) expect(x.filledMinutes).toBe(0);
+    expect((await http().get('/v1/today').set(auth(hugo)).expect(200)).body.weekPieces).toEqual([]);
   });
 
   it('구간 안에 기록하면 filledMinutes 가 늘어난다(겹침은 한 번만)', async () => {
@@ -86,5 +94,9 @@ describe('GET /v1/today todayPieces', () => {
     const wd = (new Date(`${t.date}T00:00:00Z`).getUTCDay() + 6) % 7;
     expect(after.weekFilledMinutes[wd]).toBe(20); // 오늘 칸 = 오늘 조각 채운 분 합
     expect((after.weekFilledMinutes as number[]).reduce((a, b) => a + b, 0)).toBe(20);
+    const wpSame = (after.weekPieces as { weekday: number; startMin: number; filledMinutes: number }[]).find(
+      (x) => x.weekday === wd && x.startMin === p.startMin,
+    );
+    expect(wpSame?.filledMinutes).toBe(20);
   });
 });

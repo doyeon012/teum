@@ -5210,6 +5210,31 @@
           "filledMinutes"
         ]
       },
+      "WeekGapPieceDto": {
+        "type": "object",
+        "properties": {
+          "weekday": {
+            "type": "number",
+            "description": "0=월 … 6=일"
+          },
+          "startMin": {
+            "type": "number"
+          },
+          "endMin": {
+            "type": "number"
+          },
+          "filledMinutes": {
+            "type": "number",
+            "description": "그 조각 안에서 채운 분(겹침 한 번)"
+          }
+        },
+        "required": [
+          "weekday",
+          "startMin",
+          "endMin",
+          "filledMinutes"
+        ]
+      },
       "ReviewPromptDto": {
         "type": "object",
         "properties": {
@@ -5504,6 +5529,13 @@
               "type": "number"
             }
           },
+          "weekPieces": {
+            "description": "이번 주 틈 조각 전부 + 채운 분(#168 한 주 지도) — 요일·시각 순. 시간표 없으면 []",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekGapPieceDto"
+            }
+          },
           "weekRemainingMinutes": {
             "type": "number",
             "nullable": true,
@@ -5578,6 +5610,7 @@
           "todayPieces",
           "weekGapMinutes",
           "weekFilledMinutes",
+          "weekPieces",
           "weekRemainingMinutes",
           "streakWeeks",
           "reviewPrompt",

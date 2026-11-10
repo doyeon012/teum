@@ -1,10 +1,9 @@
-// 6 이번 주 틈 — GET /v1/weeks/current (화면별데이터 6번). 틈이 엔진이라는 게 드러나는 첫 화면.
-// (#149 시안 v2) 이번 주 = 남은 날 계획: 카드 하나 — 막대 7개(높이 = 그날 틈, 초록 = 그날 채운 틈) + 고른 날 한 줄(‹ › + 그날 틈 조각).
-// 처음엔 내일(오늘은 홈 몫). 숫자(이번 주 틈 · 정한 시간 · 묶음)는 막대가 이미 보여줘서 뺐다. 기록 타임라인(16번)은 카드 아래 링크.
-// '바꾸기'는 제목 옆 버튼 → 시트(7번 예외 · 근무표 · 이번 주 시간표 · 다음 주부터 시간표 · 쉬어가기).
+// 6 이번 주 틈 — GET /v1/weeks/current + GET /today(조각별 채운 분) (화면별데이터 6번). 틈이 엔진이라는 게 드러나는 첫 화면.
+// (#168 시안 v4) 숫자 셋(이번 주 틈 · 채웠어요 · 남은 날) → 한 주 지도(요일 × 시각, 틈만 초록, components/week-map.tsx) → 고른 날 한 줄(조각 칩).
+// 처음엔 내일(오늘은 홈 몫). 머리 버튼 둘: [시간표](매주 계속 — 바로 고치기) / [이번 주만](다른 일정 · 근무표 · 쉬어가기). 기록 타임라인(16번)은 아래 링크.
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdjustSheet } from '@/components/adjust-sheet';
@@ -16,18 +15,19 @@ import { WeekExceptionsSheet } from '@/components/week-exceptions-sheet';
 import { WeekTimeline } from '@/components/week-timeline';
 import { WeekTimetableSheet } from '@/components/week-timetable-sheet';
 import { WeekShiftsSheet } from '@/components/week-shifts-sheet';
+import { WeekMap } from '@/components/week-map';
 import { FEATURES } from '@/lib/features';
 import { spanShort } from '@/lib/home-picks';
 import { useSession } from '@/lib/session';
 import type { Adjustment } from '@/lib/adjust';
 import { ApiError, type GapPiece, getWeek } from '@/lib/api';
 import { radius, space } from '@/lib/theme';
-import { DAY_NAMES, gapText } from '@/lib/timetable-draft';
+import { gapText } from '@/lib/timetable-draft';
 import { getRecords, getToday, type RecordItem } from '@/lib/records';
 import { gapState, kstNowMin } from '@/lib/today-gaps';
 import { useApi } from '@/lib/use-api';
 import { useEdge, useLook, usePalette } from '@/lib/use-palette';
-import { dayIndex, dayLabel, defaultDay, hoursShort } from '@/lib/week-view';
+import { dayIndex, dayLabel, daysLeft, defaultDay } from '@/lib/week-view';
 
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000);
 const md = (d: Date) => `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
@@ -55,6 +55,7 @@ export default function WeekScreen() {
   const [ttOpen, setTtOpen] = useState(false); // 이번 주 시간표 바꾸기(#32)
   const [shiftsOpen, setShiftsOpen] = useState(false); // 이번 주 근무표(#31)
   const { me } = useSession();
+  const { height: winH } = useWindowDimensions();
   const reloadAll = () => {
     week.reload();
     today.reload();
@@ -73,13 +74,21 @@ export default function WeekScreen() {
     );
   }
   const { gap, weekStart } = week.data;
-  const max = Math.max(...gap.days, 1);
   const t = today.data && today.data.weekStart === weekStart ? today.data : null;
   const todayIdx = t ? dayIndex(weekStart, t.date) : null;
   const filled = t?.weekFilledMinutes ?? null;
   const sel = picked ?? defaultDay(todayIdx);
   const nowMin = t ? kstNowMin(openedAt, t.offsetMs) : 0;
   const selPieces = gap.pieces.filter((p) => p.weekday === sel);
+  const mapPieces = t?.weekPieces?.length
+    ? t.weekPieces
+    : gap.pieces.map((p) => ({ weekday: p.weekday, startMin: p.startMin, endMin: p.endMin, filledMinutes: 0 }));
+  const filledSum = filled ? filled.reduce((a, b) => a + b, 0) : 0;
+  const dates = [0, 1, 2, 3, 4, 5, 6].map((d) => addDays(weekStart, d).getUTCDate());
+  // 지도 높이: 화면 높이에서 머리 · 숫자 · 고른 날 · 탭 바를 뺀 만큼(스크롤 없이 한 화면, 너무 작으면 260)
+  const mapH = Math.max(240, winH - 500);
+  const filledOf = (p: GapPiece) =>
+    mapPieces.find((x) => x.weekday === p.weekday && x.startMin === p.startMin)?.filledMinutes ?? 0;
   const tone = (p: GapPiece) =>
     todayIdx === null || sel > todayIdx ? 'later' : sel < todayIdx ? 'past' : gapState(p, nowMin);
 
@@ -95,16 +104,27 @@ export default function WeekScreen() {
               {weekText(weekStart)} · {week.data.timetableName}
             </Text>
           </View>
-          {/* 이번 주 바꾸기 — 시트 하나(7번 예외 · 근무표 · 이번 주 시간표 · 다음 주부터 시간표 · 쉬어가기) */}
+          {/* 시간표(매주 계속)와 이번 주만(다른 일정 · 근무표 · 쉬어가기)을 나눔(#168, 도연 "섞여서 헷갈려") */}
           <Pressable
-            onPress={() => setChangeOpen(true)}
+            onPress={() => router.push('/timetable')}
             accessibilityRole="button"
-            accessibilityLabel="이번 주 바꾸기"
-            hitSlop={8}
+            accessibilityLabel="시간표 고치기"
+            hitSlop={6}
             style={[styles.changeBtn, edge]}
           >
             <Text kind="sub" style={styles.bold}>
-              바꾸기
+              시간표
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setChangeOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="이번 주만 바꾸기"
+            hitSlop={6}
+            style={[styles.changeBtn, edge]}
+          >
+            <Text kind="sub" style={styles.bold}>
+              이번 주만 ▾
             </Text>
           </Pressable>
         </View>
@@ -119,120 +139,78 @@ export default function WeekScreen() {
           </Text>
         ) : null}
 
-        {/* 카드 하나: 막대 7개 + 고른 날 한 줄 */}
-        <Card style={styles.card}>
-          <View style={styles.strip}>
-            {gap.days.map((min, d) => {
-              const on = sel === d;
-              const past = todayIdx !== null && d < todayIdx;
-              const f = filled ? Math.min(1, min > 0 ? filled[d] / min : 0) : 0;
-              return (
-                <Pressable
-                  key={d}
-                  onPress={() => setPicked(d)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={`${DAY_NAMES[d]}요일 틈 ${gapText(min)}${filled && filled[d] ? `, ${gapText(filled[d])} 채움` : ''}`}
-                  style={[styles.col, on && { backgroundColor: soft(c.teum) }]}
-                >
-                  <Text
-                    kind="xs"
-                    color={on ? 'teum' : 'inkSub'}
-                    num
-                    numberOfLines={1}
-                    style={[styles.bold, past && !on && styles.dim]}
-                  >
-                    {hoursShort(min)}
-                  </Text>
-                  <View style={styles.colBox}>
-                    <View
-                      style={[
-                        styles.track,
-                        {
-                          height: `${Math.max((min / max) * 100, min > 0 ? 6 : 0)}%`,
-                          backgroundColor: on ? soft(c.teum) : c.soft,
-                          opacity: past && !on ? 0.55 : 1,
-                        },
-                      ]}
-                    >
-                      <View style={[styles.fill, { height: `${f * 100}%`, backgroundColor: c.teum }]} />
-                    </View>
-                  </View>
-                  <Text kind="sub" color={on ? 'teum' : 'ink'} style={styles.bold}>
-                    {DAY_NAMES[d]}
-                  </Text>
-                  <Text kind="xs" color={on ? 'teum' : 'inkSub'} num>
-                    {addDays(weekStart, d).getUTCDate()}
-                  </Text>
-                  {/* 오늘은 강조하지 않고 작은 점만(오늘은 홈 몫) */}
-                  <View style={[styles.dot, { backgroundColor: d === todayIdx ? c.inkSub : 'transparent' }]} />
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <View style={[styles.daysel, { borderTopColor: c.line }]}>
-            <View style={styles.navRow}>
-              <Pressable
-                onPress={() => setPicked(Math.max(0, sel - 1))}
-                disabled={sel <= 0}
-                accessibilityRole="button"
-                accessibilityLabel="앞 날"
-                style={[styles.dnav, { backgroundColor: c.soft, opacity: sel <= 0 ? 0.3 : 1 }]}
-              >
-                <Text kind="strong">‹</Text>
-              </Pressable>
-              <View style={styles.navMid} accessibilityLiveRegion="polite">
-                <Text kind="row">{dayLabel(sel, todayIdx)}</Text>
-                <Text kind="xs" color="inkSub" num>
-                  {`${md(addDays(weekStart, sel))} · 틈 ${gapText(gap.days[sel])}`}
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => setPicked(Math.min(6, sel + 1))}
-                disabled={sel >= 6}
-                accessibilityRole="button"
-                accessibilityLabel="다음 날"
-                style={[styles.dnav, { backgroundColor: c.soft, opacity: sel >= 6 ? 0.3 : 1 }]}
-              >
-                <Text kind="strong">›</Text>
-              </Pressable>
-            </View>
-            {selPieces.length === 0 ? (
-              <Text kind="sub" color="inkSub" style={styles.center}>
-                30분 넘는 틈이 없어요
+        {/* 숫자 셋 — 이번 주 틈 · 채웠어요 · 남은 날 */}
+        <View style={[styles.stats, edge]}>
+          {[
+            [gapText(gap.gapMinutes), '이번 주 틈', false],
+            [filled ? gapText(filledSum) : '—', '채웠어요', true],
+            [`${daysLeft(todayIdx)}일`, '남은 날', false],
+          ].map(([v, k, g], i) => (
+            <View
+              key={k as string}
+              style={[styles.stat, i > 0 && { borderLeftColor: c.line, borderLeftWidth: StyleSheet.hairlineWidth }]}
+            >
+              <Text kind="title2" num color={g ? 'teum' : 'ink'}>
+                {v as string}
               </Text>
-            ) : (
-              <View style={styles.seg}>
-                {selPieces.map((p) => {
-                  const st = tone(p);
-                  return (
-                    <View key={p.startMin} style={[styles.hs, { flex: p.endMin - p.startMin }]}>
-                      <View
-                        style={[
-                          styles.hb,
-                          {
-                            backgroundColor: st === 'past' ? c.line : c.teum,
-                            opacity: st === 'later' ? 0.75 : 1,
-                          },
-                        ]}
-                      />
-                      <Text
-                        kind="xs"
-                        color={st === 'now' ? 'teum' : 'inkSub'}
-                        num
-                        numberOfLines={1}
-                        style={st === 'past' && styles.dim}
-                      >
-                        {st === 'now' ? '지금 ' : ''}
-                        {spanShort(p.startMin, p.endMin)}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
+              <Text kind="xs" color="inkSub">
+                {k as string}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {/* 한 주 지도 */}
+        <Card style={styles.mapCard}>
+          <WeekMap
+            pieces={mapPieces}
+            days={gap.days}
+            dates={dates}
+            todayIdx={todayIdx}
+            nowMin={t ? nowMin : null}
+            sel={sel}
+            onPick={setPicked}
+            height={mapH}
+          />
+        </Card>
+
+        {/* 고른 날 한 줄 — 가로 막대 대신 조각 칩(채운 양) */}
+        <Card style={styles.dayCard}>
+          <View style={styles.dayHead} accessibilityLiveRegion="polite">
+            <Text kind="strong">{`${dayLabel(sel, todayIdx)} · ${md(addDays(weekStart, sel))}`}</Text>
+            <Text kind="xs" color="inkSub" num style={styles.grow}>
+              {`틈 ${gapText(gap.days[sel])}`}
+            </Text>
           </View>
+          {selPieces.length === 0 ? (
+            <Text kind="sub" color="inkSub">
+              30분 넘는 틈이 없어요
+            </Text>
+          ) : (
+            <View style={styles.chips}>
+              {selPieces.map((p) => {
+                const st = tone(p);
+                const f = filledOf(p);
+                const full = f >= p.endMin - p.startMin;
+                return (
+                  <View
+                    key={p.startMin}
+                    style={[
+                      styles.pc,
+                      { backgroundColor: full ? c.teum : soft(c.teum), opacity: st === 'past' && !f ? 0.5 : 1 },
+                    ]}
+                  >
+                    <Text kind="sub" num color={full ? 'onAccent' : 'teum'} style={styles.bold}>
+                      {`${st === 'now' ? '지금 ' : ''}${spanShort(p.startMin, p.endMin)}`}
+                    </Text>
+                    <Text kind="xs" num color={full ? 'onAccent' : 'teum'}>
+                      {f ? `${gapText(f)} 채움` : gapText(p.endMin - p.startMin)}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          )}
         </Card>
 
         {/* 기록 타임라인(16번) — 숨김 링크 */}
@@ -249,11 +227,15 @@ export default function WeekScreen() {
         </Pressable>
         {timeline ? <Timeline weekStart={weekStart} pieces={gap.pieces} /> : null}
       </ScrollView>
-      <Sheet open={changeOpen} onClose={() => setChangeOpen(false)} title="이번 주 바꾸기">
+      <Sheet open={changeOpen} onClose={() => setChangeOpen(false)} title="이번 주만">
         <View>
+          <Text kind="xs" color="inkSub" style={styles.sheetNote}>
+            다음 주엔 원래 시간표로 돌아가요
+          </Text>
           <ListRow
             first
-            title="이번 주만 다른 일정"
+            title="다른 일정 넣기"
+            sub="야근 · 여행 · 약속 — 그날만 틈이 줄어요"
             right={week.data.exceptions?.length ? `${week.data.exceptions.length}개` : undefined}
             onPress={() => {
               setChangeOpen(false);
@@ -284,14 +266,6 @@ export default function WeekScreen() {
               }}
             />
           ) : null}
-          <ListRow
-            title="시간표 고치기"
-            sub="다음 주부터"
-            onPress={() => {
-              setChangeOpen(false);
-              router.push('/timetable');
-            }}
-          />
           {!week.data.isRest ? (
             <RestToggle
               onChanged={() => {
@@ -410,19 +384,20 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.6 },
   center: { textAlign: 'center' },
   changeBtn: { minHeight: 32, paddingHorizontal: space.m, borderRadius: radius.pill, justifyContent: 'center' },
-  card: { gap: space.m },
-  strip: { flexDirection: 'row', gap: 2, marginHorizontal: -6 },
-  col: { flex: 1, alignItems: 'center', gap: space.xs, paddingVertical: space.xs, borderRadius: radius.l },
-  colBox: { width: 20, height: 52, justifyContent: 'flex-end' },
-  track: { width: '100%', borderRadius: 6, overflow: 'hidden', justifyContent: 'flex-end' },
-  fill: { width: '100%' },
-  dot: { width: 4, height: 4, borderRadius: 2 },
-  daysel: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.m, gap: space.s },
-  navRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
-  navMid: { flex: 1, minWidth: 0, flexDirection: 'row', justifyContent: 'center', alignItems: 'baseline', gap: 6 },
-  dnav: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  seg: { flexDirection: 'row', gap: space.xs },
-  hs: { minWidth: 0, gap: 6 },
-  hb: { height: 10, borderRadius: 5 },
+  stats: { flexDirection: 'row', borderRadius: radius.l * 1.33, paddingVertical: space.m },
+  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  mapCard: { paddingHorizontal: space.s, paddingVertical: space.s },
+  dayCard: { gap: space.s },
+  dayHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  pc: {
+    borderRadius: radius.m,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+  },
+  sheetNote: { paddingBottom: space.s },
   link: { alignSelf: 'flex-end', minHeight: 32, justifyContent: 'center' },
 });

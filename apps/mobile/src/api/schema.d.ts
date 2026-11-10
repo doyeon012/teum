@@ -1757,6 +1757,14 @@ export interface components {
             /** @description 이 구간에 이미 채운 분 — 끝난 기록만(켜진 타이머는 끌 때 들어감), 겹침은 한 번만 */
             filledMinutes: number;
         };
+        WeekGapPieceDto: {
+            /** @description 0=월 … 6=일 */
+            weekday: number;
+            startMin: number;
+            endMin: number;
+            /** @description 그 조각 안에서 채운 분(겹침 한 번) */
+            filledMinutes: number;
+        };
         ReviewPromptDto: {
             /**
              * @description 회고할 주(월요일)
@@ -1865,6 +1873,8 @@ export interface components {
             weekGapMinutes: number | null;
             /** @description 요일별 채운 틈(분, 월~일 7칸) — 그날 틈 구간과 겹친 끝난 기록, 겹침 한 번. 이번 주 탭 막대(#149). 시간표 없으면 null */
             weekFilledMinutes: number[] | null;
+            /** @description 이번 주 틈 조각 전부 + 채운 분(#168 한 주 지도) — 요일·시각 순. 시간표 없으면 [] */
+            weekPieces: components["schemas"]["WeekGapPieceDto"][];
             /** @description 이번 주 틈 − 이번 주 기록(겹침 합침). 0 아래로 안 감 */
             weekRemainingMinutes: number | null;
             /** @description 연속 주 — 확정된 주는 저장값, 그 뒤는 기록으로(이번 주 아직 없으면 지난 주까지) */
