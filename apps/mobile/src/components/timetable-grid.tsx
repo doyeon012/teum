@@ -1,5 +1,6 @@
 // 3번 시간표의 요일×시간 그리드 (grill 10-21 · 이슈 '기본 시간표 입력'). 칸 계산은 lib/timetable-grid.ts.
-// 만들기: 빈 칸에서 30분 칸 드래그 — 손가락은 길게 눌러, 마우스는 바로. 빈 칸 한 번 누르기 = 30분. 블록 누르기 = 고치기.
+// 만들기: 빈 칸에서 30분 칸 드래그 — 손가락은 길게 눌러, 마우스는 바로. 빈 칸 한 번 누르기 = 1시간(#164). 블록 누르기 = 고치기.
+// 요일 머리를 누르면 그 요일 그대로 다른 요일에 복사(#164). 아래 안내 한 줄이 이걸 다 말해 준다(운영에서 '끌기가 안 돼요' — 길게 눌러야 하는 걸 몰랐음).
 // 스크린 리더는 고정 일정 블록과 화면의 '+ 직접' 칩으로(빈 칸은 버튼이 아니다).
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable as RNPressable, StyleSheet, View } from 'react-native';
@@ -55,6 +56,7 @@ export function TimetableGrid({
   onCreate,
   onEditFixed,
   onEditBasic,
+  onDayPress,
 }: {
   basic: BlockInput[];
   fixed: BlockInput[];
@@ -62,6 +64,7 @@ export function TimetableGrid({
   onCreate: (day: number, start: number, end: number) => void;
   onEditFixed: (index: number) => void;
   onEditBasic: () => void;
+  onDayPress?: (day: number) => void;
 }) {
   const c = usePalette();
   const pieces = useMemo(() => layoutPieces(basic, fixed), [basic, fixed]);
@@ -129,7 +132,7 @@ export function TimetableGrid({
     onActivate: (e) => {
       const hit = hitAt(e.x, e.y);
       if (hit.piece) open(hit.piece);
-      else onCreate(hit.day, hit.slot * SLOT, (hit.slot + 1) * SLOT);
+      else onCreate(hit.day, hit.slot * SLOT, Math.min((hit.slot + 2) * SLOT, 24 * 60)); // 한 번 누르면 1시간(#164)
     },
   });
   const gesture = useExclusiveGestures(pan, tap);
@@ -148,12 +151,21 @@ export function TimetableGrid({
 
   return (
     <View style={styles.wrap}>
-      <View style={[styles.head, { borderColor: c.line }]} importantForAccessibility="no-hide-descendants">
+      <View style={[styles.head, { borderColor: c.line }]}>
         <View style={{ width: GUTTER }} />
-        {DAY_NAMES.map((d) => (
-          <Text key={d} kind="xs" color="inkSub" style={styles.dayName}>
-            {d}
-          </Text>
+        {DAY_NAMES.map((d, i) => (
+          <RNPressable
+            key={d}
+            onPress={() => onDayPress?.(i)}
+            disabled={!onDayPress}
+            accessibilityRole="button"
+            accessibilityLabel={`${d}요일 그대로 다른 요일에 복사`}
+            style={({ pressed }) => [styles.dayBtn, pressed && { backgroundColor: c.soft }]}
+          >
+            <Text kind="xs" color={i >= 5 ? 'teum' : 'inkSub'} style={styles.dayName}>
+              {d}
+            </Text>
+          </RNPressable>
         ))}
       </View>
       <ScrollView
@@ -261,6 +273,11 @@ export function TimetableGrid({
           </GestureDetector>
         </View>
       </ScrollView>
+      <Text kind="xs" color="inkSub" style={[styles.tip, { borderColor: c.line }]} numberOfLines={2}>
+        {finePointer
+          ? '빈 칸을 누르면 1시간 · 끌면 원하는 만큼 · 요일을 누르면 그날 그대로 복사'
+          : '빈 칸을 누르면 1시간 · 길게 눌러 끌면 원하는 만큼 · 요일을 누르면 그날 그대로 복사'}
+      </Text>
     </View>
   );
 }
@@ -268,8 +285,10 @@ export function TimetableGrid({
 const styles = StyleSheet.create({
   wrap: { flex: 1 },
   grow: { flex: 1 },
-  head: { flexDirection: 'row', paddingVertical: 6, borderBottomWidth: 1 },
-  dayName: { flex: 1, textAlign: 'center' },
+  head: { flexDirection: 'row', borderBottomWidth: 1 },
+  dayBtn: { flex: 1, minHeight: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  dayName: { textAlign: 'center', fontWeight: '600' },
+  tip: { paddingHorizontal: 10, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth, textAlign: 'center' },
   row: { flexDirection: 'row' },
   hour: { position: 'absolute', right: 6 },
   body: { flex: 1, height: SLOTS * ROW, pointerEvents: 'box-only' },

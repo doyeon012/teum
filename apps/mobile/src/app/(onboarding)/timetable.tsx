@@ -27,7 +27,6 @@ import {
   ALL_DAYS,
   type BasicLife,
   basicBlocks,
-  DAY,
   DAY_NAMES,
   DEFAULT_BASIC,
   basicProblem,
@@ -48,10 +47,25 @@ import {
   splitTimetable,
 } from '@/lib/timetable-draft';
 import { sameDays } from '@/lib/timetable-grid';
+import {
+  copyDay,
+  DAY_PRESETS,
+  DEFAULT_LABEL,
+  lostBy,
+  mine,
+  parseRecent,
+  presetOf,
+  pushRecent,
+  type Recent,
+} from '@/lib/timetable-quick';
+import { kvGet, kvSet } from '@/lib/kv';
+import { TimeRangePick } from '@/components/time-range-pick';
 import { useApi } from '@/lib/use-api';
 import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { usePalette } from '@/lib/use-palette';
 import { COMMUTE_CHIPS, PREVIEW_NOTE, type TimetableChip, USER_TYPE_OPTIONS } from '@/lib/user-types';
+
+const RECENT_KEY = 'teum.timetable.recent';
 
 export default function TimetableScreen() {
   const c = usePalette();
@@ -120,6 +134,9 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
   const [fixed, setFixed] = useState<BlockInput[]>(init.fixed);
   const [mealsAsGap, setMealsAsGap] = useState(me?.mealsAsGap ?? false);
   const [seed, setSeed] = useState<Seed | null>(null);
+  const [copyFrom, setCopyFrom] = useState<number | null>(null); // 요일 머리 → 하루 통째 복사(#164)
+  // 최근에 넣은 것(#164) — 이 기기에만 4개
+  const [recent, setRecent] = useState<Recent[]>(() => parseRecent(kvGet(RECENT_KEY)));
   const [basicOpen, setBasicOpen] = useState(false);
   const [codesOpen, setCodesOpen] = useState(false); // 교대 근무 코드(#31)
   const codes = useApi((signal) => getShiftCodes(signal));
@@ -169,7 +186,7 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
       kind: b.kind === 'commute' ? 'commute' : 'fixed',
       days: [b.weekday],
       start: b.startMin,
-      end: b.endMin % DAY,
+      end: b.endMin,
       index,
       locked: [b.weekday, ...sameDays(fixed, index)],
     });
@@ -177,6 +194,19 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
 
   const applySeed = (blocks: BlockInput[], index?: number) => {
     setFixed((prev) => [...prev.filter((_, i) => i !== index), ...blocks]);
+    // 새로 넣은 것만 '최근'에(고치기 · 지우기는 아님)
+    if (index === undefined && blocks.length) {
+      const b0 = blocks[0];
+      const next = pushRecent(recent, {
+        label: b0.label,
+        days: blocks.map((b) => b.weekday),
+        start: b0.startMin,
+        end: b0.endMin,
+        kind: b0.kind === 'commute' ? 'commute' : 'fixed',
+      });
+      setRecent(next);
+      kvSet(RECENT_KEY, JSON.stringify(next));
+    }
     setSeed(null);
   };
 
@@ -286,7 +316,7 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
         {chips.map((chip) => (
           <Chip key={chip.label} label={`+ ${chip.label}`} onPress={() => openChip(chip)} />
         ))}
-        <Chip label="+ 직접" onPress={() => setSeed({ label: '', days: [], start: 9 * 60, end: 10 * 60 })} />
+        <Chip label="+ 넣기" onPress={() => setSeed({ label: '', days: [], start: 19 * 60, end: 20 * 60 })} />
         {/* 교대근무 유형이거나 코드가 있으면 — 근무 시각은 코드로, 매주 근무표는 6번에서(#31) */}
         {types.includes('shift') || (codes.data?.length ?? 0) > 0 ? (
           <Chip
@@ -306,7 +336,8 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
           basic={basicList}
           fixed={fixed}
           wake={basic.wake}
-          onCreate={(day, start, end) => setSeed({ label: '', days: [day], start, end: end % DAY })} // 24:00 → 00:00(스테퍼는 0–23시)
+          onCreate={(day, start, end) => setSeed({ label: '', days: [day], start, end })}
+          onDayPress={setCopyFrom}
           onEditFixed={editFixed}
           onEditBasic={() => setBasicOpen(true)}
         />
@@ -321,10 +352,23 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
         </Button>
       </View>
 
+      {copyFrom !== null ? (
+        <DayCopySheet
+          from={copyFrom}
+          fixed={fixed}
+          basic={basicList}
+          onClose={() => setCopyFrom(null)}
+          onApply={(next) => {
+            setFixed(next);
+            setCopyFrom(null);
+          }}
+        />
+      ) : null}
       {seed ? (
         <BlockSheet
           seed={seed}
           others={[...basicList, ...fixed.filter((_, i) => i !== seed.index)]}
+          recent={recent}
           onClose={() => setSeed(null)}
           onApply={(blocks) => applySeed(blocks, seed.index)}
         />
@@ -357,16 +401,18 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
   );
 }
 
-// 고정 일정 하나 넣기·고치기. 고칠 땐 그 요일 한 줄만(써보고 정함, grill Q6), 다른 요일을 켜면 복사.
-// 지우기는 2단계("한 번 더 누르면 지워요", UI방향 Sheet).
+// 고정 일정 하나 넣기·고치기(#164 시간표 v3) — 많이 하는 결정 순서대로: 최근에 넣은 것 → 요일(묶음 칩 + 7개) → 시간(시작·끝 → 15분 칸) → 이름(안 써도 됨).
+// 고칠 땐 그 요일 한 줄만(grill Q6), 다른 요일을 켜면 거기에도 넣는다(복사). 지우기는 2단계("한 번 더 누르면 지워요", UI방향 Sheet).
 function BlockSheet({
   seed,
   others,
+  recent,
   onClose,
   onApply,
 }: {
   seed: Seed;
   others: BlockInput[];
+  recent: Recent[];
   onClose: () => void;
   onApply: (blocks: BlockInput[]) => void;
 }) {
@@ -374,31 +420,27 @@ function BlockSheet({
   const [label, setLabel] = useState(seed.label);
   const [days, setDays] = useState<number[]>(seed.days);
   const [start, setStart] = useState(seed.start);
-  const [end, setEnd] = useState(seed.end);
+  const [end, setEnd] = useState(() => endAfter(seed.start, seed.end));
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const editing = seed.index !== undefined;
+  const locked = seed.locked ?? [];
+  const mustOn = editing ? [seed.days[0], ...locked] : []; // 고칠 때 끌 수 없는 요일
 
-  const endMin = endAfter(start, end);
-  const blocks: BlockInput[] = days.map((weekday) => ({
-    weekday,
-    startMin: start,
-    endMin,
-    kind: seed.kind ?? 'fixed',
-    label: label.trim(),
-  }));
+  const name = label.trim() || (seed.kind === 'commute' ? seed.label : DEFAULT_LABEL);
+  const blocks: BlockInput[] = days
+    .filter((d) => !locked.includes(d)) // 이미 같은 일정이 있는 요일엔 또 넣지 않는다
+    .map((weekday) => ({ weekday, startMin: start, endMin: end, kind: seed.kind ?? 'fixed', label: name }));
   const clash = findOverlap(blocks, others);
-  // 겹침이 먼저 — 드래그로 열면 이름이 비어 있어서, 순서가 반대면 겹쳐도 "이름을 적어 주세요"만 보였다(리뷰 10-21)
   const problem = clash
     ? `겹치는 일정이 있어요: ${blockText(clash)}`
-    : label.trim() === ''
-      ? '이름을 적어 주세요'
-      : RESERVED_LABELS.includes(label.trim())
-        ? `'${label.trim()}'은 기본 생활 이름이에요. 다른 이름을 써 주세요`
-        : days.length === 0
-          ? '요일을 하나 이상 골라 주세요'
-          : null;
-  const locked = seed.locked ?? [];
+    : RESERVED_LABELS.includes(name)
+      ? `'${name}'은 기본 생활 이름이에요. 다른 이름을 써 주세요`
+      : null;
+  const noDays = days.length === 0; // 경고 대신 버튼 글자로 — 열자마자 혼내지 않게
   const toggleDay = (d: number) => setDays((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d].sort()));
-  const editing = seed.index !== undefined;
+  const pickPreset = (pd: number[]) => setDays([...new Set([...pd, ...mustOn])].sort());
+  const preset = presetOf(days);
+  const recents = editing ? [] : recent;
 
   return (
     <Sheet
@@ -415,7 +457,7 @@ function BlockSheet({
         <View style={styles.footer}>
           {/* 경고는 버튼 바로 위 — 내용이 길어 스크롤돼도 왜 버튼이 꺼졌는지 보이게(10-21 ego-lite) */}
           <View accessibilityLiveRegion="polite" aria-live="polite">
-            {problem && (label.trim() !== '' || clash) ? <Warn>{problem}</Warn> : null}
+            {problem ? <Warn>{problem}</Warn> : null}
           </View>
           <View style={styles.sheetActions}>
             {editing ? (
@@ -423,39 +465,65 @@ function BlockSheet({
                 {confirmDelete ? '한 번 더 누르면 지워요' : '지우기'}
               </Button>
             ) : null}
-            <Button onPress={() => onApply(blocks)} disabled={!!problem} style={styles.grow}>
-              {editing ? '고치기' : '넣기'}
+            <Button onPress={() => onApply(blocks)} disabled={!!problem || noDays} style={styles.grow}>
+              {noDays
+                ? '요일을 골라 주세요'
+                : editing
+                  ? '고치기'
+                  : days.length > 1
+                    ? `${days.length}개 요일에 넣기`
+                    : '넣기'}
             </Button>
           </View>
         </View>
       }
     >
+      {recents.length ? (
+        <View style={styles.field}>
+          <View style={styles.fieldHead}>
+            <Text kind="strong">최근에 넣은 것</Text>
+            <Text kind="xs" color="inkSub">
+              누르면 그대로 채워져요
+            </Text>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recent}>
+            {recents.map((r) => (
+              <Pressable
+                key={`${r.label}${r.days.join('')}${r.start}${r.end}`}
+                onPress={() => {
+                  setLabel(r.label === DEFAULT_LABEL ? '' : r.label);
+                  setDays([...r.days].sort());
+                  setStart(r.start);
+                  setEnd(r.end);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`${r.label} ${r.days.map((d) => DAY_NAMES[d]).join('')} ${span(r.start, r.end)}, 채우기`}
+                style={[styles.recentItem, { backgroundColor: c.soft }]}
+              >
+                <Text kind="sub" numberOfLines={1} style={styles.strong}>
+                  {r.label}
+                </Text>
+                <Text kind="xs" color="inkSub" num numberOfLines={1}>
+                  {`${r.days.map((d) => DAY_NAMES[d]).join('')} · ${clock(r.start)}–${clock(r.end)}`}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+
       <View style={styles.field}>
-        <Text kind="sub" color="inkSub" nativeID="block-label">
-          이름
-        </Text>
-        <TextInput
-          value={label}
-          onChangeText={setLabel}
-          placeholder="예: 근무, 수업, 교회…"
-          placeholderTextColor={c.inkSub}
-          maxLength={20}
-          autoComplete="off"
-          autoCorrect={false}
-          returnKeyType="done"
-          accessibilityLabelledBy="block-label"
-          style={[
-            styles.input,
-            text.body,
-            styles.inputSize,
-            { color: c.ink, backgroundColor: c.surface, borderColor: c.track },
-          ]}
-        />
-      </View>
-      <View style={styles.field}>
-        <Text kind="sub" color="inkSub">
-          요일
-        </Text>
+        <View style={styles.fieldHead}>
+          <Text kind="strong">{editing ? '요일 · 다른 요일에도 넣기' : '요일'}</Text>
+          <Text kind="xs" color="inkSub">
+            {days.length ? days.map((d) => DAY_NAMES[d]).join(' ') : '골라 주세요'}
+          </Text>
+        </View>
+        <View style={styles.presets}>
+          {DAY_PRESETS.map((p) => (
+            <Chip key={p.key} label={p.label} on={preset === p.key} onPress={() => pickPreset(p.days)} />
+          ))}
+        </View>
         <View style={styles.days}>
           {ALL_DAYS.map((d) =>
             editing && d === seed.days[0] ? (
@@ -474,23 +542,144 @@ function BlockSheet({
             ),
           )}
         </View>
-        {locked.length > 1 ? (
+        {locked.length ? (
           <Text kind="xs" color="inkSub">
-            흐린 요일엔 같은 일정이 이미 있어요. 다른 요일을 켜면 거기에도 넣어요
-          </Text>
-        ) : editing ? (
-          <Text kind="xs" color="inkSub">
-            다른 요일을 켜면 거기에도 넣어요
+            흐린 요일엔 같은 일정이 이미 있어요
           </Text>
         ) : null}
       </View>
-      <TimeStepper label="시작" value={start} onChange={setStart} />
-      <TimeStepper label="끝" value={end} onChange={setEnd} hint={endMin > 1440 ? '다음 날' : undefined} />
+
+      <View style={styles.field}>
+        <Text kind="strong">시간</Text>
+        <TimeRangePick
+          start={start}
+          end={end}
+          onChange={(s2, e2) => {
+            setStart(s2);
+            setEnd(e2);
+          }}
+        />
+      </View>
+
+      <View style={styles.field}>
+        <View style={styles.fieldHead}>
+          <Text kind="strong" nativeID="block-label">
+            이름
+          </Text>
+          <Text kind="xs" color="inkSub">
+            안 써도 돼요
+          </Text>
+        </View>
+        <TextInput
+          value={label}
+          onChangeText={setLabel}
+          placeholder={seed.kind === 'commute' ? seed.label : DEFAULT_LABEL}
+          placeholderTextColor={c.inkSub}
+          maxLength={20}
+          autoComplete="off"
+          autoCorrect={false}
+          returnKeyType="done"
+          accessibilityLabelledBy="block-label"
+          style={[
+            styles.input,
+            text.body,
+            styles.inputSize,
+            { color: c.ink, backgroundColor: c.surface, borderColor: c.track },
+          ]}
+        />
+      </View>
       {seed.hint ? (
         <Text kind="sub" color="inkSub">
           {seed.hint}
         </Text>
       ) : null}
+    </Sheet>
+  );
+}
+
+// 하루 통째로 복사(#164, 도연 "월요일 거 그대로 복사") — 요일 머리를 누르면. 고른 요일의 내 일정은 이걸로 바뀐다(덮어쓰기, 몇 개 사라지는지 먼저 보여 줌).
+function DayCopySheet({
+  from,
+  fixed,
+  basic,
+  onClose,
+  onApply,
+}: {
+  from: number;
+  fixed: BlockInput[];
+  basic: BlockInput[];
+  onClose: () => void;
+  onApply: (next: BlockInput[]) => void;
+}) {
+  const [to, setTo] = useState<number[]>([]);
+  const src = fixed.filter((b) => b.weekday === from && mine(b));
+  const next = copyDay(fixed, from, to);
+  const pair = to.length ? firstOverlap([...basic, ...next]) : null;
+  const lost = lostBy(fixed, from, to);
+  const targets = to.filter((d) => d !== from);
+  const problem =
+    src.length === 0
+      ? `${DAY_NAMES[from]}요일엔 넣은 일정이 없어요`
+      : pair
+        ? `겹치는 일정이 있어요: ${blockText(pair[0])} · ${blockText(pair[1])}`
+        : null;
+  const toggle = (d: number) => setTo((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d].sort()));
+  const preset = presetOf([...new Set([...to, from])].sort());
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={`${DAY_NAMES[from]}요일 그대로 복사`}
+      footer={
+        <View style={styles.footer}>
+          <View accessibilityLiveRegion="polite" aria-live="polite">
+            {problem ? <Warn>{problem}</Warn> : null}
+            {!problem && lost > 0 ? (
+              <Text kind="xs" color="inkSub">
+                {`고른 요일에 있던 일정 ${lost}개는 ${DAY_NAMES[from]}요일 것으로 바뀌어요`}
+              </Text>
+            ) : null}
+          </View>
+          <Button onPress={() => onApply(next)} disabled={!!problem || targets.length === 0} style={styles.sheetButton}>
+            {targets.length ? `${targets.map((d) => DAY_NAMES[d]).join(' ')}에 복사` : '요일을 골라 주세요'}
+          </Button>
+        </View>
+      }
+    >
+      <View style={styles.field}>
+        <Text kind="sub" color="inkSub">
+          {src.length
+            ? src
+                .slice()
+                .sort((a, b) => a.startMin - b.startMin)
+                .map((b) => `${b.label} ${span(b.startMin, b.endMin)}`)
+                .join(' · ')
+            : '먼저 이 요일에 일정을 넣어 주세요'}
+        </Text>
+      </View>
+      <View style={styles.field}>
+        <Text kind="strong">어느 요일에</Text>
+        <View style={styles.presets}>
+          {DAY_PRESETS.filter((p) => p.key !== 'daily').map((p) => (
+            <Chip
+              key={p.key}
+              label={p.label}
+              on={preset === p.key}
+              onPress={() => setTo(p.days.filter((d) => d !== from))}
+            />
+          ))}
+          <Chip label="나머지 전부" on={to.length === 6} onPress={() => setTo(ALL_DAYS.filter((d) => d !== from))} />
+        </View>
+        <View style={styles.days}>
+          {ALL_DAYS.map((d) =>
+            d === from ? (
+              <Chip key={d} label={DAY_NAMES[d]} on fixed style={styles.day} />
+            ) : (
+              <Chip key={d} label={DAY_NAMES[d]} on={to.includes(d)} onPress={() => toggle(d)} style={styles.day} />
+            ),
+          )}
+        </View>
+      </View>
     </Sheet>
   );
 }
@@ -750,6 +939,17 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   strong: { fontWeight: '700' },
   field: { gap: space.s },
+  fieldHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.s },
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  recent: { gap: space.s },
+  recentItem: {
+    borderRadius: radius.m,
+    paddingHorizontal: space.m,
+    paddingVertical: space.s,
+    minWidth: 112,
+    maxWidth: 180,
+    gap: 2,
+  },
   // 16 미만이면 iOS 웹에서 입력칸 누를 때 화면이 확대된다 (mobile-native)
   inputSize: { fontSize: 16 },
   input: {
