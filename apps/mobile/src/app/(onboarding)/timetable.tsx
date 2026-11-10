@@ -8,7 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { TimetableGrid } from '@/components/timetable-grid';
 import { TimetableListSheet } from '@/components/timetable-list-sheet';
 import { ShiftCodesSheet } from '@/components/shift-codes-sheet';
-import { Button, Chip, Loading, Pressable, Sheet, Text, TimeStepper, Warn } from '@/components/ui';
+import { Button, Chip, Loading, Pressable, Sheet, Text, TimeStepper, Toast, Warn } from '@/components/ui';
 import {
   ApiError,
   type BlockInput,
@@ -45,7 +45,7 @@ import {
   span,
   splitTimetable,
 } from '@/lib/timetable-draft';
-import { sameDays } from '@/lib/timetable-grid';
+import { moveClash, sameDays } from '@/lib/timetable-grid';
 import {
   copyDay,
   DAY_PRESETS,
@@ -142,6 +142,9 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
   const codes = useApi((signal) => getShiftCodes(signal));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 블록 끌기 뒤 토스트(#169) — 옮겼으면 되돌리기, 겹치면 이유만. n = 같은 글이 연달아 와도 다시 띄우게
+  const [moved, setMoved] = useState<{ text: string; undo?: () => void; n: number } | null>(null);
+  const [actionsH, setActionsH] = useState(0);
   // 고치다 나갈 때 '저장할까요?'(#158) — 처음 값과 지금 값을 한 줄로 비교. 저장한 뒤엔 그 값이 새 기준
   const [snap0, setSnap0] = useState(() => JSON.stringify([init.basic, init.fixed, me?.mealsAsGap ?? false]));
   const snap = JSON.stringify([basic, fixed, mealsAsGap]);
@@ -189,6 +192,23 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
       end: b.endMin,
       index,
       locked: [b.weekday, ...sameDays(fixed, index)],
+    });
+  };
+
+  // 그리드에서 끌어 놓은 블록(#169). 그리드가 미리 보여 준 겹침을 여기서 한 번 더 — 겹치면 원래 자리 그대로 + 무엇과.
+  // 되돌리기는 그 블록 하나만(사이에 다른 걸 고쳤어도 그건 남는다).
+  const moveBlock = (index: number, next: BlockInput, mode: 'move' | 'resize') => {
+    const before = fixed[index];
+    const n = Date.now();
+    const clash = moveClash(basicList, fixed, index, next);
+    if (clash) return setMoved({ text: `겹쳐서 원래 자리로 — ${blockText(clash)}`, n });
+    setFixed((prev) => prev.map((b, i) => (i === index ? next : b)));
+    const what = `${DAY_NAMES[next.weekday]} ${next.label} ${span(next.startMin, next.endMin)}`;
+    setMoved({
+      text:
+        mode === 'move' ? `${what}로 옮겼어요` : `${what}로 ${next.endMin > before.endMin ? '늘렸어요' : '줄였어요'}`,
+      undo: () => setFixed((prev) => prev.map((b) => (b === next ? before : b))),
+      n,
     });
   };
 
@@ -340,10 +360,11 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
           onDayPress={setCopyFrom}
           onEditFixed={editFixed}
           onEditBasic={() => setBasicOpen(true)}
+          onMove={moveBlock}
         />
       </View>
 
-      <View style={styles.actions}>
+      <View style={styles.actions} onLayout={(e) => setActionsH(e.nativeEvent.layout.height)}>
         <View accessibilityLiveRegion="polite" aria-live="polite">
           {error ? <Warn>{error}</Warn> : null}
         </View>
@@ -396,6 +417,17 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
           }}
         />
       ) : null}
+      <Toast
+        message={moved?.text ?? null}
+        nonce={moved ? String(moved.n) : null}
+        action={moved?.undo ? '되돌리기' : undefined}
+        onAction={() => {
+          moved?.undo?.();
+          setMoved(null);
+        }}
+        onDismiss={() => setMoved(null)}
+        bottom={actionsH + space.s}
+      />
       {guard.dialog}
     </SafeAreaView>
   );

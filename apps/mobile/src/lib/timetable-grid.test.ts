@@ -9,11 +9,15 @@ import {
   dayAt,
   initialScrollMin,
   layoutPieces,
+  moveClash,
+  movedBlock,
+  onGrip,
   pieceAt,
   sameDays,
   slotAt,
   slotRange,
   SLOTS,
+  snapDelta,
 } from './timetable-grid.ts';
 
 const fixed = (weekday: number, startMin: number, endMin: number, label = '근무'): BlockInput => ({
@@ -114,5 +118,64 @@ describe('sameDays — 고칠 때 잠글 요일', () => {
     const list = [...WORK, fixed(5, 540, 720), fixed(6, 540, 1080, '교회')];
     assert.deepEqual(sameDays(list, 0), [1, 2, 3, 4]);
     assert.deepEqual(sameDays(list, 5), []);
+  });
+});
+
+describe('있는 블록 끌기 (#169)', () => {
+  it('끈 거리 → 15분 단위 (칸 22px = 30분)', () => {
+    assert.equal(snapDelta(0, 22), 0);
+    assert.equal(snapDelta(5, 22), 0);
+    assert.equal(snapDelta(6, 22), 15);
+    assert.equal(snapDelta(44, 22), 60);
+    assert.equal(snapDelta(-12, 22), -15);
+  });
+
+  it('옮기기 = 길이 그대로, 다른 요일로, 그날 안에서 멈춤', () => {
+    const b = fixed(0, 540, 1080);
+    assert.deepEqual(movedBlock(b, { mode: 'move', dDay: 1, dMin: 60 }), fixed(1, 600, 1140));
+    assert.deepEqual(movedBlock(b, { mode: 'move', dDay: 0, dMin: -900 }), fixed(0, 0, 540));
+    // 늦게 옮기면 자정을 넘긴다(다음 날 끝) — 시작은 23:45 까지
+    assert.deepEqual(movedBlock(b, { mode: 'move', dDay: 0, dMin: 2000 }), fixed(0, 1425, 1965));
+  });
+
+  it('일요일에서 더 가면 월요일로 돈다(자정 넘는 블록의 다음 날 조각을 끌 때)', () => {
+    assert.equal(movedBlock(fixed(6, 1380, 1500), { mode: 'move', dDay: 1, dMin: 0 }).weekday, 0);
+    assert.equal(movedBlock(fixed(0, 60, 120), { mode: 'move', dDay: -1, dMin: 0 }).weekday, 6);
+  });
+
+  it('늘리기 = 끝만, 15분 이상 · 시작 뒤 24시간까지', () => {
+    const b = fixed(2, 540, 1080);
+    assert.deepEqual(movedBlock(b, { mode: 'resize', dDay: 3, dMin: 30 }), fixed(2, 540, 1110));
+    assert.equal(movedBlock(b, { mode: 'resize', dDay: 0, dMin: -9999 }).endMin, 555);
+    assert.equal(movedBlock(b, { mode: 'resize', dDay: 0, dMin: 9999 }).endMin, 540 + 1440);
+  });
+
+  it('겹침 = 기본 생활 + 나머지 고정 일정(자기 자신은 빼고)', () => {
+    const basic = basicBlocks(DEFAULT_BASIC);
+    const list = [...WORK, fixed(1, 1140, 1200, '운동')];
+    // 운동(화 19–20)을 화 18–19 로 — 근무 끝 18:00 이라 안 겹침, 저녁 19:00 식사는 고정 일정과 겹쳐도 되는 짝
+    assert.equal(moveClash(basic, list, 5, fixed(1, 1080, 1140, '운동')), null);
+    // 화 17–18 로 — 근무와 겹침
+    assert.deepEqual(moveClash(basic, list, 5, fixed(1, 1020, 1080, '운동')), WORK[1]);
+    // 잠(23:30~)과 겹침
+    assert.equal(moveClash(basic, list, 5, fixed(1, 1380, 1440, '운동'))?.kind, 'sleep');
+    // 자기 자리 그대로면 안 겹침
+    assert.equal(moveClash(basic, list, 0, WORK[0]), null);
+  });
+
+  it('손잡이 = 끝나는 조각의 아래쪽만, 짧은 블록은 아래 절반', () => {
+    const [p] = layoutPieces([], [fixed(0, 540, 1080)]);
+    assert.equal(onGrip(p, 1075, 14), true);
+    assert.equal(onGrip(p, 1060, 14), false);
+    const [q] = layoutPieces([], [fixed(0, 540, 555)]);
+    assert.equal(onGrip(q, 546, 14), false);
+    assert.equal(onGrip(q, 550, 14), true);
+    // 자정 넘는 블록: 첫 조각 아래(자정)는 손잡이 아님, 다음 날 조각 아래가 손잡이
+    const [a, b] = layoutPieces([], [fixed(0, 1380, 1500)]);
+    assert.equal(onGrip(a, 1439, 14), false);
+    assert.equal(onGrip(b, 59, 14), true);
+    // 기본 생활은 못 끈다
+    const [sleep] = layoutPieces(basicBlocks(DEFAULT_BASIC), []).filter((x) => x.block.kind === 'sleep');
+    assert.equal(onGrip(sleep, sleep.end - 1, 14), false);
   });
 });

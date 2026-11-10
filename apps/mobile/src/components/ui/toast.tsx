@@ -17,6 +17,7 @@ export function Toast({
   onAction2,
   onDismiss,
   ttlMs = 5000,
+  bottom = space.l,
 }: {
   message: string | null;
   nonce?: string | null; // 같은 문구가 연달아 와도 타이머를 다시 시작하게(기록 id 등)
@@ -26,6 +27,7 @@ export function Toast({
   onAction2?: () => void;
   onDismiss: () => void;
   ttlMs?: number;
+  bottom?: number; // 아래 버튼을 덮지 않게 위로 띄울 때(시간표 저장 버튼 위, #169)
 }) {
   const c = usePalette();
   const [y] = useState(() => new Animated.Value(80)); // ref 를 렌더 중에 읽지 않게(react-hooks/refs)
@@ -42,7 +44,7 @@ export function Toast({
   }, [message, nonce]);
   if (!message) return null;
   return (
-    <Animated.View style={[styles.wrap, { transform: [{ translateY: y }] }]} pointerEvents="box-none">
+    <Animated.View style={[styles.wrap, { bottom, transform: [{ translateY: y }] }]} pointerEvents="box-none">
       <View
         style={[styles.box, action2 ? styles.stack : null, { backgroundColor: c.toastBg }]}
         accessibilityLiveRegion="polite"
@@ -74,7 +76,7 @@ export function Toast({
 
 const styles = StyleSheet.create({
   act: { fontWeight: '700', textDecorationLine: 'underline' }, // 토스트 바탕(toastBg)과 accent 가 같은 색이라 버튼 글자가 안 보였음(#131 뒤, #147 에서 고침)
-  wrap: { position: 'absolute', left: space.l, right: space.l, bottom: space.l },
+  wrap: { position: 'absolute', left: space.l, right: space.l },
   box: {
     flexDirection: 'row',
     alignItems: 'center',
