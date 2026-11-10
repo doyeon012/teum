@@ -1,26 +1,29 @@
 // 설정 › 화면 시트(#155, 시안 v2) — 위아래로 다 뿌리지 않고: 맨 위 미리보기 카드(고르면 바로 바뀜) → 탭(색 · 테마 / 세부).
-// 동작하는 것: 틈 색 6 · 테마 · 시간 표시 · 빠른 기록 단위(전부 이 기기에만). 스타일 6개 · 글자 · 모서리 · 간격은 #156.
+// 탭 셋: 스타일 6개(가로로 넘기는 미리보기, #156) / 틈 색 · 테마 / 세부(글자 · 모서리 · 간격 · 시간 · 빠른 기록). 전부 이 기기에만.
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { Card, Chip, IconTile, Pressable, Sheet, Text } from '@/components/ui';
 import { minutesKo } from '@/lib/time';
-import { radius, space, TEUM_COLORS } from '@/lib/theme';
+import { colors, radius, space, TEUM_COLORS } from '@/lib/theme';
+import { forcedScheme, LOOK_STYLES, lookPalette, type Step } from '@/lib/look';
 import { useTheme } from '@/lib/theme-context';
-import { QUICK_SETS, THEME_PREFS, TIME_FMTS } from '@/lib/theme-store';
+import { LOOK_DEFAULT, QUICK_SETS, THEME_PREFS, TIME_FMTS } from '@/lib/theme-store';
 import { usePalette } from '@/lib/use-palette';
 
-type Tab = 'col' | 'det';
+type Tab = 'sty' | 'col' | 'det';
+const STEPS = (labels: [string, string, string]): [string, string][] => labels.map((l, i) => [String(i), l]);
 
 export function LookSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const c = usePalette();
   const t = useTheme();
-  const [tab, setTab] = useState<Tab>('col');
+  const [tab, setTab] = useState<Tab>('sty');
   const reset = () => {
     t.setPref('auto');
     t.setColor('green');
     t.setTimeFmt('ko');
     t.setQuick('15');
+    t.setLook(LOOK_DEFAULT);
   };
   return (
     <Sheet open={open} onClose={onClose} title="화면">
@@ -56,6 +59,7 @@ export function LookSheet({ open, onClose }: { open: boolean; onClose: () => voi
         <View style={[styles.seg, { backgroundColor: c.soft }]} accessibilityRole="tablist">
           {(
             [
+              ['sty', '스타일'],
               ['col', '색 · 테마'],
               ['det', '세부'],
             ] as const
@@ -74,7 +78,54 @@ export function LookSheet({ open, onClose }: { open: boolean; onClose: () => voi
           ))}
         </View>
 
-        {tab === 'col' ? (
+        {tab === 'sty' ? (
+          <>
+            {/* 스타일 6개 — 옆으로 넘기는 작은 미리보기(바탕 · 카드 · 틈 색 · 글자) */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scar}>
+              {LOOK_STYLES.map((x) => {
+                const sc = forcedScheme(x.key) ?? t.scheme;
+                const p = lookPalette({ ...colors[sc], teum: c.teum }, x.key, sc);
+                const on = t.look.style === x.key;
+                return (
+                  <Pressable
+                    key={x.key}
+                    onPress={() => t.setLook({ style: x.key })}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    accessibilityLabel={`스타일 ${x.label}, ${x.desc}`}
+                    style={[styles.sty, { borderColor: on ? c.ink : c.line }]}
+                  >
+                    <View style={[styles.styPv, { backgroundColor: p.bg }]}>
+                      <View
+                        style={[
+                          styles.styCard,
+                          {
+                            backgroundColor: p.surface,
+                            borderColor: p.cardBorder === 'transparent' ? p.surface : p.cardBorder,
+                            borderWidth: x.key === 'bold' ? 1.5 : 1,
+                            borderRadius: x.key === 'soft' ? 9 : 5,
+                          },
+                        ]}
+                      >
+                        <View style={[styles.styBar, { backgroundColor: c.teum }]} />
+                        <View style={[styles.styBar, { backgroundColor: p.ink, opacity: 0.25, width: '40%' }]} />
+                      </View>
+                    </View>
+                    <Text kind="sub" style={styles.b}>
+                      {x.label}
+                    </Text>
+                    <Text kind="xs" color="inkSub">
+                      {x.desc}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <Text kind="xs" color="inkSub" style={styles.hint}>
+              옆으로 넘겨 보세요 · 종이는 늘 밝게, 밤은 늘 어둡게
+            </Text>
+          </>
+        ) : tab === 'col' ? (
           <>
             <Line label="틈 색">
               <View style={styles.dots} accessibilityRole="radiogroup">
@@ -116,9 +167,27 @@ export function LookSheet({ open, onClose }: { open: boolean; onClose: () => voi
             <Line label="빠른 기록">
               <Opts items={QUICK_SETS.map((x) => [x.key, x.label])} value={t.quick} onPick={t.setQuick} />
             </Line>
-            <Text kind="xs" color="inkSub" style={styles.hint}>
-              스타일 · 글자 크기 · 모서리 · 간격은 준비 중이에요
-            </Text>
+            <Line label="글자">
+              <Opts
+                items={STEPS(['작게', '보통', '크게'])}
+                value={String(t.look.size)}
+                onPick={(k) => t.setLook({ size: Number(k) as Step })}
+              />
+            </Line>
+            <Line label="모서리">
+              <Opts
+                items={STEPS(['각지게', '보통', '둥글게'])}
+                value={String(t.look.round)}
+                onPick={(k) => t.setLook({ round: Number(k) as Step })}
+              />
+            </Line>
+            <Line label="간격">
+              <Opts
+                items={STEPS(['촘촘', '보통', '여유'])}
+                value={String(t.look.density)}
+                onPick={(k) => t.setLook({ density: Number(k) as Step })}
+              />
+            </Line>
           </>
         )}
 
@@ -189,4 +258,9 @@ const styles = StyleSheet.create({
   opts: { flexDirection: 'row', gap: space.xs, flexWrap: 'wrap', flex: 1 },
   hint: { marginTop: -4 },
   foot: { flexDirection: 'row', alignItems: 'center', marginTop: space.xs },
+  scar: { gap: space.s, paddingVertical: 2 },
+  sty: { width: 92, borderWidth: 1.5, borderRadius: radius.l, padding: 6, gap: 2 },
+  styPv: { height: 54, borderRadius: radius.m, padding: 6, marginBottom: 4 },
+  styCard: { flex: 1, padding: 5, gap: 4 },
+  styBar: { height: 5, borderRadius: 3, width: '70%' },
 });

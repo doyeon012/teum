@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from './text';
 import { radius, space } from '@/lib/theme';
-import { usePalette } from '@/lib/use-palette';
+import { useLook, usePalette } from '@/lib/use-palette';
 
 type Props = { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode };
 
@@ -13,13 +13,22 @@ type Props = { open: boolean; onClose: () => void; title: string; children: Reac
 // 토스식(#133): 안은 상자 없이 칸 이름(sub·inkSub) + 얇은 선 줄 · 칩. 여백은 짧게 — 시트가 되도록 낮게.
 export function Sheet({ open, onClose, title, children, footer }: Props) {
   const c = usePalette();
+  const k = useLook(); // 글자 · 모서리 · 간격(#156)
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.wrap}>
         <RNPressable style={styles.dim} onPress={onClose} accessibilityRole="button" accessibilityLabel="닫기" />
         <View
-          style={[styles.sheet, { backgroundColor: c.surface, paddingBottom: space.m + insets.bottom }]}
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: c.surface,
+              paddingBottom: space.m + insets.bottom,
+              borderTopLeftRadius: k.radiusCard,
+              borderTopRightRadius: k.radiusCard,
+            },
+          ]}
           accessibilityViewIsModal
         >
           <View style={[styles.handle, { backgroundColor: c.track }]} />

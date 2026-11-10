@@ -28,7 +28,7 @@ import { useSession } from '@/lib/session';
 import { minutesKo } from '@/lib/time';
 import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
-import { usePalette } from '@/lib/use-palette';
+import { useEdge, usePalette } from '@/lib/use-palette';
 import { USER_TYPE_OPTIONS } from '@/lib/user-types';
 
 const OPS = [1, 0.7, 0.45, 0.28]; // 카테고리 띠 — 강조색 하나를 진하기로만 나눔(색 늘리지 않음)
@@ -36,6 +36,7 @@ const hh = (m: number) => String(Math.round(m / 6) / 10); // 90 → '1.5'
 
 export default function ChallengesScreen() {
   const c = usePalette();
+  const edge = useEdge(); // 직접 그린 흰 상자도 카드 테두리(#156)
   const { me } = useSession();
   const week = useApi((signal) => getChallenges('current', signal));
   const today = useApi((signal) => getToday(signal)); // 진행
@@ -144,7 +145,7 @@ export default function ChallengesScreen() {
             accessibilityRole="button"
             accessibilityLabel="챌린지 추가"
             hitSlop={8}
-            style={[styles.addBtn, { backgroundColor: c.surface }]}
+            style={[styles.addBtn, edge]}
           >
             <Text kind="sub" style={styles.bold}>
               + 추가
@@ -272,13 +273,13 @@ export default function ChallengesScreen() {
                   placeholderTextColor={c.inkSub}
                   accessibilityLabel="챌린지 찾기"
                   autoCorrect={false}
-                  style={[styles.search, { color: c.ink, backgroundColor: c.surface }]}
+                  style={[styles.search, edge, { color: c.ink }]}
                 />
                 <Pressable
                   onPress={() => setSort(sort === 'left' ? 'name' : 'left')}
                   accessibilityRole="button"
                   accessibilityLabel="정렬 바꾸기"
-                  style={[styles.sortBtn, { backgroundColor: c.surface }]}
+                  style={[styles.sortBtn, edge]}
                 >
                   <Text kind="sub" style={styles.bold}>
                     {sort === 'left' ? '많이 남은 순 ↕' : '이름순 ↕'}
@@ -337,7 +338,7 @@ export default function ChallengesScreen() {
 
         {/* 덤 · 이번 달 목표 · 지난주 돌아보기 — 목록 아래 줄 */}
         {sg ? (
-          <View style={[styles.suggest, { backgroundColor: c.surface }]}>
+          <View style={[styles.suggest, edge]}>
             <View style={styles.grow}>
               <Text kind="xs" color="teum">
                 틈이 제안해요

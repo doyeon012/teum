@@ -12,6 +12,7 @@ import { LinkCodeRow } from '@/components/settings-parts';
 import { Card, IconTile, Pressable, Text } from '@/components/ui';
 import type { IconKey } from '@/lib/challenge-icon';
 import { FEATURES } from '@/lib/features';
+import { LOOK_STYLES } from '@/lib/look';
 import { ApiError, getCategories, getMyStats, getNotificationPrefs, getTimetables } from '@/lib/api';
 import { monthLabel } from '@/lib/month';
 import { useSession } from '@/lib/session';
@@ -19,13 +20,15 @@ import { minutesKo } from '@/lib/time';
 import { radius, space, TEUM_COLORS } from '@/lib/theme';
 import { useTheme } from '@/lib/theme-context';
 import { useApi } from '@/lib/use-api';
-import { usePalette } from '@/lib/use-palette';
+import { useEdge, useLook, usePalette } from '@/lib/use-palette';
 import { USER_TYPE_OPTIONS } from '@/lib/user-types';
 
 export default function SettingsScreen() {
   const c = usePalette();
+  const edge = useEdge(); // 직접 그린 흰 상자도 카드 테두리(#156)
+  const k = useLook();
   const { me } = useSession();
-  const { color, scheme } = useTheme();
+  const { color, scheme, look } = useTheme();
   const [lookOpen, setLookOpen] = useState(false);
   const timetables = useApi((signal) => getTimetables(signal));
   const notifyPrefs = useApi((signal) => getNotificationPrefs(signal)); // 알림 요약(#28) — 실패하면 비움
@@ -70,7 +73,7 @@ export default function SettingsScreen() {
     {
       icon: 'palette',
       title: '화면',
-      value: `${scheme === 'dark' ? '다크' : '라이트'} · ${teum.label}`,
+      value: `${LOOK_STYLES.find((x) => x.key === look.style)?.label ?? '정석'} · ${teum.label}`,
       swatch: teum[scheme],
       onPress: () => setLookOpen(true),
     },
@@ -90,7 +93,7 @@ export default function SettingsScreen() {
           onPress={() => router.push('/account')}
           accessibilityRole="button"
           accessibilityLabel={`${me.nickname}, 계정`}
-          style={[styles.me, { backgroundColor: c.surface }]}
+          style={[styles.me, edge, { borderRadius: k.radiusCard }]}
         >
           <View style={styles.meTop}>
             <Avatar name={me.nickname || me.name || '틈'} size={40} />

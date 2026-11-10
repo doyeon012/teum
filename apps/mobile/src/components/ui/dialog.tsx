@@ -4,7 +4,7 @@ import { Button } from './button';
 import { Pressable } from './pressable';
 import { Text } from './text';
 import { radius, space } from '@/lib/theme';
-import { usePalette } from '@/lib/use-palette';
+import { useLook, usePalette } from '@/lib/use-palette';
 
 export type DialogAction = {
   label: string;
@@ -20,11 +20,12 @@ type Props = { open: boolean; title: string; body?: string; actions: DialogActio
 // 바깥(어두운 곳) 누르기 · 뒤로 = onClose — 보통 '계속'(아무것도 안 함).
 export function Dialog({ open, title, body, actions, onClose }: Props) {
   const c = usePalette();
+  const k = useLook(); // 글자 · 모서리 · 간격(#156)
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.wrap}>
         <RNPressable style={styles.dim} onPress={onClose} accessibilityRole="button" accessibilityLabel="닫기" />
-        <View style={[styles.box, { backgroundColor: c.surface }]} accessibilityViewIsModal>
+        <View style={[styles.box, { backgroundColor: c.surface, borderRadius: k.radiusCard }]} accessibilityViewIsModal>
           <Text kind="title2" style={styles.center} accessibilityRole="header">
             {title}
           </Text>
