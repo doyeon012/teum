@@ -37,7 +37,7 @@ import { elapsedMs, MIN_KEEP_MS, STALE_MS } from '@/lib/timer';
 import { clockKo, minutesKo, spanKo } from '@/lib/time';
 import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
-import { usePalette } from '@/lib/use-palette';
+import { useEdge, useLook, usePalette } from '@/lib/use-palette';
 import { useTheme } from '@/lib/theme-context';
 
 // 기록 줄 빠른 버튼 둘 + ⋯ 안에 하나 더(#147)
@@ -58,6 +58,8 @@ function dateText(date: string): string {
 
 export default function TodayScreen() {
   const c = usePalette();
+  const edge = useEdge(); // 직접 그린 흰 상자도 카드 테두리(#156)
+  const k = useLook();
   const { quickValues } = useTheme(); // 빠른 기록 단위(#155)
   const today = useApi((signal) => getToday(signal));
   const [picked, setPicked] = useState<string | null>(null); // 고른 챌린지(없으면 마지막 기록 것)
@@ -386,7 +388,7 @@ export default function TodayScreen() {
           <Pressable
             onPress={() => setTodayOpen(true)}
             accessibilityRole="button"
-            style={[styles.line, { backgroundColor: c.surface }]}
+            style={[styles.line, edge, { borderRadius: k.radiusCard }]}
           >
             <Text kind="row" style={styles.grow}>
               오늘 기록

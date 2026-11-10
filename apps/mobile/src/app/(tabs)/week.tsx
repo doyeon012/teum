@@ -26,7 +26,7 @@ import { DAY_NAMES, gapText } from '@/lib/timetable-draft';
 import { getRecords, getToday, type RecordItem } from '@/lib/records';
 import { gapState, kstNowMin } from '@/lib/today-gaps';
 import { useApi } from '@/lib/use-api';
-import { usePalette } from '@/lib/use-palette';
+import { useEdge, usePalette } from '@/lib/use-palette';
 import { dayIndex, dayLabel, defaultDay, hoursShort } from '@/lib/week-view';
 
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000);
@@ -41,6 +41,7 @@ function weekText(weekStart: string): string {
 
 export default function WeekScreen() {
   const c = usePalette();
+  const edge = useEdge(); // 직접 그린 흰 상자도 카드 테두리(#156)
   const week = useApi((signal) => getWeek('current', signal));
   const today = useApi((signal) => getToday(signal)); // 요일별 채운 틈 · 오늘 칸 · 서버 시각(#149)
   const [picked, setPicked] = useState<number | null>(null); // 고른 날(없으면 내일)
@@ -99,7 +100,7 @@ export default function WeekScreen() {
             accessibilityRole="button"
             accessibilityLabel="이번 주 바꾸기"
             hitSlop={8}
-            style={[styles.changeBtn, { backgroundColor: c.surface }]}
+            style={[styles.changeBtn, edge]}
           >
             <Text kind="sub" style={styles.bold}>
               바꾸기

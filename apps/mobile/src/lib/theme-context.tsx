@@ -2,17 +2,21 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { Platform, useColorScheme } from 'react-native';
 
 import { colors, type TeumColor } from '@/lib/theme';
+import { forcedScheme, lookPalette, lookScale, type LookScale } from '@/lib/look';
 import { setTimeFormat } from '@/lib/time';
 import {
+  loadLook,
   loadQuick,
   loadTeumColor,
   loadThemePref,
   loadTimeFmt,
   QUICK_SETS,
+  saveLook,
   saveQuick,
   saveTeumColor,
   saveThemePref,
   saveTimeFmt,
+  type LookPrefs,
   type ThemePref,
   type TimeFmt,
 } from '@/lib/theme-store';
@@ -28,6 +32,9 @@ type Theme = {
   quick: string; // 빠른 기록 단위 키(#155)
   quickValues: [number, number, number];
   setQuick: (k: string) => void;
+  look: LookPrefs; // 스타일 · 글자 · 모서리 · 간격(#156)
+  setLook: (p: Partial<LookPrefs>) => void;
+  scale: LookScale;
 };
 const Ctx = createContext<Theme | null>(null);
 
@@ -35,7 +42,8 @@ const Ctx = createContext<Theme | null>(null);
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [pref, setPrefState] = useState<ThemePref>(loadThemePref);
   const device = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const scheme = pref === 'auto' ? device : pref;
+  const [look, setLookState] = useState<LookPrefs>(loadLook);
+  const scheme = forcedScheme(look.style) ?? (pref === 'auto' ? device : pref); // 종이 · 밤은 테마를 덮음
   const [color, setColorState] = useState<TeumColor>(loadTeumColor);
   const setColor = useCallback((c: TeumColor) => {
     saveTeumColor(c);
@@ -57,6 +65,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     saveQuick(k);
     setQuickState(k);
   }, []);
+  const setLook = useCallback((p: Partial<LookPrefs>) => {
+    setLookState((prev) => {
+      const next = { ...prev, ...p };
+      saveLook(next);
+      return next;
+    });
+  }, []);
+  const scale = useMemo(() => lookScale(look.style, look.size, look.round, look.density), [look]);
   const quickValues = (QUICK_SETS.find((q) => q.key === quick) ?? QUICK_SETS[0]).values;
 
   const setPref = useCallback((p: ThemePref) => {
@@ -68,15 +84,29 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     document.documentElement.style.colorScheme = scheme;
-    document.body.style.backgroundColor = colors[scheme].bg;
+    document.body.style.backgroundColor = lookPalette(colors[scheme], look.style, scheme).bg;
     for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
       m.content = colors[pref === 'auto' ? (m.media.includes('dark') ? 'dark' : 'light') : scheme].bg;
     }
-  }, [pref, scheme]);
+  }, [pref, scheme, look.style]);
 
   const value = useMemo(
-    () => ({ pref, scheme, setPref, color, setColor, timeFmt, setTimeFmt, quick, quickValues, setQuick }),
-    [pref, scheme, setPref, color, setColor, timeFmt, setTimeFmt, quick, quickValues, setQuick],
+    () => ({
+      pref,
+      scheme,
+      setPref,
+      color,
+      setColor,
+      timeFmt,
+      setTimeFmt,
+      quick,
+      quickValues,
+      setQuick,
+      look,
+      setLook,
+      scale,
+    }),
+    [pref, scheme, setPref, color, setColor, timeFmt, setTimeFmt, quick, quickValues, setQuick, look, setLook, scale],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

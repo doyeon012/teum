@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Pressable } from './pressable';
 import { Text } from './text';
 import { space } from '@/lib/theme';
-import { usePalette } from '@/lib/use-palette';
+import { useLook, usePalette } from '@/lib/use-palette';
 
 // 카드 안 목록 한 줄(토스식, #131): 왼쪽 이름(+작은 설명) · 오른쪽 값 · ›. 줄 사이는 얇은 선(첫 줄 빼고).
 export function ListRow({
@@ -25,13 +25,18 @@ export function ListRow({
   accent?: boolean; // '+ 챌린지' 같은 행동 줄
 }) {
   const c = usePalette();
+  const k = useLook(); // 글자 · 모서리 · 간격(#156)
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={a11y ?? title}
-      style={[styles.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
+      style={[
+        styles.row,
+        { minHeight: k.rowMin },
+        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+      ]}
     >
       <View style={styles.left}>
         <Text kind="body2" color={accent ? 'accent' : 'ink'} numberOfLines={1}>

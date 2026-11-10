@@ -3,7 +3,7 @@ import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Pressable } from './pressable';
 import { Text } from './text';
 import { radius, space } from '@/lib/theme';
-import { usePalette } from '@/lib/use-palette';
+import { useLook, usePalette } from '@/lib/use-palette';
 
 // 선택·토글 칩 (나는?, 챌린지 세그먼트). 저장 행동은 QuickAdd — 모양을 다르게 (UI방향 10-21).
 export function Chip({
@@ -24,6 +24,7 @@ export function Chip({
   accessibilityLabel?: string; // 글자만으로 뜻이 모자랄 때('월' → '월요일')
 }) {
   const c = usePalette();
+  const k = useLook(); // 글자 · 모서리 · 간격(#156)
   return (
     <Pressable
       onPress={onPress}
@@ -34,7 +35,7 @@ export function Chip({
       accessibilityState={{ checked: !!on, disabled: !!(disabled || fixed) }}
       style={[
         styles.chip,
-        { backgroundColor: on ? c.accent : c.surface, borderColor: on ? c.accent : c.track },
+        { backgroundColor: on ? c.accent : c.surface, borderColor: on ? c.accent : c.track, borderRadius: k.radiusCtl },
         disabled && styles.disabled,
         style,
       ]}

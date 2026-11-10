@@ -1,4 +1,5 @@
 import { kvDelete, kvGet, kvSet } from '@/lib/kv';
+import { LOOK_STYLES, type LookStyle, type Step } from '@/lib/look';
 import { TEUM_COLORS, type TeumColor } from '@/lib/theme';
 
 // 화면 테마 설정(18번): 자동 / 라이트 / 다크. 이 기기에만 저장(UI방향 "테마") — 토큰과 같은 kv(웹 localStorage · 앱 secure-store).
@@ -61,4 +62,28 @@ export function loadQuick(): string {
 export function saveQuick(v: string): void {
   if (v === '15') kvDelete(QUICK_KEY);
   else kvSet(QUICK_KEY, v);
+}
+
+// 스타일 · 글자 · 모서리 · 간격(#156). 기본(정석 · 보통)이면 지운다
+const LOOK_KEY = 'teum.look';
+export type LookPrefs = { style: LookStyle; size: Step; round: Step; density: Step };
+export const LOOK_DEFAULT: LookPrefs = { style: 'std', size: 1, round: 1, density: 1 };
+export function loadLook(): LookPrefs {
+  try {
+    const v = JSON.parse(kvGet(LOOK_KEY) ?? 'null') as Partial<LookPrefs> | null;
+    if (!v) return LOOK_DEFAULT;
+    const step = (x: unknown): Step => (x === 0 || x === 2 ? x : 1);
+    return {
+      style: LOOK_STYLES.some((s) => s.key === v.style) ? (v.style as LookStyle) : 'std',
+      size: step(v.size),
+      round: step(v.round),
+      density: step(v.density),
+    };
+  } catch {
+    return LOOK_DEFAULT; // 못 읽으면 기본
+  }
+}
+export function saveLook(v: LookPrefs): void {
+  if (JSON.stringify(v) === JSON.stringify(LOOK_DEFAULT)) kvDelete(LOOK_KEY);
+  else kvSet(LOOK_KEY, JSON.stringify(v));
 }
