@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { arrange, groupByCategory, mergeItems } from './challenge-list.ts';
+import { arrange, categoryLabel, groupByCategory, mergeItems } from './challenge-list.ts';
 
 const card = (id: string, name: string, cat: string | null = null, target: number | null = null) => ({
   id,
@@ -60,5 +60,10 @@ describe('챌린지 목록(#151)', () => {
       groupByCategory(arrange(items, 'ing', '', 'left')).map((g) => g.name),
       ['자기계발', '커리어', '기타'],
     );
+  });
+  it('카테고리 없는 그룹 챌린지는 기타 대신 그룹(#165)', () => {
+    assert.equal(categoryLabel({ ...card('e', '독서'), groupName: '아현파' }), '그룹');
+    assert.equal(categoryLabel({ ...card('f', '독서', '자기계발'), groupName: '아현파' }), '자기계발');
+    assert.equal(categoryLabel(card('g', '명상')), '기타');
   });
 });

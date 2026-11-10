@@ -24,6 +24,7 @@ export const ERRORS = {
     message: '이 폰은 다른 계정이 알림을 받고 있어요. 그 계정에서 로그아웃한 뒤 다시 켜 주세요',
   },
   DEFAULT_TIMETABLE: { status: 409, message: '기본 시간표는 지울 수 없어요' },
+  CHALLENGE_STARTED: { status: 409, message: '이미 쓰기 시작한 챌린지는 재는 법을 못 바꿔요 · 새로 만들어 주세요' },
   NO_TIMETABLE: { status: 409, message: '시간표를 먼저 넣어 주세요' },
   RATE_LIMITED: { status: 429, message: '요청이 너무 많아요. 잠시 뒤 다시 해 주세요' },
   DB_UNAVAILABLE: { status: 503, message: 'DB에 연결할 수 없어요' },

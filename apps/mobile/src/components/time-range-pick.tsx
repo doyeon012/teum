@@ -6,7 +6,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { Pressable, Text } from '@/components/ui';
 import { radius, space } from '@/lib/theme';
 import { clock, DAY } from '@/lib/timetable-draft';
-import { endSlots, lengthKo, startSlots } from '@/lib/timetable-quick';
+import { minutesKo } from '@/lib/time';
+import { endSlots, startSlots } from '@/lib/timetable-quick';
 import { usePalette } from '@/lib/use-palette';
 
 const CELL = 64;
@@ -66,7 +67,7 @@ export function TimeRangePick({
         {btn('e', '끝', end)}
       </View>
       <Text kind="xs" color="inkSub" style={styles.len} num>
-        {lengthKo(end - start)}
+        {minutesKo(end - start)}
       </Text>
       {open ? (
         <ScrollView

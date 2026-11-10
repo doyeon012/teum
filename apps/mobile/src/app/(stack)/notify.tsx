@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Chip, Loading, Pressable, Section, Text } from '@/components/ui';
+import { BackButton, Button, Chip, Loading, Pressable, Section, Text } from '@/components/ui';
 import { ApiError, getNotificationPrefs, type NotificationPref, putNotificationPrefs, sendTestPush } from '@/lib/api';
 import { KIND_TEXT, stepHour, whenText } from '@/lib/notify';
 import { enablePush, type PushState, pushState, savedPushToken } from '@/lib/push';
@@ -90,17 +90,7 @@ export default function NotifyScreen() {
       <ScrollView contentContainerStyle={styles.pad}>
         <View>
           {!first ? (
-            <Pressable
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
-              accessibilityRole="button"
-              accessibilityLabel="뒤로"
-              hitSlop={12}
-              style={styles.back}
-            >
-              <Text kind="sub" color="accent">
-                ‹ 뒤로
-              </Text>
-            </Pressable>
+            <BackButton fallback="/settings" />
           ) : null}
           <Text kind="title">{first ? '이 5가지만 알려드려요' : '알림'}</Text>
           <Text kind="sub" color="inkSub">
@@ -226,7 +216,6 @@ export default function NotifyScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.xl },
-  back: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
   device: { gap: space.s, paddingTop: space.xs },
   item: { gap: space.xs, paddingVertical: space.s },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s },

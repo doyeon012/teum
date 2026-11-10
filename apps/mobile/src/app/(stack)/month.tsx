@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, ListRow, Loading, Pressable, ProgressBar, Section, Sheet, Text } from '@/components/ui';
+import { BackButton, Button, Card, Chip, ListRow, Loading, ProgressBar, Section, Sheet, Text } from '@/components/ui';
 import {
   ApiError,
   createMonthlyGoal,
@@ -73,17 +73,7 @@ export default function MonthScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
         <View>
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/challenges'))}
-            accessibilityRole="button"
-            accessibilityLabel="뒤로"
-            hitSlop={12}
-            style={styles.back}
-          >
-            <Text kind="sub" color="accent">
-              ‹ 뒤로
-            </Text>
-          </Pressable>
+          <BackButton fallback="/challenges" />
           <Text kind="title">{monthLabel(month)}엔 뭘 하고 싶어요?</Text>
           <Text kind="sub" color="inkSub">
             문장만 써도 돼요. 챌린지와 이으면 시간이 쌓여요
@@ -305,7 +295,6 @@ function GoalSheet({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xxl, gap: space.xl },
-  back: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
   grow: { flex: 1 },
   listCard: { paddingVertical: space.xs, gap: 0 },
   pastRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 46, paddingVertical: space.s },

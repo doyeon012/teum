@@ -167,7 +167,8 @@ export class CreateChallengeDto extends TargetFields {
   groupId?: string;
 }
 
-// PATCH /v1/challenges/{id} — 이름·카테고리·언제·반복만. 측정·기간은 못 바꿈(새로 만든다).
+// PATCH /v1/challenges/{id} — 이름·카테고리·언제·반복. 기간·scope 는 못 바꿈(새로 만든다).
+// 재는 법(measure)은 아직 안 쓴 혼자 챌린지만(#165) — 단위가 바뀌니 target(+ count_min 이면 minSessionMinutes)과 같이.
 export class UpdateChallengeDto {
   @ApiPropertyOptional({ minLength: NAME.min, maxLength: NAME.max })
   @IsOptional()
@@ -191,6 +192,25 @@ export class UpdateChallengeDto {
   @IsOptional()
   @IsBoolean()
   repeats?: boolean;
+
+  @ApiPropertyOptional({ enum: MEASURES, description: '기록·확정 기간이 없는 혼자 챌린지만(아니면 409 CHALLENGE_STARTED)' })
+  @IsOptional()
+  @IsIn(MEASURES)
+  measure?: Measure;
+
+  @ApiPropertyOptional({ minimum: 0, description: 'measure 와 같이만 — 새 단위의 목표(확정 안 된 내 기간 전부)' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(TARGET_MAX.time)
+  target?: number;
+
+  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 1440, nullable: true, description: 'measure=count_min 일 때만' })
+  @ValidateIf((o: UpdateChallengeDto) => o.minSessionMinutes !== undefined && o.minSessionMinutes !== null)
+  @IsInt()
+  @Min(1)
+  @Max(1440)
+  minSessionMinutes?: number | null;
 }
 
 // PUT /v1/challenges/{id}/periods/{start}/target
@@ -225,6 +245,11 @@ export class ChallengeCardDto extends ChallengeDto {
       "바로 앞 기간 회고에서 '다음 주로' 넘긴 못 채운 양(분 또는 회). 표시만 — 목표에 안 더한다(10-26 결정). 앞 기간이 확정 전·여기까지·다 채움이면 null",
   })
   carried: number | null;
+  @ApiProperty({
+    description:
+      '재는 법을 못 바꿈 — 그룹 챌린지이거나, 기록(지운 것 빼고 · 켜진 타이머 포함)·확정된 기간이 있음(#165). false 면 PATCH measure 가능',
+  })
+  measureLocked: boolean;
 }
 
 // 이어하기 대기: 반복=이어하기인데 이번 기간 목표가 아직 없는 것. 지난 목표를 같이 보여 준다.

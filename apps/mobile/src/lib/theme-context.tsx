@@ -4,22 +4,18 @@ import { Platform, useColorScheme } from 'react-native';
 
 import { colors, type TeumColor } from '@/lib/theme';
 import { forcedScheme, lookPalette, lookScale, type LookScale } from '@/lib/look';
-import { setTimeFormat } from '@/lib/time';
 import {
   loadLook,
   loadQuick,
   loadTeumColor,
   loadThemePref,
-  loadTimeFmt,
   QUICK_SETS,
   saveLook,
   saveQuick,
   saveTeumColor,
   saveThemePref,
-  saveTimeFmt,
   type LookPrefs,
   type ThemePref,
-  type TimeFmt,
 } from '@/lib/theme-store';
 
 type Theme = {
@@ -28,8 +24,6 @@ type Theme = {
   setPref: (p: ThemePref) => void;
   color: TeumColor; // 틈 색(#131)
   setColor: (c: TeumColor) => void;
-  timeFmt: TimeFmt; // 시간 표시(#155)
-  setTimeFmt: (f: TimeFmt) => void;
   quick: string; // 빠른 기록 단위 키(#155)
   quickValues: [number, number, number];
   setQuick: (k: string) => void;
@@ -51,16 +45,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setColorState(c);
   }, []);
 
-  const [timeFmt, setTimeFmtState] = useState<TimeFmt>(() => {
-    const f = loadTimeFmt();
-    setTimeFormat(f);
-    return f;
-  });
-  const setTimeFmt = useCallback((f: TimeFmt) => {
-    saveTimeFmt(f);
-    setTimeFormat(f);
-    setTimeFmtState(f);
-  }, []);
   const [quick, setQuickState] = useState<string>(loadQuick);
   const setQuick = useCallback((k: string) => {
     saveQuick(k);
@@ -116,8 +100,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setPref,
       color,
       setColor,
-      timeFmt,
-      setTimeFmt,
       quick,
       quickValues,
       setQuick,
@@ -125,7 +107,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setLook,
       scale,
     }),
-    [pref, scheme, setPref, color, setColor, timeFmt, setTimeFmt, quick, quickValues, setQuick, look, setLook, scale],
+    [pref, scheme, setPref, color, setColor, quick, quickValues, setQuick, look, setLook, scale],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

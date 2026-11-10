@@ -35,7 +35,6 @@ import {
   endAfter,
   findOverlap,
   firstOverlap,
-  gapText,
   type Meal,
   PREP_LABEL,
   PREP_MIN,
@@ -59,6 +58,7 @@ import {
   type Recent,
 } from '@/lib/timetable-quick';
 import { kvGet, kvSet } from '@/lib/kv';
+import { minutesKo } from '@/lib/time';
 import { TimeRangePick } from '@/components/time-range-pick';
 import { useApi } from '@/lib/use-api';
 import { useLeaveGuard } from '@/lib/use-leave-guard';
@@ -348,7 +348,7 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
           {error ? <Warn>{error}</Warn> : null}
         </View>
         <Button onPress={() => void save()} busy={busy}>
-          {gapMin === null ? '이 시간표로 저장' : `이 시간표로 저장 · 틈 ${gapText(gapMin)}`}
+          {gapMin === null ? '이 시간표로 저장' : `이 시간표로 저장 · 틈 ${minutesKo(gapMin)}`}
         </Button>
       </View>
 

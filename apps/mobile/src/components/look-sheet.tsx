@@ -8,7 +8,7 @@ import { minutesKo } from '@/lib/time';
 import { colors, radius, space, TEUM_COLORS } from '@/lib/theme';
 import { forcedScheme, LOOK_STYLES, lookPalette, type Step } from '@/lib/look';
 import { useTheme } from '@/lib/theme-context';
-import { LOOK_DEFAULT, QUICK_SETS, THEME_PREFS, TIME_FMTS } from '@/lib/theme-store';
+import { LOOK_DEFAULT, QUICK_SETS, THEME_PREFS } from '@/lib/theme-store';
 import { usePalette } from '@/lib/use-palette';
 
 type Tab = 'sty' | 'col' | 'det';
@@ -21,7 +21,6 @@ export function LookSheet({ open, onClose }: { open: boolean; onClose: () => voi
   const reset = () => {
     t.setPref('auto');
     t.setColor('green');
-    t.setTimeFmt('ko');
     t.setQuick('15');
     t.setLook(LOOK_DEFAULT);
   };
@@ -157,13 +156,6 @@ export function LookSheet({ open, onClose }: { open: boolean; onClose: () => voi
           </>
         ) : (
           <>
-            <Line label="시간">
-              <Opts
-                items={TIME_FMTS.map((x) => [x.key, x.label])}
-                value={t.timeFmt}
-                onPick={(k) => t.setTimeFmt(k as typeof t.timeFmt)}
-              />
-            </Line>
             <Line label="빠른 기록">
               <Opts items={QUICK_SETS.map((x) => [x.key, x.label])} value={t.quick} onPick={t.setQuick} />
             </Line>

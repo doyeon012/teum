@@ -9,7 +9,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, Loading, Pressable, Section, TeumRatio, Text, Warn } from '@/components/ui';
+import { Button, Card, Chip, Loading, Pressable, Section, TeumRatio, Text, Warn, BackButton } from '@/components/ui';
 import {
   ApiError,
   archiveChallenge,
@@ -193,7 +193,9 @@ function ChallengeForm({
   const edit = initial !== null;
   const join = joinTarget !== null;
   const shape = joinTarget ?? initial; // 측정·기간·습관을 정해 둔 쪽(수정·참여)
-  const locked = edit || join; // 측정·기간·습관은 만든 뒤 못 바꿈
+  const locked = edit || join; // 기간·습관은 만든 뒤 못 바꿈
+  // 재는 법은 아직 안 쓴 혼자 챌린지만 고칠 수 있다(#165 — 서버가 카드에 measureLocked: 그룹 · 기록 · 확정 기간)
+  const measureLocked = join || (edit && initial.measureLocked);
   const ownerOnly = join || (edit && !initial.isOwner); // 이름·카테고리·반복·끝내기는 만든 사람만 — 참여자는 내 목표만
   const groupLabel = joinTarget?.groupName ?? initial?.groupName ?? null; // 그룹 챌린지면 그룹 이름
   const init = initial?.myPeriod ?? null;
@@ -287,8 +289,14 @@ function ChallengeForm({
         if (categoryId !== initial.categoryId) patch.categoryId = categoryId;
         if (whenHint !== (initial.whenHint ?? null)) patch.whenHint = whenHint;
         if (repeats !== initial.repeats) patch.repeats = repeats;
-        const ch = Object.keys(patch).length ? await patchChallenge(initial.id, patch) : initial;
         const minArg = measure === 'count_min' ? minSession : null;
+        // 재는 법을 바꾸면 단위가 바뀌니 새 목표를 같이(서버가 확정 안 된 내 기간 목표를 다 바꾼다, #165)
+        if (measure !== initial.measure) {
+          patch.measure = measure;
+          patch.target = target;
+          if (minArg !== null) patch.minSessionMinutes = minArg;
+        }
+        const ch = Object.keys(patch).length ? await patchChallenge(initial.id, patch) : initial;
         const goalChanged = (init?.monthlyGoalId ?? null) !== goalId;
         const changed = !init || init.target !== target || (init.minSessionMinutes ?? null) !== minArg || goalChanged;
         if (changed) {
@@ -332,7 +340,20 @@ function ChallengeForm({
   };
 
   // 고치다 나갈 때 '저장할까요?'(#145) — 처음 값과 지금 값을 한 줄로 비교. 다 만든 뒤(done)엔 안 묻는다
-  const snap = JSON.stringify([name, categoryId, whenHint, groupId, measure, period, repeats, isHabit, minutes, count, minSession, goalId]);
+  const snap = JSON.stringify([
+    name,
+    categoryId,
+    whenHint,
+    groupId,
+    measure,
+    period,
+    repeats,
+    isHabit,
+    minutes,
+    count,
+    minSession,
+    goalId,
+  ]);
   const [snap0] = useState(snap);
   const guard = useLeaveGuard({
     dirty: !done && snap !== snap0,
@@ -419,17 +440,7 @@ function ChallengeForm({
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
         <View>
-          <Pressable
-            onPress={goBack}
-            accessibilityRole="button"
-            accessibilityLabel="챌린지로"
-            hitSlop={12}
-            style={styles.back}
-          >
-            <Text kind="sub" color="accent">
-              ‹ 뒤로
-            </Text>
-          </Pressable>
+          <BackButton onPress={goBack} label="챌린지로" />
           <Text kind="title">{join ? '같이 하기' : edit ? '챌린지 고치기' : '챌린지 만들기'}</Text>
           <Text kind="sub" color="inkSub">
             {join
@@ -437,7 +448,9 @@ function ChallengeForm({
               : ownerOnly
                 ? '그룹 챌린지는 내 목표만 바꿀 수 있어요'
                 : edit
-                  ? '세는 법·기간·습관은 못 바꿔요'
+                  ? measureLocked
+                    ? '재는 법·기간·습관은 못 바꿔요'
+                    : '기간·습관은 못 바꿔요 · 재는 법은 기록이 생기기 전까지'
                   : '이번 주 틈 중 얼마를 쓸지 정해요'}
           </Text>
         </View>
@@ -620,13 +633,22 @@ function ChallengeForm({
               <>
                 <Field
                   title="어떻게 셀까요"
-                  hint={
+                  hint={`${
                     measure === 'time'
                       ? '쓴 시간을 다 더해요'
                       : measure === 'count'
                         ? '한 번 할 때마다 1회'
                         : '최소 시간을 넘겨야 1회'
-                  }
+                  } · ${
+                    // 바꿀 수 있는 때를 미리(#165) — 기록이 생기면 잠긴다
+                    !edit
+                      ? '기록이 생기면 못 바꿔요'
+                      : measureLocked
+                        ? initial?.scope === 'group'
+                          ? '그룹 챌린지는 못 바꿔요 · 멤버마다 목표가 이 단위라'
+                          : '기록이 있어서 못 바꿔요 · 새로 만들어 주세요'
+                        : '아직 기록이 없어서 바꿀 수 있어요'
+                  }`}
                 >
                   <View style={styles.chips}>
                     {(MEASURES.includes(measure) ? MEASURES : [...MEASURES, measure]).map((m) => (
@@ -635,8 +657,8 @@ function ChallengeForm({
                         label={MEASURE_LABEL[m]}
                         on={measure === m}
                         onPress={() => setMeasure(m)}
-                        fixed={locked && measure === m}
-                        disabled={locked && measure !== m}
+                        fixed={measureLocked && measure === m}
+                        disabled={measureLocked && measure !== m}
                       />
                     ))}
                   </View>
@@ -847,7 +869,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xxl, gap: space.xl },
   center: { flex: 1, justifyContent: 'center', gap: space.m },
-  back: { minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' },
   field: { gap: space.s, paddingTop: space.xs },
   input: {
     borderWidth: 1,

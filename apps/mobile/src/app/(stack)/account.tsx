@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ConfirmBox, NicknameEdit, Section } from '@/components/settings-parts';
-import { ListRow, Pressable, Text, Warn } from '@/components/ui';
+import { BackButton, ListRow, Text, Warn } from '@/components/ui';
 import { ApiError, deleteMe, deleteTimetable, getTimetables, logoutAll } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { space } from '@/lib/theme';
@@ -57,17 +57,7 @@ export default function AccountScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
         <View>
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
-            accessibilityRole="button"
-            accessibilityLabel="뒤로"
-            hitSlop={12}
-            style={styles.back}
-          >
-            <Text kind="sub" color="accent">
-              ‹ 뒤로
-            </Text>
-          </Pressable>
+          <BackButton fallback="/settings" />
           <Text kind="title">계정</Text>
           <Text kind="sub" color="inkSub">
             {me.name ? `${me.name} · ` : ''}
@@ -133,5 +123,4 @@ export default function AccountScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.xl },
-  back: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
 });

@@ -7,6 +7,7 @@ type Card = {
   measure: string;
   isHabit: boolean;
   categoryName?: string | null;
+  groupName?: string | null;
   myPeriod?: { target: number } | null;
 };
 
@@ -52,10 +53,13 @@ export function arrange<C extends Card>(items: Item<C>[], tab: 'ing' | 'full', q
   );
 }
 
+// 묶음 이름: 카테고리 → 없으면 그룹 챌린지는 '그룹'(남이 만들어 내 카테고리가 없는 것, #165) → 나머지 '기타'.
+export const categoryLabel = (c: Card) => c.categoryName ?? (c.groupName ? '그룹' : '기타');
+
 export function groupByCategory<C extends Card>(items: Item<C>[]): { name: string; items: Item<C>[] }[] {
   const out: { name: string; items: Item<C>[] }[] = [];
   for (const x of items) {
-    const name = x.card.categoryName ?? '기타';
+    const name = categoryLabel(x.card);
     const g = out.find((o) => o.name === name);
     if (g) g.items.push(x);
     else out.push({ name, items: [x] });

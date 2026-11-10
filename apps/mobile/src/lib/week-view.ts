@@ -1,3 +1,6 @@
+import { minutesShort } from './time.ts';
+
+
 // 이번 주 탭(#149, 시안 v2) — 고른 날 규칙. 오늘은 홈 몫이라 처음엔 내일(일요일이면 오늘).
 export function defaultDay(todayIdx: number | null): number {
   if (todayIdx === null || todayIdx < 0) return 0; // 아직 안 온 주
@@ -17,10 +20,11 @@ export function dayLabel(idx: number, todayIdx: number | null): string {
   return `${NAMES[idx]}요일`;
 }
 
-// 막대 위 짧은 숫자: 270 → '4.5h', 0 → '–'
+// 요일 머리 아래 좁은 칸 숫자(UI방향 '좁은 칸만 7h 40m'): 270 → '4h30m', 15 → '15m', 0 → '–'.
+// 소수(4.5h)는 15분이 '0.3h'로 읽혀서 안 쓴다(#165). 칸이 좁아 띄어쓰기는 뺀다.
 export function hoursShort(min: number): string {
   if (min <= 0) return '–';
-  return `${Math.round((min / 60) * 10) / 10}h`;
+  return minutesShort(min).replace(' ', '');
 }
 
 // 한 주 지도(#168) — 세로 축 범위. 틈 조각이 든 시간만 보이게: 기본 7~24시, 조각이 더 이르면 그 정시부터.

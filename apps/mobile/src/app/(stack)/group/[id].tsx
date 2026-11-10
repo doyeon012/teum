@@ -1,12 +1,12 @@
 // 그룹 화면(#131, #153 위에 그룹 안 리그 보드) — 그룹 탭 목록에서 한 그룹을 누르면 여기. 카드 내용은 components/group-section.tsx GroupCard 그대로
 // (초대 링크 · 받은 응원 · 같이 하는 챌린지(남들 진행) · 다른 그룹과 대결 · 링크 다시 만들기 · 나가기).
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GroupCard } from '@/components/group-section';
 import { LeagueCard } from '@/components/league';
-import { Loading, Pressable, Text } from '@/components/ui';
+import { BackButton, Loading } from '@/components/ui';
 import { ApiError, getGroups, getRankings } from '@/lib/api';
 import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -25,17 +25,7 @@ export default function GroupScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <Pressable
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/groups'))}
-          accessibilityRole="button"
-          accessibilityLabel="뒤로"
-          hitSlop={12}
-          style={styles.back}
-        >
-          <Text kind="sub" color="accent">
-            ‹ 뒤로
-          </Text>
-        </Pressable>
+        <BackButton fallback="/groups" />
         {group && rank.data && group.members.length > 1 ? (
           <LeagueCard data={rank.data} title={`${group.name} 이번 주 리그`} />
         ) : null}
@@ -52,5 +42,4 @@ export default function GroupScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m },
-  back: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center' },
 });

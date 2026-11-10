@@ -33,28 +33,13 @@ export function saveThemePref(pref: ThemePref): void {
   else kvSet(KEY, pref);
 }
 
-// 화면 시트 '세부'(#155) — 시간 표시 · 빠른 기록 단위. 이 기기에만.
-export type TimeFmt = 'ko' | 'h' | 'clock';
-export const TIME_FMTS: { key: TimeFmt; label: string }[] = [
-  { key: 'ko', label: '2시간 30분' },
-  { key: 'h', label: '2.5h' },
-  { key: 'clock', label: '2:30' },
-];
+// 화면 시트 '세부'(#155) — 빠른 기록 단위. 이 기기에만. (시간 표시 고르기는 #165 에서 뺌 — 표기는 하나)
 export const QUICK_SETS: { key: string; label: string; values: [number, number, number] }[] = [
   { key: '15', label: '+15·30', values: [15, 30, 60] },
   { key: '10', label: '+10·20', values: [10, 20, 30] },
   { key: '30', label: '+30·60', values: [30, 60, 90] },
 ];
-const TIME_KEY = 'teum.timefmt';
 const QUICK_KEY = 'teum.quick';
-export function loadTimeFmt(): TimeFmt {
-  const v = kvGet(TIME_KEY);
-  return v === 'h' || v === 'clock' ? v : 'ko';
-}
-export function saveTimeFmt(v: TimeFmt): void {
-  if (v === 'ko') kvDelete(TIME_KEY);
-  else kvSet(TIME_KEY, v);
-}
 export function loadQuick(): string {
   const v = kvGet(QUICK_KEY);
   return QUICK_SETS.some((q) => q.key === v) ? (v as string) : '15';

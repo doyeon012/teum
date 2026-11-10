@@ -62,7 +62,3 @@ export function parseRecent(raw: string | null): Recent[] {
 
 // 이름을 안 쓰면 이 이름(넣기 시트 '안 써도 돼요')
 export const DEFAULT_LABEL = '고정 일정';
-
-// 길이 글자 — 1시간 30분
-export const lengthKo = (min: number) =>
-  min >= 60 ? `${Math.floor(min / 60)}시간${min % 60 ? ` ${min % 60}분` : ''}` : `${min}분`;

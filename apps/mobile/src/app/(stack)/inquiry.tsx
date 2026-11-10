@@ -1,9 +1,9 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Chip, Loading, Pressable, Section, Text, Toast, Warn } from '@/components/ui';
+import { BackButton, Button, Chip, Loading, Pressable, Section, Text, Toast, Warn } from '@/components/ui';
 import { ApiError, createInquiry, getInquiries, type Inquiry } from '@/lib/api';
 import { BODY_MAX, KINDS, agoKo, kindLabel, statusKo, type InquiryKind } from '@/lib/inquiries';
 import { radius, space } from '@/lib/theme';
@@ -58,15 +58,7 @@ export default function InquiryScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
         <View>
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
-            accessibilityRole="button"
-            accessibilityLabel="설정으로"
-            hitSlop={12}
-            style={styles.back}
-          >
-            <Text kind="sub" color="accent">‹ 뒤로</Text>
-          </Pressable>
+          <BackButton fallback="/settings" label="설정으로" />
           <Text kind="title">문의하기</Text>
           <Text kind="sub" color="inkSub">
             막히는 거나 바라는 거 편하게 적어 주세요
@@ -171,7 +163,6 @@ export default function InquiryScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.xl, maxWidth: 640, width: '100%', alignSelf: 'center' },
-  back: { minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, paddingTop: space.xs },
   form: { gap: space.s, paddingTop: space.xs },
   input: {

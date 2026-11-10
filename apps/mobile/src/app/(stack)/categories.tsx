@@ -1,9 +1,9 @@
-import { Redirect, router } from 'expo-router';
+import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Loading, Pressable, Text } from '@/components/ui';
+import { BackButton, Button, Card, Loading, Pressable, Text } from '@/components/ui';
 import { ApiError, createCategory, getCategories, patchCategory, type TopCategory } from '@/lib/api';
 import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -84,17 +84,7 @@ export default function CategoriesScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
         <View>
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))}
-            accessibilityRole="button"
-            accessibilityLabel="설정으로"
-            hitSlop={12}
-            style={styles.back}
-          >
-            <Text kind="sub" color="accent">
-              ‹ 뒤로
-            </Text>
-          </Pressable>
+          <BackButton fallback="/settings" label="설정으로" />
           <Text kind="title">카테고리</Text>
           <Text kind="sub" color="inkSub">
             소분류는 만들고 이름을 바꿀 수 있어요
@@ -312,7 +302,6 @@ function NameInput({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.xl },
-  back: { minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' },
   card: { gap: 0, paddingVertical: space.xs },
   top: { paddingVertical: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 46 },
