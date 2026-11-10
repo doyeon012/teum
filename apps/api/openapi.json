@@ -2203,6 +2203,32 @@
         ]
       }
     },
+    "/v1/me/stats": {
+      "get": {
+        "operationId": "StatsController_me_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "설정 프로필 카드 — 이번 달 채운 시간 · 평균 채움 · 연속 · 최근 6주 채움률",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyStatsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "review"
+        ]
+      }
+    },
     "/v1/rankings": {
       "get": {
         "operationId": "RankingsController_get_v1",
@@ -6806,6 +6832,61 @@
           "finalized",
           "goals",
           "challenges"
+        ]
+      },
+      "WeekRateDto": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "string",
+            "example": "2026-10-05"
+          },
+          "rate": {
+            "type": "number",
+            "nullable": true,
+            "description": "채움률 0~1. 주 행 없음 · 쉰 주면 null"
+          }
+        },
+        "required": [
+          "weekStart",
+          "rate"
+        ]
+      },
+      "MyStatsDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-11",
+            "description": "이번 달(목요일 규칙)"
+          },
+          "monthFilledMinutes": {
+            "type": "number",
+            "description": "이번 달 채운 시간(분) — 이번 주까지, 주마다 틈까지만"
+          },
+          "monthRate": {
+            "type": "number",
+            "nullable": true,
+            "description": "이번 달 평균 채움 = 채운 ÷ 틈 합. 틈 없으면 null"
+          },
+          "streakWeeks": {
+            "type": "number",
+            "description": "연속 주(이번 주 포함, 기록으로)"
+          },
+          "recent": {
+            "description": "최근 6주(오래된 → 이번 주)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekRateDto"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "monthFilledMinutes",
+          "monthRate",
+          "streakWeeks",
+          "recent"
         ]
       },
       "MyRankDto": {

@@ -1,17 +1,23 @@
-// 18 설정 — 아래 탭 맨 오른쪽(11-07 #131). 토스식: 상자 없이 칸 이름 + 목록 줄, 한 단계 안으로(계정).
-// 첫 화면은 짧게: 내 정보(→ 계정: 닉네임·순위·로그아웃·탈퇴) · 내 틈(유형·시간표) · 앱(알림·화면) · 도움(카테고리·문의·앱에 연결·관리자).
+// 18 설정 — (#155 시안 v2) 한 화면, 스크롤 없이: 프로필 카드(나의 한 달) → 묶음 둘(유형 · 시간표 · 카테고리 / 알림 · 화면 · 문의 · 관리자) → 바닥 버전.
+// 줄 = 아이폰 설정식 아이콘 타일 · 이름 · 값 · ›. 화면은 시트(components/look-sheet.tsx). 계정(닉네임 · 순위 · 로그아웃 · 탈퇴)은 프로필 카드를 눌러서.
+import Constants from 'expo-constants';
 import { Redirect, router } from 'expo-router';
+import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { LinkCodeRow, Section } from '@/components/settings-parts';
-import { Chip, ListRow, Pressable, Text } from '@/components/ui';
+import { Avatar } from '@/components/league';
+import { LookSheet } from '@/components/look-sheet';
+import { LinkCodeRow } from '@/components/settings-parts';
+import { Card, IconTile, Pressable, Text } from '@/components/ui';
+import type { IconKey } from '@/lib/challenge-icon';
 import { FEATURES } from '@/lib/features';
-import { ApiError, getNotificationPrefs, getReview, getTimetables } from '@/lib/api';
+import { ApiError, getCategories, getMyStats, getNotificationPrefs, getTimetables } from '@/lib/api';
+import { monthLabel } from '@/lib/month';
 import { useSession } from '@/lib/session';
-import { space, TEUM_COLORS } from '@/lib/theme';
+import { minutesKo } from '@/lib/time';
+import { radius, space, TEUM_COLORS } from '@/lib/theme';
 import { useTheme } from '@/lib/theme-context';
-import { THEME_PREFS } from '@/lib/theme-store';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 import { USER_TYPE_OPTIONS } from '@/lib/user-types';
@@ -19,10 +25,12 @@ import { USER_TYPE_OPTIONS } from '@/lib/user-types';
 export default function SettingsScreen() {
   const c = usePalette();
   const { me } = useSession();
-  const { pref, setPref, color, setColor, scheme } = useTheme();
+  const { color, scheme } = useTheme();
+  const [lookOpen, setLookOpen] = useState(false);
   const timetables = useApi((signal) => getTimetables(signal));
   const notifyPrefs = useApi((signal) => getNotificationPrefs(signal)); // 알림 요약(#28) — 실패하면 비움
-  const review = useApi((signal) => getReview('current', signal)); // 내 기록 숫자(연속·최고·올해 챌린지) — 실패하면 칸만 숨김
+  const cats = useApi((signal) => getCategories(false, signal));
+  const stats = useApi((signal) => getMyStats(signal)); // 나의 한 달(#155) — 실패하면 숫자만 비움
 
   if (timetables.error instanceof ApiError && timetables.error.status === 401) return <Redirect href="/" />;
   if (!me) return null;
@@ -37,140 +45,187 @@ export default function SettingsScreen() {
   const current = timetables.data?.find((t) => t.isDefault) ?? timetables.data?.[0];
   const count = timetables.data?.length ?? 0;
   const on = notifyPrefs.data?.prefs.filter((x) => x.enabled).length;
+  const catN = cats.data?.filter((x) => !x.hidden).length;
+  const teum = TEUM_COLORS.find((x) => x.key === color) ?? TEUM_COLORS[0];
+  const s = stats.data;
+  const version = Constants.expoConfig?.version ?? '';
+
+  const rows1: Row[] = [
+    { icon: 'person', title: '유형', value: typeText, go: '/types' },
+    {
+      icon: 'calendar',
+      title: '시간표',
+      value: current ? `${current.name}${count > 1 ? ` 외 ${count - 1}개` : ''}` : '없음',
+      go: '/timetable',
+    },
+    { icon: 'tag', title: '카테고리', value: catN !== undefined ? `${catN}개` : '', go: '/categories' },
+  ];
+  const rows2: Row[] = [
+    {
+      icon: 'bell',
+      title: '알림',
+      value: Platform.OS === 'web' ? '앱에서만' : on !== undefined ? `${on}개 켜짐` : '',
+      go: '/notify',
+    },
+    {
+      icon: 'palette',
+      title: '화면',
+      value: `${scheme === 'dark' ? '다크' : '라이트'} · ${teum.label}`,
+      swatch: teum[scheme],
+      onPress: () => setLookOpen(true),
+    },
+    { icon: 'chat', title: '문의하기', value: '', go: '/inquiry' },
+    ...(me.role === 'admin' ? [{ icon: 'wrench', title: '관리자', value: '', go: '/admin/users' } as Row] : []),
+  ];
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <Text kind="title">설정</Text>
+        <Text kind="title2" accessibilityRole="header" style={styles.title}>
+          설정
+        </Text>
 
-        {/* 내 정보 — 누르면 계정(닉네임·순위·로그아웃·탈퇴) */}
+        {/* 프로필 카드 = 나의 한 달. 누르면 계정 */}
         <Pressable
           onPress={() => router.push('/account')}
           accessibilityRole="button"
-          accessibilityLabel={`${me.name ?? ''} ${me.nickname}, 계정`}
-          style={styles.profile}
+          accessibilityLabel={`${me.nickname}, 계정`}
+          style={[styles.me, { backgroundColor: c.surface }]}
         >
-          <View style={[styles.avatar, { backgroundColor: c.soft }]}>
-            <Text kind="title2" color="accent">
-              {(me.nickname || me.name || '틈').slice(0, 1)}
+          <View style={styles.meTop}>
+            <Avatar name={me.nickname || me.name || '틈'} size={40} />
+            <View style={styles.grow}>
+              <Text kind="strong" numberOfLines={1}>
+                {me.nickname}
+              </Text>
+              <Text kind="xs" color="inkSub" numberOfLines={1}>
+                {me.name ? `${me.name} · ` : ''}구글 계정
+              </Text>
+            </View>
+            <Text kind="sub" color="inkSub" aria-hidden>
+              ›
             </Text>
           </View>
-          <View style={styles.grow}>
-            <Text kind="title2" numberOfLines={1}>
-              {me.nickname}
-            </Text>
-            <Text kind="xs" color="inkSub" numberOfLines={1}>
-              {me.name ? `${me.name} · ` : ''}
-              {me.email ?? ''}
-            </Text>
-          </View>
-          <Text kind="sub" color="inkSub" aria-hidden>
-            ›
-          </Text>
-        </Pressable>
-
-        {/* 내 기록 숫자 3칸(#131) — 회고 '쌓인 것'과 같은 값 */}
-        {review.data ? (
-          <View style={[styles.stats, { backgroundColor: c.surface }]}>
+          <View style={styles.dash}>
             {[
-              { label: '연속', value: `${review.data.streak}주` },
-              { label: '최고 연속', value: `${review.data.bestStreak}주` },
-              { label: '올해 챌린지', value: `${review.data.yearChallenges}개` },
-            ].map((x, i) => (
+              [
+                `${s ? monthLabel(s.month).replace(/^\d+년 /, '') : '이번 달'} 채운 시간`,
+                s ? minutesKo(s.monthFilledMinutes) : '—',
+                1.3,
+              ],
+              ['평균 채움', s && s.monthRate !== null ? `${Math.round(s.monthRate * 100)}%` : '—', 1],
+              ['연속', s ? `${s.streakWeeks}주` : '—', 1],
+            ].map(([label, value, flex]) => (
               <View
-                key={x.label}
+                key={label as string}
+                style={[styles.dashBox, { backgroundColor: c.soft, flex: flex as number }]}
                 accessible
-                accessibilityLabel={`${x.label} ${x.value}`}
-                style={[styles.stat, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: c.line }]}
+                accessibilityLabel={`${label} ${value}`}
               >
-                <Text kind="title2" num>
-                  {x.value}
+                <Text kind="xs" color="inkSub" numberOfLines={1}>
+                  {label as string}
                 </Text>
-                <Text kind="xs" color="inkSub">
-                  {x.label}
+                <Text kind="row" num numberOfLines={1}>
+                  {value as string}
                 </Text>
               </View>
             ))}
           </View>
-        ) : null}
+          {s ? (
+            <>
+              <View style={styles.spark} accessible accessibilityLabel="최근 6주 채움률">
+                {s.recent.map((w, i) => (
+                  <View key={w.weekStart} style={styles.sparkCol}>
+                    <View
+                      style={[
+                        styles.sparkBar,
+                        {
+                          height: `${Math.max(w.rate === null ? 0 : w.rate * 100, 8)}%`,
+                          backgroundColor: w.rate === null ? c.soft : c.teum,
+                          opacity: i === s.recent.length - 1 ? 1 : 0.4,
+                        },
+                      ]}
+                    />
+                  </View>
+                ))}
+              </View>
+              <View style={styles.ends}>
+                <Text kind="xs" color="inkSub">
+                  6주 전
+                </Text>
+                <Text kind="xs" color="inkSub">
+                  이번 주
+                </Text>
+              </View>
+            </>
+          ) : null}
+        </Pressable>
 
-        <Section title="내 틈">
-          <ListRow first title="유형" right={typeText} onPress={() => router.push('/types')} a11y={`유형 ${typeText}, 바꾸기`} />
-          <ListRow
-            title="시간표"
-            right={current ? `${current.name}${count > 1 ? ` 외 ${count - 1}개` : ''}` : '없음'}
-            onPress={() => router.push('/timetable')}
-          />
-        </Section>
-
-        <Section title="앱">
-          <ListRow
-            first
-            title="알림"
-            sub={Platform.OS === 'web' ? '앱에서만 와요' : undefined}
-            right={on !== undefined ? `${on}개 켜짐` : undefined}
-            onPress={() => router.push('/notify')}
-          />
-          <View style={[styles.themeRow, { borderTopColor: c.line }]}>
-            <Text kind="strong" style={styles.grow}>
-              화면
-            </Text>
-            <View style={styles.chips} accessibilityRole="radiogroup">
-              {THEME_PREFS.map((t) => (
-                <Chip key={t.key} label={t.label} on={pref === t.key} onPress={() => setPref(t.key)} />
-              ))}
-            </View>
-          </View>
-          {/* 틈 색(#131) — 채운 틈(진행 바·띠·막대)에 쓰는 색 하나. 이 기기에만 */}
-          <View style={[styles.themeRow, { borderTopColor: c.line }]}>
-            <Text kind="strong" style={styles.grow}>
-              틈 색
-            </Text>
-            <View style={styles.dots} accessibilityRole="radiogroup">
-              {TEUM_COLORS.map((t) => (
-                <Pressable
-                  key={t.key}
-                  onPress={() => setColor(t.key)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: color === t.key }}
-                  accessibilityLabel={`틈 색 ${t.label}`}
-                  hitSlop={6}
-                  style={[styles.dotRing, { borderColor: color === t.key ? c.ink : 'transparent' }]}
-                >
-                  <View style={[styles.dot, { backgroundColor: t[scheme] }]} />
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        </Section>
-
-        <Section title="도움">
-          <ListRow first title="카테고리" onPress={() => router.push('/categories')} />
-          <ListRow title="문의하기" onPress={() => router.push('/inquiry')} />
+        <Card style={styles.list}>
+          {rows1.map((r, i) => (
+            <SettingRow key={r.title} r={r} line={i > 0} />
+          ))}
+        </Card>
+        <Card style={styles.list}>
+          {rows2.map((r, i) => (
+            <SettingRow key={r.title} r={r} line={i > 0} />
+          ))}
           {FEATURES.linkCode && Platform.OS === 'web' ? <LinkCodeRow /> : null}
-          {me.role === 'admin' ? <ListRow title="관리자" onPress={() => router.push('/admin/users')} /> : null}
-        </Section>
+        </Card>
 
         <Text kind="xs" color="inkSub" style={styles.footer}>
-          틈 · 내 틈에 맞춰 하는 챌린지
+          {`틈 ${version}`}
         </Text>
       </ScrollView>
+      <LookSheet open={lookOpen} onClose={() => setLookOpen(false)} />
     </SafeAreaView>
+  );
+}
+
+type Row = { icon: IconKey; title: string; value: string; go?: string; onPress?: () => void; swatch?: string };
+
+function SettingRow({ r, line }: { r: Row; line: boolean }) {
+  const c = usePalette();
+  return (
+    <Pressable
+      onPress={r.onPress ?? (() => router.push(r.go as never))}
+      accessibilityRole="button"
+      accessibilityLabel={`${r.title}${r.value ? ` ${r.value}` : ''}`}
+      style={[styles.li, line && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
+    >
+      <IconTile icon={r.icon} size={28} />
+      <Text kind="row" style={styles.grow} numberOfLines={1}>
+        {r.title}
+      </Text>
+      {r.value ? (
+        <Text kind="sub" color="inkSub" numberOfLines={1} style={styles.val}>
+          {r.value}
+        </Text>
+      ) : null}
+      {r.swatch ? <View style={[styles.sw, { backgroundColor: r.swatch }]} /> : null}
+      <Text kind="sub" color="inkSub" aria-hidden>
+        ›
+      </Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.xl },
-  grow: { flex: 1 },
-  profile: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 56 },
-  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  chips: { flexDirection: 'row', gap: space.xs },
-  dots: { flexDirection: 'row', gap: 6 },
-  stats: { flexDirection: 'row', borderRadius: 12, paddingVertical: space.m },
-  stat: { flex: 1, alignItems: 'center', gap: 2 },
-  footer: { textAlign: 'center', marginTop: space.s },
-  dotRing: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  dot: { width: 18, height: 18, borderRadius: 9 },
-  themeRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 46, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: space.s },
+  pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.m },
+  title: { minHeight: 34, textAlignVertical: 'center' },
+  grow: { flex: 1, minWidth: 0 },
+  me: { borderRadius: radius.l, padding: space.l, gap: space.m },
+  meTop: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  dash: { flexDirection: 'row', gap: space.s },
+  dashBox: { borderRadius: 10, paddingVertical: space.s, paddingHorizontal: space.m, gap: 2, minWidth: 0 },
+  spark: { flexDirection: 'row', gap: 6, height: 22, alignItems: 'flex-end' },
+  sparkCol: { flex: 1, height: '100%', justifyContent: 'flex-end' },
+  sparkBar: { borderRadius: 4 },
+  ends: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -6 },
+  list: { paddingVertical: 2, gap: 0 },
+  li: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 46 },
+  val: { maxWidth: '45%' },
+  sw: { width: 12, height: 12, borderRadius: 6 },
+  footer: { textAlign: 'center', marginTop: space.xs },
 });

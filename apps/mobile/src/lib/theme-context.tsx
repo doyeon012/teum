@@ -2,7 +2,20 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 import { Platform, useColorScheme } from 'react-native';
 
 import { colors, type TeumColor } from '@/lib/theme';
-import { loadTeumColor, loadThemePref, saveTeumColor, saveThemePref, type ThemePref } from '@/lib/theme-store';
+import { setTimeFormat } from '@/lib/time';
+import {
+  loadQuick,
+  loadTeumColor,
+  loadThemePref,
+  loadTimeFmt,
+  QUICK_SETS,
+  saveQuick,
+  saveTeumColor,
+  saveThemePref,
+  saveTimeFmt,
+  type ThemePref,
+  type TimeFmt,
+} from '@/lib/theme-store';
 
 type Theme = {
   pref: ThemePref;
@@ -10,6 +23,11 @@ type Theme = {
   setPref: (p: ThemePref) => void;
   color: TeumColor; // 틈 색(#131)
   setColor: (c: TeumColor) => void;
+  timeFmt: TimeFmt; // 시간 표시(#155)
+  setTimeFmt: (f: TimeFmt) => void;
+  quick: string; // 빠른 기록 단위 키(#155)
+  quickValues: [number, number, number];
+  setQuick: (k: string) => void;
 };
 const Ctx = createContext<Theme | null>(null);
 
@@ -23,6 +41,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     saveTeumColor(c);
     setColorState(c);
   }, []);
+
+  const [timeFmt, setTimeFmtState] = useState<TimeFmt>(() => {
+    const f = loadTimeFmt();
+    setTimeFormat(f);
+    return f;
+  });
+  const setTimeFmt = useCallback((f: TimeFmt) => {
+    saveTimeFmt(f);
+    setTimeFormat(f);
+    setTimeFmtState(f);
+  }, []);
+  const [quick, setQuickState] = useState<string>(loadQuick);
+  const setQuick = useCallback((k: string) => {
+    saveQuick(k);
+    setQuickState(k);
+  }, []);
+  const quickValues = (QUICK_SETS.find((q) => q.key === quick) ?? QUICK_SETS[0]).values;
 
   const setPref = useCallback((p: ThemePref) => {
     saveThemePref(p);
@@ -39,7 +74,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [pref, scheme]);
 
-  const value = useMemo(() => ({ pref, scheme, setPref, color, setColor }), [pref, scheme, setPref, color, setColor]);
+  const value = useMemo(
+    () => ({ pref, scheme, setPref, color, setColor, timeFmt, setTimeFmt, quick, quickValues, setQuick }),
+    [pref, scheme, setPref, color, setColor, timeFmt, setTimeFmt, quick, quickValues, setQuick],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

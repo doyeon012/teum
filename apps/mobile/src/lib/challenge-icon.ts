@@ -1,6 +1,25 @@
 // 챌린지 아이콘(#151, 시안 v2) — 이모지 대신 색 네모 + 흰 선 아이콘. 지금은 이름 · 카테고리 낱말로 고른다(만들 때 고르기는 따로).
 // 홈 · 챌린지 · 그룹 어디서나 같은 챌린지는 같은 아이콘이 되게 순수 함수 하나.
-export type IconKey = 'run' | 'read' | 'globe' | 'code' | 'leaf' | 'music' | 'pen' | 'heart' | 'moon' | 'star';
+export type IconKey =
+  | 'run'
+  | 'read'
+  | 'globe'
+  | 'code'
+  | 'leaf'
+  | 'music'
+  | 'pen'
+  | 'heart'
+  | 'moon'
+  | 'star'
+  // 설정 줄(#155)
+  | 'person'
+  | 'calendar'
+  | 'tag'
+  | 'bell'
+  | 'palette'
+  | 'chat'
+  | 'wrench'
+  | 'link';
 
 const RULES: [IconKey, RegExp][] = [
   ['run', /운동|러닝|달리|조깅|헬스|요가|수영|스트레칭|필라테스|자전거|등산|걷기|축구|농구|홈트|근력/],

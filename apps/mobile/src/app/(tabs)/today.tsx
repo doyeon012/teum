@@ -38,9 +38,10 @@ import { clockKo, minutesKo, spanKo } from '@/lib/time';
 import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
+import { useTheme } from '@/lib/theme-context';
 
 // 기록 줄 빠른 버튼 둘 + ⋯ 안에 하나 더(#147)
-const TIME_OPTIONS = [15, 30, 60].map((v) => ({ label: `+${v}`, a11y: `${v}분`, value: v }));
+const timeOptions = (vals: readonly number[]) => vals.map((v) => ({ label: `+${v}`, a11y: `${v}분`, value: v }));
 const COUNT_OPTIONS = [1, 2, 3].map((v) => ({ label: `+${v}회`, a11y: `${v}회`, value: v }));
 
 // 기록 끝 시각의 KST 날짜
@@ -57,6 +58,7 @@ function dateText(date: string): string {
 
 export default function TodayScreen() {
   const c = usePalette();
+  const { quickValues } = useTheme(); // 빠른 기록 단위(#155)
   const today = useApi((signal) => getToday(signal));
   const [picked, setPicked] = useState<string | null>(null); // 고른 챌린지(없으면 마지막 기록 것)
   const [pickOpen, setPickOpen] = useState(false); // 기록 줄의 챌린지 고르기 펼침
@@ -314,7 +316,13 @@ export default function TodayScreen() {
 
   const isCount = current && isCountCh(current);
   const justEnded = current && !isCount ? `방금 끝 · ${minutesKo(current.estimateMinutes)}` : null;
-  const quick = current ? (isCount ? (current.isHabit ? COUNT_OPTIONS.slice(0, 1) : COUNT_OPTIONS) : TIME_OPTIONS) : [];
+  const quick = current
+    ? isCount
+      ? current.isHabit
+        ? COUNT_OPTIONS.slice(0, 1)
+        : COUNT_OPTIONS
+      : timeOptions(quickValues)
+    : [];
   const picks = homePicks(shown, nowPiece.cur?.bundle ?? null);
   const nameOf = new Map(d.challenges.map((x) => [x.id, x.name]));
   const todayRecs = (recs.data?.records ?? []).filter((r) => kstDate(r.endedAt) === d.date);
@@ -366,10 +374,11 @@ export default function TodayScreen() {
           </View>
           <HomeNowList
             picks={picks}
+            quick={quickValues[0]}
             nowBundle={nowPiece.cur?.bundle ?? null}
             top={resting ? <RestBanner onChanged={today.reload} /> : null}
             busy={busy}
-            onAdd={(ch) => void record(isCountCh(ch) ? { qty: 1 } : { minutes: 15 }, ch)}
+            onAdd={(ch) => void record(isCountCh(ch) ? { qty: 1 } : { minutes: quickValues[0] }, ch)}
             onOpen={setOpenCh}
           />
 

@@ -740,6 +740,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["StatsController_me_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/rankings": {
         parameters: {
             query?: never;
@@ -2278,6 +2294,27 @@ export interface components {
             goals: components["schemas"]["MonthGoalResultDto"][];
             /** @description 그 달 달 챌린지 결과 */
             challenges: components["schemas"]["MonthChallengeResultDto"][];
+        };
+        WeekRateDto: {
+            /** @example 2026-10-05 */
+            weekStart: string;
+            /** @description 채움률 0~1. 주 행 없음 · 쉰 주면 null */
+            rate: number | null;
+        };
+        MyStatsDto: {
+            /**
+             * @description 이번 달(목요일 규칙)
+             * @example 2026-11
+             */
+            month: string;
+            /** @description 이번 달 채운 시간(분) — 이번 주까지, 주마다 틈까지만 */
+            monthFilledMinutes: number;
+            /** @description 이번 달 평균 채움 = 채운 ÷ 틈 합. 틈 없으면 null */
+            monthRate: number | null;
+            /** @description 연속 주(이번 주 포함, 기록으로) */
+            streakWeeks: number;
+            /** @description 최근 6주(오래된 → 이번 주) */
+            recent: components["schemas"]["WeekRateDto"][];
         };
         MyRankDto: {
             /** @description 쉬는 주·틈 없음이면 null */
@@ -4077,6 +4114,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonthReviewDto"];
+                };
+            };
+        };
+    };
+    StatsController_me_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 설정 프로필 카드 — 이번 달 채운 시간 · 평균 채움 · 연속 · 최근 6주 채움률 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyStatsDto"];
                 };
             };
         };
