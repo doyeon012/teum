@@ -5233,6 +5233,17 @@
           "isHabit": {
             "type": "boolean"
           },
+          "whenHint": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "commute",
+              "lunch",
+              "evening",
+              "weekend"
+            ],
+            "description": "하기 좋은 때(13번 '언제') — 홈 '지금' 태그: 지금 틈 조각 묶음과 같으면(#147)"
+          },
           "target": {
             "type": "number",
             "nullable": true,
@@ -5263,6 +5274,7 @@
           "measure",
           "period",
           "isHabit",
+          "whenHint",
           "target",
           "minSessionMinutes",
           "progress",

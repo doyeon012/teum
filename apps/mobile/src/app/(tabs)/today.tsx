@@ -1,5 +1,5 @@
 // 9 오늘(홈) — GET /today 한 장(화면별데이터 9번). 앱을 열면 바로 여기, 3초 안에 기록하고 닫는다.
-// (#139) 위(스크롤): 지금 카드 · 알림 한 줄 · 이번 주 진행 3개. 아래(탭 바로 위 고정): 기록 줄 [챌린지 ▾] +15 +30 +60 ▶ + 방금 끝 한 줄.
+// (#147 시안 v2) 날짜 → 지금 틈 카드 → 지금 하기 좋은 것 4줄 → 오늘 기록 한 줄(시트) → 알림 한 줄(맨 아래). 아래 기록 줄: [챌린지 ▾] +15 +30 ⋯(방금 끝 · +60 · 타이머).
 // 오늘 틈 + 남은 틈 + 연속 → 제안 한 줄 → 진행 3개(+접힘) → 챌린지 고르기 → +5/+15/+30/+60 · 방금 끝(횟수면 +1/+2/+3) → 토스트 되돌리기.
 // 빈 상태(19번): 시간표 없음 → 3번, 챌린지 없음 → 챌린지 탭. 고치기(10번 시트)는 토스트 '고치기' 또는 진행 카드 → 이번 주 기록 목록 → 한 줄.
 // 타이머: 기록 카드 맨 아래 줄(▶ 타이머 / 진행 중 · 끝), 6시간 넘게 켜져 있으면 24번 시트. 켜져 있어도 +N분은 막지 않는다(10-26).
@@ -14,9 +14,10 @@ import { AdjustSheet } from '@/components/adjust-sheet';
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { RestBanner } from '@/components/rest-week';
 import { TimerRow } from '@/components/timer-row';
-import { TodayNow } from '@/components/today-now';
+import { HomeNowList, isCountCh, soft } from '@/components/home-now-list';
+import { TodayNow, useNowPiece } from '@/components/today-now';
 import { TimerStaleSheet } from '@/components/timer-stale-sheet';
-import { Card, Chip, Empty, Loading, Pressable, ProgressBar, Text, Toast } from '@/components/ui';
+import { Chip, Empty, Loading, Pressable, Sheet, Text, Toast } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import {
   createRecord,
@@ -31,14 +32,19 @@ import {
   type RecordItem,
   type TodayChallenge,
 } from '@/lib/records';
+import { homePicks } from '@/lib/home-picks';
 import { elapsedMs, MIN_KEEP_MS, STALE_MS } from '@/lib/timer';
 import { clockKo, minutesKo, spanKo } from '@/lib/time';
 import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 
+// 기록 줄 빠른 버튼 둘 + ⋯ 안에 하나 더(#147)
 const TIME_OPTIONS = [15, 30, 60].map((v) => ({ label: `+${v}`, a11y: `${v}분`, value: v }));
 const COUNT_OPTIONS = [1, 2, 3].map((v) => ({ label: `+${v}회`, a11y: `${v}회`, value: v }));
+
+// 기록 끝 시각의 KST 날짜
+const kstDate = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString().slice(0, 10);
 const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
 
 // 조정 제안(주 + 그때 틈 + 이유) — 탭을 오가도 같은 제안은 한 번만 저절로 뜬다
@@ -58,7 +64,9 @@ export default function TodayScreen() {
   const busyRef = useRef(false); // 두 번 탭이 같은 렌더 안에 들어와도 한 번만(리뷰 10-26)
   const [toast, setToast] = useState<{ text: string; recordId: string | null; pendingId?: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [openList, setOpenList] = useState<string | null>(null); // 기록 목록을 펼친 챌린지
+  const [openCh, setOpenCh] = useState<TodayChallenge | null>(null); // 이번 주 기록 시트를 연 챌린지
+  const [todayOpen, setTodayOpen] = useState(false); // 오늘 기록 시트
+  const [moreOpen, setMoreOpen] = useState(false); // 기록 줄 ⋯
   const [editing, setEditing] = useState<RecordItem | null>(null); // 10번 시트
   const [listKey, setListKey] = useState(0); // 저장·삭제 뒤 펼친 목록 다시
   const [staleManual, setStaleManual] = useState<{ id: string; elapsed: number } | null>(null); // '끝'을 눌렀는데 6시간 넘음 → 24번
@@ -68,6 +76,9 @@ export default function TodayScreen() {
   // 다른 탭에서 챌린지를 바꾸고 돌아오면 다시
   const focused = useRef(false);
   const { reload } = today;
+  const nowPiece = useNowPiece(today.data?.todayPieces ?? [], today.data?.date ?? '', today.data?.offsetMs ?? 0);
+  // 오늘 기록 한 줄(#147) — /today 를 다시 읽을 때마다 같이
+  const recs = useApi((signal) => getRecords('current', undefined, signal), [listKey, today.data?.fetchedAt]);
   // 올리기 전 기록 수(⏳). 다 올라가 0 이 되면 서버 숫자로 다시. 뒤에서 거절된 기록은 한 줄로 알림(23번, #25)
   const pending = useSyncExternalStore(subscribeQueue, pendingRecords, pendingRecords);
   const wasPending = useRef(pending);
@@ -141,8 +152,9 @@ export default function TodayScreen() {
   const resting = d.isRest === true; // 옛 캐시(오프라인)엔 칸이 없을 수 있어서
   const shown = resting ? d.challenges.filter((x) => x.period !== 'week') : d.challenges;
 
-  const record = async (body: { minutes?: number; qty?: number }) => {
-    if (!current || busyRef.current) return;
+  const record = async (body: { minutes?: number; qty?: number }, ch: TodayChallenge | undefined = current) => {
+    if (!ch || busyRef.current) return;
+    const current = ch;
     busyRef.current = true;
     setBusy(true);
     setErr(null);
@@ -300,93 +312,99 @@ export default function TodayScreen() {
     reload();
   };
 
-  const isCount = current && (current.measure !== 'time' || current.isHabit);
+  const isCount = current && isCountCh(current);
   const justEnded = current && !isCount ? `방금 끝 · ${minutesKo(current.estimateMinutes)}` : null;
+  const quick = current ? (isCount ? (current.isHabit ? COUNT_OPTIONS.slice(0, 1) : COUNT_OPTIONS) : TIME_OPTIONS) : [];
+  const picks = homePicks(shown, nowPiece.cur?.bundle ?? null);
+  const nameOf = new Map(d.challenges.map((x) => [x.id, x.name]));
+  const todayRecs = (recs.data?.records ?? []).filter((r) => kstDate(r.endedAt) === d.date);
+  const todayMin = todayRecs.reduce((s, r) => s + r.minutes, 0);
+  const notice = d.reviewPrompt
+    ? {
+        text: d.reviewPrompt.kind === 'this' ? '이번 주 돌아보기' : '지난주 돌아보기',
+        tail: d.reviewPrompt.kind === 'this' ? '›' : '오늘까지 ›',
+        go: () => router.push({ pathname: '/review', params: { week: d.reviewPrompt!.week } }),
+      }
+    : adj && !adjShown
+      ? { text: '이번 주 목표 맞춰볼까요?', tail: '›', go: () => setAdjOpen(true) }
+      : null;
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.screen, { backgroundColor: c.bg }]}>
       <View style={styles.body}>
         <ScrollView contentContainerStyle={styles.pad}>
-          {/* (#139) 홈 = 지금 · 알림 한 줄(있을 때만, 하나만) · 이번 주 진행 3개. 주간 숫자·구간 목록·오늘 기록은 다른 자리로 */}
-          <View style={styles.head}>
-            <Text kind="sub" color="inkSub">
-              {dateText(d.date)}
-            </Text>
-            {d.offline || pending > 0 ? (
-              <Text kind="xs" color="inkSub" num accessibilityLiveRegion="polite">
-                {d.offline ? '연결 안 됨 · 마지막으로 본 화면이에요' : ''}
-                {d.offline && pending > 0 ? ' · ' : ''}
-                {pending > 0 ? `⏳ 올리기 전 기록 ${pending}개 · 연결되면 올릴게요` : ''}
+          {/* 머리 = 날짜만. 오프라인 · 올리기 전 기록은 검정 띠 한 줄(시안 v2) */}
+          {d.offline || pending > 0 ? (
+            <View style={[styles.offbar, { backgroundColor: c.ink }]} accessibilityLiveRegion="polite">
+              <Text kind="xs" style={[styles.grow, { color: c.bg }]} numberOfLines={1}>
+                {d.offline ? '오프라인 · 기록은 연결되면 보낼게요' : '올리기 전 기록이 있어요 · 연결되면 보낼게요'}
               </Text>
-            ) : null}
-          </View>
+              {pending > 0 ? (
+                <Text kind="xs" num style={[styles.offN, { color: c.bg }]}>
+                  {`${pending}개 대기`}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+          <Text kind="row" color="inkSub" style={styles.date}>
+            {dateText(d.date)}
+          </Text>
 
-          {/* 1 지금 — 지금/다음 틈 · 오늘 틈 · 오늘 채운 만큼 */}
-          <TodayNow
-            pieces={d.todayPieces ?? []}
-            date={d.date}
-            offsetMs={d.offsetMs}
-            todayGapMinutes={d.todayGapMinutes ?? 0}
-            hint={d.suggestion}
+          {/* 1 지금 틈 — 주인공 */}
+          <TodayNow pieces={d.todayPieces ?? []} todayGapMinutes={d.todayGapMinutes ?? 0} now={nowPiece} />
+
+          {/* 2 지금 하기 좋은 것 — 4줄, 다 채운 건 빼고. 나머지는 챌린지 탭 */}
+          <View style={styles.secHead}>
+            <Text kind="strong" style={styles.grow} accessibilityRole="header">
+              지금 하기 좋은 것
+            </Text>
+            <Pressable onPress={() => router.navigate('/challenges')} accessibilityRole="button" hitSlop={8}>
+              <Text kind="sub" color="inkSub">
+                {`전체 ${shown.length} ›`}
+              </Text>
+            </Pressable>
+          </View>
+          <HomeNowList
+            picks={picks}
+            nowBundle={nowPiece.cur?.bundle ?? null}
+            top={resting ? <RestBanner onChanged={today.reload} /> : null}
+            busy={busy}
+            onAdd={(ch) => void record(isCountCh(ch) ? { qty: 1 } : { minutes: 15 }, ch)}
+            onOpen={setOpenCh}
           />
 
-          {/* 2 알림 자리 하나 — 돌아보기(15번)가 먼저, 없으면 목표 조정(11번, 시트를 닫았을 때) */}
-          {d.reviewPrompt || (adj && !adjShown) ? (
+          {/* 3 오늘 기록 — 한 줄 → 시트(줄 누르면 10번) */}
+          <Pressable
+            onPress={() => setTodayOpen(true)}
+            accessibilityRole="button"
+            style={[styles.line, { backgroundColor: c.surface }]}
+          >
+            <Text kind="row" style={styles.grow}>
+              오늘 기록
+            </Text>
+            <Text kind="sub" color="inkSub" num>
+              {!recs.data ? '' : todayRecs.length ? `${todayRecs.length}개 · ${minutesKo(todayMin)}` : '아직 없어요'}
+            </Text>
+            <Text kind="sub" color="inkSub" aria-hidden>
+              ›
+            </Text>
+          </Pressable>
+
+          {/* 4 알림 하나 — 돌아보기 먼저, 없으면 목표 맞추기. 할 일은 맨 아래(지금 틈 → 할 것 사이를 끊지 않게) */}
+          {notice ? (
             <Pressable
-              onPress={() =>
-                d.reviewPrompt
-                  ? router.push({ pathname: '/review', params: { week: d.reviewPrompt.week } })
-                  : setAdjOpen(true)
-              }
+              onPress={notice.go}
               accessibilityRole="button"
-              style={[styles.prompt, { backgroundColor: c.surface, borderColor: c.cardBorder }]}
+              style={[styles.notice, { backgroundColor: soft(c.teum) }]}
             >
-              <Text kind="body2" style={styles.grow}>
-                {d.reviewPrompt
-                  ? d.reviewPrompt.kind === 'this'
-                    ? '이번 주 돌아보기'
-                    : '지난주 회고부터 할까요?'
-                  : '이번 주 목표 맞춰볼까요?'}
+              <Text kind="sub" color="teum" style={[styles.grow, styles.bold]}>
+                {notice.text}
               </Text>
-              <Text kind="sub" color="inkSub">
-                ›
+              <Text kind="xs" color="teum">
+                {notice.tail}
               </Text>
             </Pressable>
           ) : null}
-
-          {/* 3 이번 주 진행 — 3개, 나머지는 챌린지 탭. 줄을 누르면 이번 주 기록이 펼쳐짐(→ 10번). 쉬는 주면 맨 위 한 줄 */}
-          <Card>
-            <View style={styles.secHead}>
-              <Text kind="title2" style={styles.grow}>
-                이번 주
-              </Text>
-              {shown.length > 3 ? (
-                <Pressable onPress={() => router.navigate('/challenges')} accessibilityRole="button" hitSlop={8}>
-                  <Text kind="sub" color="inkSub">
-                    {`전체 ${shown.length}개 ›`}
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-            {resting ? <RestBanner onChanged={today.reload} /> : null}
-            {shown.slice(0, 3).map((ch, i) => (
-              <View key={ch.id} style={i > 0 ? [styles.divider, { borderTopColor: c.line }] : undefined}>
-                <ProgressRow
-                  ch={ch}
-                  open={openList === ch.id}
-                  onPress={() => setOpenList(openList === ch.id ? null : ch.id)}
-                />
-                {openList === ch.id ? (
-                  <RecordsList
-                    challengeId={ch.id}
-                    listKey={listKey}
-                    isCount={ch.measure !== 'time' || ch.isHabit}
-                    onPick={setEditing}
-                  />
-                ) : null}
-              </View>
-            ))}
-          </Card>
         </ScrollView>
         <Toast
           message={toast?.text ?? null}
@@ -399,8 +417,8 @@ export default function TodayScreen() {
         />
       </View>
 
-      {/* 4·5·6 기록 줄 — 탭 바로 위 고정(#131). 타이머가 켜져 있으면 그 줄이 맨 위 */}
-      <View style={[styles.dock, { backgroundColor: c.surface, borderTopColor: c.line }]}>
+      {/* 기록 줄 — 탭 바로 위에 뜬 카드(#147). [챌린지 ▾] +15 +30 ⋯. 타이머가 켜져 있으면 그 줄이 맨 위 */}
+      <View style={[styles.dock, { backgroundColor: c.surface }]}>
         {d.timer ? (
           <TimerRow
             timer={d.timer}
@@ -433,69 +451,141 @@ export default function TodayScreen() {
             accessibilityRole="button"
             accessibilityState={{ expanded: pickOpen }}
             accessibilityLabel={`기록할 챌린지 ${current?.name ?? ''}${d.challenges.length > 1 ? ', 바꾸기' : ''}`}
-            style={[styles.pick, { backgroundColor: c.accent }]}
+            style={[styles.pick, { backgroundColor: c.soft }]}
           >
-            <Text kind="strong" color="onAccent" numberOfLines={1} style={styles.pickText}>
+            <Text kind="sub" numberOfLines={1} style={[styles.pickText, styles.bold]}>
               {current?.name ?? ''}
             </Text>
             {d.challenges.length > 1 ? (
-              <Text kind="xs" color="onAccent" aria-hidden>
+              <Text kind="xs" color="inkSub" aria-hidden>
                 {pickOpen ? '▴' : '▾'}
               </Text>
             ) : null}
           </Pressable>
           {current
-            ? (isCount ? (current.isHabit ? COUNT_OPTIONS.slice(0, 1) : COUNT_OPTIONS) : TIME_OPTIONS).map((o) => (
+            ? quick.slice(0, 2).map((o) => (
                 <Pressable
                   key={o.label}
                   onPress={() => void (isCount ? record({ qty: o.value }) : record({ minutes: o.value }))}
                   disabled={busy}
                   accessibilityRole="button"
                   accessibilityLabel={`${current.name} ${o.a11y} 기록`}
-                  style={[styles.add, { backgroundColor: c.soft, opacity: busy ? 0.5 : 1 }]}
+                  style={[styles.add, { backgroundColor: c.accent, opacity: busy ? 0.5 : 1 }]}
                 >
-                  <Text kind="strong" color="accent" num>
+                  <Text kind="sub" color="onAccent" num style={styles.bold}>
                     {o.label}
                   </Text>
                 </Pressable>
               ))
             : null}
-          {!d.timer && current && current.measure !== 'count' && !current.isHabit ? (
+          {current && (quick.length > 2 || justEnded || (!d.timer && !isCount)) ? (
             <Pressable
-              onPress={() => void start()}
-              disabled={busy}
+              onPress={() => setMoreOpen(true)}
               accessibilityRole="button"
-              accessibilityLabel={`${current.name} 타이머 시작`}
-              style={[styles.add, styles.timerBtn, { borderColor: c.line }]}
+              accessibilityLabel="방금 끝 · 타이머 · 더 기록"
+              style={[styles.more, { backgroundColor: c.soft }]}
             >
-              <Text kind="strong" color="accent" aria-hidden>
-                ▶
+              <Text kind="strong" aria-hidden>
+                ⋯
               </Text>
             </Pressable>
           ) : null}
         </View>
-        {justEnded ? (
-          <View style={styles.subRow}>
-            <Pressable
-              onPress={() => void record({})}
-              disabled={busy}
-              accessibilityRole="button"
-              accessibilityLabel={`${justEnded} 기록`}
-              hitSlop={6}
-              style={styles.small}
-            >
-              <Text kind="sub" color="accent" num>
-                {justEnded} 기록
-              </Text>
-            </Pressable>
-          </View>
-        ) : null}
         {err ? (
           <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
             {err}
           </Text>
         ) : null}
       </View>
+
+      {/* ⋯ — 방금 끝 · 남은 빠른 단위 · 타이머 */}
+      <Sheet open={moreOpen && !!current} onClose={() => setMoreOpen(false)} title={current?.name ?? ''}>
+        {justEnded ? (
+          <SheetLine
+            label={`${justEnded} 기록`}
+            onPress={() => {
+              setMoreOpen(false);
+              void record({});
+            }}
+          />
+        ) : null}
+        {quick.slice(2).map((o) => (
+          <SheetLine
+            key={o.label}
+            label={`${o.a11y} 기록`}
+            onPress={() => {
+              setMoreOpen(false);
+              void (isCount ? record({ qty: o.value }) : record({ minutes: o.value }));
+            }}
+          />
+        ))}
+        {!d.timer && current && !isCount ? (
+          <SheetLine
+            label="타이머 시작"
+            onPress={() => {
+              setMoreOpen(false);
+              void start();
+            }}
+          />
+        ) : null}
+      </Sheet>
+
+      {/* 오늘 기록 시트 — 줄 누르면 10번 */}
+      <Sheet open={todayOpen} onClose={() => setTodayOpen(false)} title="오늘 기록">
+        {todayRecs.length === 0 ? (
+          <Text kind="sub" color="inkSub">
+            {recs.error ? '기록을 불러오지 못했어요' : '아직 없어요'}
+          </Text>
+        ) : (
+          todayRecs.map((r) => {
+            const ch = d.challenges.find((x) => x.id === r.challengeId);
+            const count = ch ? isCountCh(ch) : false;
+            return (
+              <Pressable
+                key={r.id}
+                onPress={() => {
+                  setTodayOpen(false);
+                  setEditing(r);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`${nameOf.get(r.challengeId) ?? ''} ${clockKo(r.endedAt)} 기록 고치기`}
+                style={[styles.recordRow, { borderTopColor: c.line }]}
+              >
+                <Text kind="sub" color="inkSub" num style={styles.time}>
+                  {clockKo(r.endedAt)}
+                </Text>
+                <Text kind="row" numberOfLines={1} style={styles.grow}>
+                  {nameOf.get(r.challengeId) ?? '끝낸 챌린지'}
+                </Text>
+                <Text kind="sub" num>
+                  {count ? `${r.qty}회` : minutesKo(r.minutes)}
+                </Text>
+              </Pressable>
+            );
+          })
+        )}
+        {todayRecs.length ? (
+          <Text kind="xs" color="inkSub">
+            줄을 누르면 고치거나 지울 수 있어요
+          </Text>
+        ) : null}
+      </Sheet>
+
+      {/* 챌린지 줄 → 이번 주 기록 시트(10번으로) */}
+      <Sheet open={openCh !== null} onClose={() => setOpenCh(null)} title={openCh?.name ?? ''}>
+        {openCh ? (
+          <RecordsList
+            challengeId={openCh.id}
+            listKey={listKey}
+            isCount={isCountCh(openCh)}
+            onPick={(r) => {
+              setOpenCh(null);
+              setEditing(r);
+            }}
+          />
+        ) : null}
+      </Sheet>
+
       {/* 시트는 한 번에 하나 — 6시간 넘은 타이머(24번)를 먼저, 목표 조정은 그 뒤(#133 점검: 두 시트가 겹쳐 뜸) */}
       {adj && adjShown && !stale ? (
         <AdjustSheet
@@ -535,40 +625,14 @@ export default function TodayScreen() {
   );
 }
 
-// "독서 1h 40m / 3h" + 바. 횟수는 "3 / 5회". 목표 없으면 바 없이 "목표 없음". 누르면 이번 주 기록 목록이 아래 펼쳐진다(→ 10번).
-function ProgressRow({ ch, open, onPress }: { ch: TodayChallenge; open: boolean; onPress: () => void }) {
-  const isCount = ch.measure !== 'time' || ch.isHabit;
-  const fmt = (n: number) => (isCount ? `${n}회` : minutesKo(n));
-  const ratio = ch.target ? ch.progress / ch.target : 0;
+// ⋯ 시트 한 줄
+function SheetLine({ label, onPress }: { label: string; onPress: () => void }) {
+  const c = usePalette();
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ expanded: open }}
-      accessibilityLabel={`${ch.name} ${ch.target ? `${fmt(ch.progress)} / ${fmt(ch.target)}` : fmt(ch.progress)}, 이번 주 기록 ${open ? '접기' : '보기'}`}
-      style={styles.progress}
-    >
-      <View style={styles.progressHead}>
-        <Text kind="strong" numberOfLines={1} style={styles.grow}>
-          {ch.name}
-        </Text>
-        <Text kind="sub" color="inkSub" num>
-          {ch.target ? `${fmt(ch.progress)} / ${fmt(ch.target)}` : `${fmt(ch.progress)} · 목표 없음`}
-        </Text>
-        <Text kind="sub" color="inkSub" aria-hidden>
-          {open ? '▴' : '▾'}
-        </Text>
-      </View>
-      {ch.target ? (
-        <View accessible={false} importantForAccessibility="no-hide-descendants">
-          <ProgressBar ratio={ratio} />
-        </View>
-      ) : null}
-      {ch.target ? (
-        <Text kind="xs" color={ch.progress >= ch.target ? 'ok' : 'inkSub'} num>
-          {ch.progress >= ch.target ? '다 채웠어요' : `${fmt(ch.target - ch.progress)} 남음`}
-        </Text>
-      ) : null}
+    <Pressable onPress={onPress} accessibilityRole="button" style={[styles.recordRow, { borderTopColor: c.line }]}>
+      <Text kind="row" num style={styles.grow}>
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -585,7 +649,6 @@ function RecordsList({
   isCount: boolean;
   onPick: (r: RecordItem) => void;
 }) {
-  const c = usePalette();
   const list = useApi((signal) => getRecords('current', challengeId, signal), [challengeId, listKey]);
   if (!list.data) {
     return (
@@ -602,7 +665,7 @@ function RecordsList({
     );
   }
   return (
-    <View style={[styles.listPad, { borderLeftColor: c.line }]}>
+    <View style={styles.listPad}>
       {list.data.records.map((r) => (
         <Pressable
           key={r.id}
@@ -628,50 +691,80 @@ function RecordsList({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m, paddingBottom: space.xxl },
+  pad: { paddingHorizontal: space.l, paddingTop: space.m, gap: space.m, paddingBottom: space.xl },
   body: { flex: 1 },
-  titleRow: { flexDirection: 'row', alignItems: 'center' },
-  sumRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.s },
-  sumRight: { alignItems: 'flex-end', paddingBottom: 4 },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth },
-  head: { gap: space.xs },
-  secHead: { flexDirection: 'row', alignItems: 'center' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
-  progress: { gap: space.xs, paddingVertical: space.s },
-  progressHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
-  grow: { flex: 1 },
-  listPad: { marginLeft: space.s, paddingLeft: space.m, borderLeftWidth: 2, gap: 2 },
-  recordRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 40 },
-  prompt: {
+  date: { fontWeight: '500', minHeight: 24, textAlignVertical: 'center' },
+  offbar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.s,
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: space.l,
-    minHeight: 56,
-  },
-  dock: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: space.l,
-    paddingTop: space.s,
-    paddingBottom: space.xs,
-    gap: space.s,
-  },
-  dockRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  pick: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    minHeight: 40,
-    maxWidth: 112,
-    flexShrink: 1,
+    borderRadius: radius.l,
+    paddingVertical: space.s,
     paddingHorizontal: space.m,
-    borderRadius: radius.m,
+  },
+  offN: { fontSize: 11, fontWeight: '700' },
+  secHead: { flexDirection: 'row', alignItems: 'baseline', marginTop: space.xs },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, paddingHorizontal: space.xs },
+  grow: { flex: 1 },
+  bold: { fontWeight: '600' },
+  line: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    borderRadius: radius.l * 1.33,
+    paddingHorizontal: space.l,
+    minHeight: 44,
+  },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+    borderRadius: radius.l,
+    paddingVertical: 9,
+    paddingHorizontal: space.m,
+    minHeight: 40,
+  },
+  listPad: { gap: 2 },
+  recordRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    minHeight: 44,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  time: { minWidth: 44 },
+  dock: {
+    marginHorizontal: space.m,
+    marginBottom: space.s,
+    borderRadius: 14,
+    padding: 6,
+    gap: 6,
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  dockRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pick: {
+    flex: 1.4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.xs,
+    minWidth: 0,
+    height: 40,
+    paddingHorizontal: space.m,
+    borderRadius: radius.m + 2,
   },
   pickText: { flexShrink: 1 },
-  add: { flex: 1, minWidth: 40, minHeight: 40, borderRadius: radius.m, alignItems: 'center', justifyContent: 'center' },
-  timerBtn: { flex: 0, width: 40, borderWidth: 1 },
-  subRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  small: { minHeight: 32, justifyContent: 'center' },
+  add: {
+    flex: 1,
+    minWidth: 40,
+    height: 40,
+    borderRadius: radius.m + 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  more: { width: 40, height: 40, borderRadius: radius.m + 2, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1761,6 +1761,11 @@ export interface components {
             /** @enum {string} */
             period: "week" | "month";
             isHabit: boolean;
+            /**
+             * @description 하기 좋은 때(13번 '언제') — 홈 '지금' 태그: 지금 틈 조각 묶음과 같으면(#147)
+             * @enum {string|null}
+             */
+            whenHint: "commute" | "lunch" | "evening" | "weekend" | null;
             /** @description 이번 기간 목표(분 또는 회). 아직 안 정했으면 null */
             target: number | null;
             minSessionMinutes: number | null;
