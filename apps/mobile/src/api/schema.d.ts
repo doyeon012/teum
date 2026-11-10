@@ -1845,6 +1845,8 @@ export interface components {
             /** @description 오늘 비는 구간(30분 이상, 시각 순). 시간표 없으면 빈 배열 (#96) */
             todayPieces: components["schemas"]["TodayGapPieceDto"][];
             weekGapMinutes: number | null;
+            /** @description 요일별 채운 틈(분, 월~일 7칸) — 그날 틈 구간과 겹친 끝난 기록, 겹침 한 번. 이번 주 탭 막대(#149). 시간표 없으면 null */
+            weekFilledMinutes: number[] | null;
             /** @description 이번 주 틈 − 이번 주 기록(겹침 합침). 0 아래로 안 감 */
             weekRemainingMinutes: number | null;
             /** @description 연속 주 — 확정된 주는 저장값, 그 뒤는 기록으로(이번 주 아직 없으면 지난 주까지) */

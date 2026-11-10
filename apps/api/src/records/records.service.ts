@@ -474,6 +474,19 @@ export class RecordsService {
             })
         : [],
       weekGapMinutes: week ? week.gap.gapMinutes : null,
+      // 요일별 채운 틈(#149) — 오늘 조각과 같은 규칙(그날 틈 구간마다 겹침 한 번)
+      weekFilledMinutes: week
+        ? [0, 1, 2, 3, 4, 5, 6].map((d) => {
+            const day = Date.parse(`${addDays(weekStart, d)}T00:00:00+09:00`);
+            return week.gap.pieces
+              .filter((p) => p.weekday === d)
+              .reduce(
+                (s, p) =>
+                  s + mergedMinutes(recs, { startMs: day + p.startMin * 60_000, endMs: day + p.endMin * 60_000 }),
+                0,
+              );
+          })
+        : null,
       weekRemainingMinutes: week ? Math.max(0, week.gap.gapMinutes - used) : null,
       streakWeeks: streakWeeks(weekStart, new Set(weeksWith.map((x) => x.w)), facts.rest, facts.stored),
       reviewPrompt: await this.reviewPromptOf(me.id, weekStart, now),

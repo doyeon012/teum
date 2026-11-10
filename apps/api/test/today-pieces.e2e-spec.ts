@@ -58,6 +58,8 @@ describe('GET /v1/today todayPieces', () => {
     const sum = (t.todayPieces as { startMin: number; endMin: number }[]).reduce((a, p) => a + p.endMin - p.startMin, 0);
     expect(sum).toBeLessThanOrEqual(t.todayGapMinutes); // 30분 미만 조각은 목록에서 빠짐
     expect((await http().get('/v1/today').set(auth(hugo)).expect(200)).body.todayPieces).toEqual([]);
+    expect(t.weekFilledMinutes).toEqual([0, 0, 0, 0, 0, 0, 0]); // 요일별 채운 틈(#149) — 기록 전
+    expect((await http().get('/v1/today').set(auth(hugo)).expect(200)).body.weekFilledMinutes).toBeNull();
   });
 
   it('구간 안에 기록하면 filledMinutes 가 늘어난다(겹침은 한 번만)', async () => {
@@ -81,5 +83,8 @@ describe('GET /v1/today todayPieces', () => {
     const after = (await http().get('/v1/today').set(auth(gina)).expect(200)).body;
     const same = (after.todayPieces as { startMin: number; filledMinutes: number }[]).find((x) => x.startMin === p.startMin);
     expect(same?.filledMinutes).toBe(20);
+    const wd = (new Date(`${t.date}T00:00:00Z`).getUTCDay() + 6) % 7;
+    expect(after.weekFilledMinutes[wd]).toBe(20); // 오늘 칸 = 오늘 조각 채운 분 합
+    expect((after.weekFilledMinutes as number[]).reduce((a, b) => a + b, 0)).toBe(20);
   });
 });

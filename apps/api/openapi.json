@@ -5464,6 +5464,14 @@
             "type": "number",
             "nullable": true
           },
+          "weekFilledMinutes": {
+            "nullable": true,
+            "description": "요일별 채운 틈(분, 월~일 7칸) — 그날 틈 구간과 겹친 끝난 기록, 겹침 한 번. 이번 주 탭 막대(#149). 시간표 없으면 null",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
           "weekRemainingMinutes": {
             "type": "number",
             "nullable": true,
@@ -5537,6 +5545,7 @@
           "todayGapMinutes",
           "todayPieces",
           "weekGapMinutes",
+          "weekFilledMinutes",
           "weekRemainingMinutes",
           "streakWeeks",
           "reviewPrompt",
