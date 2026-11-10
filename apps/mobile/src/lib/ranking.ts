@@ -12,3 +12,27 @@ export function rankSummary(r: {
   if (r.total < 2 || r.me.rank === null) return null;
   return `친구 중 ${r.me.rank}위 · ${ratePct(r.me.rate)}`;
 }
+
+// 리그 '다음 목표'(#153) — 바로 앞 순위 사람과 %p 차이 · 게이지(내 % ÷ 그 사람 %). 1위거나 순위 없으면 null
+export function nextTarget(
+  items: { nickname: string; rank: number; rate: number; isMe: boolean }[],
+  me: { rank: number | null; rate: number | null },
+): { nickname: string; rank: number; gapPt: number; ratio: number } | null {
+  if (me.rank === null || me.rate === null || me.rank <= 1) return null;
+  const ahead = items.filter((x) => !x.isMe && x.rank < (me.rank as number));
+  if (!ahead.length) return null;
+  const t = ahead.reduce((a, b) => (b.rank > a.rank ? b : a));
+  const p = (r: number) => Math.floor(r * 100 + 1e-9);
+  return {
+    nickname: t.nickname,
+    rank: t.rank,
+    gapPt: p(t.rate) - p(me.rate),
+    ratio: t.rate > 0 ? Math.min(1, me.rate / t.rate) : 1,
+  };
+}
+
+// 마감까지 남은 날(일요일 밤) — 'D-6' · 일요일 'D-DAY'
+export function dday(weekStart: string, today: string): string {
+  const n = 6 - Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${weekStart}T00:00:00Z`)) / 86_400_000);
+  return n <= 0 ? 'D-DAY' : `D-${n}`;
+}

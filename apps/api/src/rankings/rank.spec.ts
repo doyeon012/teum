@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rankEntries, type Entry } from './rank.js';
+import { rankChange, rankEntries, rankMap, type Entry } from './rank.js';
 
 const e = (userId: string, filled: number, gap: number, more: Partial<Entry> = {}): Entry => ({
   userId,
@@ -43,5 +43,24 @@ describe('rankEntries — 채움률 순위(#124)', () => {
 
   it('내가 쉬면 내 자리 없음', () => {
     expect(rankEntries([e('me', 0, 600, { isMe: true, resting: true })]).me).toEqual({ rank: null, rate: null });
+  });
+});
+
+describe('rankChange — 지난주 대비(#153)', () => {
+  it('올라가면 양수, 내려가면 음수, 지난주 순위 없으면 null', () => {
+    expect(rankChange(3, 4)).toBe(1);
+    expect(rankChange(2, 1)).toBe(-1);
+    expect(rankChange(2, 2)).toBe(0);
+    expect(rankChange(2, undefined)).toBeNull();
+    expect(rankChange(null, 3)).toBeNull();
+  });
+  it('rankMap 은 숨긴 나도 담는다', () => {
+    const r = rankEntries([e('me', 300, 600, { isMe: true, hidden: true }), e('d', 450, 600)]);
+    expect(rankMap(r, 'me')).toEqual(
+      new Map([
+        ['d', 1],
+        ['me', 2],
+      ]),
+    );
   });
 });

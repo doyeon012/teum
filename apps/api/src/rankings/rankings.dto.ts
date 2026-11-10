@@ -31,11 +31,19 @@ export class RankItemDto {
   @ApiProperty({ description: '같은 %면 같은 순위' }) rank: number;
   @ApiProperty({ description: '채움률 0~1(100%에서 멈춤)' }) rate: number;
   @ApiProperty() isMe: boolean;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: '지난주 대비 순위 변화(주만, 양수 = 올라감). 지난주 순위가 없었거나 달이면 null(#153)',
+  })
+  rankChange: number | null;
 }
 
 export class MyRankDto {
   @ApiProperty({ nullable: true, type: Number, description: '쉬는 주·틈 없음이면 null' }) rank: number | null;
   @ApiProperty({ nullable: true, type: Number }) rate: number | null;
+  @ApiProperty({ nullable: true, type: Number, description: '지난주 대비 내 순위 변화(#153)' }) rankChange:
+    number | null;
   @ApiProperty({ description: '채운 시간(분, 틈까지)' }) filledMinutes: number;
   @ApiProperty({ description: '틈(분)' }) gapMinutes: number;
   @ApiProperty({ description: '쉬어가는 중 — 순위에서 빠짐' }) resting: boolean;

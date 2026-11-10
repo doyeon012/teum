@@ -114,6 +114,34 @@ describe('GET /v1/rankings · 순위에서 응원', () => {
     expect(h.me.rank).toBe(1); // 내 자리는 보임
   });
 
+  it('지난주 대비 순위 변화(#153): 지난주 행이 없으면 null, 확정된 지난주 순위와 비교', async () => {
+    const r0 = (await http().get('/v1/rankings').set(auth('me')).expect(200)).body;
+    expect(r0.items.every((x: { rankChange: number | null }) => x.rankChange === null)).toBe(true);
+    expect(r0.me.rankChange).toBeNull();
+    // 지난주(확정): 나 100% · 지은 50% · 민수 0% → 이번 주 지은 1 · 민수 2 · 나 3
+    const prev = (await db.query(`SELECT ($1::date - 7)::text AS w`, [week]))[0].w as string;
+    for (const [s, filled] of [
+      ['me', 600],
+      ['jieun', 300],
+      ['minsu', 0],
+    ] as const)
+      await db.query(
+        `INSERT INTO user_weeks (user_id, week_start, timetable_id, gap_minutes, filled_minutes, finalized_at)
+         SELECT user_id, $2::date, timetable_id, 600, $3, now() FROM user_weeks WHERE user_id = $1 AND week_start = $4`,
+        [uid[s], prev, filled, week],
+      );
+    const r = (await http().get('/v1/rankings').set(auth('me')).expect(200)).body;
+    expect(r.items.map((x: { nickname: string; rankChange: number | null }) => [x.nickname, x.rankChange])).toEqual([
+      ['jieun', 1],
+      ['minsu', 1],
+      ['me', -2],
+    ]);
+    expect(r.me.rankChange).toBe(-2);
+    const m = (await http().get('/v1/rankings?period=month').set(auth('me')).expect(200)).body;
+    expect(m.me.rankChange).toBeNull(); // 달은 변화 없음
+    await db.query(`DELETE FROM user_weeks WHERE week_start = $1`, [prev]);
+  });
+
   it('쉬는 사람은 빠짐, 그룹 범위는 내 그룹만', async () => {
     await db.query(`UPDATE user_weeks SET is_rest = true WHERE user_id = $1 AND week_start = $2`, [uid.minsu, week]);
     const r = (await http().get(`/v1/rankings?scope=group&groupId=${groupId}`).set(auth('me')).expect(200)).body;

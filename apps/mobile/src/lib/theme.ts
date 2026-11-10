@@ -63,6 +63,17 @@ export const ICON_COLORS = {
   star: '#8E8E93',
 } as const;
 
+// 리그(#153, 시안 v2 그룹) — 메달 금 · 은 · 동, 트로피 · D-day 배지, 사람마다 파스텔 아바타. 색은 이 자리에만(진행 바는 teum).
+export const LEAGUE = {
+  medal: ['#F5B400', '#AEB7C4', '#D08A4E'],
+  trophy: '#F5A50B',
+  ddayInk: '#B45309',
+  ddayBg: '#FEF3C7',
+  up: '#16A34A', // ▲ — ▼ 는 회색(빨강 안 씀)
+  avatars: ['#BFE3CC', '#F5CFDD', '#CFDCF7', '#F9DDB8', '#DED2F5', '#F8D3C2', '#CDEBEA', '#E9E3C3'],
+  avatarInk: '#1A1A1A',
+} as const;
+
 export type Palette = { [K in keyof (typeof colors)['light']]: string };
 
 // 크기 한 단계 줄임(11-07 #131, 도연 "폰에서 다 크다 · 스크롤 최소") — 토스·큰 앱 기준: 제목 20 · 본문 14 · 카드 안쪽 14.
