@@ -3,14 +3,14 @@
 // 처음엔 내일(오늘은 홈 몫). 머리 버튼 둘: [시간표](매주 계속 — 바로 고치기) / [이번 주만](다른 일정 · 근무표 · 쉬어가기). 기록 타임라인(16번)은 아래 링크.
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdjustSheet } from '@/components/adjust-sheet';
 import { soft } from '@/components/home-now-list';
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { RestBanner, RestToggle } from '@/components/rest-week';
-import { Card, ListRow, Loading, Pressable, Sheet, Text } from '@/components/ui';
+import { Card, ListRow, Loading, ProgressBar, Pressable, Sheet, Text } from '@/components/ui';
 import { WeekExceptionsSheet } from '@/components/week-exceptions-sheet';
 import { WeekTimeline } from '@/components/week-timeline';
 import { WeekTimetableSheet } from '@/components/week-timetable-sheet';
@@ -55,7 +55,6 @@ export default function WeekScreen() {
   const [ttOpen, setTtOpen] = useState(false); // 이번 주 시간표 바꾸기(#32)
   const [shiftsOpen, setShiftsOpen] = useState(false); // 이번 주 근무표(#31)
   const { me } = useSession();
-  const { height: winH } = useWindowDimensions();
   const reloadAll = () => {
     week.reload();
     today.reload();
@@ -85,8 +84,6 @@ export default function WeekScreen() {
     : gap.pieces.map((p) => ({ weekday: p.weekday, startMin: p.startMin, endMin: p.endMin, filledMinutes: 0 }));
   const filledSum = filled ? filled.reduce((a, b) => a + b, 0) : 0;
   const dates = [0, 1, 2, 3, 4, 5, 6].map((d) => addDays(weekStart, d).getUTCDate());
-  // 지도 높이: 화면 높이에서 머리 · 숫자 · 고른 날 · 탭 바를 뺀 만큼(스크롤 없이 한 화면, 너무 작으면 260)
-  const mapH = Math.max(240, winH - 500);
   const filledOf = (p: GapPiece) =>
     mapPieces.find((x) => x.weekday === p.weekday && x.startMin === p.startMin)?.filledMinutes ?? 0;
   const tone = (p: GapPiece) =>
@@ -139,38 +136,36 @@ export default function WeekScreen() {
           </Text>
         ) : null}
 
-        {/* 숫자 셋 — 이번 주 틈 · 채웠어요 · 남은 날 */}
-        <View style={[styles.stats, edge]}>
-          {[
-            [minutesKo(gap.gapMinutes), '이번 주 틈', false],
-            [filled ? minutesKo(filledSum) : '—', '채웠어요', true],
-            [`${daysLeft(todayIdx)}일`, '남은 날', false],
-          ].map(([v, k, g], i) => (
-            <View
-              key={k as string}
-              style={[styles.stat, i > 0 && { borderLeftColor: c.line, borderLeftWidth: StyleSheet.hairlineWidth }]}
-            >
-              <Text kind="title2" num color={g ? 'teum' : 'ink'}>
-                {v as string}
-              </Text>
-              <Text kind="xs" color="inkSub">
-                {k as string}
-              </Text>
-            </View>
-          ))}
-        </View>
+        {/* 위 요약 한 줄 + 바(#174) — 숫자 셋 대신 '얼마나 했나'가 한눈에. 남은 날은 오른쪽 작게 */}
+        <Card style={styles.sumCard}>
+          <View style={styles.sumHead}>
+            <Text kind="xs" color="inkSub" style={styles.grow}>
+              이번 주 틈 안에서
+            </Text>
+            <Text kind="xs" color="inkSub" num>{`남은 날 ${daysLeft(todayIdx)}일`}</Text>
+          </View>
+          <View style={styles.sumRow}>
+            <Text kind="title2" num color="teum">
+              {filled ? minutesKo(filledSum) : '0분'}
+            </Text>
+            <Text kind="sub" color="inkSub" num style={styles.grow}>
+              {`/ ${minutesKo(gap.gapMinutes)} 채움${gap.gapMinutes ? ` · ${Math.floor((filledSum / gap.gapMinutes) * 100)}%` : ''}`}
+            </Text>
+          </View>
+          <ProgressBar ratio={gap.gapMinutes ? Math.min(1, filledSum / gap.gapMinutes) : 0} />
+        </Card>
 
-        {/* 한 주 지도 */}
+        {/* 하루 띠(#174) — 요일 7줄 × 7–24시 가로 막대 */}
         <Card style={styles.mapCard}>
           <WeekMap
             pieces={mapPieces}
             days={gap.days}
+            filled={filled}
             dates={dates}
             todayIdx={todayIdx}
             nowMin={t ? nowMin : null}
             sel={sel}
             onPick={setPicked}
-            height={mapH}
           />
         </Card>
 
@@ -384,9 +379,10 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.6 },
   center: { textAlign: 'center' },
   changeBtn: { minHeight: 32, paddingHorizontal: space.m, borderRadius: radius.pill, justifyContent: 'center' },
-  stats: { flexDirection: 'row', borderRadius: radius.l * 1.33, paddingVertical: space.m },
-  stat: { flex: 1, alignItems: 'center', gap: 2 },
-  mapCard: { paddingHorizontal: space.s, paddingVertical: space.s },
+  sumCard: { gap: space.xs },
+  sumHead: { flexDirection: 'row', alignItems: 'center' },
+  sumRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  mapCard: { paddingHorizontal: 0, paddingVertical: space.s },
   dayCard: { gap: space.s },
   dayHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
