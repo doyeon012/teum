@@ -6,9 +6,9 @@ import { Button, Chip, ListRow, Text, Warn } from '@/components/ui';
 import { ApiError, createLinkCode, patchMe } from '@/lib/api';
 import { radius, space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
+import { useLeaveGuard } from '@/lib/use-leave-guard';
 
 export { Section } from '@/components/ui';
-
 
 // 닉네임(2~12자, 겹치면 409 NICKNAME_TAKEN) · 순위에 나오기. 저장하면 세션 me 를 다시 불러온다
 export function NicknameEdit({
@@ -28,20 +28,29 @@ export function NicknameEdit({
   const trimmed = name.trim();
   const valid = trimmed.length >= 2 && trimmed.length <= 12;
 
-  const save = async (body: { nickname?: string; hideFromRanking?: boolean }) => {
-    if (busy) return;
+  const save = async (body: { nickname?: string; hideFromRanking?: boolean }): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true);
     setErr(null);
     try {
       await patchMe(body);
       await onSaved();
       setOpen(false);
+      return true;
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : '저장하지 못했어요');
+      return false;
     } finally {
       setBusy(false);
     }
   };
+  // 닉네임을 고치다 나가면 묻기(#158). 순위에 나오기는 바로 저장이라 안 물음
+  const guard = useLeaveGuard({
+    dirty: open && trimmed !== nickname,
+    onSave: () => save({ nickname: trimmed }),
+    canSave: valid,
+    title: '바꾼 닉네임을 저장할까요?',
+  });
 
   if (!open) {
     return (
@@ -73,6 +82,7 @@ export function NicknameEdit({
             {err}
           </Text>
         ) : null}
+        {guard.dialog}
       </>
     );
   }
@@ -99,14 +109,11 @@ export function NicknameEdit({
         <Button kind="text" onPress={() => setOpen(false)} disabled={busy}>
           취소
         </Button>
-        <Button
-          onPress={() => void save({ nickname: trimmed })}
-          busy={busy}
-          disabled={!valid || trimmed === nickname}
-        >
+        <Button onPress={() => void save({ nickname: trimmed })} busy={busy} disabled={!valid || trimmed === nickname}>
           저장
         </Button>
       </View>
+      {guard.dialog}
     </View>
   );
 }
@@ -186,7 +193,14 @@ const styles = StyleSheet.create({
   confirm: { borderRadius: radius.m, padding: space.m, gap: space.s, marginVertical: space.xs },
   confirmRow: { flexDirection: 'row', gap: space.s },
   grow: { flex: 1 },
-  themeRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 46, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: space.s },
+  themeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+    minHeight: 46,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingVertical: space.s,
+  },
   input: {
     borderWidth: 1,
     borderRadius: radius.m,
