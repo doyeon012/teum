@@ -27,3 +27,16 @@ export function kstToday(localNow: number, offsetMs: number): string {
 export function kstNowMin(localNow: number, offsetMs: number): number {
   return Math.floor((localNow + offsetMs + 9 * 3_600_000) / 60_000) % 1440;
 }
+
+// 기록이 틈 조각과 겹친 분(#165 한 바퀴 — 18:14 에 +15분이면 17:59–18:14 라 18시 틈엔 14분만). date 는 그 조각의 KST 날짜.
+export function minutesInPiece(
+  startedAt: string,
+  endedAt: string,
+  piece: { startMin: number; endMin: number },
+  date: string,
+): number {
+  const day = Date.parse(`${date}T00:00:00+09:00`);
+  const s = Math.max(Date.parse(startedAt), day + piece.startMin * 60_000);
+  const e = Math.min(Date.parse(endedAt), day + piece.endMin * 60_000);
+  return Math.max(0, Math.round((e - s) / 60_000));
+}

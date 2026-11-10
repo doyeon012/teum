@@ -57,7 +57,7 @@ import {
   pushRecent,
   type Recent,
 } from '@/lib/timetable-quick';
-import { kvGet, kvSet } from '@/lib/kv';
+import { kvDelete, kvGet, kvSet } from '@/lib/kv';
 import { minutesKo } from '@/lib/time';
 import { TimeRangePick } from '@/components/time-range-pick';
 import { useApi } from '@/lib/use-api';
@@ -65,7 +65,8 @@ import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { usePalette } from '@/lib/use-palette';
 import { COMMUTE_CHIPS, PREVIEW_NOTE, type TimetableChip, USER_TYPE_OPTIONS } from '@/lib/user-types';
 
-const RECENT_KEY = 'teum.timetable.recent';
+// 최근에 넣은 것 — 계정마다 따로(#165 한 바퀴 — 같은 기기에서 다른 계정으로 들어가면 앞 사람 일정이 보였음)
+const recentKey = (userId: string | undefined) => `teum.timetable.recent.${userId ?? 'anon'}`;
 
 export default function TimetableScreen() {
   const c = usePalette();
@@ -135,8 +136,11 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
   const [mealsAsGap, setMealsAsGap] = useState(me?.mealsAsGap ?? false);
   const [seed, setSeed] = useState<Seed | null>(null);
   const [copyFrom, setCopyFrom] = useState<number | null>(null); // 요일 머리 → 하루 통째 복사(#164)
-  // 최근에 넣은 것(#164) — 이 기기에만 4개
-  const [recent, setRecent] = useState<Recent[]>(() => parseRecent(kvGet(RECENT_KEY)));
+  // 최근에 넣은 것(#164) — 이 기기 · 이 계정에만 4개. 예전 공용 키는 지운다
+  const [recent, setRecent] = useState<Recent[]>(() => {
+    kvDelete('teum.timetable.recent');
+    return parseRecent(kvGet(recentKey(me?.id)));
+  });
   const [basicOpen, setBasicOpen] = useState(false);
   const [codesOpen, setCodesOpen] = useState(false); // 교대 근무 코드(#31)
   const codes = useApi((signal) => getShiftCodes(signal));
@@ -225,7 +229,7 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
         kind: b0.kind === 'commute' ? 'commute' : 'fixed',
       });
       setRecent(next);
-      kvSet(RECENT_KEY, JSON.stringify(next));
+      kvSet(recentKey(me?.id), JSON.stringify(next));
     }
     setSeed(null);
   };

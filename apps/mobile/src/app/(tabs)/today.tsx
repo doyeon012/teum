@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdjustSheet } from '@/components/adjust-sheet';
 import { RecordEditSheet } from '@/components/record-edit-sheet';
+import { minutesInPiece } from '@/lib/today-gaps';
 import { RestBanner } from '@/components/rest-week';
 import { TimerRow } from '@/components/timer-row';
 import { HomeNowList, isCountCh, soft } from '@/components/home-now-list';
@@ -132,8 +133,9 @@ export default function TodayScreen() {
   if (d.empty) {
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
-        <View style={styles.pad}>
-          <Text kind="title">{dateText(d.date)}</Text>
+        <View style={[styles.pad, { paddingHorizontal: look.gutter, gap: look.gap }]}>
+          {/* 빈 홈도 같은 머리(#165 한 바퀴) — 설정 입구는 이 톱니 하나라, 챌린지 0개일 때 빠지면 새 사용자가 설정에 못 갔다 */}
+          <HomeHead date={d.date} nickname={me?.nickname ?? ''} streak={d.streakWeeks ?? 0} />
           {d.empty === 'no_timetable' ? (
             <Empty
               title="시간표를 먼저 넣어요"
@@ -148,7 +150,8 @@ export default function TodayScreen() {
                   ? `오늘 틈 ${minutesKo(d.todayGapMinutes)}. 이 중 얼마를 쓸지 정해 보세요`
                   : undefined
               }
-              action={{ label: '챌린지 정하기', onPress: () => router.navigate('/challenges') }}
+              // 바로 만들기 화면으로(#165 — 전엔 챌린지 탭으로 가서 한 번 더 눌러야 했음)
+              action={{ label: '챌린지 만들기', onPress: () => router.push('/challenges/new') }}
             />
           )}
         </View>
@@ -184,8 +187,14 @@ export default function TodayScreen() {
       const label = isCountNow ? `${res.record.qty}회` : minutesKo(res.record.minutes); // 서버가 저장한 값으로(방금 끝 추정과 어긋나지 않게)
       // 지금이 틈 밖이면 '채움'엔 안 들어간다 — 기록은 됐는데 홈 숫자가 0인 이유를 바로(#163). 시간 기록만(횟수는 채움 자체가 없음)
       const outside = !isCountNow && !nowPiece.stale && !nowPiece.cur && (today.data?.todayGapMinutes ?? 0) > 0;
+      // 일부만 틈 안이면 그 분만(#165 한 바퀴 — 15분 기록했는데 홈엔 '14분 채움'이라 헷갈렸음)
+      const inside =
+        !isCountNow && nowPiece.cur && today.data
+          ? minutesInPiece(res.record.startedAt, res.record.endedAt, nowPiece.cur, today.data.date)
+          : null;
+      const partial = inside !== null && inside > 0 && inside < res.record.minutes;
       setToast({
-        text: `${current.name} ${label} 기록했어요${outside ? ' · 틈 밖이라 채움엔 안 들어가요' : ''}${overlap ? ' · 겹치는 기록이 있어요' : ''}${late ? ' · 이미 확정된 기간이라 점수에는 안 들어가요' : ''}`,
+        text: `${current.name} ${label} 기록했어요${outside ? ' · 틈 밖이라 채움엔 안 들어가요' : ''}${partial ? ` · 틈 안에는 ${minutesKo(inside)}만 들어가요` : ''}${overlap ? ' · 겹치는 기록이 있어요' : ''}${late ? ' · 이미 확정된 기간이라 점수에는 안 들어가요' : ''}`,
         recordId: res.record.id,
       });
       reload();
@@ -390,30 +399,7 @@ export default function TodayScreen() {
               ) : null}
             </View>
           ) : null}
-          <View style={styles.head}>
-            <View style={styles.grow}>
-              <Text kind="strong" accessibilityRole="header">
-                {dateText(d.date)}
-              </Text>
-              <Text kind="xs" color="inkSub" numberOfLines={1}>
-                {me?.nickname ?? ''}
-                {d.streakWeeks > 0 ? (
-                  <Text kind="xs" color="teum" style={styles.bold} num>
-                    {` · 연속 ${d.streakWeeks}주`}
-                  </Text>
-                ) : null}
-              </Text>
-            </View>
-            <Pressable
-              onPress={() => router.push('/settings')}
-              accessibilityRole="button"
-              accessibilityLabel="설정"
-              hitSlop={6}
-              style={[styles.gear, edge, { backgroundColor: c.surface }]}
-            >
-              <GearIcon color={c.ink} />
-            </Pressable>
-          </View>
+          <HomeHead date={d.date} nickname={me?.nickname ?? ''} streak={d.streakWeeks} />
 
           {/* 1 지금 틈 — 주인공 */}
           <TodayNow pieces={d.todayPieces ?? []} todayGapMinutes={d.todayGapMinutes ?? 0} now={nowPiece} />
@@ -739,6 +725,38 @@ function RecordsList({
           </Text>
         </Pressable>
       ))}
+    </View>
+  );
+}
+
+// 홈 머리 = 날짜 굵게 / 닉네임 · 연속 N주 + 오른쪽 톱니 → 설정(#163). 빈 홈도 같이(#165)
+function HomeHead({ date, nickname, streak }: { date: string; nickname: string; streak: number }) {
+  const c = usePalette();
+  const edge = useEdge();
+  return (
+    <View style={styles.head}>
+      <View style={styles.grow}>
+        <Text kind="strong" accessibilityRole="header">
+          {dateText(date)}
+        </Text>
+        <Text kind="xs" color="inkSub" numberOfLines={1}>
+          {nickname}
+          {streak > 0 ? (
+            <Text kind="xs" color="teum" style={styles.bold} num>
+              {` · 연속 ${streak}주`}
+            </Text>
+          ) : null}
+        </Text>
+      </View>
+      <Pressable
+        onPress={() => router.push('/settings')}
+        accessibilityRole="button"
+        accessibilityLabel="설정"
+        hitSlop={6}
+        style={[styles.gear, edge, { backgroundColor: c.surface }]}
+      >
+        <GearIcon color={c.ink} />
+      </Pressable>
     </View>
   );
 }

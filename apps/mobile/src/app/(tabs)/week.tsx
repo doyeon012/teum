@@ -39,6 +39,12 @@ function weekText(weekStart: string): string {
   return s.getUTCMonth() === e.getUTCMonth() ? `${md(s)} – ${e.getUTCDate()}일` : `${md(s)} – ${md(e)}`;
 }
 
+// 채운 비율 — 조금이라도 채웠으면 0% 대신 '1% 미만'(#165 한 바퀴 — 처음 기록한 날 0% 를 보고 기록이 안 된 줄 앎)
+const pctText = (filled: number, gap: number) => {
+  const p = Math.floor((filled / gap) * 100);
+  return filled > 0 && p === 0 ? '1% 미만' : `${p}%`;
+};
+
 export default function WeekScreen() {
   const c = usePalette();
   const look = useLook(); // 간격 설정이 화면 양옆 · 칸 사이도(#161)
@@ -149,7 +155,7 @@ export default function WeekScreen() {
               {filled ? minutesKo(filledSum) : '0분'}
             </Text>
             <Text kind="sub" color="inkSub" num style={styles.grow}>
-              {`/ ${minutesKo(gap.gapMinutes)} 채움${gap.gapMinutes ? ` · ${Math.floor((filledSum / gap.gapMinutes) * 100)}%` : ''}`}
+              {`/ ${minutesKo(gap.gapMinutes)} 채움${gap.gapMinutes ? ` · ${pctText(filledSum, gap.gapMinutes)}` : ''}`}
             </Text>
           </View>
           <ProgressBar ratio={gap.gapMinutes ? Math.min(1, filledSum / gap.gapMinutes) : 0} />

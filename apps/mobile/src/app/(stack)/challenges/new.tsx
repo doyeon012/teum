@@ -430,7 +430,20 @@ function ChallengeForm({
               ) : null}
             </>
           ) : null}
-          <Button onPress={afterDone}>{join && needsOnboarding ? '내 틈 알아보기' : '챌린지 탭으로'}</Button>
+          {/* 새로 만들었으면 다음 손짓을 바로(#165 한 바퀴 — '챌린지 탭으로'만 있어서 처음 쓰는 사람이 기록하는 곳을 몰랐음) */}
+          {!join && !edit ? (
+            <>
+              <Text kind="sub" color="inkSub" style={styles.doneHint}>
+                {`기록은 홈에서 ${done.challenge.measure === 'time' ? '+15분' : '+1회'} 한 번이면 돼요`}
+              </Text>
+              <Button onPress={() => router.replace('/today')}>홈에서 기록하기</Button>
+              <Button kind="text" onPress={afterDone}>
+                챌린지 탭으로
+              </Button>
+            </>
+          ) : (
+            <Button onPress={afterDone}>{join && needsOnboarding ? '내 틈 알아보기' : '챌린지 탭으로'}</Button>
+          )}
         </View>
       </SafeAreaView>
     );
@@ -857,6 +870,7 @@ function Stepper({
 }
 
 const styles = StyleSheet.create({
+  doneHint: { textAlign: 'center' },
   moreRow: {
     flexDirection: 'row',
     alignItems: 'center',
