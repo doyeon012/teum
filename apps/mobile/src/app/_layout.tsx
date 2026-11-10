@@ -23,6 +23,8 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
     'body { word-break: keep-all; overflow-wrap: anywhere; }',
     '[role="button"], button, a { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }',
     `body, input, textarea { font-family: ${WEB_FONT}; }`,
+    // 스크롤바 숨김(#165) — 앱처럼. 스크롤은 그대로(휠 · 손가락 · 키보드). 회색 막대가 카드 오른쪽을 덮던 것
+    '* { scrollbar-width: none; } *::-webkit-scrollbar { display: none; }',
   ].join('\n');
   document.head.appendChild(style);
   // 글꼴(#131): Pretendard 가변 — public/fonts 에 직접 둔다(CSP font-src 'self'). 글자 묶음별로 쓰는 것만 받는다(dynamic subset, OFL)

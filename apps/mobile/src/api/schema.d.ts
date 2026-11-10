@@ -1378,6 +1378,8 @@ export interface components {
             progress: number | null;
             /** @description 바로 앞 기간 회고에서 '다음 주로' 넘긴 못 채운 양(분 또는 회). 표시만 — 목표에 안 더한다(10-26 결정). 앞 기간이 확정 전·여기까지·다 채움이면 null */
             carried: number | null;
+            /** @description 재는 법을 못 바꿈 — 그룹 챌린지이거나, 기록(지운 것 빼고 · 켜진 타이머 포함)·확정된 기간이 있음(#165). false 면 PATCH measure 가능 */
+            measureLocked: boolean;
         };
         PendingChallengeDto: {
             id: string;
@@ -1516,6 +1518,15 @@ export interface components {
             /** @enum {string|null} */
             whenHint?: "commute" | "lunch" | "evening" | "weekend" | null;
             repeats?: boolean;
+            /**
+             * @description 기록·확정 기간이 없는 혼자 챌린지만(아니면 409 CHALLENGE_STARTED)
+             * @enum {string}
+             */
+            measure?: "time" | "count" | "count_min";
+            /** @description measure 와 같이만 — 새 단위의 목표(확정 안 된 내 기간 전부) */
+            target?: number;
+            /** @description measure=count_min 일 때만 */
+            minSessionMinutes?: number | null;
         };
         SetTargetDto: {
             /** @description 분(time, ≤44640) 또는 회(count·count_min, ≤1000) */

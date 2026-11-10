@@ -1,7 +1,7 @@
 import { router, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { Pressable, Text } from '@/components/ui';
+import { BackButton, Pressable, Text } from '@/components/ui';
 import { space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 
@@ -19,15 +19,7 @@ export function AdminHeader({ tab, title, sub }: { tab: AdminTab; title: string;
   const c = usePalette();
   return (
     <View style={styles.head}>
-      <Pressable
-        onPress={() => router.replace('/settings')} // back() 이면 26번 줄에서 들어온 29번이 '설정' 대신 사용자 목록으로 감(리뷰 10-26)
-        accessibilityRole="button"
-        accessibilityLabel="설정으로"
-        hitSlop={12}
-        style={styles.back}
-      >
-        <Text kind="sub" color="accent">‹ 뒤로</Text>
-      </Pressable>
+      <BackButton onPress={() => router.replace('/settings')} label="설정으로" />
       <View style={[styles.tabs, { borderBottomColor: c.line }]} accessibilityRole="tablist">
         {TABS.map((t) => {
           const on = t.key === tab;
@@ -58,7 +50,6 @@ export function AdminHeader({ tab, title, sub }: { tab: AdminTab; title: string;
 
 const styles = StyleSheet.create({
   head: { gap: space.xs },
-  back: { minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' },
   tabs: { flexDirection: 'row', gap: space.l, borderBottomWidth: StyleSheet.hairlineWidth, marginBottom: space.s },
   tab: { minHeight: 40, justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
 });

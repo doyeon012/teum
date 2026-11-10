@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, ListRow, Loading, Pressable, ProgressBar, Section, Text } from '@/components/ui';
+import { BackButton, Button, Card, Chip, ListRow, Loading, ProgressBar, Section, Text } from '@/components/ui';
 import { FEATURES } from '@/lib/features';
 import { ApiError, getReview, type ReviewChallenge, submitReview } from '@/lib/api';
 import { kstMondayOf, kstToday } from '@/lib/challenge-draft';
@@ -70,15 +70,7 @@ export default function ReviewScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
         <View>
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/today'))}
-            accessibilityRole="button"
-            accessibilityLabel="뒤로"
-            hitSlop={12}
-            style={styles.back}
-          >
-            <Text kind="sub" color="accent">‹ 뒤로</Text>
-          </Pressable>
+          <BackButton fallback="/today" />
           <Text kind="title">
             {d.firstWeek
               ? '첫 주 돌아보기'
@@ -264,7 +256,6 @@ const styles = StyleSheet.create({
   resultBar: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: 96, gap: space.xl },
-  back: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
   catRow: { gap: space.xs, paddingVertical: space.s },
   catHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   grow: { flex: 1 },

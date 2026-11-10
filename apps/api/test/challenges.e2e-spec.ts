@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { getDataSourceToken } from '@nestjs/typeorm';
@@ -103,7 +104,7 @@ describe('/v1/challenges', () => {
     expect(res.body.gapMinutes).toBe(Math.round((weekGap * days) / 7));
   });
 
-  it('카테고리는 내 것만(남의 것·없는 것 404). PATCH 는 이름·카테고리·언제·반복만, 측정은 400. 끝내기 뒤엔 404', async () => {
+  it('카테고리는 내 것만(남의 것·없는 것 404). PATCH 는 이름·카테고리·언제·반복, 측정은 목표 없이 400. 끝내기 뒤엔 404', async () => {
     const mine = (await http().get('/v1/categories').set('Authorization', `Bearer ${alice}`).expect(200)).body.categories[0].id as string;
     const bobs = (await http().get('/v1/categories').set('Authorization', `Bearer ${bob}`).expect(200)).body.categories[0].id as string;
     await create(alice, { ...BASE, categoryId: bobs }).expect(404);
@@ -125,6 +126,49 @@ describe('/v1/challenges', () => {
     await archive(alice, id).expect(204); // 멱등
     await patch(alice, id, { name: '다시' }).expect(404);
     await setTarget(alice, id, monday, { target: 60 }).expect(404);
+  });
+
+  it('재는 법(#165): 안 쓴 혼자 챌린지만 — 목표와 같이, 기록·확정 기간이 생기면 409, 그룹은 400', async () => {
+    const id: string = (await create(alice, { ...BASE, name: '재는 법' }).expect(201)).body.challenge.id;
+    await patch(alice, id, { target: 3 }).expect(400); // 목표만은 PUT …/target
+    await patch(alice, id, { measure: 'count' }).expect(400); // 단위가 바뀌니 목표도
+    await patch(alice, id, { measure: 'time', target: 60 }).expect(400); // 그대로인데 목표만
+    await patch(alice, id, { measure: 'count_min', target: 2 }).expect(400); // 1회 최소 필요
+    await patch(alice, id, { measure: 'count', target: 2, minSessionMinutes: 20 }).expect(400); // count 엔 최소 없음
+    const card = async () =>
+      ((await http().get('/v1/challenges').set('Authorization', `Bearer ${alice}`).expect(200)).body.challenges as { id: string; measureLocked: boolean }[]).find((x) => x.id === id)!;
+    expect((await card()).measureLocked).toBe(false);
+    const cnt = await patch(alice, id, { measure: 'count', target: 3 }).expect(200);
+    expect(cnt.body).toMatchObject({ measure: 'count' });
+    expect(cnt.body.myPeriod).toMatchObject({ target: 3, minSessionMinutes: null });
+    const cm = await patch(alice, id, { measure: 'count_min', target: 2, minSessionMinutes: 20, name: '재는 법2' }).expect(200);
+    expect(cm.body).toMatchObject({ measure: 'count_min', name: '재는 법2' });
+    expect(cm.body.myPeriod).toMatchObject({ target: 2, minSessionMinutes: 20 });
+
+    // 기록이 하나라도 생기면 못 바꿈(지우면 다시 됨)
+    const rec = await http().post('/v1/records').set('Authorization', `Bearer ${alice}`).send({ clientEventId: randomUUID(), challengeId: id, qty: 1, minutes: 20 });
+    expect(rec.status).toBe(201);
+    const blocked = await patch(alice, id, { measure: 'time', target: 60 }).expect(409);
+    expect(blocked.body.error.code).toBe('CHALLENGE_STARTED');
+    expect((await card()).measureLocked).toBe(true);
+    await http().delete(`/v1/records/${rec.body.record.id}`).set('Authorization', `Bearer ${alice}`).expect(204);
+    await patch(alice, id, { measure: 'time', target: 60 }).expect(200);
+
+    // 확정된 기간이 있으면 못 바꿈
+    await db.query(
+      `UPDATE member_periods p SET finalized_at = now() FROM challenge_members m WHERE p.member_id = m.id AND m.challenge_id = $1`,
+      [id],
+    );
+    expect((await patch(alice, id, { measure: 'count', target: 3 }).expect(409)).body.error.code).toBe('CHALLENGE_STARTED');
+
+    // 그룹 챌린지는 400 — 멤버마다 목표가 그 단위
+    const aliceId = ((await db.query(`SELECT id FROM users WHERE google_sub = 'alice'`)) as { id: string }[])[0].id;
+    const gid = ((await db.query(`INSERT INTO groups (owner_id, name, invite_code) VALUES ($1, '재는반', 'MMMMMMMMMM') RETURNING id`, [aliceId])) as { id: string }[])[0].id;
+    await db.query(`INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)`, [gid, aliceId]);
+    const g: string = (await create(alice, { ...BASE, name: '그룹 재는 법', scope: 'group', groupId: gid }).expect(201)).body.challenge.id;
+    await patch(alice, g, { measure: 'count', target: 3 }).expect(400);
+    const gcard = ((await http().get('/v1/challenges').set('Authorization', `Bearer ${alice}`).expect(200)).body.challenges as { id: string; measureLocked: boolean }[]).find((x) => x.id === g)!;
+    expect(gcard.measureLocked).toBe(true);
   });
 
   it('기간 목표: 시작일이 월요일이 아니면 400, 이번 주는 고치고 다음 주는 새 행, 확정된 기간은 409', async () => {

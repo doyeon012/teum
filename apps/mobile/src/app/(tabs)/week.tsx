@@ -22,11 +22,11 @@ import { useSession } from '@/lib/session';
 import type { Adjustment } from '@/lib/adjust';
 import { ApiError, type GapPiece, getWeek } from '@/lib/api';
 import { radius, space } from '@/lib/theme';
-import { gapText } from '@/lib/timetable-draft';
 import { getRecords, getToday, type RecordItem } from '@/lib/records';
 import { gapState, kstNowMin } from '@/lib/today-gaps';
 import { useApi } from '@/lib/use-api';
 import { useEdge, useLook, usePalette } from '@/lib/use-palette';
+import { minutesKo } from '@/lib/time';
 import { dayIndex, dayLabel, daysLeft, defaultDay } from '@/lib/week-view';
 
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000);
@@ -142,8 +142,8 @@ export default function WeekScreen() {
         {/* 숫자 셋 — 이번 주 틈 · 채웠어요 · 남은 날 */}
         <View style={[styles.stats, edge]}>
           {[
-            [gapText(gap.gapMinutes), '이번 주 틈', false],
-            [filled ? gapText(filledSum) : '—', '채웠어요', true],
+            [minutesKo(gap.gapMinutes), '이번 주 틈', false],
+            [filled ? minutesKo(filledSum) : '—', '채웠어요', true],
             [`${daysLeft(todayIdx)}일`, '남은 날', false],
           ].map(([v, k, g], i) => (
             <View
@@ -179,7 +179,7 @@ export default function WeekScreen() {
           <View style={styles.dayHead} accessibilityLiveRegion="polite">
             <Text kind="strong">{`${dayLabel(sel, todayIdx)} · ${md(addDays(weekStart, sel))}`}</Text>
             <Text kind="xs" color="inkSub" num style={styles.grow}>
-              {`틈 ${gapText(gap.days[sel])}`}
+              {`틈 ${minutesKo(gap.days[sel])}`}
             </Text>
           </View>
           {selPieces.length === 0 ? (
@@ -204,7 +204,7 @@ export default function WeekScreen() {
                       {`${st === 'now' ? '지금 ' : ''}${spanShort(p.startMin, p.endMin)}`}
                     </Text>
                     <Text kind="xs" num color={full ? 'onAccent' : 'teum'}>
-                      {f ? `${gapText(f)} 채움` : gapText(p.endMin - p.startMin)}
+                      {f ? `${minutesKo(f)} 채움` : minutesKo(p.endMin - p.startMin)}
                     </Text>
                   </View>
                 );

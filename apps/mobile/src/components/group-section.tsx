@@ -5,6 +5,7 @@
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { BattleSection } from '@/components/battle-section';
 import { Button, Card, ListRow, ProgressBar, Pressable, Section, Text } from '@/components/ui';
@@ -201,7 +202,7 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
       {/* 같이 하는 챌린지(#39) — 남들 진행만. 내 목표·기록은 이번 주·홈 탭 */}
       <Section title="같이 하는 챌린지">
         {group.challenges.map((ch, i) => (
-          <ChallengeProgress key={ch.id} ch={ch} first={i === 0} />
+          <ChallengeProgress key={ch.id} ch={ch} first={i === 0} startOpen={group.challenges.length === 1} />
         ))}
         <ListRow
           first={group.challenges.length === 0}
@@ -267,25 +268,49 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
 }
 
 // 그룹 챌린지 하나: 이름·기간·평균 + 멤버 줄. 안 들어갔으면 '같이 하기 ›'(누르면 13번 참여 모드)
-function ChallengeProgress({ ch, first }: { ch: GroupChallenge; first: boolean }) {
+// 처음엔 머리 한 줄로 접어 둔다(#165 — 멤버 줄 + 응원 줄이 챌린지마다 펼쳐져 그룹 화면이 한 화면을 넘었음). 하나뿐이면 펼친 채.
+function ChallengeProgress({ ch, first, startOpen }: { ch: GroupChallenge; first: boolean; startOpen: boolean }) {
   const c = usePalette();
+  const [open, setOpen] = useState(startOpen);
   const pct = (r: number) => `${Math.floor(r * 100 + 1e-9)}%`; // 서버가 이미 내림(다 채우기 전엔 100% 아님)
+  const mine = ch.members.find((m) => m.isMe);
+  // 접었을 때 오른쪽 요약: 평균(2명 이상) → 내 % → 몇 명
+  const summary =
+    ch.average !== null
+      ? `평균 ${pct(ch.average)}`
+      : mine?.state === 'ok' && mine.rate !== null
+        ? `나 ${pct(mine.rate)}`
+        : `${ch.members.length}명`;
   return (
     <View style={[styles.block, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
-      <View style={styles.head}>
+      <Pressable
+        onPress={() => setOpen((o) => !o)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${ch.name} ${PERIOD_LABEL[ch.period]}, ${summary}, ${open ? '접기' : '멤버 보기'}`}
+        style={styles.head}
+      >
         <Text kind="strong" style={styles.grow} numberOfLines={1}>
           {ch.name}
           <Text kind="xs" color="inkSub">
             {`  ${PERIOD_LABEL[ch.period]}`}
           </Text>
         </Text>
-        {ch.average !== null ? (
-          <Text kind="xs" color="inkSub" num>
-            평균 {pct(ch.average)}
-          </Text>
-        ) : null}
-      </View>
-      {ch.members.map((m, i) => (
+        <Text kind="xs" color="inkSub" num>
+          {summary}
+        </Text>
+        <Svg width={14} height={14} viewBox="0 0 20 20" fill="none" aria-hidden>
+          <Path
+            d={open ? 'M5 12.5 10 7.5l5 5' : 'M5 7.5l5 5 5-5'}
+            stroke={c.inkSub}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      </Pressable>
+      {!open && ch.average !== null ? <ProgressBar ratio={ch.average} /> : null}
+      {(open ? ch.members : []).map((m, i) => (
         <View key={`${i}-${m.nickname}`} style={styles.member}>
           <View
             style={styles.memberRow}
@@ -423,7 +448,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  head: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 36 },
   grow: { flex: 1 },
   input: {
     borderWidth: 1,

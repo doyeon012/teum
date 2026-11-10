@@ -5,7 +5,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { soft } from '@/components/home-now-list';
 import { Pressable, Text } from '@/components/ui';
-import { DAY_NAMES, gapText } from '@/lib/timetable-draft';
+import { minutesKo } from '@/lib/time';
+import { DAY_NAMES } from '@/lib/timetable-draft';
 import { hoursShort, mapHours } from '@/lib/week-view';
 import { usePalette } from '@/lib/use-palette';
 
@@ -56,7 +57,7 @@ export function WeekMap({
               onPress={() => onPick(i)}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              accessibilityLabel={`${d}요일 ${dates[i]}일, 틈 ${gapText(days[i])}`}
+              accessibilityLabel={`${d}요일 ${dates[i]}일, 틈 ${minutesKo(days[i])}`}
               style={[styles.day, on && { backgroundColor: soft(c.teum) }]}
             >
               <Text kind="xs" color={on ? 'teum' : 'inkSub'} style={styles.bold}>
@@ -114,7 +115,10 @@ export function WeekMap({
                       return (
                         <View
                           key={p.startMin}
-                          style={[styles.piece, { top: top + 1, height: h, backgroundColor: soft(c.teum), borderColor: c.teum }]}
+                          style={[
+                            styles.piece,
+                            { top: top + 1, height: h, backgroundColor: soft(c.teum), borderColor: c.teum },
+                          ]}
                         >
                           {ratio > 0 ? (
                             <View style={[styles.fill, { height: `${ratio * 100}%`, backgroundColor: c.teum }]} />

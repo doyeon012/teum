@@ -1,16 +1,10 @@
 // 표시용만 (코드설계 2-3). 주 경계·틈 판단은 서버.
 // 시간 표기 규칙(UI방향 10-21): 1시간 미만 "40분", 이상 "7시간 40분", 좁은 칸만 "7h 40m".
-// (#155) 설정 › 화면 › 세부 '시간 표시' — ThemeProvider 가 setTimeFormat 으로 맞춘다. 화면은 usePalette 로 다시 그려진다
-let fmt: 'ko' | 'h' | 'clock' = 'ko';
-export function setTimeFormat(f: 'ko' | 'h' | 'clock'): void {
-  fmt = f;
-}
+// 고르는 설정은 없다(#165 — '2.5h'를 고르면 15분이 '0.3h'로 읽혀서 뺌). 어디서나 "15분 / 3시간".
 export function minutesKo(min: number): string {
   const m = Math.max(0, Math.round(min));
   const h = Math.floor(m / 60);
   const r = m % 60;
-  if (fmt === 'h') return `${Math.round((m / 60) * 10) / 10}h`;
-  if (fmt === 'clock') return `${h}:${String(r).padStart(2, '0')}`;
   if (h === 0) return `${r}분`;
   return r === 0 ? `${h}시간` : `${h}시간 ${r}분`;
 }

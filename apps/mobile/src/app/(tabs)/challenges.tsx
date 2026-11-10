@@ -18,7 +18,7 @@ import {
   getMonthlyGoals,
 } from '@/lib/api';
 import { iconFor } from '@/lib/challenge-icon';
-import { arrange, groupByCategory, type Item, MANY, mergeItems, type Sort } from '@/lib/challenge-list';
+import { arrange, groupByCategory, type Item, MANY, mergeItems, type Sort, categoryLabel } from '@/lib/challenge-list';
 import { PERIOD_LABEL } from '@/lib/challenge-draft';
 import { FEATURES } from '@/lib/features';
 import { monthLabel } from '@/lib/month';
@@ -99,7 +99,7 @@ export default function ChallengesScreen() {
   const D = timed.reduce((s, x) => s + Math.min(x.progress, x.target ?? 0), 0);
   const cats: [string, number][] = [];
   for (const x of timed) {
-    const k = x.card.categoryName ?? '기타';
+    const k = categoryLabel(x.card);
     const v = Math.min(x.progress, x.target ?? 0);
     const e = cats.find((cc) => cc[0] === k);
     if (e) e[1] += v;

@@ -6,12 +6,11 @@ import { useTheme } from './theme-context';
 
 // 설정(18번)의 자동/라이트/다크 + 기기 설정 → 색 토큰 한 벌 (theme-context). 틈 색(#131)은 teum·ok 만 바꾼다.
 export function usePalette(): Palette {
-  const { scheme, color, timeFmt, look } = useTheme(); // timeFmt 가 바뀌면 minutesKo 를 쓰는 화면도 다시 그려지게(#155)
+  const { scheme, color, look } = useTheme();
   return useMemo(() => {
     const pick = TEUM_COLORS.find((c) => c.key === color) ?? TEUM_COLORS[0];
     return lookPalette({ ...colors[scheme], teum: pick[scheme], ok: pick[scheme] }, look.style, scheme); // 스타일(#156)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scheme, color, timeFmt, look.style]);
+  }, [scheme, color, look.style]);
 }
 
 // 키트가 읽는 글자 · 모서리 · 간격 값(#156)

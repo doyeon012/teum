@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/league';
 import { LookSheet } from '@/components/look-sheet';
 import { LinkCodeRow } from '@/components/settings-parts';
-import { Card, IconTile, Pressable, Text } from '@/components/ui';
+import { BackButton, Card, IconTile, Pressable, Text } from '@/components/ui';
 import type { IconKey } from '@/lib/challenge-icon';
 import { FEATURES } from '@/lib/features';
 import { LOOK_STYLES } from '@/lib/look';
@@ -86,17 +86,7 @@ export default function SettingsScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={[styles.pad, { paddingHorizontal: lk.gutter, gap: lk.gap }]}>
         <View style={styles.head}>
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/today'))}
-            accessibilityRole="button"
-            accessibilityLabel="홈으로"
-            hitSlop={12}
-            style={styles.back}
-          >
-            <Text kind="sub" color="accent">
-              ‹ 뒤로
-            </Text>
-          </Pressable>
+          <BackButton fallback="/today" label="홈으로" />
           <Text kind="title2" accessibilityRole="header" style={styles.title}>
             설정
           </Text>
@@ -231,7 +221,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.m },
   head: { gap: 2 },
-  back: { minHeight: 36, justifyContent: 'center', alignSelf: 'flex-start' },
   title: { minHeight: 34, textAlignVertical: 'center' },
   grow: { flex: 1, minWidth: 0 },
   me: { borderRadius: radius.l, padding: space.l, gap: space.m },

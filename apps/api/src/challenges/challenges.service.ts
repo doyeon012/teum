@@ -201,6 +201,15 @@ export class ChallengesService {
       .addSelect('last.outcome', 'last_outcome')
       .addSelect('last.period_end', 'last_end')
       .addSelect('last.achieved_rate', 'last_rate')
+      // 재는 법 잠김(#165) — update() 의 검사와 같은 조건(멤버 누구든). 내 카드 몇 개라 EXISTS 두 번이면 충분
+      .addSelect(
+        `(c.scope = 'group'
+          OR EXISTS (SELECT 1 FROM challenge_members cm JOIN records r ON r.member_id = cm.id
+                      WHERE cm.challenge_id = c.id AND r.deleted_at IS NULL)
+          OR EXISTS (SELECT 1 FROM challenge_members cm JOIN member_periods mp ON mp.member_id = cm.id
+                      WHERE cm.challenge_id = c.id AND mp.finalized_at IS NOT NULL))`,
+        'measure_locked',
+      )
       .getRawAndEntities();
 
     const monthDays = daysIn(monthRange);
@@ -229,6 +238,7 @@ export class ChallengesService {
         weekUseMinutes: c.period === 'week' ? use : Math.round((use * 7) / monthDays),
         progress: null,
         carried: carriedOf(c.period === 'week' ? weekStart : monthRange.start, r),
+        measureLocked: r.measure_locked === true,
       });
       // 이어하기 대기: 반복이고, 이번 기간 목표가 없고, 지난 기간 목표가 있을 때. 회고 '여기까지'는 못 채운 양만 안 넘긴다(챌린지 끝 아님, 리뷰 10-26)
       if (!myPeriod && c.repeats && r.last_target != null && (r.last_target as number) > 0) {
@@ -405,24 +415,59 @@ export class ChallengesService {
     });
   }
 
-  // 이름·카테고리·언제·반복만. 끝낸 챌린지는 404(없는 것과 같이).
+  // 이름·카테고리·언제·반복 + 재는 법(#165, 아직 안 쓴 혼자 챌린지만). 끝낸 챌린지는 404(없는 것과 같이).
   async update(me: Requester, id: string, dto: UpdateChallengeDto, now = new Date()): Promise<ChallengeDto> {
     if (
       dto.name === undefined &&
       dto.categoryId === undefined &&
       dto.whenHint === undefined &&
-      dto.repeats === undefined
+      dto.repeats === undefined &&
+      dto.measure === undefined
     ) {
       throw apiError('VALIDATION', '바꿀 칸이 없어요');
     }
-    const repo = this.db.getRepository(Challenge);
+    // 목표만은 여기서 안 바꾼다(PUT …/target). 재는 법을 바꿀 때만 새 단위의 목표로 같이 온다
+    if (dto.measure === undefined && (dto.target !== undefined || dto.minSessionMinutes !== undefined))
+      throw apiError('VALIDATION', '목표는 기간 목표에서 바꿔요');
     const cur = await this.mine(this.db.manager, me.id, id);
     if (dto.categoryId !== undefined) await this.checkCategory(me.id, dto.categoryId);
+    const measure = dto.measure !== undefined && dto.measure !== cur.measure ? dto.measure : null;
+    if (dto.measure !== undefined && !measure && (dto.target !== undefined || dto.minSessionMinutes !== undefined))
+      throw apiError('VALIDATION', '재는 법이 그대로예요 · 목표는 기간 목표에서 바꿔요');
+    let minSession: number | null = null;
+    if (measure) {
+      if (cur.scope === 'group') throw apiError('VALIDATION', '그룹 챌린지는 재는 법을 못 바꿔요');
+      if (dto.target === undefined) throw apiError('VALIDATION', '재는 법을 바꾸면 목표도 같이 정해 주세요');
+      minSession = checkTarget(measure, cur.isHabit, dto.target, dto.minSessionMinutes);
+    }
     if (dto.name !== undefined) cur.name = dto.name;
     if (dto.categoryId !== undefined) cur.categoryId = dto.categoryId;
     if (dto.whenHint !== undefined) cur.whenHint = dto.whenHint;
     if (dto.repeats !== undefined) cur.repeats = dto.repeats;
-    await repo.save(cur);
+    await this.db.transaction(async (em) => {
+      if (measure) {
+        // 챌린지 행을 잠그고 본다 — 두 기기가 동시에 바꾸지 않게. (기록 올리기는 이 행을 잠그지 않아, 같은 순간 첫 기록과는
+        // 엇갈릴 수 있다 — 혼자 챌린지라 같은 사람이 같은 순간 두 일을 해야 해서 받아들임)
+        await em.getRepository(Challenge).findOne({ where: { id: cur.id }, lock: { mode: 'pessimistic_write' } });
+        const started = await em.query(
+          `SELECT 1 FROM challenge_members m
+            WHERE m.challenge_id = $1
+              AND (EXISTS (SELECT 1 FROM records r WHERE r.member_id = m.id AND r.deleted_at IS NULL)
+                OR EXISTS (SELECT 1 FROM member_periods p WHERE p.member_id = m.id AND p.finalized_at IS NOT NULL))
+            LIMIT 1`,
+          [cur.id],
+        );
+        if ((started as unknown[]).length) throw apiError('CHALLENGE_STARTED');
+        cur.measure = measure;
+        await em.query(
+          `UPDATE member_periods p SET target = $2, min_session_minutes = $3
+             FROM challenge_members m
+            WHERE p.member_id = m.id AND m.challenge_id = $1 AND p.finalized_at IS NULL`,
+          [cur.id, dto.target, minSession],
+        );
+      }
+      await em.getRepository(Challenge).save(cur);
+    });
     const range = currentPeriod(cur.period, now);
     return toDto(cur, await this.myPeriod(this.db.manager, me.id, cur.id, range.start), me.id);
   }

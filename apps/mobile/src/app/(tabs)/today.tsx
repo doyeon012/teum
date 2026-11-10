@@ -1,5 +1,5 @@
 // 9 오늘(홈) — GET /today 한 장(화면별데이터 9번). 앱을 열면 바로 여기, 3초 안에 기록하고 닫는다.
-// (#147 시안 v2) 날짜 → 지금 틈 카드 → 지금 하기 좋은 것 4줄 → 오늘 기록 한 줄(시트) → 알림 한 줄(맨 아래). 아래 기록 줄: [챌린지 ▾] +15 +30 ⋯(방금 끝 · +60 · 타이머).
+// (#147 시안 v2) 날짜 → 지금 틈 카드 → 지금 하기 좋은 것 4줄 → 오늘 기록(최근 3줄 + 전체 시트, #165) → 알림 한 줄(맨 아래). 아래 기록 줄: [챌린지 ▾] +15 +30 ⋯(방금 끝 · +60 · 타이머).
 // 오늘 틈 + 남은 틈 + 연속 → 제안 한 줄 → 진행 3개(+접힘) → 챌린지 고르기 → +5/+15/+30/+60 · 방금 끝(횟수면 +1/+2/+3) → 토스트 되돌리기.
 // 빈 상태(19번): 시간표 없음 → 3번, 챌린지 없음 → 챌린지 탭. 고치기(10번 시트)는 토스트 '고치기' 또는 진행 카드 → 이번 주 기록 목록 → 한 줄.
 // 타이머: 기록 카드 맨 아래 줄(▶ 타이머 / 진행 중 · 끝), 6시간 넘게 켜져 있으면 24번 시트. 켜져 있어도 +N분은 막지 않는다(10-26).
@@ -335,6 +335,34 @@ export default function TodayScreen() {
   const nameOf = new Map(d.challenges.map((x) => [x.id, x.name]));
   const todayRecs = (recs.data?.records ?? []).filter((r) => kstDate(r.endedAt) === d.date);
   const todayMin = todayRecs.reduce((s, r) => s + r.minutes, 0);
+  const latest = [...todayRecs].sort((a, b) => b.endedAt.localeCompare(a.endedAt)); // 홈 카드는 최근 것부터 3줄
+  // 기록 한 줄 — 홈 카드와 오늘 기록 시트가 같이 쓴다. 누르면 10번(고치기 · 지우기)
+  const recordLine = (r: (typeof todayRecs)[number], first: boolean, fromSheet: boolean) => {
+    const ch = d.challenges.find((x) => x.id === r.challengeId);
+    const count = ch ? isCountCh(ch) : false;
+    return (
+      <Pressable
+        key={r.id}
+        onPress={() => {
+          if (fromSheet) setTodayOpen(false);
+          setEditing(r);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={`${nameOf.get(r.challengeId) ?? ''} ${clockKo(r.endedAt)} 기록 고치기`}
+        style={[styles.recordRow, { borderTopColor: first ? 'transparent' : c.line }]}
+      >
+        <Text kind="sub" color="inkSub" num style={styles.time}>
+          {clockKo(r.endedAt)}
+        </Text>
+        <Text kind="row" numberOfLines={1} style={styles.grow}>
+          {nameOf.get(r.challengeId) ?? '끝낸 챌린지'}
+        </Text>
+        <Text kind="sub" num>
+          {count ? `${r.qty}회` : minutesKo(r.minutes)}
+        </Text>
+      </Pressable>
+    );
+  };
   const notice = d.reviewPrompt
     ? {
         text: d.reviewPrompt.kind === 'this' ? '이번 주 돌아보기' : '지난주 돌아보기',
@@ -411,22 +439,35 @@ export default function TodayScreen() {
             onOpen={setOpenCh}
           />
 
-          {/* 3 오늘 기록 — 한 줄 → 시트(줄 누르면 10번) */}
-          <Pressable
-            onPress={() => setTodayOpen(true)}
-            accessibilityRole="button"
-            style={[styles.line, edge, { borderRadius: k.radiusCard }]}
-          >
-            <Text kind="row" style={styles.grow}>
-              오늘 기록
-            </Text>
-            <Text kind="sub" color="inkSub" num>
-              {!recs.data ? '' : todayRecs.length ? `${todayRecs.length}개 · ${minutesKo(todayMin)}` : '아직 없어요'}
-            </Text>
-            <Text kind="sub" color="inkSub" aria-hidden>
-              ›
-            </Text>
-          </Pressable>
+          {/* 3 오늘 기록 — 최근 3줄을 바로(줄 누르면 10번), 넘치면 '전체 ›' 시트. 홈 아래가 비어 보이던 것(#165, 11-10 도연).
+              없으면 아래 기록 줄을 가리키는 한 줄 */}
+          <View style={[styles.todayCard, edge, { borderRadius: k.radiusCard }]}>
+            <View style={styles.todayHead}>
+              <Text kind="strong" style={styles.grow} accessibilityRole="header">
+                오늘 기록
+              </Text>
+              {todayRecs.length > 3 ? (
+                <Pressable onPress={() => setTodayOpen(true)} accessibilityRole="button" hitSlop={8}>
+                  <Text kind="sub" color="inkSub" num>
+                    {`${todayRecs.length}개 · ${minutesKo(todayMin)} · 전체 ›`}
+                  </Text>
+                </Pressable>
+              ) : todayRecs.length ? (
+                <Text kind="sub" color="inkSub" num>
+                  {`${todayRecs.length}개 · ${minutesKo(todayMin)}`}
+                </Text>
+              ) : null}
+            </View>
+            {!recs.data ? null : latest.length ? (
+              latest.slice(0, 3).map((r, i) => recordLine(r, i === 0, false))
+            ) : (
+              <Text kind="sub" color="inkSub" style={styles.todayEmpty}>
+                {recs.error
+                  ? '기록을 불러오지 못했어요'
+                  : `아직 없어요 · 아래 +${quickValues[0]}분을 누르면 여기 쌓여요`}
+              </Text>
+            )}
+          </View>
 
           {/* 4 알림 하나 — 돌아보기 먼저, 없으면 목표 맞추기. 할 일은 맨 아래(지금 틈 → 할 것 사이를 끊지 않게) */}
           {notice ? (
@@ -575,32 +616,7 @@ export default function TodayScreen() {
             {recs.error ? '기록을 불러오지 못했어요' : '아직 없어요'}
           </Text>
         ) : (
-          todayRecs.map((r) => {
-            const ch = d.challenges.find((x) => x.id === r.challengeId);
-            const count = ch ? isCountCh(ch) : false;
-            return (
-              <Pressable
-                key={r.id}
-                onPress={() => {
-                  setTodayOpen(false);
-                  setEditing(r);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`${nameOf.get(r.challengeId) ?? ''} ${clockKo(r.endedAt)} 기록 고치기`}
-                style={[styles.recordRow, { borderTopColor: c.line }]}
-              >
-                <Text kind="sub" color="inkSub" num style={styles.time}>
-                  {clockKo(r.endedAt)}
-                </Text>
-                <Text kind="row" numberOfLines={1} style={styles.grow}>
-                  {nameOf.get(r.challengeId) ?? '끝낸 챌린지'}
-                </Text>
-                <Text kind="sub" num>
-                  {count ? `${r.qty}회` : minutesKo(r.minutes)}
-                </Text>
-              </Pressable>
-            );
-          })
+          latest.map((r, i) => recordLine(r, i === 0, true))
         )}
         {todayRecs.length ? (
           <Text kind="xs" color="inkSub">
@@ -727,17 +743,15 @@ function RecordsList({
   );
 }
 
-// 톱니(설정) — 아이콘 세트와 같은 선 굵기(viewBox 20). 색 네모 없이 글자색 선만(머리에 색 덩어리가 또 생기지 않게)
+// 톱니(설정) — 아이콘 세트와 같은 선 굵기(viewBox 20). 색 네모 없이 글자색 선만(머리에 색 덩어리가 또 생기지 않게).
+// 이빨 8개 바퀴 + 가운데 구멍(#165 — 전엔 선 8개라 해처럼 보였음, 11-10 도연)
+const GEAR =
+  'M8.61 3.96L8.89 2.08L11.11 2.08L11.39 3.96L13.29 4.74L14.81 3.61L16.39 5.19L15.26 6.71L16.04 8.61L17.92 8.89L17.92 11.11L16.04 11.39L15.26 13.29L16.39 14.81L14.81 16.39L13.29 15.26L11.39 16.04L11.11 17.92L8.89 17.92L8.61 16.04L6.71 15.26L5.19 16.39L3.61 14.81L4.74 13.29L3.96 11.39L2.08 11.11L2.08 8.89L3.96 8.61L4.74 6.71L3.61 5.19L5.19 3.61L6.71 4.74Z';
 function GearIcon({ color }: { color: string }) {
   return (
     <Svg width={20} height={20} viewBox="0 0 20 20" fill="none" aria-hidden>
-      <Circle cx={10} cy={10} r={2.6} stroke={color} strokeWidth={1.7} />
-      <Path
-        d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"
-        stroke={color}
-        strokeWidth={1.7}
-        strokeLinecap="round"
-      />
+      <Path d={GEAR} stroke={color} strokeWidth={1.6} strokeLinejoin="round" />
+      <Circle cx={10} cy={10} r={2.4} stroke={color} strokeWidth={1.6} />
     </Svg>
   );
 }
@@ -787,6 +801,9 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   time: { minWidth: 44 },
+  todayCard: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xs },
+  todayHead: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingBottom: space.xs },
+  todayEmpty: { paddingBottom: space.m },
   dock: {
     marginHorizontal: space.m,
     marginBottom: space.s,

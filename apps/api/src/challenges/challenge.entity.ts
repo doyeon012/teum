@@ -12,7 +12,8 @@ export type Scope = (typeof SCOPES)[number];
 export const WHEN_HINTS = ['commute', 'lunch', 'evening', 'weekend'] as const;
 export type WhenHint = (typeof WHEN_HINTS)[number];
 
-// docs/ERD.md challenges. 측정·기간·scope 는 만든 뒤 못 바꾼다(지난 달성률·공개 범위 보호) — 새로 만든다.
+// docs/ERD.md challenges. 기간·scope 는 만든 뒤 못 바꾼다(지난 달성률·공개 범위 보호) — 새로 만든다.
+// 측정은 아직 안 쓴 혼자 챌린지(기록·확정 기간 없음)만 바꿀 수 있다(#165).
 // scope='group' 이면 group_id 필수(CHECK). group_id FK 는 #38(11-02)에서 붙임 — 그룹 챌린지는 만든 사람 말고도 참여 행으로 들어온다.
 // 지우지 않고 archived_at 으로 끝낸다(기록·지난 달성률은 남음).
 @Entity('challenges')

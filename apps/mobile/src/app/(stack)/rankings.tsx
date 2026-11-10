@@ -7,7 +7,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CheerRow } from '@/components/group-section';
-import { Card, Chip, ListRow, Loading, Pressable, Section, Text } from '@/components/ui';
+import { BackButton, Card, Chip, ListRow, Loading, Pressable, Section, Text } from '@/components/ui';
 import { ApiError, getGroups, getRankings } from '@/lib/api';
 import { ratePct } from '@/lib/ranking';
 import { space } from '@/lib/theme';
@@ -34,17 +34,7 @@ export default function RankingsScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
         <View>
-          <Pressable
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/groups'))}
-            accessibilityRole="button"
-            accessibilityLabel="뒤로"
-            hitSlop={12}
-            style={styles.back}
-          >
-            <Text kind="sub" color="accent">
-              ‹ 뒤로
-            </Text>
-          </Pressable>
+          <BackButton fallback="/groups" />
           <Text kind="title">순위</Text>
           <Text kind="sub" color="inkSub">
             시간이 많은 사람보다 자기 틈을 잘 채운 사람이 1등
@@ -148,7 +138,6 @@ export default function RankingsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.xl },
-  back: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
   filters: { gap: space.s },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   me: { flexDirection: 'row', alignItems: 'flex-end', gap: space.s },
