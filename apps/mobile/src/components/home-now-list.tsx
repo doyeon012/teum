@@ -18,6 +18,7 @@ export function HomeNowList({
   picks,
   nowBundle,
   top,
+  quick = 15,
   busy,
   onAdd,
   onOpen,
@@ -25,6 +26,7 @@ export function HomeNowList({
   picks: TodayChallenge[];
   nowBundle: string | null;
   top?: ReactNode; // 쉬어가는 주 한 줄
+  quick?: number; // 빠른 기록 단위(#155)
   busy: boolean;
   onAdd: (ch: TodayChallenge) => void;
   onOpen: (ch: TodayChallenge) => void;
@@ -44,7 +46,7 @@ export function HomeNowList({
           const ratio = ch.target ? Math.min(1, ch.progress / ch.target) : 0;
           const hint = ch.whenHint ?? null;
           const now = hint !== null && hint === nowBundle;
-          const plus = count ? '+1' : '+15';
+          const plus = count ? '+1' : `+${quick}`;
           return (
             <View
               key={ch.id}
@@ -83,7 +85,7 @@ export function HomeNowList({
                 disabled={busy}
                 hitSlop={{ top: 9, bottom: 9, left: 2, right: 2 }}
                 accessibilityRole="button"
-                accessibilityLabel={`${ch.name} ${count ? '1회' : '15분'} 기록`}
+                accessibilityLabel={`${ch.name} ${count ? '1회' : `${quick}분`} 기록`}
                 style={[styles.plus, { backgroundColor: c.accent, opacity: busy ? 0.5 : 1 }]}
               >
                 <Text kind="xs" color="onAccent" style={styles.plusText} num>

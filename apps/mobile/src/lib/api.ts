@@ -421,6 +421,12 @@ export function archiveChallenge(id: string): Promise<void> {
 }
 
 // 15·20 회고 한 장. week = 'current' 또는 월요일. 확정 전이면 finalized=false(숫자가 바뀔 수 있음).
+export type MyStats = components['schemas']['MyStatsDto'];
+// 설정 프로필 카드(#155)
+export function getMyStats(signal?: AbortSignal): Promise<MyStats> {
+  return call<MyStats>('/v1/me/stats', { signal });
+}
+
 export function getReview(week: string, signal?: AbortSignal): Promise<Review> {
   return call<Review>(`/v1/weeks/${week}/review`, { signal });
 }

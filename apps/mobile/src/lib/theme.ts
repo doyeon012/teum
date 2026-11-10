@@ -61,6 +61,15 @@ export const ICON_COLORS = {
   heart: '#FF6482',
   moon: '#3A3A8C',
   star: '#8E8E93',
+  // 설정 줄(#155) — 유형 남색 · 시간표 빨강 · 카테고리 주황 · 알림 분홍 · 화면 파랑 · 문의 초록 · 관리자 회색
+  person: '#5E5CE6',
+  calendar: '#FF3B30',
+  tag: '#FF9500',
+  bell: '#FF2D55',
+  palette: '#007AFF',
+  chat: '#34C759',
+  wrench: '#8E8E93',
+  link: '#5AC8FA',
 } as const;
 
 // 리그(#153, 시안 v2 그룹) — 메달 금 · 은 · 동, 트로피 · D-day 배지, 사람마다 파스텔 아바타. 색은 이 자리에만(진행 바는 teum).
