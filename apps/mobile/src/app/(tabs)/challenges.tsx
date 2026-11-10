@@ -32,7 +32,6 @@ import { useEdge, useLook, usePalette } from '@/lib/use-palette';
 import { USER_TYPE_OPTIONS } from '@/lib/user-types';
 
 const OPS = [1, 0.7, 0.45, 0.28]; // 카테고리 띠 — 강조색 하나를 진하기로만 나눔(색 늘리지 않음)
-const hh = (m: number) => String(Math.round(m / 6) / 10); // 90 → '1.5'
 
 export default function ChallengesScreen() {
   const c = usePalette();
@@ -162,7 +161,14 @@ export default function ChallengesScreen() {
           <Card>
             <Text kind="row">지난주 챌린지 {d.pending.length}개를 이어갈까요?</Text>
             <Text kind="sub" color="inkSub">
-              {d.pending.map((p) => `${p.name} ${PERIOD_LABEL[p.period]} ${p.lastTarget}`).join(' · ')}
+              {/* 단위까지(#165 한 바퀴 — '독서 이번 주 2' 가 2회인지 2시간인지 안 읽혔음) */}
+              {d.pending
+                .map((p) => {
+                  const m = d.challenges.find((x) => x.id === p.id)?.measure;
+                  const t = m === 'time' ? minutesKo(p.lastTarget) : `${p.lastTarget}회`;
+                  return `${p.name} ${PERIOD_LABEL[p.period]} ${t}`;
+                })
+                .join(' · ')}
             </Text>
             <Button kind="secondary" onPress={() => void doContinue()} busy={busy}>
               같은 목표로 이어하기
@@ -320,7 +326,7 @@ export default function ChallengesScreen() {
                         {g.name}
                       </Text>
                       <Text kind="xs" color="inkSub" num>
-                        {`${g.items.length}개${gg ? ` · ${hh(gd)}/${hh(gg)}h` : ''}`}
+                        {`${g.items.length}개${gg ? ` · ${minutesKo(gd)} / ${minutesKo(gg)}` : ''}`}
                       </Text>
                       <Text kind="xs" color="inkSub" aria-hidden>
                         {open ? '▴' : '▾'}
@@ -418,8 +424,8 @@ function Row({ x, line }: { x: Item<ChallengeCard>; line: boolean }) {
   const r = x.target ? Math.min(1, x.progress / x.target) : 0;
   const meta = x.target
     ? x.count
-      ? `${x.progress}/${x.target}회`
-      : `${hh(x.progress)}/${hh(x.target)}h`
+      ? `${x.progress}회 / ${x.target}회`
+      : `${minutesKo(x.progress)} / ${minutesKo(x.target)}` // 홈과 같은 표기(#165 — '0.3/3h' 가 15분으로 안 읽혔음)
     : x.count
       ? `${x.progress}회`
       : minutesKo(x.progress);
