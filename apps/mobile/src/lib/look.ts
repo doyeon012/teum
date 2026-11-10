@@ -77,6 +77,8 @@ export function lookScale(style: LookStyle, size: Step, round: Step, density: St
     radiusCtl: [6, 8, 16][r], // 버튼 · 칩
     pad: [10, 14, 18][density], // 카드 안쪽
     rowMin: [44, 52, 60][density], // 목록 줄 높이
+    gap: [8, 10, 16][density], // 탭 화면 칸 사이(#161)
+    gutter: [12, 14, 16][density], // 탭 화면 양옆(#161)
     border: style === 'bold' ? 1.5 : 1,
   };
 }

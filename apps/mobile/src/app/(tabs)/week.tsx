@@ -26,7 +26,7 @@ import { DAY_NAMES, gapText } from '@/lib/timetable-draft';
 import { getRecords, getToday, type RecordItem } from '@/lib/records';
 import { gapState, kstNowMin } from '@/lib/today-gaps';
 import { useApi } from '@/lib/use-api';
-import { useEdge, usePalette } from '@/lib/use-palette';
+import { useEdge, useLook, usePalette } from '@/lib/use-palette';
 import { dayIndex, dayLabel, defaultDay, hoursShort } from '@/lib/week-view';
 
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000);
@@ -41,6 +41,7 @@ function weekText(weekStart: string): string {
 
 export default function WeekScreen() {
   const c = usePalette();
+  const look = useLook(); // 간격 설정이 화면 양옆 · 칸 사이도(#161)
   const edge = useEdge(); // 직접 그린 흰 상자도 카드 테두리(#156)
   const week = useApi((signal) => getWeek('current', signal));
   const today = useApi((signal) => getToday(signal)); // 요일별 채운 틈 · 오늘 칸 · 서버 시각(#149)
@@ -84,7 +85,7 @@ export default function WeekScreen() {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
-      <ScrollView contentContainerStyle={styles.pad}>
+      <ScrollView contentContainerStyle={[styles.pad, { paddingHorizontal: look.gutter, gap: look.gap }]}>
         <View style={styles.titleRow}>
           <View style={styles.grow}>
             <Text kind="title2" accessibilityRole="header">

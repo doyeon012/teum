@@ -36,5 +36,6 @@ describe('화면 스타일(#156)', () => {
     assert.equal(lookScale('soft', 1, 1, 1).radiusCard, 22);
     assert.equal(lookScale('std', 1, 1, 0).pad, 10);
     assert.equal(lookScale('bold', 1, 1, 1).border, 1.5);
+    assert.equal(lookScale('std', 1, 1, 2).gap, 16);
   });
 });

@@ -58,6 +58,7 @@ function dateText(date: string): string {
 
 export default function TodayScreen() {
   const c = usePalette();
+  const look = useLook(); // 간격 설정이 화면 양옆 · 칸 사이도(#161)
   const edge = useEdge(); // 직접 그린 흰 상자도 카드 테두리(#156)
   const k = useLook();
   const { quickValues } = useTheme(); // 빠른 기록 단위(#155)
@@ -342,7 +343,7 @@ export default function TodayScreen() {
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.screen, { backgroundColor: c.bg }]}>
       <View style={styles.body}>
-        <ScrollView contentContainerStyle={styles.pad}>
+        <ScrollView contentContainerStyle={[styles.pad, { paddingHorizontal: look.gutter, gap: look.gap }]}>
           {/* 머리 = 날짜만. 오프라인 · 올리기 전 기록은 검정 띠 한 줄(시안 v2) */}
           {d.offline || pending > 0 ? (
             <View style={[styles.offbar, { backgroundColor: c.ink }]} accessibilityLiveRegion="polite">
