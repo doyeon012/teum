@@ -1,0 +1,24 @@
+// 이번 주 탭(#149, 시안 v2) — 고른 날 규칙. 오늘은 홈 몫이라 처음엔 내일(일요일이면 오늘).
+export function defaultDay(todayIdx: number | null): number {
+  if (todayIdx === null || todayIdx < 0) return 0; // 아직 안 온 주
+  if (todayIdx > 6) return 6;
+  return Math.min(todayIdx + 1, 6);
+}
+
+// 0=월 기준 그 주 안 오늘 칸(주 밖이면 -1 또는 7 이상)
+export function dayIndex(weekStart: string, date: string): number {
+  return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${weekStart}T00:00:00Z`)) / 86_400_000);
+}
+
+const NAMES = ['월', '화', '수', '목', '금', '토', '일'];
+export function dayLabel(idx: number, todayIdx: number | null): string {
+  if (idx === todayIdx) return '오늘';
+  if (todayIdx !== null && idx === todayIdx + 1) return '내일';
+  return `${NAMES[idx]}요일`;
+}
+
+// 막대 위 짧은 숫자: 270 → '4.5h', 0 → '–'
+export function hoursShort(min: number): string {
+  if (min <= 0) return '–';
+  return `${Math.round((min / 60) * 10) / 10}h`;
+}

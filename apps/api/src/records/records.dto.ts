@@ -263,6 +263,12 @@ export class TodayDto {
   })
   todayPieces: TodayGapPieceDto[];
   @ApiProperty({ nullable: true, type: Number }) weekGapMinutes: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: [Number],
+    description: '요일별 채운 틈(분, 월~일 7칸) — 그날 틈 구간과 겹친 끝난 기록, 겹침 한 번. 이번 주 탭 막대(#149). 시간표 없으면 null',
+  })
+  weekFilledMinutes: number[] | null;
   @ApiProperty({ nullable: true, type: Number, description: '이번 주 틈 − 이번 주 기록(겹침 합침). 0 아래로 안 감' })
   weekRemainingMinutes: number | null;
   @ApiProperty({ description: '연속 주 — 확정된 주는 저장값, 그 뒤는 기록으로(이번 주 아직 없으면 지난 주까지)' })

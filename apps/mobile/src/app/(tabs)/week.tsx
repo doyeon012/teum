@@ -1,53 +1,51 @@
-// 6 이번 주 틈 — GET /v1/weeks/current (화면별데이터 6번, grill 10-23). 틈이 엔진이라는 게 드러나는 첫 화면.
-// (#139) 이번 주 탭 = 틈만: 요약 한 카드(틈 · 챌린지로 정한 바 · 요일 7칸) → 챌린지 탭으로 가는 줄 하나.
-// 요약 카드 맨 아래 한 줄: 묶음 · '기록 타임라인'(16번). '이번 주 바꾸기'는 제목 옆 버튼 → 시트(7번 예외 · 근무표 · 이번 주 시간표 · 다음 주부터 시간표 · 쉬어가기).
+// 6 이번 주 틈 — GET /v1/weeks/current (화면별데이터 6번). 틈이 엔진이라는 게 드러나는 첫 화면.
+// (#149 시안 v2) 이번 주 = 남은 날 계획: 카드 하나 — 막대 7개(높이 = 그날 틈, 초록 = 그날 채운 틈) + 고른 날 한 줄(‹ › + 그날 틈 조각).
+// 처음엔 내일(오늘은 홈 몫). 숫자(이번 주 틈 · 정한 시간 · 묶음)는 막대가 이미 보여줘서 뺐다. 기록 타임라인(16번)은 카드 아래 링크.
+// '바꾸기'는 제목 옆 버튼 → 시트(7번 예외 · 근무표 · 이번 주 시간표 · 다음 주부터 시간표 · 쉬어가기).
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdjustSheet } from '@/components/adjust-sheet';
+import { soft } from '@/components/home-now-list';
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { RestBanner, RestToggle } from '@/components/rest-week';
-import { Card, ListRow, Loading, Pressable, ProgressBar, Sheet, Text } from '@/components/ui';
+import { Card, ListRow, Loading, Pressable, Sheet, Text } from '@/components/ui';
 import { WeekExceptionsSheet } from '@/components/week-exceptions-sheet';
 import { WeekTimeline } from '@/components/week-timeline';
 import { WeekTimetableSheet } from '@/components/week-timetable-sheet';
 import { WeekShiftsSheet } from '@/components/week-shifts-sheet';
 import { FEATURES } from '@/lib/features';
+import { spanShort } from '@/lib/home-picks';
 import { useSession } from '@/lib/session';
 import type { Adjustment } from '@/lib/adjust';
-import { ApiError, type GapPiece, getChallenges, getWeek } from '@/lib/api';
+import { ApiError, type GapPiece, getWeek } from '@/lib/api';
 import { radius, space } from '@/lib/theme';
-import { minutesKo } from '@/lib/time';
-import { clock, DAY_NAMES, gapText } from '@/lib/timetable-draft';
+import { DAY_NAMES, gapText } from '@/lib/timetable-draft';
 import { getRecords, getToday, type RecordItem } from '@/lib/records';
+import { gapState, kstNowMin } from '@/lib/today-gaps';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
+import { dayIndex, dayLabel, defaultDay, hoursShort } from '@/lib/week-view';
 
-const BUNDLE_NAMES = { commute: '출퇴근', evening: '저녁', weekend: '주말', other: '그 밖' } as const;
-type Bundle = keyof typeof BUNDLE_NAMES;
-
-// 막대 위 짧은 숫자: 270 → '4.5h', 0 → '–'
-function hoursShort(min: number): string {
-  if (min <= 0) return '–';
-  const h = Math.round((min / 60) * 10) / 10;
-  return `${h}h`;
-}
+const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000);
+const md = (d: Date) => `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
 
 // '10월 19일 – 25일'
 function weekText(weekStart: string): string {
-  const s = new Date(`${weekStart}T00:00:00Z`);
-  const e = new Date(s.getTime() + 6 * 86_400_000);
-  const d = (x: Date) => `${x.getUTCMonth() + 1}월 ${x.getUTCDate()}일`;
-  return s.getUTCMonth() === e.getUTCMonth() ? `${d(s)} – ${e.getUTCDate()}일` : `${d(s)} – ${d(e)}`;
+  const s = addDays(weekStart, 0);
+  const e = addDays(weekStart, 6);
+  return s.getUTCMonth() === e.getUTCMonth() ? `${md(s)} – ${e.getUTCDate()}일` : `${md(s)} – ${md(e)}`;
 }
 
 export default function WeekScreen() {
   const c = usePalette();
   const week = useApi((signal) => getWeek('current', signal));
-  const [openDay, setOpenDay] = useState<number | null>(null);
-  const [mode, setMode] = useState<'summary' | 'timeline'>('summary'); // 타임라인(16번, #36) — '언제 비나요' 칸 안에서 켬
+  const today = useApi((signal) => getToday(signal)); // 요일별 채운 틈 · 오늘 칸 · 서버 시각(#149)
+  const [picked, setPicked] = useState<number | null>(null); // 고른 날(없으면 내일)
+  const [openedAt] = useState(() => Date.now()); // 고른 날이 오늘일 때 지난/지금 조각 — 열 때 기준
+  const [timeline, setTimeline] = useState(false); // 기록 타임라인(16번, #36)
   const [exOpen, setExOpen] = useState(false); // 7 이번 주만 다른 일정(#30)
   const [adj, setAdj] = useState<Adjustment | null>(null); // 11 — 일정을 저장해 틈이 줄었으면 바로(#33)
   const [note, setNote] = useState<string | null>(null);
@@ -55,10 +53,9 @@ export default function WeekScreen() {
   const [ttOpen, setTtOpen] = useState(false); // 이번 주 시간표 바꾸기(#32)
   const [shiftsOpen, setShiftsOpen] = useState(false); // 이번 주 근무표(#31)
   const { me } = useSession();
-  const ch = useApi((signal) => getChallenges('current', signal)); // 요약 바 + 챌린지 목록(#131)
   const reloadAll = () => {
     week.reload();
-    ch.reload();
+    today.reload();
   };
 
   // 웹에서 로그아웃 상태로 /week 를 바로 열거나(401), 시간표가 없어졌으면(409) 분기 화면으로(리뷰 10-23)
@@ -73,19 +70,27 @@ export default function WeekScreen() {
       </SafeAreaView>
     );
   }
-  const { gap } = week.data;
+  const { gap, weekStart } = week.data;
   const max = Math.max(...gap.days, 1);
-  const bundles = (Object.keys(BUNDLE_NAMES) as Bundle[]).filter((k) => gap.bundles[k] > 0);
+  const t = today.data && today.data.weekStart === weekStart ? today.data : null;
+  const todayIdx = t ? dayIndex(weekStart, t.date) : null;
+  const filled = t?.weekFilledMinutes ?? null;
+  const sel = picked ?? defaultDay(todayIdx);
+  const nowMin = t ? kstNowMin(openedAt, t.offsetMs) : 0;
+  const selPieces = gap.pieces.filter((p) => p.weekday === sel);
+  const tone = (p: GapPiece) =>
+    todayIdx === null || sel > todayIdx ? 'later' : sel < todayIdx ? 'past' : gapState(p, nowMin);
 
-  const used = ch.data?.usedMinutes ?? null;
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
         <View style={styles.titleRow}>
           <View style={styles.grow}>
-            <Text kind="title">이번 주</Text>
-            <Text kind="sub" color="inkSub">
-              {weekText(week.data.weekStart)} · {week.data.timetableName}
+            <Text kind="title2" accessibilityRole="header">
+              이번 주
+            </Text>
+            <Text kind="xs" color="inkSub">
+              {weekText(weekStart)} · {week.data.timetableName}
             </Text>
           </View>
           {/* 이번 주 바꾸기 — 시트 하나(7번 예외 · 근무표 · 이번 주 시간표 · 다음 주부터 시간표 · 쉬어가기) */}
@@ -94,9 +99,9 @@ export default function WeekScreen() {
             accessibilityRole="button"
             accessibilityLabel="이번 주 바꾸기"
             hitSlop={8}
-            style={[styles.changeBtn, { backgroundColor: c.soft }]}
+            style={[styles.changeBtn, { backgroundColor: c.surface }]}
           >
-            <Text kind="sub" color="accent">
+            <Text kind="sub" style={styles.bold}>
               바꾸기
             </Text>
           </Pressable>
@@ -112,87 +117,135 @@ export default function WeekScreen() {
           </Text>
         ) : null}
 
-        {/* 1 요약 한 카드(토스식, #131): 이번 주 틈 · 챌린지로 정한 것 바 · 요일 7칸(누르면 그날 비는 시간) */}
-        <Card>
-          <Text kind="sub" color="inkSub">
-            이번 주 틈
-          </Text>
-          <Text kind="title" num>
-            {gapText(gap.gapMinutes)}
-          </Text>
-          {used !== null ? (
-            <View style={styles.used}>
-              <ProgressBar ratio={gap.gapMinutes ? used / gap.gapMinutes : 0} />
-              <Text kind="xs" color="inkSub" num>
-                {used > gap.gapMinutes
-                  ? `챌린지로 ${minutesKo(used)} · 틈보다 ${minutesKo(used - gap.gapMinutes)} 많아요`
-                  : `챌린지로 ${minutesKo(used)} 정함 · 안 정한 틈 ${minutesKo(gap.gapMinutes - used)}`}
-              </Text>
-            </View>
-          ) : null}
-          <View style={styles.chart}>
+        {/* 카드 하나: 막대 7개 + 고른 날 한 줄 */}
+        <Card style={styles.card}>
+          <View style={styles.strip}>
             {gap.days.map((min, d) => {
-              const open = openDay === d;
+              const on = sel === d;
+              const past = todayIdx !== null && d < todayIdx;
+              const f = filled ? Math.min(1, min > 0 ? filled[d] / min : 0) : 0;
               return (
                 <Pressable
                   key={d}
-                  onPress={() => setOpenDay(open ? null : d)}
+                  onPress={() => setPicked(d)}
                   accessibilityRole="button"
-                  accessibilityState={{ expanded: open }}
-                  accessibilityLabel={`${DAY_NAMES[d]}요일 틈 ${gapText(min)}, ${open ? '닫기' : '그날 틈 보기'}`}
-                  style={[styles.col, open && { backgroundColor: c.soft }]}
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`${DAY_NAMES[d]}요일 틈 ${gapText(min)}${filled && filled[d] ? `, ${gapText(filled[d])} 채움` : ''}`}
+                  style={[styles.col, on && { backgroundColor: soft(c.teum) }]}
                 >
-                  <Text kind="xs" color={open ? 'accent' : 'inkSub'} num numberOfLines={1}>
+                  <Text
+                    kind="xs"
+                    color={on ? 'teum' : 'inkSub'}
+                    num
+                    numberOfLines={1}
+                    style={[styles.bold, past && !on && styles.dim]}
+                  >
                     {hoursShort(min)}
                   </Text>
-                  <View style={[styles.colTrack, { backgroundColor: c.track }]}>
+                  <View style={styles.colBox}>
                     <View
                       style={[
-                        styles.colFill,
-                        { height: `${Math.max((min / max) * 100, min > 0 ? 4 : 0)}%`, backgroundColor: c.teum },
+                        styles.track,
+                        {
+                          height: `${Math.max((min / max) * 100, min > 0 ? 6 : 0)}%`,
+                          backgroundColor: on ? soft(c.teum) : c.soft,
+                          opacity: past && !on ? 0.55 : 1,
+                        },
                       ]}
-                    />
+                    >
+                      <View style={[styles.fill, { height: `${f * 100}%`, backgroundColor: c.teum }]} />
+                    </View>
                   </View>
-                  <Text kind="sub" color={open ? 'accent' : 'ink'}>
+                  <Text kind="sub" color={on ? 'teum' : 'ink'} style={styles.bold}>
                     {DAY_NAMES[d]}
                   </Text>
+                  <Text kind="xs" color={on ? 'teum' : 'inkSub'} num>
+                    {addDays(weekStart, d).getUTCDate()}
+                  </Text>
+                  {/* 오늘은 강조하지 않고 작은 점만(오늘은 홈 몫) */}
+                  <View style={[styles.dot, { backgroundColor: d === todayIdx ? c.inkSub : 'transparent' }]} />
                 </Pressable>
               );
             })}
           </View>
-          {openDay !== null ? (
-            <DayPieces day={openDay} pieces={gap.pieces.filter((p) => p.weekday === openDay)} />
-          ) : null}
-          {/* 묶음 한 줄(챌린지 '언제'를 고를 때 이 이름) · 기록 타임라인(16번, #36) 켜기 */}
-          <View style={styles.foot}>
-            <Text kind="xs" color="inkSub" num style={styles.grow}>
-              {bundles.map((k) => `${BUNDLE_NAMES[k]} ${hoursShort(gap.bundles[k])}`).join(' · ')}
-            </Text>
-            <Pressable
-              onPress={() => setMode(mode === 'timeline' ? 'summary' : 'timeline')}
-              accessibilityRole="button"
-              accessibilityState={{ expanded: mode === 'timeline' }}
-              hitSlop={8}
-            >
-              <Text kind="xs" color="accent">
-                {mode === 'timeline' ? '타임라인 닫기' : '기록 타임라인'}
+
+          <View style={[styles.daysel, { borderTopColor: c.line }]}>
+            <View style={styles.navRow}>
+              <Pressable
+                onPress={() => setPicked(Math.max(0, sel - 1))}
+                disabled={sel <= 0}
+                accessibilityRole="button"
+                accessibilityLabel="앞 날"
+                style={[styles.dnav, { backgroundColor: c.soft, opacity: sel <= 0 ? 0.3 : 1 }]}
+              >
+                <Text kind="strong">‹</Text>
+              </Pressable>
+              <View style={styles.navMid} accessibilityLiveRegion="polite">
+                <Text kind="row">{dayLabel(sel, todayIdx)}</Text>
+                <Text kind="xs" color="inkSub" num>
+                  {`${md(addDays(weekStart, sel))} · 틈 ${gapText(gap.days[sel])}`}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setPicked(Math.min(6, sel + 1))}
+                disabled={sel >= 6}
+                accessibilityRole="button"
+                accessibilityLabel="다음 날"
+                style={[styles.dnav, { backgroundColor: c.soft, opacity: sel >= 6 ? 0.3 : 1 }]}
+              >
+                <Text kind="strong">›</Text>
+              </Pressable>
+            </View>
+            {selPieces.length === 0 ? (
+              <Text kind="sub" color="inkSub" style={styles.center}>
+                30분 넘는 틈이 없어요
               </Text>
-            </Pressable>
+            ) : (
+              <View style={styles.seg}>
+                {selPieces.map((p) => {
+                  const st = tone(p);
+                  return (
+                    <View key={p.startMin} style={[styles.hs, { flex: p.endMin - p.startMin }]}>
+                      <View
+                        style={[
+                          styles.hb,
+                          {
+                            backgroundColor: st === 'past' ? c.line : c.teum,
+                            opacity: st === 'later' ? 0.75 : 1,
+                          },
+                        ]}
+                      />
+                      <Text
+                        kind="xs"
+                        color={st === 'now' ? 'teum' : 'inkSub'}
+                        num
+                        numberOfLines={1}
+                        style={st === 'past' && styles.dim}
+                      >
+                        {st === 'now' ? '지금 ' : ''}
+                        {spanShort(p.startMin, p.endMin)}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
           </View>
-          {mode === 'timeline' ? <Timeline weekStart={week.data.weekStart} pieces={gap.pieces} /> : null}
         </Card>
 
-        {/* 챌린지는 자기 탭으로(#139) — 여기선 정한 시간만 보고 넘어가는 줄 하나 */}
-        {ch.data ? (
-          <Card>
-            <ListRow
-              first
-              title={`이번 주 챌린지 ${ch.data.challenges.length}개`}
-              right={`${minutesKo(ch.data.usedMinutes)} 정함`}
-              onPress={() => router.navigate('/challenges')}
-            />
-          </Card>
-        ) : null}
+        {/* 기록 타임라인(16번) — 숨김 링크 */}
+        <Pressable
+          onPress={() => setTimeline((v) => !v)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: timeline }}
+          hitSlop={8}
+          style={styles.link}
+        >
+          <Text kind="xs" color="inkSub">
+            {timeline ? '타임라인 닫기' : '기록 타임라인 ›'}
+          </Text>
+        </Pressable>
+        {timeline ? <Timeline weekStart={weekStart} pieces={gap.pieces} /> : null}
       </ScrollView>
       <Sheet open={changeOpen} onClose={() => setChangeOpen(false)} title="이번 주 바꾸기">
         <View>
@@ -346,65 +399,28 @@ function Timeline({ weekStart, pieces }: { weekStart: string; pieces: GapPiece[]
   );
 }
 
-// 그날 틈 목록(30분 이상). "08:00–09:00 출퇴근 · 1시간"
-function DayPieces({ day, pieces }: { day: number; pieces: GapPiece[] }) {
-  const c = usePalette();
-  return (
-    <View style={[styles.pieces, { borderColor: c.line }]}>
-      <Text kind="xs" color="inkSub">
-        {DAY_NAMES[day]}요일 비는 시간
-      </Text>
-      {pieces.length === 0 ? (
-        <Text kind="sub" color="inkSub">
-          30분 넘는 틈이 없어요
-        </Text>
-      ) : (
-        pieces.map((p, i) => (
-          <View key={i} style={styles.piece}>
-            <Text kind="sub" num>
-              {clock(p.startMin)}–{p.endMin === 1440 ? '24:00' : clock(p.endMin)}
-            </Text>
-            <Text kind="sub" color="inkSub" style={styles.grow}>
-              {BUNDLE_NAMES[p.bundle]}
-            </Text>
-            <Text kind="sub" num color="inkSub">
-              {gapText(p.endMin - p.startMin)}
-            </Text>
-          </View>
-        ))
-      )}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.m },
-  titleRow: { flexDirection: 'row', alignItems: 'center' },
-  chart: { flexDirection: 'row', gap: 2, marginTop: space.xs },
-  col: {
-    flex: 1,
-    alignItems: 'center',
-    gap: space.xs,
-    paddingVertical: space.xs,
-    borderRadius: radius.s,
-    minHeight: 44,
-  },
-  used: { gap: space.xs, marginTop: space.xs },
-  foot: { flexDirection: 'row', alignItems: 'center', gap: space.s, marginTop: space.xs },
-  changeBtn: { minHeight: 36, paddingHorizontal: space.m, borderRadius: radius.pill, justifyContent: 'center' },
-  colTrack: { width: 12, height: 56, borderRadius: radius.pill, overflow: 'hidden', justifyContent: 'flex-end' },
-  colFill: { width: '100%', borderRadius: radius.pill },
-  pieces: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: space.s,
-    gap: space.xs,
-  },
-  piece: { flexDirection: 'row', gap: space.m, alignItems: 'center' },
+  pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.m },
+  titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 34 },
   grow: { flex: 1 },
-  bundles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, marginTop: space.s },
-  bundle: { borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.xs, gap: 0 },
-  actions: { gap: 0, marginTop: space.s, alignItems: 'flex-start' },
-  modes: { flexDirection: 'row', gap: space.xs },
-  subRow: { flexDirection: 'row', alignItems: 'center', gap: space.s, flexWrap: 'wrap' },
+  bold: { fontWeight: '600' },
+  dim: { opacity: 0.6 },
+  center: { textAlign: 'center' },
+  changeBtn: { minHeight: 32, paddingHorizontal: space.m, borderRadius: radius.pill, justifyContent: 'center' },
+  card: { gap: space.m },
+  strip: { flexDirection: 'row', gap: 2, marginHorizontal: -6 },
+  col: { flex: 1, alignItems: 'center', gap: space.xs, paddingVertical: space.xs, borderRadius: radius.l },
+  colBox: { width: 20, height: 52, justifyContent: 'flex-end' },
+  track: { width: '100%', borderRadius: 6, overflow: 'hidden', justifyContent: 'flex-end' },
+  fill: { width: '100%' },
+  dot: { width: 4, height: 4, borderRadius: 2 },
+  daysel: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.m, gap: space.s },
+  navRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  navMid: { flex: 1, minWidth: 0, flexDirection: 'row', justifyContent: 'center', alignItems: 'baseline', gap: 6 },
+  dnav: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  seg: { flexDirection: 'row', gap: space.xs },
+  hs: { minWidth: 0, gap: 6 },
+  hb: { height: 10, borderRadius: 5 },
+  link: { alignSelf: 'flex-end', minHeight: 32, justifyContent: 'center' },
 });
