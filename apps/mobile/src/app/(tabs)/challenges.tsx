@@ -28,7 +28,7 @@ import { useSession } from '@/lib/session';
 import { minutesKo } from '@/lib/time';
 import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
-import { useEdge, usePalette } from '@/lib/use-palette';
+import { useEdge, useLook, usePalette } from '@/lib/use-palette';
 import { USER_TYPE_OPTIONS } from '@/lib/user-types';
 
 const OPS = [1, 0.7, 0.45, 0.28]; // 카테고리 띠 — 강조색 하나를 진하기로만 나눔(색 늘리지 않음)
@@ -36,6 +36,7 @@ const hh = (m: number) => String(Math.round(m / 6) / 10); // 90 → '1.5'
 
 export default function ChallengesScreen() {
   const c = usePalette();
+  const look = useLook(); // 간격 설정이 화면 양옆 · 칸 사이도(#161)
   const edge = useEdge(); // 직접 그린 흰 상자도 카드 테두리(#156)
   const { me } = useSession();
   const week = useApi((signal) => getChallenges('current', signal));
@@ -128,7 +129,10 @@ export default function ChallengesScreen() {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
-      <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[styles.pad, { paddingHorizontal: look.gutter, gap: look.gap }]}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.titleRow}>
           <View style={styles.grow}>
             <Text kind="title2" accessibilityRole="header">

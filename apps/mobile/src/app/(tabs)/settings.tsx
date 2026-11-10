@@ -25,6 +25,7 @@ import { USER_TYPE_OPTIONS } from '@/lib/user-types';
 
 export default function SettingsScreen() {
   const c = usePalette();
+  const lk = useLook(); // 간격 설정이 화면 양옆 · 칸 사이도(#161)
   const edge = useEdge(); // 직접 그린 흰 상자도 카드 테두리(#156)
   const k = useLook();
   const { me } = useSession();
@@ -83,7 +84,7 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
-      <ScrollView contentContainerStyle={styles.pad}>
+      <ScrollView contentContainerStyle={[styles.pad, { paddingHorizontal: lk.gutter, gap: lk.gap }]}>
         <Text kind="title2" accessibilityRole="header" style={styles.title}>
           설정
         </Text>

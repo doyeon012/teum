@@ -11,10 +11,11 @@ import { Card, Loading, Pressable, Text } from '@/components/ui';
 import { ApiError, getGroups, getRankings } from '@/lib/api';
 import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
-import { usePalette } from '@/lib/use-palette';
+import { useLook, usePalette } from '@/lib/use-palette';
 
 export default function GroupsScreen() {
   const c = usePalette();
+  const look = useLook(); // 간격 설정이 화면 양옆 · 칸 사이도(#161)
   const groups = useApi((signal) => getGroups(signal));
   const rank = useApi((signal) => getRankings({ scope: 'friends', period: 'week' }, signal));
   const focused = useRef(false);
@@ -33,7 +34,7 @@ export default function GroupsScreen() {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
-      <ScrollView contentContainerStyle={styles.pad}>
+      <ScrollView contentContainerStyle={[styles.pad, { paddingHorizontal: look.gutter, gap: look.gap }]}>
         <Text kind="title2" accessibilityRole="header" style={styles.title}>
           그룹
         </Text>
