@@ -49,6 +49,7 @@ import {
 } from '@/lib/timetable-draft';
 import { sameDays } from '@/lib/timetable-grid';
 import { useApi } from '@/lib/use-api';
+import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { usePalette } from '@/lib/use-palette';
 import { COMMUTE_CHIPS, PREVIEW_NOTE, type TimetableChip, USER_TYPE_OPTIONS } from '@/lib/user-types';
 
@@ -124,6 +125,9 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
   const codes = useApi((signal) => getShiftCodes(signal));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 고치다 나갈 때 '저장할까요?'(#158) — 처음 값과 지금 값을 한 줄로 비교. 저장한 뒤엔 그 값이 새 기준
+  const [snap0, setSnap0] = useState(() => JSON.stringify([init.basic, init.fixed, me?.mealsAsGap ?? false]));
+  const snap = JSON.stringify([basic, fixed, mealsAsGap]);
 
   const types = me?.types ?? [];
   const chips = [
@@ -195,7 +199,8 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
     };
   }, [basicList, fixed, mealsAsGap]);
 
-  const save = async () => {
+  // 저장만(이동 없음) — 나가기 확인의 '저장하고 나가기'도 이걸 부르고, 이동은 확인 창이 막혔던 곳으로
+  const persist = async (): Promise<boolean> => {
     setBusy(true);
     setError(null);
     const blocks = [...basicList, ...fixed];
@@ -204,7 +209,7 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
     if (pair) {
       setError(`겹치는 일정이 있어요: ${blockText(pair[0])} · ${blockText(pair[1])}`);
       setBusy(false);
-      return;
+      return false;
     }
     try {
       // 식사 설정을 먼저 — 여러 번 보내도 결과가 같아서, 중간에 실패해 다시 눌러도 안전하다
@@ -212,13 +217,23 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
       const saved = savedId ? await updateTimetable(savedId, { blocks }) : await createTimetable({ blocks });
       setSavedId(saved.id);
       await refresh(); // 세션의 hasTimetable 을 갱신해야 1번이 다시 여기로 보내지 않는다
-      // 설정(18번)·6번에서 열었으면 그 화면으로, 처음 넣는 거면(1번이 Redirect 로 보냄 → 뒤가 없음) 이번 주 틈으로
-      if (router.canGoBack()) router.back();
-      else router.replace(Platform.OS === 'web' ? '/week' : { pathname: '/notify', params: { first: '1' } }); // 앱은 처음 한 번 5번 알림 받기(#28)
+      setSnap0(snap);
+      setBusy(false);
+      return true;
     } catch (e) {
       setError(e instanceof ApiError ? e.message : '저장하지 못했어요. 다시 시도해 주세요');
       setBusy(false);
+      return false;
     }
+  };
+  const guard = useLeaveGuard({ dirty: snap !== snap0, onSave: persist });
+  const save = async () => {
+    if (!(await persist())) return;
+    // 설정(18번)·6번에서 열었으면 그 화면으로, 처음 넣는 거면(1번이 Redirect 로 보냄 → 뒤가 없음) 이번 주 틈으로
+    guard.allow(() => {
+      if (router.canGoBack()) router.back();
+      else router.replace(Platform.OS === 'web' ? '/week' : { pathname: '/notify', params: { first: '1' } }); // 앱은 처음 한 번 5번 알림 받기(#28)
+    });
   };
 
   return (
@@ -337,6 +352,7 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
           }}
         />
       ) : null}
+      {guard.dialog}
     </SafeAreaView>
   );
 }

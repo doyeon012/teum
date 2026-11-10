@@ -7,6 +7,7 @@ import { Button, Card, Loading, Pressable, Text } from '@/components/ui';
 import { ApiError, createCategory, getCategories, patchCategory, type TopCategory } from '@/lib/api';
 import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
+import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { usePalette } from '@/lib/use-palette';
 
 // 18 설정 › 카테고리. 대분류 11개는 숨기기만, 소분류는 추가·이름 바꾸기·숨기기. 지우지 않는다(지난 회고 합계 보호).
@@ -16,9 +17,42 @@ export default function CategoriesScreen() {
   const [showHidden, setShowHidden] = useState(false);
   const list = useApi((signal) => getCategories(showHidden, signal), [showHidden]);
   const [open, setOpen] = useState<string | null>(null); // 펼친 대분류
-  const [editing, setEditing] = useState<{ parentId: string; id: string | null; name: string } | null>(null); // id null = 새 소분류
+  // id null = 새 소분류. orig = 연 때 이름 — 다르면 고치는 중(#158 나가기 확인)
+  const [editing, setEditing] = useState<{ parentId: string; id: string | null; name: string; orig: string } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  const save = async (): Promise<boolean> => {
+    if (!editing || busy) return false;
+    const name = editing.name.trim();
+    if (!name) {
+      setEditing(null);
+      return true;
+    }
+    setBusy(true);
+    setErr(null);
+    try {
+      if (editing.id) await patchCategory(editing.id, { name });
+      else await createCategory({ parentId: editing.parentId, name });
+      setEditing(null);
+      list.reload();
+      return true;
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : '저장하지 못했어요');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  // 이름을 쓰다 나가면 묻기(#158). 숨기기는 바로 저장이라 안 물음
+  const guard = useLeaveGuard({
+    dirty: editing !== null && editing.name.trim() !== editing.orig,
+    onSave: save,
+    canSave: !!editing?.name.trim(),
+    title: '쓰던 이름을 저장할까요?',
+  });
 
   if (list.error instanceof ApiError && list.error.status === 401) return <Redirect href="/" />; // 로그아웃 상태로 바로 열면(week 와 같은 규칙)
   if (!list.data) {
@@ -30,24 +64,6 @@ export default function CategoriesScreen() {
       </SafeAreaView>
     );
   }
-
-  const save = async () => {
-    if (!editing || busy) return;
-    const name = editing.name.trim();
-    if (!name) return setEditing(null);
-    setBusy(true);
-    setErr(null);
-    try {
-      if (editing.id) await patchCategory(editing.id, { name });
-      else await createCategory({ parentId: editing.parentId, name });
-      setEditing(null);
-      list.reload();
-    } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '저장하지 못했어요');
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const toggleHidden = async (id: string, hidden: boolean) => {
     if (busy) return;
@@ -75,7 +91,9 @@ export default function CategoriesScreen() {
             hitSlop={12}
             style={styles.back}
           >
-            <Text kind="sub" color="accent">‹ 뒤로</Text>
+            <Text kind="sub" color="accent">
+              ‹ 뒤로
+            </Text>
           </Pressable>
           <Text kind="title">카테고리</Text>
           <Text kind="sub" color="inkSub">
@@ -112,11 +130,12 @@ export default function CategoriesScreen() {
           {showHidden ? '숨긴 것 감추기' : '숨긴 것 보기'}
         </Button>
       </ScrollView>
+      {guard.dialog}
     </SafeAreaView>
   );
 }
 
-type Editing = { parentId: string; id: string | null; name: string };
+type Editing = { parentId: string; id: string | null; name: string; orig: string };
 
 function TopRow({
   top,
@@ -192,7 +211,7 @@ function TopRow({
             ) : (
               <View key={sub.id} style={[styles.subRow, { borderTopColor: c.line }]}>
                 <Pressable
-                  onPress={() => setEditing({ parentId: top.id, id: sub.id, name: sub.name })}
+                  onPress={() => setEditing({ parentId: top.id, id: sub.id, name: sub.name, orig: sub.name })}
                   accessibilityRole="button"
                   accessibilityLabel={`${sub.name} 이름 바꾸기`}
                   style={styles.grow}
@@ -231,7 +250,7 @@ function TopRow({
             />
           ) : (
             <Pressable
-              onPress={() => setEditing({ parentId: top.id, id: null, name: '' })}
+              onPress={() => setEditing({ parentId: top.id, id: null, name: '', orig: '' })}
               accessibilityRole="button"
               accessibilityLabel={`${top.name}에 소분류 추가`}
               style={[styles.add, { borderTopColor: c.line }]}
