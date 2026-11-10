@@ -1,10 +1,11 @@
 // 3번 시간표 그리드의 칸 계산 — 좌표 ↔ 분, 드래그 범위, 블록을 요일 칸에 놓기. 그리기·제스처는 components/timetable-grid.tsx.
 // 테스트(node --test)가 읽을 수 있게 다른 파일은 상대 경로로만 가져온다.
 import type { BlockInput } from './api.ts';
-import { ALL_DAYS, DAY, userFixed } from './timetable-draft.ts';
+import { ALL_DAYS, DAY, findOverlap, userFixed } from './timetable-draft.ts';
 
 export const SLOT = 30; // 드래그 칸 = 30분 (시트에서 10분 단위로 고친다)
 export const SLOTS = DAY / SLOT;
+export const SNAP = 15; // 있는 블록 옮기기·늘리기 = 15분(#169) — 넣기 시트의 15분 칸과 같은 단위
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 export const slotAt = (y: number, slotHeight: number) => clamp(Math.floor(y / slotHeight), 0, SLOTS - 1);
@@ -75,3 +76,30 @@ export function sameDays(fixed: BlockInput[], index: number): number[] {
     .filter((d, i, all) => d !== b.weekday && all.indexOf(d) === i)
     .sort((x, y) => x - y);
 }
+
+// ── 있는 블록 끌기(#169) ── 내 고정 일정·출퇴근(fixed 배열의 한 줄 = 한 요일)만. 기본 생활은 기본 생활 시트로.
+export type BlockDrag = { mode: 'move' | 'resize'; dDay: number; dMin: number };
+
+// 끈 거리(px) → 15분 단위 분. 칸 높이는 30분.
+export const snapDelta = (dy: number, slotHeight: number) => Math.round(((dy / slotHeight) * SLOT) / SNAP) * SNAP;
+
+// 끈 만큼 옮긴·늘린 블록. 옮기기 = 길이 그대로, 요일은 돌고(일 → 월), 시작은 그날 안. 늘리기 = 끝만, 15분 이상 · 시작 뒤 24시간까지.
+// 서버는 end ≤ 2880 — 자정 넘는 블록도 그 안에서.
+export function movedBlock(b: BlockInput, d: BlockDrag): BlockInput {
+  if (d.mode === 'resize')
+    return { ...b, endMin: clamp(b.endMin + d.dMin, b.startMin + SNAP, Math.min(b.startMin + DAY, 2 * DAY)) };
+  const len = b.endMin - b.startMin;
+  const startMin = clamp(b.startMin + d.dMin, 0, Math.min(DAY - SNAP, 2 * DAY - len));
+  return { ...b, weekday: (((b.weekday + d.dDay) % 7) + 7) % 7, startMin, endMin: startMin + len };
+}
+
+// 옮긴 자리가 나머지(기본 생활 + 다른 고정 일정)와 겹치면 그 상대. 넣기 시트와 같은 규칙(findOverlap).
+export const moveClash = (basic: BlockInput[], fixed: BlockInput[], index: number, next: BlockInput) =>
+  findOverlap([next], [...basic, ...fixed.filter((_, i) => i !== index)]);
+
+// 끌 수 있는 조각 = 내 고정 일정·출퇴근. 손잡이는 블록이 끝나는 조각에만(자정 넘는 블록의 첫 조각 아래는 자정이지 끝이 아니다).
+export const draggable = (p: Piece) => p.ref.source === 'fixed';
+export const endsHere = (p: Piece) => p.cont || p.block.endMin <= DAY;
+// 누른 분(min)이 손잡이 자리인지 — 조각 아래 zone 분, 짧은 블록은 아래 절반까지만(위 절반은 옮기기).
+export const onGrip = (p: Piece, min: number, zone: number) =>
+  draggable(p) && endsHere(p) && min >= p.end - Math.min(zone, (p.end - p.start) / 2);
