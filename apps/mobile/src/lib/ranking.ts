@@ -37,7 +37,10 @@ export function dday(weekStart: string, today: string): string {
   return n <= 0 ? 'D-DAY' : `D-${n}`;
 }
 
-// 아무도 안 채웠으면(주 초 · 모두 0%) 순위를 매기지 않는다(#165 한 바퀴 — 다 같이 1위 + '1위예요 · 지키면 돼요'가 어색했음)
-export function nobodyFilled(items: { rate: number | null }[]): boolean {
-  return items.length > 0 && items.every((x) => !x.rate);
+// 모두 1% 미만이면 순위를 매기지 않는다(#165 한 바퀴 — 다 같이 1위 + '1위예요 · 지키면 돼요'가 어색했음).
+// 서버(rank.ts)가 내림한 % 로 순위를 매겨 1% 미만은 다 같은 0% 로 묶인다 — 운영 11-11: 0.55% · 0.67% 가 둘 다 1위.
+// 'none' = 아무도 안 채움, 'under1' = 채웠지만 다들 1% 미만, null = 순위 보여 줌
+export function nobodyFilled(items: { rate: number | null }[]): 'none' | 'under1' | null {
+  if (!items.length || !items.every((x) => Math.floor((x.rate ?? 0) * 100 + 1e-9) === 0)) return null;
+  return items.every((x) => !x.rate) ? 'none' : 'under1';
 }
