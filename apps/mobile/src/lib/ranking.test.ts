@@ -18,10 +18,11 @@ describe('순위 표시', () => {
 });
 
 describe('아무도 안 채움(#165)', () => {
-  it('모두 0%(또는 null)면 true, 한 명이라도 채웠으면 false, 빈 목록은 false', () => {
-    assert.equal(nobodyFilled([{ rate: 0 }, { rate: 0 }]), true);
-    assert.equal(nobodyFilled([{ rate: 0 }, { rate: null }]), true);
-    assert.equal(nobodyFilled([{ rate: 0 }, { rate: 0.01 }]), false);
-    assert.equal(nobodyFilled([]), false);
+  it('모두 0 이면 none, 다들 1% 미만이면 under1(운영 11-11 0.55% · 0.67%), 한 명이라도 1% 이상이면 null', () => {
+    assert.equal(nobodyFilled([{ rate: 0 }, { rate: 0 }]), 'none');
+    assert.equal(nobodyFilled([{ rate: 0 }, { rate: null }]), 'none');
+    assert.equal(nobodyFilled([{ rate: 0.0055 }, { rate: 0.0067 }]), 'under1');
+    assert.equal(nobodyFilled([{ rate: 0 }, { rate: 0.01 }]), null);
+    assert.equal(nobodyFilled([]), null);
   });
 });

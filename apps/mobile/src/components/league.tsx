@@ -67,7 +67,7 @@ export function LeagueCard({ data, title, allHref }: { data: Ranking; title: str
   const [now] = useState(() => Date.now());
   const top = data.items.slice(0, 3);
   const next = nextTarget(data.items, data.me);
-  const nobody = nobodyFilled(data.items); // 모두 0%면 순위 · 메달 대신 안내(#165)
+  const nobody = nobodyFilled(data.items); // 모두 1% 미만이면 순위 · 메달 대신 안내(#165)
   const me = data.me;
   return (
     <Card style={styles.card}>
@@ -102,7 +102,9 @@ export function LeagueCard({ data, title, allHref }: { data: Ranking; title: str
               </Text>
             ) : nobody ? (
               <Text kind="sub" color="teum" style={styles.b}>
-                아직 아무도 안 채웠어요 · 먼저 채우면 1위
+                {nobody === 'none'
+                  ? '아직 아무도 안 채웠어요 · 먼저 채우면 1위'
+                  : '다들 1% 미만이에요 · 먼저 1%를 넘기면 1위'}
               </Text>
             ) : me.rank === null ? (
               <Text kind="sub" color="inkSub">

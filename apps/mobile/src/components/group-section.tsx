@@ -59,10 +59,12 @@ export function CreateGroup({ onCreated }: { onCreated: () => void }) {
     setBusy(true);
     setErr(null);
     try {
-      await createGroup(trimmed);
+      const g = await createGroup(trimmed);
       setOpen(false);
       setName('');
       onCreated();
+      // 만든 직후 그 그룹 화면으로 — 맨 위 '초대 링크 복사'가 다음 할 일(#165 한 바퀴 — 목록에 머물러 초대가 한 번 더 안쪽이었음)
+      router.push(`/group/${g.id}` as Href);
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : '만들지 못했어요');
     } finally {
