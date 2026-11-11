@@ -1,10 +1,12 @@
-// 2 나는? — PATCH /me { types, customType } (화면별데이터 2번). 처음 한 번 + 설정에서 수정(#23).
+// 2 생활 유형 — PATCH /me { types, customType } (화면별데이터 2번). 처음 한 번 + 설정에서 수정(#23).
+// (#165 첫인상) 제목 '나는?' → '생활 유형' + 왜 묻는지 한 줄, 미리보기 자리를 처음부터(점선), 처음 설정이면 위에 두 칸 진행 막대(유형 → 시간표).
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, Loading, Text, Warn } from '@/components/ui';
+import { Button, Chip, Loading, Text, Warn } from '@/components/ui';
+import { SetupSteps } from '@/components/setup-steps';
 import { ApiError, type Me, patchMe } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { radius, space, text } from '@/lib/theme';
@@ -27,7 +29,7 @@ export default function TypesScreen() {
 
 function TypesForm({ me }: { me: Me }) {
   const c = usePalette();
-  const { refresh } = useSession();
+  const { refresh, hasTimetable } = useSession();
   // 설정(18번)에서 열면 고른 적이 있다(types 가 배열) → 지금 값을 미리 채우고, 저장 뒤 설정으로 돌아간다
   const editing = me.types !== null;
   const [picked, setPicked] = useState<UserType[]>(() => (me.types ?? []) as UserType[]);
@@ -63,10 +65,13 @@ function TypesForm({ me }: { me: Me }) {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View>
-          <Text kind="title">나는?</Text>
+        {!editing ? <SetupSteps step={0} /> : null}
+        <View style={styles.titleBox}>
+          <Text kind="title">생활 유형</Text>
           <Text kind="sub" color="inkSub">
-            {editing ? '바꿔도 시간표와 챌린지는 그대로예요' : '여러 개 골라도 돼요'}
+            {editing
+              ? '바꿔도 시간표와 챌린지는 그대로예요'
+              : '고르면 시간표에 넣을 칸과 권하는 챌린지가 맞춰져요 · 여러 개 골라도 되고, 나중에 설정에서 바꿀 수 있어요'}
           </Text>
         </View>
 
@@ -106,23 +111,50 @@ function TypesForm({ me }: { me: Me }) {
           </View>
         ) : null}
 
+        {/* 미리보기 — 고르기 전에도 자리를 점선으로(빈 화면 대신 '고르면 여기 뭐가 나오는지') */}
         {chosen.length > 0 ? (
-          <Card>
-            <Text kind="xs" color="inkSub">
-              시간표 칩
+          <View style={[styles.prev, { backgroundColor: c.surface }]}>
+            {chips.length ? (
+              <>
+                <Text kind="xs" color="inkSub">
+                  시간표에 미리 넣을 칸
+                </Text>
+                <View style={styles.pills}>
+                  {chips.map((x) => (
+                    <View key={x} style={[styles.pill, { backgroundColor: c.soft }]}>
+                      <Text kind="sub" style={styles.bold}>
+                        {x}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </>
+            ) : null}
+            <Text kind="xs" color="inkSub" style={chips.length ? styles.gapTop : undefined}>
+              권하는 챌린지
             </Text>
-            <Text kind="sub">{chips.join(' · ')}</Text>
-            <Text kind="xs" color="inkSub" style={styles.gapTop}>
-              추천 챌린지
-            </Text>
-            <Text kind="sub">{challenges.join(', ')}</Text>
+            <View style={styles.pills}>
+              {challenges.map((x) => (
+                <View key={x} style={[styles.pill, { backgroundColor: c.soft }]}>
+                  <Text kind="sub" color="teum" style={styles.bold}>
+                    {x}
+                  </Text>
+                </View>
+              ))}
+            </View>
             {notes.map((n) => (
               <Text key={n} kind="xs" color="inkSub" style={styles.gapTop}>
                 {n}
               </Text>
             ))}
-          </Card>
-        ) : null}
+          </View>
+        ) : (
+          <View style={[styles.prev, styles.empty, { borderColor: c.track }]}>
+            <Text kind="sub" color="inkSub">
+              고르면 여기에 시간표에 넣을 칸과 권하는 챌린지가 보여요
+            </Text>
+          </View>
+        )}
 
         <View accessibilityLiveRegion="polite" aria-live="polite">
           {error ? <Warn>{error}</Warn> : null}
@@ -144,7 +176,7 @@ function TypesForm({ me }: { me: Me }) {
           busy={busy}
           style={styles.next}
         >
-          {editing ? '저장' : '다음'}
+          {editing ? '저장' : hasTimetable ? '다음' : '다음 · 시간표 넣기'}
         </Button>
       </View>
     </SafeAreaView>
@@ -166,6 +198,12 @@ const styles = StyleSheet.create({
     minHeight: 42,
   },
   gapTop: { marginTop: space.xs },
+  titleBox: { gap: space.xs },
+  prev: { borderRadius: radius.l, padding: space.l, gap: space.s },
+  empty: { borderWidth: 1.5, borderStyle: 'dashed' },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  pill: { borderRadius: radius.m, paddingHorizontal: 10, paddingVertical: 4 },
+  bold: { fontWeight: '600' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: space.l, paddingTop: space.s, paddingBottom: space.l },
   next: { flex: 1, alignSelf: 'auto' },
 });
