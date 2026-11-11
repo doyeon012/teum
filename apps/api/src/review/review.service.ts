@@ -6,7 +6,7 @@ import { ChallengesService } from '../challenges/challenges.service.js';
 import type { Measure, Period } from '../challenges/challenge.entity.js';
 import { countRange, periodForWeek } from '../challenges/period.js';
 import { apiError } from '../common/errors.js';
-import { addDays, kstWeekStart } from '../common/kst.js';
+import { addDays, kstDate, kstWeekStart } from '../common/kst.js';
 import { WeeksService } from '../weeks/weeks.service.js';
 import { BattlesService } from '../battles/battles.service.js';
 import {
@@ -158,6 +158,7 @@ export class ReviewService {
         shortfall: !held && target > 0 ? Math.max(0, target - progress) : 0,
         outcome: p.outcome,
         archived: p.archived_at !== null,
+        archivedOn: p.archived_at ? kstDate(new Date(p.archived_at)) : null,
         choosable: isWeek && p.archived_at === null && canSubmit,
       };
     });

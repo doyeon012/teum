@@ -44,6 +44,12 @@ export class ReviewChallengeDto {
   outcome: Outcome | null;
   @ApiProperty({ description: '끝낸(보관한) 챌린지' }) archived: boolean;
   @ApiProperty({
+    nullable: true,
+    type: String,
+    description: "끝낸 날(KST 'YYYY-MM-DD'). 안 끝냈으면 null — 같은 이름 챌린지와 구분(#165)",
+  })
+  archivedOn: string | null;
+  @ApiProperty({
     description:
       "'다음 주로'·'여기까지'를 고를 수 있는지 — 주 챌린지이고 끝내지 않았고, 회고를 끝낼 수 있는 주(일요일부터 이번 주, 지난주)일 때만(달은 월 회고 ④)",
   })
@@ -62,7 +68,7 @@ export class ReviewDto {
   @ApiProperty({ nullable: true, type: Number, description: '그 주 틈. 주 행이 없으면 null' }) gapMinutes:
     number | null;
   @ApiProperty({
-    description: '의도대로 쓴 시간 = 그 주 기록을 겹침 합쳐 자른 분(틈을 넘으면 틈까지). 확정 뒤엔 filled_minutes',
+    description: '챌린지에 쓴 시간 = 그 주 기록을 겹침 합쳐 자른 분(틈을 넘으면 틈까지). 확정 뒤엔 filled_minutes',
   })
   usedMinutes: number;
   @ApiProperty({ nullable: true, type: Number, description: '기록 안 된 시간 = 틈 − 쓴 시간. 틈 없으면 null' })

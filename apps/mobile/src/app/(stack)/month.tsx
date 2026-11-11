@@ -74,14 +74,14 @@ export default function MonthScreen() {
       <ScrollView contentContainerStyle={styles.pad}>
         <View>
           <BackButton fallback="/challenges" />
-          <Text kind="title">{monthLabel(month)}엔 뭘 하고 싶어요?</Text>
+          <Text kind="title">{monthLabel(month)} 목표</Text>
           <Text kind="sub" color="inkSub">
-            문장만 써도 돼요. 챌린지와 이으면 시간이 쌓여요
+            문장으로 적고, 챌린지와 이으면 그 시간이 쌓여요
           </Text>
         </View>
 
-        {/* 1 그 달 목표 — 한 카드 안 목록 줄. 누르면 고치기 시트(지우기도 거기서) */}
-        <Section title="목표">
+        {/* 1 그 달 목표 — 한 카드 안 목록 줄. 누르면 고치기 시트(지우기도 거기서). 제목이 'N월 목표'라 칸 제목은 없음 */}
+        <Section>
           <Card style={styles.listCard}>
             {list.map((g, i) => (
               <ListRow
@@ -96,6 +96,11 @@ export default function MonthScreen() {
             ))}
             <ListRow first={list.length === 0} title="+ 목표" accent onPress={busy ? undefined : () => setEditing('new')} />
           </Card>
+          {list.length === 0 ? (
+            <Text kind="xs" color="inkSub">
+              예: 이직 서류 10곳 넣기 · 책 두 권 끝내기
+            </Text>
+          ) : null}
           {importable.length ? (
             <View style={styles.import}>
               <Text kind="xs" color="inkSub">

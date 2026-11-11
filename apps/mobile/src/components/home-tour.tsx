@@ -27,7 +27,7 @@ const STEPS: { key: Target; title: string; body: string }[] = [
   {
     key: 'dock',
     title: '아래 기록 바',
-    body: '챌린지를 고르고 +15분 · +30분. 오른쪽 ⋯ 에서 타이머를 켜거나 방금 끝난 걸 시각까지 넣어요.',
+    body: '챌린지를 고르고 +15분 · +30분. 오른쪽 ⋯ 에서 타이머를 켜거나 시작·끝 시각을 넣어 기록해요.',
   },
   {
     key: 'week',

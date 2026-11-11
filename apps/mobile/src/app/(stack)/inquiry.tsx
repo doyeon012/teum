@@ -61,7 +61,7 @@ export default function InquiryScreen() {
           <BackButton fallback="/settings" label="설정으로" />
           <Text kind="title">문의하기</Text>
           <Text kind="sub" color="inkSub">
-            막히는 거나 바라는 거 편하게 적어 주세요
+            안 되는 것 · 있었으면 하는 것
           </Text>
         </View>
 

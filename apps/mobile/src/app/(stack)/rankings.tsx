@@ -1,6 +1,6 @@
 // 30 순위(#124) — 채움률(채운 시간 ÷ 틈, 100%에서 멈춤). 범위: 친구(지금 같은 그룹 전부, 기본) · 그룹 하나. 이번 주(메인) · 이번 달 누적.
 // 위: 내 자리(몇 위 · % · 채운 시간/틈) — 숨겨도 나에게는 보임. 아래: 닉네임·%만, 같은 %면 같은 순위. 줄을 누르면 응원 4개(사람에게).
-// 확정 전엔 '집계 중'(월요일 낮 12시 확정). 쉬는 주면 '쉬어가는 중', 나뿐이면 초대 안내. 기록 시각·챌린지는 안 보임.
+// 확정 전엔 '집계 중'(월요일 낮 12시 확정). 쉬는 주면 '쉬어가는 중', 나뿐이면 순위 숫자 대신 내 채움만 + 초대 안내(#165 2차 — 혼자 '1위'는 뜻이 없어서). 기록 시각·챌린지는 안 보임.
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -70,11 +70,13 @@ export default function RankingsScreen() {
                 <View style={styles.me}>
                   <View style={styles.grow}>
                     <Text kind="sub" color="inkSub">
-                      내 순위
+                      {r.data.total < 2 ? '내 채움' : '내 순위'}
                     </Text>
-                    <Text kind="title2" num>
-                      {r.data.me.rank}위
-                    </Text>
+                    {r.data.total < 2 ? null : (
+                      <Text kind="title2" num>
+                        {r.data.me.rank}위
+                      </Text>
+                    )}
                   </View>
                   <Text kind="title2" color="teum" num>
                     {ratePct(r.data.me.rate)}

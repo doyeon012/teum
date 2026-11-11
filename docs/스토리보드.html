@@ -524,7 +524,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <p class="purpose"><b>목적:</b> 반복 시간표는 그대로 두고, 이번 주에만 다른 것(야근, 여행, 빠지는 모임)과 교대근무의 이번 주 근무표를 넣는다. 아래에서 올라오는 시트.</p>
     <ol class="items">
       <li><span class="n">1</span><div><b>이번 주 예외.</b> 블록을 이번 주만 늘리기·줄이기·빼기. 틈 변화를 옆에. <span class="tap">누르면 → 시간 수정 / 원래대로.</span></div></li>
-      <li><span class="n">2</span><div><b>추가 / 여행·휴가.</b> 이번 주에만 있는 일정, 여행은 날짜 범위로 한 번에(제주 금–일).</div></li>
+      <li><span class="n">2</span><div><b>추가 / 여행·휴가.</b> 이번 주에만 있는 일정, 여행은 날짜 범위로 한 번에(제주 금–일). 시각은 3번과 같은 시작–끝 15분 칸(24:00 까지, 11-11 #165).</div></li>
       <li><span class="n">3</span><div><b>근무표 (교대근무 유형만).</b> 요일마다 코드를 탭해서 돌린다(D → E → N → OFF). 근무 후 수면까지 자동 반영. 1분이면 끝.</div></li>
       <li><span class="n">4</span><div><b>바뀐 틈 미리보기.</b> <span class="tap">저장하면 → 6번 숫자가 바뀌고, 틈이 줄었으면 11번 목표 조정 제안.</span></div></li>
     </ol>
@@ -639,6 +639,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <p class="purpose"><b>목적:</b> 앱을 열면 바로 여기. 3초 안에 기록하고 닫는다. 홈에는 진행률, 기록 버튼, 제안 한 줄만.</p>
     <ol class="items">
       <li><span class="n">!</span><div><b>11-07 #131 바뀜.</b> 요약 한 카드(오늘 틈 · 이번 주 남은 · 연속 · 비는 시간 한 줄 띠) → 이번 주 진행 카드 → 탭 바로 위 고정 기록 줄 [챌린지 ▾] +15 +30 +60 ▶ + 작은 줄(방금 끝 · +5분)</div></li>
+      <li><span class="n">!</span><div><b>11-11 #165 바뀜.</b> 기록 줄 = [챌린지 ▾] +15 +30 ⋯. ⋯ 안은 '타이머 시작' · '시각 넣어 기록'(날 + 시작–끝 15분 칸, 처음 값은 끝 = 지금 · 길이 = 방금 끝 추정) — 길이 버튼은 바깥에만(+60 · 방금 끝을 ⋯ 에서 뺌). 횟수 챌린지는 ⋯ 에 +3회.</div></li>
       <li><span class="n">1</span><div><b>오늘 틈 + 연속 주.</b> 주간 틈에서 계산한 오늘 몫. 아래 작게 "6주 연속" (그 주에 기록이 하나라도 있으면 이어짐).</div></li>
       <li><span class="n">2</span><div><b>제안 한 줄.</b> 지금 틈 구간 + 그 구간에 "언제"로 걸린 챌린지. 일일 미션 역할을 하지만 실패가 없다. 알림으로는 보내지 않는다.</div></li>
       <li><span class="n">3</span><div><b>진행률.</b> 오늘 할 만한 것 3개만 위로, 나머지는 접힘. 그룹 챌린지는 기록하면 그룹 진행률도 같이 오른다(기록은 한 번). <span class="tap">카드를 누르면 → 이번 주 그 챌린지 기록 목록 → 하나 골라 10번.</span></div></li>
@@ -685,7 +686,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <p class="purpose"><b>목적:</b> "방금 끝"의 추정이 틀렸을 때 고친다. 홈을 벗어나지 않는 시트.</p>
     <ol class="items">
       <li><span class="n">1</span><div><b>챌린지 바꾸기.</b> 잘못 고르고 기록했을 때.</div></li>
-      <li><span class="n">2</span><div><b>시작·끝.</b> 휠 피커, 5분 단위. 끝을 바꾸면 길이가 따라 바뀐다.</div></li>
+      <li><span class="n">2</span><div><b>시작·끝.</b> 3번 시간표와 같은 고르기 — 시작 · 끝 버튼을 누르면 15분 칸 줄이 펼친다. 시작만 옮기면 끝은 그대로, 지금 뒤 칸은 없음. 횟수 기록은 끝 시각 하나 + 개수 (11-11 #165).</div></li>
       <li><span class="n">3</span><div><b>겹침 경고.</b> 같은 시간대 기록이 있으면 알려주고 저장은 막지 않는다 (기록 정합성).</div></li>
       <li><span class="n">4</span><div><b>삭제 / 저장.</b> 삭제는 시트 안에서 "한 번 더 누르면 삭제".</div></li>
     </ol>
@@ -939,7 +940,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
       <li>주중: 지금까지 기록으로 계산, "집계 중". 월요일 낮 12시 크론이 확정한 숫자(user_weeks)로 지난주 순위가 고정된다.</li>
       <li>쉬어가는 주: 순위에서 빠지고 "쉬어가는 중".</li>
       <li>설정 "순위에 안 나오기"를 켬: 남의 목록과 인원 수에서 빠진다. 내 자리(2)는 나에게만 보인다. 가족 그룹 같은 데서 쓰라고 둔다.</li>
-      <li>친구가 없음(그룹에 나 혼자): 내 자리(2)만, "같이 할 사람을 초대하면 순위가 생겨요" + 13번 초대 버튼.</li>
+      <li>친구가 없음(그룹에 나 혼자): 내 자리(2)는 순위 숫자 없이 '내 채움 %' · 틈 중 채움만(혼자 '1위'는 뜻이 없어서, 11-11 #165), "같이 할 사람을 초대하면 순위가 생겨요" + 13번 초대 버튼.</li>
       <li>알려진 약점: 기록은 본인이 누르므로 거짓 기록이 가능하다. 순위에 나오는 사람이 전부 아는 사이라 감수. 전체 순위를 열 때 틈 3시간 미만 제외·상위권 확인 절차를 같이 붙인다.</li>
     </ul></div>
   </div>
@@ -952,7 +953,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <div class="status"></div>
     <b style="font-size:16px">이번 주 돌아보기</b>
     <div class="el fill"><i class="m">1</i>
-      <div class="row"><span>의도대로 쓴 시간</span><b style="flex:none;white-space:nowrap">14h</b></div>
+      <div class="row"><span>챌린지에 쓴 시간</span><b style="flex:none;white-space:nowrap">14h</b></div>
       <div class="row"><span class="small">기록 안 된 시간</span><span class="small" style="flex:none;white-space:nowrap">12h 30m</span></div>
     </div>
     <div class="el"><i class="m">2</i>
@@ -983,7 +984,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
   <div class="notes">
     <p class="purpose"><b>목적:</b> 실패감 없이 한 주를 닫고, 쌓인 걸 보여주고, 다음 주로 잇는다.</p>
     <ol class="items">
-      <li><span class="n">1</span><div><b>의도대로 쓴 시간 / 기록 안 된 시간.</b> "흘려보낸"이라고 부르지 않는다(깜빡한 사람이 억울하지 않게).</div></li>
+      <li><span class="n">1</span><div><b>챌린지에 쓴 시간 / 기록 안 된 시간.</b> "흘려보낸"이라고 부르지 않는다(깜빡한 사람이 억울하지 않게). '의도대로 쓴 시간'은 처음 보는 말이라 바꿈(11-11 #165). 끝낸 챌린지는 이름 옆 '끝냄 · 11/10' — 같은 이름 새 챌린지와 구분.</div></li>
       <li><span class="n">2</span><div><b>카테고리별.</b> 챌린지 하나에 카테고리 하나라 합계가 맞다. 막대는 강조색 하나의 진하기로만 나누고, 카테고리는 아래 이름 글자로 구분한다(카테고리마다 색을 주지 않음).</div></li>
       <li><span class="n">3</span><div><b>챌린지 결과 — 사실만.</b> 다 채운 건 ✓, 못 채운 건 진행 바 옆 '다음 주로' 토글 하나 — 켜면 이어가고, 끄면(기본) 여기까지. 빨간색·"실패" 없음.</div></li>
       <li><span class="n">4</span><div><b>팀 결과.</b> 이겼든 졌든 "같이 ○% 채웠어요".</div></li>
@@ -1063,7 +1064,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
       <div class="row"><span>포트폴리오 완성</span><span style="flex:none;white-space:nowrap">11h · 끝냈어요 ✓</span></div>
       <div class="row"><span>건강 챙기기</span><span style="flex:none;white-space:nowrap">헬스 10회 · 검진 ✓</span></div>
     </div>
-    <b style="font-size:16px">11월엔 뭘 하고 싶어요?</b>
+    <b style="font-size:16px">11월 목표</b>
     <div class="el"><i class="m">2</i>
       <div>이직 서류 넣기</div>
       <div class="small">숫자 (선택) · 지원 10곳</div>
@@ -1086,7 +1087,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <p class="purpose"><b>목적:</b> 한 달 방향을 <b>추상적으로</b> 정한다. 구체적인 건 매주 일요일 챌린지에서. 월 목표 → 주 챌린지 두 층.</p>
     <ol class="items">
       <li><span class="n">1</span><div><b>지난달 돌아보기.</b> 월 목표마다 연결된 주 챌린지에서 쌓인 시간·횟수와 "끝냈어요". 사실만.</div></li>
-      <li><span class="n">2</span><div><b>월 목표.</b> 문장만 써도 된다. 숫자는 선택. 3~5개 권장(막지는 않음). 카테고리는 선택.</div></li>
+      <li><span class="n">2</span><div><b>월 목표.</b> 제목은 'N월 목표' + 사실 한 줄(말 거는 투 없음, 11-11 #165), 비어 있으면 예시 한 줄. 문장만 써도 된다. 숫자는 선택. 3~5개 권장(막지는 않음). 카테고리는 선택.</div></li>
       <li><span class="n">3</span><div><b>+ 목표.</b> 지난달 목표 중 이어갈 것을 불러올 수 있다.</div></li>
       <li><span class="n">4</span><div><b>첫 주로.</b> <span class="tap">누르면 → 다음 주 6번 → 8번.</span> 8번 위에 월 목표가 보이고 "이번 주엔 뭘 할까요?"로 연결.</div></li>
     </ol>
@@ -1202,7 +1203,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <div class="status"></div>
     <b style="font-size:16px">첫 주 돌아보기</b>
     <div class="el fill"><i class="m">1</i>
-      <div class="row"><span>의도대로 쓴 시간</span><b style="flex:none;white-space:nowrap">1h 15m</b></div>
+      <div class="row"><span>챌린지에 쓴 시간</span><b style="flex:none;white-space:nowrap">1h 15m</b></div>
       <div class="small">기록 3개 · 첫 주라 비교할 지난주는 없어요</div>
     </div>
     <div class="el"><i class="m">2</i>
@@ -1421,6 +1422,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
   <div class="notes">
     <p class="purpose"><b>목적:</b> 가족·여자친구가 쓰다가 막히면 카톡 대신 앱 안에서 말할 곳. 관리자는 27번에서 답한다.</p>
     <ol class="items">
+      <li><span class="n">!</span><div><b>11-11 #165.</b> 제목 아래 첫 줄은 '안 되는 것 · 있었으면 하는 것'(말 거는 투 없음).</div></li>
       <li><span class="n">1</span><div><b>종류 3개.</b> 안 돼요(고장) / 이런 게 있으면(제안) / 그 외. 관리자 쪽에서 나눠 보기용.</div></li>
       <li><span class="n">2</span><div><b>내용.</b> 글만. 사진 첨부는 MVP에 없다(저장 공간 0원).</div></li>
       <li><span class="n">3</span><div><b>같이 가는 정보.</b> 앱 버전·기기(iOS·안드로이드·웹)만. 기록 내용·시간표는 안 보낸다(공개 범위).</div></li>
