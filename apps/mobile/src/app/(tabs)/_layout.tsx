@@ -6,6 +6,7 @@ import { Redirect, Tabs } from 'expo-router';
 import { useEffect, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useTourTarget } from '@/components/home-tour';
 import { Pressable, Text } from '@/components/ui';
 import { startSyncLoop } from '@/lib/records';
 import { useSession } from '@/lib/session';
@@ -43,6 +44,7 @@ export default function TabsLayout() {
 // 탭 바: surface 바탕 + 위 1px line, 칸마다 44 이상, 켜진 탭은 accent 굵게. 노치 아래 안전 영역만큼 띄움.
 function TabBar({ state, navigateToTab, insets }: TabBarProps) {
   const c = usePalette();
+  const weekRef = useTourTarget('week'); // 첫 홈 둘러보기 4단계(#165)
   return (
     <View
       accessibilityRole="tablist"
@@ -52,20 +54,26 @@ function TabBar({ state, navigateToTab, insets }: TabBarProps) {
         const on = state.index === i;
         const title = TABS.find((t) => t.name === route.name)?.title ?? route.name;
         return (
-          <Pressable
+          <View
             key={route.key}
-            onPress={() => {
-              if (!on) navigateToTab(route.key);
-            }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={title}
-            style={styles.tab}
+            ref={route.name === 'week' ? weekRef : undefined}
+            collapsable={false}
+            style={styles.tabBox}
           >
-            <Text kind={on ? 'strong' : 'sub'} color={on ? 'accent' : 'inkSub'}>
-              {title}
-            </Text>
-          </Pressable>
+            <Pressable
+              onPress={() => {
+                if (!on) navigateToTab(route.key);
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={title}
+              style={styles.tab}
+            >
+              <Text kind={on ? 'strong' : 'sub'} color={on ? 'accent' : 'inkSub'}>
+                {title}
+              </Text>
+            </Pressable>
+          </View>
         );
       })}
     </View>
@@ -74,5 +82,6 @@ function TabBar({ state, navigateToTab, insets }: TabBarProps) {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
+  tabBox: { flex: 1 },
   tab: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', paddingVertical: space.s }, // 탭 바는 줄이지 않는다 — 엄지 자리(11-07 #131 뒤 도연 "너무 낮음")
 });

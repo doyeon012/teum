@@ -9,6 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/league';
 import { LookSheet } from '@/components/look-sheet';
 import { LinkCodeRow } from '@/components/settings-parts';
+import { resetTour } from '@/components/home-tour';
 import { BackButton, Card, IconTile, Pressable, Text } from '@/components/ui';
 import type { IconKey } from '@/lib/challenge-icon';
 import { FEATURES } from '@/lib/features';
@@ -77,6 +78,16 @@ export default function SettingsScreen() {
       value: `${LOOK_STYLES.find((x) => x.key === look.style)?.label ?? '정석'} · ${teum.label}`,
       swatch: teum[scheme],
       onPress: () => setLookOpen(true),
+    },
+    // 첫 홈 둘러보기 다시(#165) — 본 표시를 지우고 홈으로. 홈이 포커스될 때 다시 띄운다
+    {
+      icon: 'star',
+      title: '둘러보기 다시 보기',
+      value: '',
+      onPress: () => {
+        resetTour(me.id);
+        router.navigate('/today');
+      },
     },
     { icon: 'chat', title: '문의하기', value: '', go: '/inquiry' },
     ...(me.role === 'admin' ? [{ icon: 'wrench', title: '관리자', value: '', go: '/admin/users' } as Row] : []),

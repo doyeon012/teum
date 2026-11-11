@@ -1,8 +1,9 @@
 import { Redirect } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GoogleSignIn } from '@/components/google-sign-in';
+import { LoginIntro } from '@/components/login-intro';
 import { Button, Loading, Section, Text } from '@/components/ui';
 import { apiBaseUrl, getHealth } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -19,6 +20,36 @@ export default function Index() {
   if (status === 'in' && me && me.types === null) return <Redirect href="/types" />;
   if (status === 'in' && hasTimetable === false) return <Redirect href="/timetable" />;
   if (status === 'in' && hasTimetable) return <Redirect href="/today" />;
+
+  // 로그인 전(#165 첫인상) — 세 걸음 그림판 + 아래 구글 버튼. 연결 상태 줄은 개발 중이거나 실패했을 때만
+  if (status === 'out') {
+    return (
+      <SafeAreaView style={[styles.outScreen, { backgroundColor: c.bg }]}>
+        <ScrollView contentContainerStyle={styles.outScroll}>
+          <LoginIntro />
+        </ScrollView>
+        <View style={styles.outFoot}>
+          {notice ? (
+            <Text kind="sub" color="inkSub">
+              {notice}
+            </Text>
+          ) : null}
+          {/* 막힌 계정 등 실패는 notice 로 보인다 */}
+          <GoogleSignIn onIdToken={(t) => signIn(t).catch(() => undefined)} />
+          <Text kind="xs" color="inkSub" style={styles.center}>
+            처음이면 가입, 이미 있으면 로그인돼요
+          </Text>
+          {health.error ? (
+            <Loading error={health.error} onRetry={health.reload} />
+          ) : __DEV__ && health.data ? (
+            <Text kind="xs" color="inkSub" numberOfLines={1} style={styles.center}>
+              API 연결됨 · {health.data.version} · {apiBaseUrl}
+            </Text>
+          ) : null}
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
@@ -86,4 +117,8 @@ const styles = StyleSheet.create({
   hero: { gap: 2 },
   body: { gap: space.s, paddingTop: space.xs },
   row: { flexDirection: 'row', marginTop: space.xs },
+  outScreen: { flex: 1 },
+  outScroll: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.l },
+  outFoot: { paddingHorizontal: space.l, paddingBottom: space.l, paddingTop: space.s, gap: space.s },
+  center: { textAlign: 'center' },
 });
