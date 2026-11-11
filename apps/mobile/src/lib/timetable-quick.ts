@@ -16,10 +16,18 @@ export const sameSet = (a: number[], b: number[]) => a.length === b.length && a.
 export const presetOf = (days: number[]) => DAY_PRESETS.find((p) => sameSet(p.days, days))?.key ?? null;
 
 export const STEP = 15; // 시각 칸 = 15분
-// 시작 칸: 0:00 ~ 23:45
-export const startSlots = () => Array.from({ length: DAY / STEP }, (_, i) => i * STEP);
-// 끝 칸: 시작 15분 뒤 ~ 12시간 뒤(자정 넘으면 '다음 날'). 값은 시작 기준 끝 분(DAY 넘을 수 있음)
-export const endSlots = (start: number) => Array.from({ length: (12 * 60) / STEP }, (_, i) => start + (i + 1) * STEP);
+// 시작 칸: 0:00 ~ 23:45(until 이 있으면 그 앞까지 — 기록은 지금 앞, 이번 주만 다른 일정은 24:00 앞)
+export const startSlots = (until = DAY) =>
+  Array.from({ length: DAY / STEP }, (_, i) => i * STEP).filter((m) => m < until);
+// 끝 칸: 시작 뒤 15분 칸 ~ maxLen 뒤(자정 넘으면 '다음 날'). 값은 시작 기준 끝 분(DAY 넘을 수 있음)
+// 시작이 칸에 안 맞으면(기록 18:07) 다음 칸(18:15)부터. until 이 칸에 안 맞으면(지금 19:23) 그 값을 끝 칸으로 붙인다
+export function endSlots(start: number, maxLen = 12 * 60, until = Infinity): number[] {
+  const last = Math.min(start + maxLen, until);
+  const out: number[] = [];
+  for (let m = Math.floor(start / STEP) * STEP + STEP; m <= last; m += STEP) out.push(m);
+  if (Number.isFinite(until) && until > start && until <= start + maxLen && out.at(-1) !== until) out.push(until);
+  return out;
+}
 
 // 하루 통째 복사 — from 요일의 내 고정 일정을 to 요일들에 그대로. to 요일에 있던 내 고정 일정은 지우고 바꾼다(덮어쓰기).
 // 출퇴근(commute)도 내 일정이라 같이 옮긴다. 기본 생활(잠 · 식사 · 준비 · 쉬기)은 fixed 배열에 없다.

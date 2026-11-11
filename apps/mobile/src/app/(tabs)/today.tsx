@@ -1,5 +1,5 @@
 // 9 오늘(홈) — GET /today 한 장(화면별데이터 9번). 앱을 열면 바로 여기, 3초 안에 기록하고 닫는다.
-// (#147 시안 v2) 날짜 → 지금 틈 카드 → 지금 하기 좋은 것 4줄 → 오늘 기록(최근 3줄 + 전체 시트, #165) → 알림 한 줄(맨 아래). 아래 기록 줄: [챌린지 ▾] +15 +30 ⋯(방금 끝 · +60 · 타이머).
+// (#147 시안 v2) 날짜 → 지금 틈 카드 → 지금 하기 좋은 것 4줄 → 오늘 기록(최근 3줄 + 전체 시트, #165) → 알림 한 줄(맨 아래). 아래 기록 줄: [챌린지 ▾] +15 +30 ⋯(타이머 시작 · 시각 넣어 기록 — 길이 버튼은 바깥에만, #165 2차).
 // 오늘 틈 + 남은 틈 + 연속 → 제안 한 줄 → 진행 3개(+접힘) → 챌린지 고르기 → +5/+15/+30/+60 · 방금 끝(횟수면 +1/+2/+3) → 토스트 되돌리기.
 // 빈 상태(19번): 시간표 없음 → 3번, 챌린지 없음 → 챌린지 탭. 고치기(10번 시트)는 토스트 '고치기' 또는 진행 카드 → 이번 주 기록 목록 → 한 줄.
 // 타이머: 기록 카드 맨 아래 줄(▶ 타이머 / 진행 중 · 끝), 6시간 넘게 켜져 있으면 24번 시트. 켜져 있어도 +N분은 막지 않는다(10-26).
@@ -12,6 +12,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdjustSheet } from '@/components/adjust-sheet';
+import { RecordAtSheet } from '@/components/record-at-sheet';
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { minutesInPiece } from '@/lib/today-gaps';
 import { RestBanner } from '@/components/rest-week';
@@ -44,7 +45,7 @@ import { useSession } from '@/lib/session';
 import { useEdge, useLook, usePalette } from '@/lib/use-palette';
 import { useTheme } from '@/lib/theme-context';
 
-// 기록 줄 빠른 버튼 둘 + ⋯ 안에 하나 더(#147)
+// 기록 줄 빠른 버튼 둘(시간). 횟수는 +3회가 ⋯ 안에(#147)
 const timeOptions = (vals: readonly number[]) => vals.map((v) => ({ label: `+${v}분`, a11y: `${v}분`, value: v }));
 const COUNT_OPTIONS = [1, 2, 3].map((v) => ({ label: `+${v}회`, a11y: `${v}회`, value: v }));
 
@@ -88,6 +89,7 @@ export default function TodayScreen() {
   const [openCh, setOpenCh] = useState<TodayChallenge | null>(null); // 이번 주 기록 시트를 연 챌린지
   const [todayOpen, setTodayOpen] = useState(false); // 오늘 기록 시트
   const [moreOpen, setMoreOpen] = useState(false); // 기록 줄 ⋯
+  const [atOpen, setAtOpen] = useState(false); // ⋯ → 시각 넣어 기록
   const [editing, setEditing] = useState<RecordItem | null>(null); // 10번 시트
   const [listKey, setListKey] = useState(0); // 저장·삭제 뒤 펼친 목록 다시
   const [staleManual, setStaleManual] = useState<{ id: string; elapsed: number } | null>(null); // '끝'을 눌렀는데 6시간 넘음 → 24번
@@ -175,7 +177,10 @@ export default function TodayScreen() {
   const resting = d.isRest === true; // 옛 캐시(오프라인)엔 칸이 없을 수 있어서
   const shown = resting ? d.challenges.filter((x) => x.period !== 'week') : d.challenges;
 
-  const record = async (body: { minutes?: number; qty?: number }, ch: TodayChallenge | undefined = current) => {
+  const record = async (
+    body: { minutes?: number; qty?: number; startedAt?: string; endedAt?: string },
+    ch: TodayChallenge | undefined = current,
+  ) => {
     if (!ch || busyRef.current) return;
     const current = ch;
     busyRef.current = true;
@@ -198,10 +203,11 @@ export default function TodayScreen() {
       const isCountNow = current.measure !== 'time' || current.isHabit;
       const label = isCountNow ? `${res.record.qty}회` : minutesKo(res.record.minutes); // 서버가 저장한 값으로(방금 끝 추정과 어긋나지 않게)
       // 지금이 틈 밖이면 '채움'엔 안 들어간다 — 기록은 됐는데 홈 숫자가 0인 이유를 바로(#163). 시간 기록만(횟수는 채움 자체가 없음)
-      const outside = !isCountNow && !nowPiece.stale && !nowPiece.cur && (today.data?.todayGapMinutes ?? 0) > 0;
+      const timed = body.startedAt !== undefined; // 시각 넣어 기록 — 지금 틈 기준 안내는 안 맞아서 뺀다
+      const outside = !timed && !isCountNow && !nowPiece.stale && !nowPiece.cur && (today.data?.todayGapMinutes ?? 0) > 0;
       // 일부만 틈 안이면 그 분만(#165 한 바퀴 — 15분 기록했는데 홈엔 '14분 채움'이라 헷갈렸음)
       const inside =
-        !isCountNow && nowPiece.cur && today.data
+        !timed && !isCountNow && nowPiece.cur && today.data
           ? minutesInPiece(res.record.startedAt, res.record.endedAt, nowPiece.cur, today.data.date)
           : null;
       const partial = inside !== null && inside > 0 && inside < res.record.minutes;
@@ -344,7 +350,6 @@ export default function TodayScreen() {
   };
 
   const isCount = current && isCountCh(current);
-  const justEnded = current && !isCount ? `방금 끝 · ${minutesKo(current.estimateMinutes)}` : null;
   const quick = current
     ? isCount
       ? current.isHabit
@@ -559,11 +564,11 @@ export default function TodayScreen() {
                 </Pressable>
               ))
             : null}
-          {current && (quick.length > 2 || justEnded || (!d.timer && !isCount)) ? (
+          {current && (!isCount || quick.length > 2) ? (
             <Pressable
               onPress={() => setMoreOpen(true)}
               accessibilityRole="button"
-              accessibilityLabel="방금 끝 · 타이머 · 더 기록"
+              accessibilityLabel={isCount ? '더 기록' : '타이머 · 시각 넣어 기록'}
               style={[styles.more, { backgroundColor: c.soft }]}
             >
               <Text kind="strong" aria-hidden>
@@ -579,18 +584,9 @@ export default function TodayScreen() {
         ) : null}
       </View>
 
-      {/* ⋯ — 방금 끝 · 남은 빠른 단위 · 타이머 */}
+      {/* ⋯ — 시간: 타이머 시작 · 시각 넣어 기록(길이 버튼은 바깥 +15 · +30 만) / 횟수: 남은 빠른 단위 */}
       <Sheet open={moreOpen && !!current} onClose={() => setMoreOpen(false)} title={current?.name ?? ''}>
-        {justEnded ? (
-          <SheetLine
-            label={`${justEnded} 기록`}
-            onPress={() => {
-              setMoreOpen(false);
-              void record({});
-            }}
-          />
-        ) : null}
-        {quick.slice(2).map((o) => (
+        {(isCount ? quick.slice(2) : []).map((o) => (
           <SheetLine
             key={o.label}
             label={`${o.a11y} 기록`}
@@ -609,7 +605,29 @@ export default function TodayScreen() {
             }}
           />
         ) : null}
+        {current && !isCount ? (
+          <SheetLine
+            label="시각 넣어 기록"
+            onPress={() => {
+              setMoreOpen(false);
+              setAtOpen(true);
+            }}
+          />
+        ) : null}
       </Sheet>
+      {atOpen && current ? (
+        <RecordAtSheet
+          challenge={current}
+          today={d.date}
+          weekStart={d.weekStart}
+          busy={busy}
+          onClose={() => setAtOpen(false)}
+          onSave={(startedAt, endedAt) => {
+            setAtOpen(false);
+            void record({ startedAt, endedAt });
+          }}
+        />
+      ) : null}
 
       {/* 오늘 기록 시트 — 줄 누르면 10번 */}
       <Sheet open={todayOpen} onClose={() => setTodayOpen(false)} title="오늘 기록">

@@ -1,5 +1,5 @@
 // 15 주말 회고 · 20 첫 주 회고 — GET /weeks/{w}/review 한 장(화면별데이터 15·20). 첫 주는 같은 화면에서 칸만 숨긴다.
-// 의도대로 쓴 시간 · 기록 안 된 시간 → 카테고리 막대 → 챌린지 결과(다음 주로 / 여기까지) → 쌓인 것 · 연속 → '다음 주 틈 보기'(6번).
+// 챌린지에 쓴 시간 · 기록 안 된 시간 → 카테고리 막대 → 챌린지 결과(다음 주로 / 여기까지) → 쌓인 것 · 연속 → '다음 주 틈 보기'(6번).
 // 문구 원칙: "흘려보낸"·"실패"·빨강 없음. 확정 전(월 12:00 전)엔 '바뀔 수 있어요'. 팀 결과(#43) 카드. 월 마지막 주면 월 회고 + 다음 달 목표(17번) 카드(#37).
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -19,6 +19,8 @@ import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 
 type Outcome = 'carry' | 'stop';
+
+const shortDate = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 
 export default function ReviewScreen() {
   const c = usePalette();
@@ -85,14 +87,14 @@ export default function ReviewScreen() {
           </Text>
         </View>
 
-        {/* 1 의도대로 쓴 시간 · 기록 안 된 시간(첫 주는 뺌) — 이 화면에서 하나만 크게 */}
+        {/* 1 챌린지에 쓴 시간('의도대로 쓴 시간'은 처음 보는 말이라 #165 2차) · 기록 안 된 시간(첫 주는 뺌) — 이 화면에서 하나만 크게 */}
         <Card>
           {d.isRest ? (
             <Text kind="strong">쉬어간 주예요 · 연속은 그대로예요</Text>
           ) : null}
           <View>
             <Text kind="sub" color="inkSub">
-              의도대로 쓴 시간
+              챌린지에 쓴 시간
             </Text>
             <Text kind="hero" num>
               {minutesKo(d.usedMinutes)}
@@ -217,6 +219,12 @@ function ResultRow({
       <View style={styles.catHead}>
         <Text kind="strong" numberOfLines={1} style={styles.grow}>
           {ch.name}
+          {/* 끝낸 챌린지 — 같은 이름 새 챌린지와 나란히 나와도 구분되게 이름 옆에(#165 2차) */}
+          {ch.archived ? (
+            <Text kind="xs" color="inkSub" num>
+              {`  끝냄${ch.archivedOn ? ` · ${shortDate(ch.archivedOn)}` : ''}`}
+            </Text>
+          ) : null}
         </Text>
         <Text kind="sub" color={ch.achievedRate !== null && ch.achievedRate >= 1 ? 'teum' : 'inkSub'} num>
           {resultLine(ch, minutesKo)}
@@ -241,11 +249,6 @@ function ResultRow({
       {adjustLine(ch, minutesKo) ? (
         <Text kind="xs" color="inkSub" num>
           {adjustLine(ch, minutesKo)}
-        </Text>
-      ) : null}
-      {ch.archived ? (
-        <Text kind="xs" color="inkSub">
-          끝낸 챌린지
         </Text>
       ) : null}
     </View>

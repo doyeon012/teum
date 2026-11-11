@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, Chip, Pressable, Section, Sheet, Text, TimeStepper } from '@/components/ui';
+import { TimeRangePick } from '@/components/time-range-pick';
+import { Button, Chip, Pressable, Section, Sheet, Text } from '@/components/ui';
 import { ApiError, putWeekExceptions, type Week, type WeekException } from '@/lib/api';
 import { space } from '@/lib/theme';
 import { addDaysIso } from '@/lib/review';
@@ -135,11 +136,18 @@ export function WeekExceptionsSheet({
           <Chip label="하루 종일" on={allDay} onPress={() => setAllDay((v) => !v)} />
         </View>
       </Section>
+      {/* 시간표와 같은 시각 고르기(#165 2차) — 하루 안만(24:00 까지) */}
       {!allDay ? (
-        <>
-          <TimeStepper label="시작" value={start} onChange={setStart} />
-          <TimeStepper label="끝" value={end} onChange={setEnd} />
-        </>
+        <TimeRangePick
+          start={start}
+          end={end}
+          until={1440}
+          dayEnd
+          onChange={(s2, e2) => {
+            setStart(s2);
+            setEnd(e2);
+          }}
+        />
       ) : null}
       <Section title="이름">
         <View style={styles.row}>

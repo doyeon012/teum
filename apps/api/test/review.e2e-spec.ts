@@ -272,4 +272,12 @@ describe('/v1/weeks/{week}/review · /v1/internal/periods/finalize', () => {
     expect(done).toMatchObject({ firstWeek: true, streak: 1, bestStreak: 1, advice: '다 채웠어요. 다음 주엔 조금 올려볼까요?' });
     expect(done.challenges[0]).toMatchObject({ achievedRate: 1, shortfall: 0 });
   });
+
+  it('끝낸 챌린지: archivedOn = 끝낸 날(KST) — 같은 이름 챌린지와 구분(#165 2차)', async () => {
+    // KST 밤 11시 반 = UTC 로는 그날 오후 → KST 날짜로 나와야 함
+    await db.query('UPDATE challenges SET archived_at = $1 WHERE id = $2', [kst(addDays(W, 3), '23:30'), ids.cote]);
+    const r = (await http().get(`/v1/weeks/${W}/review`).set(auth(gina)).expect(200)).body;
+    expect(r.challenges.find((c: { id: string }) => c.id === ids.cote)).toMatchObject({ archived: true, archivedOn: addDays(W, 3), choosable: false });
+    expect(r.challenges.find((c: { id: string }) => c.id === ids.read)).toMatchObject({ archived: false, archivedOn: null });
+  });
 });
