@@ -19,6 +19,7 @@ import { TimerRow } from '@/components/timer-row';
 import { HomeNowList, isCountCh, soft } from '@/components/home-now-list';
 import { TodayNow, useNowPiece } from '@/components/today-now';
 import { TimerStaleSheet } from '@/components/timer-stale-sheet';
+import { HomeTour, tourSeen, useTourTarget } from '@/components/home-tour';
 import { Chip, Empty, Loading, Pressable, Sheet, Text, Toast } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import {
@@ -67,6 +68,17 @@ export default function TodayScreen() {
   const { quickValues } = useTheme(); // 빠른 기록 단위(#155)
   const { me } = useSession(); // 머리 둘째 줄 닉네임(#163)
   const today = useApi((signal) => getToday(signal));
+  // 첫 홈 둘러보기(#165) — 챌린지가 있는 홈에 처음 왔을 때 한 번. 설정에서 '다시 보기'를 누르고 오면 다시(포커스마다 확인)
+  const nowRef = useTourTarget('now');
+  const pickRef = useTourTarget('pick');
+  const dockRef = useTourTarget('dock');
+  const [tourOn, setTourOn] = useState(false);
+  const tourReady = !!me && !!today.data && !today.data.empty && today.data.challenges.length > 0;
+  useFocusEffect(
+    useCallback(() => {
+      if (tourReady && me && !tourSeen(me.id)) setTourOn(true);
+    }, [tourReady, me]),
+  );
   const [picked, setPicked] = useState<string | null>(null); // 고른 챌린지(없으면 마지막 기록 것)
   const [pickOpen, setPickOpen] = useState(false); // 기록 줄의 챌린지 고르기 펼침
   const [busy, setBusy] = useState(false);
@@ -402,7 +414,9 @@ export default function TodayScreen() {
           <HomeHead date={d.date} nickname={me?.nickname ?? ''} streak={d.streakWeeks} />
 
           {/* 1 지금 틈 — 주인공 */}
-          <TodayNow pieces={d.todayPieces ?? []} todayGapMinutes={d.todayGapMinutes ?? 0} now={nowPiece} />
+          <View ref={nowRef} collapsable={false}>
+            <TodayNow pieces={d.todayPieces ?? []} todayGapMinutes={d.todayGapMinutes ?? 0} now={nowPiece} />
+          </View>
 
           {/* 2 지금 하기 좋은 것 — 4줄, 다 채운 건 빼고. 나머지는 챌린지 탭 */}
           <View style={styles.secHead}>
@@ -415,15 +429,17 @@ export default function TodayScreen() {
               </Text>
             </Pressable>
           </View>
-          <HomeNowList
-            picks={picks}
-            quick={quickValues[0]}
-            nowBundle={nowPiece.cur?.bundle ?? null}
-            top={resting ? <RestBanner onChanged={today.reload} /> : null}
-            busy={busy}
-            onAdd={(ch) => void record(isCountCh(ch) ? { qty: 1 } : { minutes: quickValues[0] }, ch)}
-            onOpen={setOpenCh}
-          />
+          <View ref={pickRef} collapsable={false}>
+            <HomeNowList
+              picks={picks}
+              quick={quickValues[0]}
+              nowBundle={nowPiece.cur?.bundle ?? null}
+              top={resting ? <RestBanner onChanged={today.reload} /> : null}
+              busy={busy}
+              onAdd={(ch) => void record(isCountCh(ch) ? { qty: 1 } : { minutes: quickValues[0] }, ch)}
+              onOpen={setOpenCh}
+            />
+          </View>
 
           {/* 3 오늘 기록 — 최근 3줄을 바로(줄 누르면 10번), 넘치면 '전체 ›' 시트. 홈 아래가 비어 보이던 것(#165, 11-10 도연).
               없으면 아래 기록 줄을 가리키는 한 줄 */}
@@ -483,7 +499,7 @@ export default function TodayScreen() {
       </View>
 
       {/* 기록 줄 — 탭 바로 위에 뜬 카드(#147). [챌린지 ▾] +15 +30 ⋯. 타이머가 켜져 있으면 그 줄이 맨 위 */}
-      <View style={[styles.dock, { backgroundColor: c.surface }]}>
+      <View ref={dockRef} collapsable={false} style={[styles.dock, { backgroundColor: c.surface }]}>
         {d.timer ? (
           <TimerRow
             timer={d.timer}
@@ -661,6 +677,7 @@ export default function TodayScreen() {
           onDone={afterStale}
         />
       ) : null}
+      {tourOn && me ? <HomeTour userId={me.id} onDone={() => setTourOn(false)} /> : null}
     </SafeAreaView>
   );
 }
@@ -733,6 +750,7 @@ function RecordsList({
 function HomeHead({ date, nickname, streak }: { date: string; nickname: string; streak: number }) {
   const c = usePalette();
   const edge = useEdge();
+  const gearRef = useTourTarget('gear');
   return (
     <View style={styles.head}>
       <View style={styles.grow}>
@@ -748,15 +766,17 @@ function HomeHead({ date, nickname, streak }: { date: string; nickname: string; 
           ) : null}
         </Text>
       </View>
-      <Pressable
-        onPress={() => router.push('/settings')}
-        accessibilityRole="button"
-        accessibilityLabel="설정"
-        hitSlop={6}
-        style={[styles.gear, edge, { backgroundColor: c.surface }]}
-      >
-        <GearIcon color={c.ink} />
-      </Pressable>
+      <View ref={gearRef} collapsable={false}>
+        <Pressable
+          onPress={() => router.push('/settings')}
+          accessibilityRole="button"
+          accessibilityLabel="설정"
+          hitSlop={6}
+          style={[styles.gear, edge, { backgroundColor: c.surface }]}
+        >
+          <GearIcon color={c.ink} />
+        </Pressable>
+      </View>
     </View>
   );
 }
