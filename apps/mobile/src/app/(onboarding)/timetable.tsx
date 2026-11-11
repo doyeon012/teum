@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SetupSteps } from '@/components/setup-steps';
 import { TimetableGrid } from '@/components/timetable-grid';
 import { TimetableListSheet } from '@/components/timetable-list-sheet';
 import { ShiftCodesSheet } from '@/components/shift-codes-sheet';
@@ -300,6 +301,8 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <View style={styles.top}>
+        {/* 처음 설정 2/2(#165 첫인상) — 유형 화면에서 이어짐. 이미 시간표가 있으면(고치기) 안 보임 */}
+        {!current ? <SetupSteps step={1} /> : null}
         <View style={styles.titleRow}>
           <Text kind="title" style={styles.grow}>
             내 시간표
