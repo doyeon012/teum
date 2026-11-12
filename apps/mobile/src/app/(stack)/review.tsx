@@ -1,5 +1,5 @@
 // 15 주말 회고 · 20 첫 주 회고 — GET /weeks/{w}/review 한 장(화면별데이터 15·20). 첫 주는 같은 화면에서 칸만 숨긴다.
-// 챌린지에 쓴 시간 · 기록 안 된 시간 → 카테고리 막대 → 챌린지 결과(다음 주로 / 여기까지) → 쌓인 것 · 연속 → '다음 주 틈 보기'(6번).
+// 챌린지에 쓴 시간 · 기록 안 된 시간 → 카테고리 막대 → 챌린지 결과 → 다음 주에도(칩, 켠 것 = 이어가기) → 쌓인 것 · 연속 → '다음 주 틈 보기'(6번).
 // 문구 원칙: "흘려보낸"·"실패"·빨강 없음. 확정 전(월 12:00 전)엔 '바뀔 수 있어요'. 팀 결과(#43) 카드. 월 마지막 주면 월 회고 + 다음 달 목표(17번) 카드(#37).
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -133,17 +133,33 @@ export default function ReviewScreen() {
         {weekChallenges.length || monthChallenges.length ? (
           <Section title="챌린지">
             {weekChallenges.map((ch, i) => (
-              <ResultRow
-                key={ch.id}
-                ch={ch}
-                first={i === 0}
-                choice={choices[ch.id]}
-                onChoose={(o) => setPicked((cur) => ({ ...cur, [ch.id]: o }))}
-              />
+              <ResultRow key={ch.id} ch={ch} first={i === 0} />
             ))}
             {monthChallenges.map((ch, i) => (
               <ResultRow key={ch.id} ch={ch} first={i === 0 && !weekChallenges.length} />
             ))}
+          </Section>
+        ) : null}
+
+        {/* 4 다음 주에도 — 줄마다 붙던 '다음 주로' 상자 대신 칩 한 줄(11-12 도연 '이 박스가 이상해'). 켠 것 = 이어가기, 끈 것 = 여기까지 */}
+        {weekChallenges.some((ch) => ch.choosable) ? (
+          <Section title="다음 주에도">
+            <View style={styles.chips}>
+              {weekChallenges
+                .filter((ch) => ch.choosable)
+                .map((ch) => (
+                  <Chip
+                    key={ch.id}
+                    small
+                    label={ch.name}
+                    on={choices[ch.id] === 'carry'}
+                    onPress={() =>
+                      setPicked((cur) => ({ ...cur, [ch.id]: choices[ch.id] === 'carry' ? 'stop' : 'carry' }))
+                    }
+                    accessibilityLabel={`${ch.name} 다음 주에도 ${choices[ch.id] === 'carry' ? '켜짐' : '꺼짐'}`}
+                  />
+                ))}
+            </View>
           </Section>
         ) : null}
 
@@ -198,18 +214,8 @@ export default function ReviewScreen() {
   );
 }
 
-// 결과 한 줄 + (주 챌린지면) 다음 주로 / 여기까지
-function ResultRow({
-  ch,
-  first,
-  choice,
-  onChoose,
-}: {
-  ch: ReviewChallenge;
-  first?: boolean;
-  choice?: Outcome;
-  onChoose?: (o: Outcome) => void;
-}) {
+// 결과 한 줄 — 이름 · 결과 + 못 채웠으면 진행 바. '다음 주에도'는 아래 칸에서 한 번에
+function ResultRow({ ch, first }: { ch: ReviewChallenge; first?: boolean }) {
   const c = usePalette();
   return (
     <View style={[styles.result, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
@@ -227,20 +233,9 @@ function ResultRow({
           {resultLine(ch, minutesKo)}
         </Text>
       </View>
-      {/* 진행 바 + (주 챌린지면) '다음 주로' 토글 한 줄 — 칩 두 개를 줄마다 늘어놓지 않게(#133 점검). 끄면 '이번 주는 여기까지' */}
-      {(ch.achievedRate !== null && ch.achievedRate < 1) || (ch.choosable && onChoose) ? (
-        <View style={styles.resultBar}>
-          <View style={styles.grow} accessible={false} importantForAccessibility="no-hide-descendants">
-            {ch.achievedRate !== null && ch.achievedRate < 1 ? <ProgressBar ratio={ch.achievedRate} /> : null}
-          </View>
-          {ch.choosable && onChoose ? (
-            <Chip
-              label={choice === 'carry' ? '다음 주로 ✓' : '다음 주로'}
-              on={choice === 'carry'}
-              onPress={() => onChoose(choice === 'carry' ? 'stop' : 'carry')}
-              accessibilityLabel={`${ch.name} 다음 주로 이어가기 ${choice === 'carry' ? '켜짐' : '꺼짐'}`}
-            />
-          ) : null}
+      {ch.achievedRate !== null && ch.achievedRate < 1 ? (
+        <View accessible={false} importantForAccessibility="no-hide-descendants">
+          <ProgressBar ratio={ch.achievedRate} />
         </View>
       ) : null}
       {adjustLine(ch, minutesKo) ? (
@@ -253,9 +248,8 @@ function ResultRow({
 }
 
 const styles = StyleSheet.create({
-  resultBar: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: 96, gap: space.xl },
+  pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.l }, // 다른 화면과 같은 위 여백 · 짧으면 스크롤 없게(11-12)
   catRow: { gap: space.xs, paddingVertical: space.s },
   catHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   grow: { flex: 1 },
