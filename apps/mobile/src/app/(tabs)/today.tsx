@@ -25,6 +25,7 @@ import { Button, Empty, Loading, Pressable, ScreenHeader, Sheet, Text, Toast } f
 import { ApiError, getRankings } from '@/lib/api';
 import { LeagueTile, StreakTile, WeekTile } from '@/components/home-tiles';
 import { dayIndex } from '@/lib/week-view';
+import { successFeel, tapFeel } from '@/lib/haptics';
 import {
   createRecord,
   deleteRecord,
@@ -74,6 +75,7 @@ export default function TodayScreen() {
   // 첫 홈 둘러보기(#165) — 챌린지가 있는 홈에 처음 왔을 때 한 번. 설정에서 '다시 보기'를 누르고 오면 다시(포커스마다 확인)
   const nowRef = useTourTarget('now');
   const pickRef = useTourTarget('pick');
+  const weekTileRef = useTourTarget('week'); // 둘러보기 '이번 주' — 탭에서 빠져 홈 카드로(11-12)
   const [tourOn, setTourOn] = useState(false);
   const tourReady = !!me && !!today.data && !today.data.empty && today.data.challenges.length > 0;
   useFocusEffect(
@@ -82,6 +84,9 @@ export default function TodayScreen() {
     }, [tourReady, me]),
   );
   const [busy, setBusy] = useState(false);
+  const [cheer, setCheer] = useState(0); // 목표를 채운 순간 +1 → 지금 틈 링이 한 번 튐(11-12 손맛)
+  const [passed, setPassed] = useState<string | null>(null); // 방금 앞지른 친구 — 리그 칸이 잠깐 강조(11-12 손맛)
+  const myRank = useRef<number | null>(null);
   const busyRef = useRef(false); // 두 번 탭이 같은 렌더 안에 들어와도 한 번만(리뷰 10-26)
   const [toast, setToast] = useState<{ text: string; recordId: string | null; pendingId?: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -101,6 +106,23 @@ export default function TodayScreen() {
   // 오늘 기록 한 줄(#147) — /today 를 다시 읽을 때마다 같이
   const recs = useApi((signal) => getRecords('current', undefined, signal), [listKey, today.data?.fetchedAt]);
   const league = useApi((signal) => getRankings({ scope: 'friends', period: 'week' }, signal), [today.data?.fetchedAt]); // 홈 친구 리그 한 줄(11-12)
+  // 친구를 앞지르면(순위가 올라가면) 앞지른 사람 이름을 5초 동안 리그 칸에(11-12 손맛). 첫 로드는 비교만 저장
+  useEffect(() => {
+    const r = league.data;
+    if (!r || r.total < 2 || r.me.resting) return;
+    const now = r.me.rank;
+    const before = myRank.current;
+    myRank.current = now;
+    if (before === null || now === null || now >= before) return;
+    const below = r.items.find((x) => !x.isMe && x.rank === now + 1);
+    setPassed(below?.nickname ?? '');
+    successFeel();
+  }, [league.data]);
+  useEffect(() => {
+    if (passed === null) return;
+    const t = setTimeout(() => setPassed(null), 5000);
+    return () => clearTimeout(t);
+  }, [passed]);
   // 올리기 전 기록 수(⏳). 다 올라가 0 이 되면 서버 숫자로 다시. 뒤에서 거절된 기록은 한 줄로 알림(23번, #25)
   const pending = useSyncExternalStore(subscribeQueue, pendingRecords, pendingRecords);
   const wasPending = useRef(pending);
@@ -206,8 +228,16 @@ export default function TodayScreen() {
           ? minutesInPiece(res.record.startedAt, res.record.endedAt, nowPiece.cur, today.data.date)
           : null;
       const partial = inside !== null && inside > 0 && inside < res.record.minutes;
+      // 손맛(11-12): 기록마다 가벼운 진동, 이번 주 목표를 이 기록으로 넘으면 성공 진동 + 링 튐 + 토스트 앞머리
+      const amount = isCountNow ? res.record.qty : res.record.minutes;
+      const reached =
+        !!current.target && current.progress < current.target && current.progress + amount >= current.target;
+      if (reached) {
+        successFeel();
+        setCheer((n) => n + 1);
+      } else tapFeel();
       setToast({
-        text: `${current.name} ${label} 기록했어요${outside ? ' · 틈 밖이라 채움 제외' : ''}${partial ? ` · 틈 안에는 ${minutesKo(inside)}만 들어가요` : ''}${overlap ? ' · 겹친 기록 있음' : ''}${late ? ' · 확정된 주라 점수 제외' : ''}`,
+        text: `${reached ? `${current.name} 이번 주 목표 완료 · ` : ''}${current.name} ${label} 기록했어요${outside ? ' · 틈 밖이라 채움 제외' : ''}${partial ? ` · 틈 안에는 ${minutesKo(inside)}만 들어가요` : ''}${overlap ? ' · 겹친 기록 있음' : ''}${late ? ' · 확정된 주라 점수 제외' : ''}`,
         recordId: res.record.id,
       });
       reload();
@@ -410,7 +440,12 @@ export default function TodayScreen() {
 
           {/* 1 지금 틈 — 주인공 */}
           <View ref={nowRef} collapsable={false}>
-            <TodayNow pieces={d.todayPieces ?? []} todayGapMinutes={d.todayGapMinutes ?? 0} now={nowPiece} />
+            <TodayNow
+              pieces={d.todayPieces ?? []}
+              todayGapMinutes={d.todayGapMinutes ?? 0}
+              now={nowPiece}
+              pulseKey={cheer}
+            />
           </View>
 
           {/* 켜진 타이머 — 아래 기록 바가 없어져서(11-12) 지금 틈 카드 바로 밑에 한 줄 */}
@@ -432,7 +467,7 @@ export default function TodayScreen() {
 
           {/* 2 작은 카드 두 칸(11-12 도연 시안 A — 애플 피트니스 '요약') — [이번 주] [친구 리그 또는 연속]. 누르면 그 탭 */}
           {d.weekFilledMinutes && d.weekGapMinutes !== null ? (
-            <View style={styles.tiles}>
+            <View ref={weekTileRef} collapsable={false} style={styles.tiles}>
               <WeekTile
                 filled={d.weekFilledMinutes}
                 gapMinutes={d.weekGapMinutes}
@@ -440,7 +475,7 @@ export default function TodayScreen() {
                 onPress={() => router.navigate('/week')}
               />
               {league.data && league.data.total >= 2 && !league.data.me.resting ? (
-                <LeagueTile data={league.data} onPress={() => router.navigate('/groups')} />
+                <LeagueTile data={league.data} passed={passed} onPress={() => router.navigate('/groups')} />
               ) : (
                 <StreakTile weeks={d.streakWeeks} onPress={() => router.navigate('/week')} />
               )}

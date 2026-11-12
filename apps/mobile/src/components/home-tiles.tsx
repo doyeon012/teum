@@ -19,7 +19,9 @@ function Tile({
   label,
   onPress,
   children,
+  glow,
 }: {
+  glow?: boolean; // 잠깐 강조(친구 앞지름) — 바탕만 옅은 강조색으로, 0.2초 전환
   title: string;
   big: string;
   bigTail?: string;
@@ -29,9 +31,10 @@ function Tile({
   onPress: () => void;
   children?: React.ReactNode;
 }) {
+  const c = usePalette();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.tileWrap}>
-      <Card style={styles.tile}>
+      <Card style={[styles.tile, glow ? { backgroundColor: `${c.teum}26` } : null]}>
         <View style={styles.head}>
           <Text kind="strong" style={styles.grow} numberOfLines={1}>
             {title}
@@ -100,25 +103,37 @@ export function WeekTile({
 }
 
 // 친구 리그 — 'n위 / N명' · 앞 사람까지 %p · 게이지
-export function LeagueTile({ data, onPress }: { data: Ranking; onPress: () => void }) {
+export function LeagueTile({
+  data,
+  passed,
+  onPress,
+}: {
+  data: Ranking;
+  passed?: string | null; // 방금 앞지른 친구(5초) — 아랫줄이 '○○ 앞지름'으로 바뀌고 칸이 강조
+  onPress: () => void;
+}) {
   const c = usePalette();
   const next = nextTarget(data.items, data.me);
   const nobody = nobodyFilled(data.items);
   const me = data.me;
   const ranked = !nobody && me.rank !== null;
-  const sub = next
-    ? `${next.rank}위까지 ${next.gapPt}%p`
-    : ranked && me.rank === 1
-      ? `내 채움 ${ratePct(me.rate)}`
-      : nobody
-        ? '모두 1% 미만'
-        : `내 채움 ${ratePct(me.rate)}`;
+  const sub =
+    passed !== null && passed !== undefined
+      ? `${passed ? `${passed} ` : ''}앞지름`
+      : next
+        ? `${next.rank}위까지 ${next.gapPt}%p`
+        : ranked && me.rank === 1
+          ? `내 채움 ${ratePct(me.rate)}`
+          : nobody
+            ? '모두 1% 미만'
+            : `내 채움 ${ratePct(me.rate)}`;
   return (
     <Tile
       title="친구 리그"
       big={ranked ? `${me.rank}위` : ratePct(me.rate)}
       bigTail={` / ${data.total}명`}
       teum
+      glow={passed !== null && passed !== undefined}
       sub={sub}
       label={`친구 리그 ${ranked ? `${me.rank}위` : ratePct(me.rate)}, ${data.total}명 중, ${sub}`}
       onPress={onPress}

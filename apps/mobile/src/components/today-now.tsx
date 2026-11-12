@@ -33,10 +33,12 @@ export function TodayNow({
   pieces,
   todayGapMinutes,
   now,
+  pulseKey,
 }: {
   pieces: Piece[];
   todayGapMinutes: number;
   now: ReturnType<typeof useNowPiece>;
+  pulseKey?: number; // 챌린지 목표를 채운 순간 링이 한 번 튐(11-12 손맛)
 }) {
   const c = usePalette();
   const { nowMin, stale, cur, next } = now;
@@ -66,6 +68,7 @@ export function TodayNow({
   return (
     <Card style={styles.card}>
       <Hero
+        pulseKey={pulseKey}
         ratio={ratio}
         cap={cap}
         big={big?.n}
