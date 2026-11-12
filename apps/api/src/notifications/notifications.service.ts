@@ -177,7 +177,7 @@ export class NotificationsService {
 
   // 알림 문구 — 보낼 때 만든다(그 순간의 틈·그룹 숫자). null 이면 보낼 필요 없음(타이머가 이미 꺼짐 등)
   private async messageFor(n: Claimed, now: Date): Promise<{ title: string; body: string; url: string } | null> {
-    if (n.kind === 'sunday_review') return { title: '틈', body: '이번 주 돌아볼까요?', url: '/review' };
+    if (n.kind === 'sunday_review') return { title: '틈', body: '이번 주 돌아보기가 열렸어요', url: '/review' };
     if (n.kind === 'timer_nag') {
       const [r] = (await this.db.query(
         `SELECT c.name, r.started_at FROM records r JOIN challenge_members cm ON cm.id = r.member_id JOIN challenges c ON c.id = cm.challenge_id
@@ -186,7 +186,7 @@ export class NotificationsService {
       )) as { name: string; started_at: Date }[];
       if (!r) return null; // 꺼졌거나 지움
       const h = Math.round((now.getTime() - r.started_at.getTime()) / 3_600_000);
-      return { title: '틈', body: `${r.name} 타이머가 ${h}시간째 켜져 있어요 · 아직 하고 있어요?`, url: '/today' };
+      return { title: '틈', body: `${r.name} 타이머 ${h}시간째 켜져 있어요`, url: '/today' };
     }
     const [u] = (await this.db.query('SELECT types, meals_as_gap FROM users WHERE id = $1', [n.user_id])) as {
       types: string[] | null;
@@ -195,12 +195,12 @@ export class NotificationsService {
     const weekStart = kstWeekStart(now);
     if (n.kind === 'monday_gap') {
       if (u?.types?.includes('shift'))
-        return { title: '틈', body: '이번 주 근무표 넣을까요? 틈이 근무에 맞춰 계산돼요', url: '/week' };
+        return { title: '틈', body: '이번 주 근무표가 비어 있어요', url: '/week' };
       try {
         const w = await this.weeks.get(n.user_id, weekStart, u?.meals_as_gap ?? false);
-        return { title: '틈', body: `이번 주 틈은 ${fmt(w.gap.gapMinutes)}이에요`, url: '/week' };
+        return { title: '틈', body: `이번 주 틈 ${fmt(w.gap.gapMinutes)}`, url: '/week' };
       } catch {
-        return { title: '틈', body: '이번 주 틈을 확인해요', url: '/week' };
+        return { title: '틈', body: '이번 주 틈이 나왔어요', url: '/week' };
       }
     }
     if (n.kind === 'midweek_nudge') {
@@ -212,7 +212,7 @@ export class NotificationsService {
           [n.user_id, new Date(range.startMs), new Date(range.endMs)],
         )) as { startedAt: Date; endedAt: Date; qty: number }[];
         const left = Math.max(0, w.gap.gapMinutes - mergedMinutes(recs, range));
-        return { title: '틈', body: `이번 주 남은 틈 ${fmt(left)} · 남은 목표 채워 볼까요?`, url: '/today' };
+        return { title: '틈', body: `이번 주 남은 틈 ${fmt(left)}`, url: '/today' };
       } catch {
         return null;
       }
@@ -230,7 +230,7 @@ export class NotificationsService {
          FROM group_members gm JOIN users u ON u.id = gm.user_id AND u.deleted_at IS NULL WHERE gm.group_id = $1 AND gm.left_at IS NULL`,
       [g.id, new Date(range.startMs), new Date(range.endMs)],
     )) as { total: number; done: number }[];
-    return { title: g.name, body: `${g.name} ${c.total}명 중 ${c.done}명이 이번 주 기록했어요`, url: '/challenges' };
+    return { title: g.name, body: `${c.total}명 중 ${c.done}명 이번 주 기록`, url: '/challenges' };
   }
 
   // 타이머 시작 때(records 가 부름) — 타이머 알림이 켜져 있고 기기가 있으면 2·4시간 두 줄
