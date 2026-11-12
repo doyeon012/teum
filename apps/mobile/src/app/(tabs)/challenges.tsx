@@ -1,5 +1,5 @@
 // 8 내 챌린지 — 챌린지 탭(#151 시안 v2). 혼자든 그룹이든 '내 목표'는 여기, 남들 진행은 그룹 탭.
-// 머리('이번 주 X 정함 · 틈 Y' · + 추가) → 요약 카드(링 · 채움 · 완료 · 남은 · 카테고리 띠) → 진행 중 / 완료 → 목록.
+// 머리('챌린지' · + 추가 — 정함 · 틈 줄은 뺌, 11-12) → 요약 카드(링 · 채움 · 완료 · 남은 · 카테고리 띠) → 진행 중 / 완료 → 목록.
 // 목록 줄 = 아이콘 · 이름(그룹 태그) · 한/목표 · % · 얇은 바, 누르면 13번 고치기. 6개 넘으면 검색 · 정렬 · 카테고리 묶음.
 // 진행은 /today(progress · target — 달 챌린지는 쉰 주만큼 줄인 목표), 카드는 /challenges. 계산은 서버 값 그대로(lib/challenge-list.ts 는 고르고 늘어놓기만).
 import { Redirect, router, useFocusEffect } from 'expo-router';
@@ -23,7 +23,6 @@ import { PERIOD_LABEL } from '@/lib/challenge-draft';
 import { FEATURES } from '@/lib/features';
 import { monthLabel } from '@/lib/month';
 import { getToday } from '@/lib/records';
-import { addDaysIso } from '@/lib/review';
 import { useSession } from '@/lib/session';
 import { minutesKo } from '@/lib/time';
 import { radius, space } from '@/lib/theme';
@@ -136,11 +135,6 @@ export default function ChallengesScreen() {
           <View style={styles.grow}>
             <Text kind="title2" accessibilityRole="header">
               챌린지
-            </Text>
-            <Text kind="xs" color="inkSub" num>
-              {d.gapMinutes !== null
-                ? `이번 주 ${minutesKo(d.usedMinutes)} 정함 · 틈 ${minutesKo(d.gapMinutes)}`
-                : '이번 주'}
             </Text>
           </View>
           <Pressable
@@ -346,7 +340,7 @@ export default function ChallengesScreen() {
           </>
         )}
 
-        {/* 덤 · 이번 달 목표 · 지난주 돌아보기 — 목록 아래 줄 */}
+        {/* 덤 · 이번 달 목표 — 목록 아래 줄 */}
         {sg ? (
           <View style={[styles.suggest, edge]}>
             <View style={styles.grow}>
@@ -388,23 +382,15 @@ export default function ChallengesScreen() {
             </Pressable>
           </View>
         ) : null}
-        {(FEATURES.monthlyGoals && goals.data) || !d.firstWeek ? (
+        {/* 이번 달 목표 — 지난주 돌아보기는 홈 안내 줄에서(11-12 도연 '챌린지 탭에 왜 있어') */}
+        {FEATURES.monthlyGoals && goals.data ? (
           <Card style={styles.listCard}>
-            {FEATURES.monthlyGoals && goals.data ? (
-              <ListRow
-                first
-                title={`${monthLabel(goals.data.month)} 목표`}
-                right={goals.data.goals.length ? `${goals.data.goals.length}개` : '정하기'}
-                onPress={() => router.push({ pathname: '/month', params: { month: goals.data?.month } })}
-              />
-            ) : null}
-            {!d.firstWeek ? (
-              <ListRow
-                first={!(FEATURES.monthlyGoals && goals.data)}
-                title="지난주 돌아보기"
-                onPress={() => router.push({ pathname: '/review', params: { week: addDaysIso(d.weekStart, -7) } })}
-              />
-            ) : null}
+            <ListRow
+              first
+              title={`${monthLabel(goals.data.month)} 목표`}
+              right={goals.data.goals.length ? `${goals.data.goals.length}개` : '정하기'}
+              onPress={() => router.push({ pathname: '/month', params: { month: goals.data?.month } })}
+            />
           </Card>
         ) : null}
         {err ? (

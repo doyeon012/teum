@@ -14,6 +14,7 @@ export function Chip({
   fixed,
   style,
   accessibilityLabel,
+  small,
 }: {
   label: string;
   on?: boolean;
@@ -22,25 +23,27 @@ export function Chip({
   fixed?: boolean; // 켜진 채 고정(고치는 요일) — 흐리지 않게, 스크린 리더엔 못 바꿈으로
   style?: StyleProp<ViewStyle>; // 줄 맞춤(요일 7칸)만. 색·크기는 바꾸지 않는다
   accessibilityLabel?: string; // 글자만으로 뜻이 모자랄 때('월' → '월요일')
+  small?: boolean; // 한 단계 작게(챌린지 '자세히' 칸, 11-12) — 누르는 영역은 hitSlop 으로 44
 }) {
   const c = usePalette();
   const k = useLook(); // 글자 · 모서리 · 간격(#156)
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={5}
+      hitSlop={small ? 8 : 5}
       disabled={disabled || fixed}
       accessibilityRole="checkbox"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: !!on, disabled: !!(disabled || fixed) }}
       style={[
         styles.chip,
+        small && styles.small,
         { backgroundColor: on ? c.accent : c.surface, borderColor: on ? c.accent : c.track, borderRadius: k.radiusCtl },
         disabled && styles.disabled,
         style,
       ]}
     >
-      <Text kind="strong" color={on ? 'onAccent' : 'ink'} style={styles.label}>
+      <Text kind={small ? 'sub' : 'strong'} color={on ? 'onAccent' : 'ink'} style={styles.label}>
         {label}
       </Text>
     </Pressable>
@@ -56,6 +59,7 @@ const styles = StyleSheet.create({
     minHeight: 34,
     justifyContent: 'center',
   },
+  small: { minHeight: 30, paddingHorizontal: 10, paddingVertical: 4 },
   label: { fontWeight: '500' },
   disabled: { opacity: 0.5 },
 });

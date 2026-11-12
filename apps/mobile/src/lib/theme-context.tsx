@@ -71,7 +71,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [look.style, juaReady]);
   const scale = useMemo(
     () => ({
-      ...lookScale(look.style, look.size, look.round, look.density),
+      ...lookScale(look.style, look.size, 1, 1), // 모서리 · 간격 설정은 뺌(11-12 #165) — 예전에 고른 값이 남아 있어도 보통
       family: look.style === 'soft' && juaReady ? 'Jua' : null,
     }),
     [look, juaReady],
