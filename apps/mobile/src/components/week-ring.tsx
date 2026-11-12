@@ -1,141 +1,115 @@
 // 이번 주 카드 부품(#165). 머리는 ui/Hero(홈 지금 틈과 같은 모양, 11-12 큰 링 뺌).
-// 요일 동그라미 7개(조금이라도 채운 날 체크) → 누르면 그날 판(채운 시간 / 틈 + 조각 막대). 세 칸(Trio)은 챌린지 요약이 씀.
+// 한 주 시간표(WeekGrid — 요일 7칸 × 시각, 11-12 '하나씩 누르지 말고 다 보이게'). 세 칸(Trio)은 챌린지 요약이 씀.
 import { StyleSheet, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 
-import { Pressable, Text } from '@/components/ui';
+import { Text } from '@/components/ui';
 import { minutesKo } from '@/lib/time';
 import { DAY_NAMES } from '@/lib/timetable-draft';
-import { spanShort } from '@/lib/home-picks';
-import { hoursShort } from '@/lib/week-view';
-import { radius, space } from '@/lib/theme';
+import { hoursShort, mapHours } from '@/lib/week-view';
+import { radius } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 
 export type MapPiece = { weekday: number; startMin: number; endMin: number; filledMinutes: number };
 
-// 요일 동그라미 7개 — 조금이라도 채운 날 초록 체크(+ 그날 채운 시간), 오늘 검은 테두리, 고른 날 바깥 테두리
-export function DayDots({
-  gap,
-  filled,
+// 한 주 시간표(11-12 도연 '하나씩 누르지 말고 시간표처럼 다 보이게') — 요일 7칸 × 시각, 틈 조각만 옅은 포인트색 블록,
+// 채운 만큼 위에서부터 진하게. 지금 시각 가는 선(오늘 칸), 지난 날 흐림. 색은 배경 · 글자 · 포인트 셋(11-12).
+const HOUR_H = 15; // 한 시간 높이
+export function WeekGrid({
+  pieces,
   dates,
   todayIdx,
-  sel,
-  onPick,
+  nowMin,
+  dayFilled,
 }: {
-  gap: number[];
-  filled: number[] | null;
+  pieces: MapPiece[];
   dates: number[];
   todayIdx: number | null;
-  sel: number | null;
-  onPick: (d: number) => void;
+  nowMin: number | null;
+  dayFilled: number[] | null;
 }) {
   const c = usePalette();
-  return (
-    <View style={styles.dots}>
-      {DAY_NAMES.map((d, i) => {
-        const f = filled?.[i] ?? 0;
-        const today = i === todayIdx;
-        const on = sel === i;
-        return (
-          <Pressable
-            key={d}
-            onPress={() => onPick(i)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: on }}
-            accessibilityLabel={`${today ? '오늘 ' : ''}${d}요일 ${dates[i]}일, 틈 ${minutesKo(gap[i])}${
-              f ? `, ${minutesKo(f)} 채움` : ''
-            }`}
-            style={styles.dotCol}
-          >
-            <View style={[styles.dotRing, { borderColor: on ? c.ink : 'transparent' }]}>
-              <View
-                style={[
-                  styles.dot,
-                  f
-                    ? { backgroundColor: c.teum }
-                    : today
-                      ? { borderWidth: 2, borderColor: c.ink }
-                      : { backgroundColor: c.soft },
-                ]}
-              >
-                {f ? (
-                  <Svg width={14} height={14} viewBox="0 0 14 14">
-                    <Path
-                      d="M3 7.4l2.6 2.6L11 4.6"
-                      fill="none"
-                      stroke={c.onAccent}
-                      strokeWidth={2.2}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </Svg>
-                ) : null}
-              </View>
-            </View>
-            <Text kind="xs" color={today || on ? 'ink' : 'inkSub'} style={styles.bold}>
-              {today ? '오늘' : d}
-            </Text>
-            <Text kind="xs" color="teum" num style={[styles.bold, styles.fillText]}>
-              {f ? hoursShort(f) : ' '}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
-// 고른 날 판(11-12 도연 '하루 전체를 볼 필요가? 홈 오늘이랑 뭐가 달라') — 그날 결과만: 채운 시간 / 틈 한 줄 +
-// 홈 지금 틈 카드와 같은 조각 막대(틈 조각만 길이대로 이어 붙임, 채운 만큼 강조색). 고정 일정 · 시각 목록은 없음.
-export function DayPanel({ title, gap, day }: { title: string; gap: number; day: MapPiece[] }) {
-  const c = usePalette();
-  const filled = day.reduce((a, p) => a + p.filledMinutes, 0);
+  const { from, to } = mapHours(pieces);
+  const H = (to - from) * HOUR_H;
+  const y = (m: number) => ((Math.min(Math.max(m, from * 60), to * 60) - from * 60) / 60) * HOUR_H;
+  const ticks: number[] = [];
+  for (let h = Math.ceil(from / 3) * 3; h < to; h += 3) if (h > from) ticks.push(h);
   return (
     <View
-      style={[styles.panel, { backgroundColor: c.soft }]}
       accessible
-      accessibilityLiveRegion="polite"
-      accessibilityLabel={`${title}, 틈 ${minutesKo(gap)} 중 ${minutesKo(filled)} 채움`}
+      accessibilityLabel={DAY_NAMES.map(
+        (d, i) => `${d}요일 ${dayFilled?.[i] ? `${minutesKo(dayFilled[i])} 채움` : '기록 없음'}`,
+      ).join(', ')}
     >
-      <View style={styles.panelHead}>
-        <Text kind="strong" style={styles.grow}>
-          {title}
-        </Text>
-        <Text kind="sub" color="inkSub" num>
-          <Text kind="sub" color={filled ? 'teum' : 'ink'} num style={styles.bold}>
-            {minutesKo(filled)}
-          </Text>
-          {` / 틈 ${minutesKo(gap)}`}
-        </Text>
-      </View>
-      {day.length === 0 ? (
-        <Text kind="sub" color="inkSub">
-          30분 넘는 틈 없음
-        </Text>
-      ) : (
-        <View style={styles.seg}>
-          {day.map((p) => {
-            const len = Math.max(1, p.endMin - p.startMin);
-            return (
-              <View key={p.startMin} style={[styles.hs, { flex: len }]}>
-                <View style={[styles.hb, { backgroundColor: c.surface }]}>
-                  {p.filledMinutes > 0 ? (
-                    <View
-                      style={[
-                        styles.fill,
-                        { width: `${Math.min(1, p.filledMinutes / len) * 100}%`, backgroundColor: c.teum },
-                      ]}
-                    />
-                  ) : null}
-                </View>
-                <Text kind="xs" color="inkSub" numberOfLines={1} num>
-                  {spanShort(p.startMin, p.endMin)}
+      {/* 요일 머리: 요일 · 날짜(오늘은 글자색 동그라미) · 그날 채운 양 */}
+      <View style={styles.gHead}>
+        <View style={styles.gAxis} />
+        {DAY_NAMES.map((d, i) => {
+          const today = i === todayIdx;
+          return (
+            <View key={d} style={styles.gCol}>
+              <Text kind="xs" color={today ? 'ink' : 'inkSub'} style={styles.bold}>
+                {d}
+              </Text>
+              <View style={[styles.gDate, today && { backgroundColor: c.ink }]}>
+                <Text kind="xs" num color={today ? 'onAccent' : 'inkSub'} style={styles.bold}>
+                  {dates[i]}
                 </Text>
               </View>
-            );
-          })}
+            </View>
+          );
+        })}
+      </View>
+      <View style={[styles.gBody, { height: H }]}>
+        {/* 시각 눈금(3시간마다) */}
+        <View style={styles.gAxis}>
+          {ticks.map((h) => (
+            <Text key={h} kind="xs" color="inkSub" num style={[styles.gTick, { top: y(h * 60) - 7 }]}>
+              {h}
+            </Text>
+          ))}
         </View>
-      )}
+        {DAY_NAMES.map((d, i) => {
+          const past = todayIdx !== null && i < todayIdx;
+          return (
+            <View key={d} style={[styles.gCol, styles.gLane, { backgroundColor: c.soft }, past && styles.dim]}>
+              {ticks.map((h) => (
+                <View key={h} style={[styles.gLine, { top: y(h * 60), backgroundColor: c.line }]} />
+              ))}
+              {pieces
+                .filter((p) => p.weekday === i)
+                .map((p) => {
+                  const len = Math.max(1, p.endMin - p.startMin);
+                  const top = y(p.startMin);
+                  const h = Math.max(3, y(p.endMin) - top);
+                  return (
+                    <View key={p.startMin} style={[styles.gPiece, { top, height: h, backgroundColor: `${c.teum}40` }]}>
+                      {p.filledMinutes > 0 ? (
+                        <View
+                          style={[
+                            styles.gFill,
+                            { height: `${Math.min(1, p.filledMinutes / len) * 100}%`, backgroundColor: c.teum },
+                          ]}
+                        />
+                      ) : null}
+                    </View>
+                  );
+                })}
+              {i === todayIdx && nowMin !== null && nowMin > from * 60 && nowMin < to * 60 ? (
+                <View style={[styles.gNow, { top: y(nowMin), backgroundColor: c.ink }]} />
+              ) : null}
+            </View>
+          );
+        })}
+      </View>
+      {/* 요일 밑 그날 채운 양 */}
+      <View style={styles.gFoot}>
+        <View style={styles.gAxis} />
+        {DAY_NAMES.map((d, i) => (
+          <Text key={d} kind="xs" num color="teum" style={[styles.gCol, styles.gSum]} numberOfLines={1}>
+            {dayFilled?.[i] ? hoursShort(dayFilled[i]) : ' '}
+          </Text>
+        ))}
+      </View>
     </View>
   );
 }
@@ -165,19 +139,21 @@ export function Trio({ items }: { items: [string, string][] }) {
 }
 
 const styles = StyleSheet.create({
-  bold: { fontWeight: '700' },
-  grow: { flex: 1 },
-  dots: { flexDirection: 'row', justifyContent: 'space-between' },
-  dotCol: { flex: 1, alignItems: 'center', gap: 4, minHeight: 44 }, // 320 폭에서도 7칸이 카드 안에
-  dotRing: { borderWidth: 2, borderRadius: 20, padding: 2 },
-  dot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  fillText: { fontSize: 11, lineHeight: 13 },
-  panel: { borderRadius: radius.l, paddingHorizontal: 14, paddingVertical: 12, gap: space.xs },
-  panelHead: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
-  seg: { flexDirection: 'row', gap: space.xs },
-  hs: { minWidth: 0, gap: 6 },
-  hb: { height: 10, borderRadius: 5, overflow: 'hidden' },
-  fill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
+  dim: { opacity: 0.55 },
+  gHead: { flexDirection: 'row', alignItems: 'center', paddingBottom: 6 },
+  gAxis: { width: 18 },
+  gCol: { flex: 1, alignItems: 'center', gap: 3, minWidth: 0 },
+  gDate: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  gBody: { flexDirection: 'row', gap: 3 },
+  gLane: { borderRadius: 6, position: 'relative', overflow: 'hidden' },
+  gTick: { position: 'absolute', left: 0, fontSize: 10, lineHeight: 14 },
+  gLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
+  gPiece: { position: 'absolute', left: 2, right: 2, borderRadius: 4, overflow: 'hidden' },
+  gFill: { position: 'absolute', left: 0, right: 0, top: 0 },
+  gNow: { position: 'absolute', left: 0, right: 0, height: 2, marginTop: -1 },
+  gFoot: { flexDirection: 'row', paddingTop: 6 },
+  gSum: { textAlign: 'center', fontSize: 11, fontWeight: '700' },
+  bold: { fontWeight: '700' }, // 320 폭에서도 7칸이 카드 안에
   trio: { flexDirection: 'row', borderRadius: radius.l, paddingVertical: 12 },
   trioCell: { flex: 1, alignItems: 'center', gap: 2 },
 });

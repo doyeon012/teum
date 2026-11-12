@@ -14,7 +14,7 @@ import { WeekExceptionsSheet } from '@/components/week-exceptions-sheet';
 import { WeekRecords } from '@/components/week-records';
 import { WeekTimetableSheet } from '@/components/week-timetable-sheet';
 import { WeekShiftsSheet } from '@/components/week-shifts-sheet';
-import { DayDots, DayPanel } from '@/components/week-ring';
+import { WeekGrid } from '@/components/week-ring';
 import { FEATURES } from '@/lib/features';
 import { useSession } from '@/lib/session';
 import type { Adjustment } from '@/lib/adjust';
@@ -26,7 +26,7 @@ import { kstNowMin } from '@/lib/today-gaps';
 import { useApi } from '@/lib/use-api';
 import { useLook, usePalette } from '@/lib/use-palette';
 import { minutesKo } from '@/lib/time';
-import { dayIndex, dayLabel, leftMinutes } from '@/lib/week-view';
+import { dayIndex, leftMinutes } from '@/lib/week-view';
 
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000);
 const md = (d: Date) => `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
@@ -44,7 +44,6 @@ export default function WeekScreen() {
   const week = useApi((signal) => getWeek('current', signal));
   const today = useApi((signal) => getToday(signal)); // 요일별 채운 틈 · 오늘 칸 · 서버 시각(#149)
   const chs = useApi((signal) => getChallenges('current', signal)); // 첫 주면 '지난주 돌아보기' 줄을 숨긴다
-  const [sel, setSel] = useState<number | null>(null); // 펼친 날(처음엔 닫힘, 같은 날 다시 누르면 닫힘)
   const [openedAt] = useState(() => Date.now()); // 지금 시각(남은 틈 · 다음 틈 · 지난/지금 조각) — 열 때 기준
   const [timeline, setTimeline] = useState(false); // 기록 타임라인(16번, #36)
   const [exOpen, setExOpen] = useState(false); // 7 이번 주만 다른 일정(#30)
@@ -82,8 +81,6 @@ export default function WeekScreen() {
   const filledSum = filled ? filled.reduce((a, b) => a + b, 0) : 0;
   const dates = [0, 1, 2, 3, 4, 5, 6].map((d) => addDays(weekStart, d).getUTCDate());
   const ratio = gap.gapMinutes ? Math.min(1, filledSum / gap.gapMinutes) : 0;
-  const selPieces =
-    sel === null ? [] : mapPieces.filter((p) => p.weekday === sel).sort((a, b) => a.startMin - b.startMin);
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
@@ -110,21 +107,13 @@ export default function WeekScreen() {
             tail=" 채움"
             sub={`틈 ${minutesKo(gap.gapMinutes)} · 남은 틈 ${minutesKo(leftMinutes(gap.pieces, todayIdx, nowMin))}`}
           />
-          <DayDots
-            gap={gap.days}
-            filled={filled}
+          <WeekGrid
+            pieces={mapPieces}
             dates={dates}
             todayIdx={todayIdx}
-            sel={sel}
-            onPick={(d) => setSel((v) => (v === d ? null : d))}
+            nowMin={t ? nowMin : null}
+            dayFilled={filled}
           />
-          {sel !== null ? (
-            <DayPanel
-              title={`${dayLabel(sel, todayIdx)} ${addDays(weekStart, sel).getUTCDate()}일`}
-              gap={gap.days[sel]}
-              day={selPieces}
-            />
-          ) : null}
           {/* 카드 아래 작은 버튼 둘(11-12 도연 '일정 바꾸기 저 부분도 크기가 커 보여') — 이번 주 기록(16번 목록) · 일정 바꾸기(시트) */}
           <View style={styles.btns}>
             <Button kind="secondary" small onPress={() => setTimeline((v) => !v)} style={styles.btn}>
