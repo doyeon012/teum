@@ -154,7 +154,7 @@ export function HomeTour({ userId, onDone }: { userId: string; onDone: () => voi
               accessibilityRole="button"
               style={({ pressed }) => [styles.next, { backgroundColor: c.teum, opacity: pressed ? 0.85 : 1 }]}
             >
-              <Text kind="sub" style={[styles.bold, { color: '#FFFFFF' }]}>
+              <Text kind="sub" style={[styles.bold, { color: c.onAccent }]}>
                 {last ? '시작하기' : '다음'}
               </Text>
             </RNPressable>
