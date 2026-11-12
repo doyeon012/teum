@@ -2,15 +2,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { dayIndex, dayLabel, daysLeft, defaultDay, hoursShort, mapHours } from './week-view.ts';
+import { dayIndex, dayLabel, hoursShort, leftMinutes, mapHours, nextGapText } from './week-view.ts';
 
 describe('이번 주 고른 날(#149)', () => {
-  it('처음엔 내일, 일요일이면 오늘', () => {
-    assert.equal(defaultDay(0), 1);
-    assert.equal(defaultDay(5), 6);
-    assert.equal(defaultDay(6), 6);
-    assert.equal(defaultDay(null), 0);
-  });
   it('주 안 칸', () => {
     assert.equal(dayIndex('2026-11-09', '2026-11-10'), 1);
     assert.equal(dayIndex('2026-11-09', '2026-11-15'), 6);
@@ -34,9 +28,26 @@ describe('한 주 지도(#168)', () => {
     assert.deepEqual(mapHours([{ startMin: 330, endMin: 400 }]), { from: 5, to: 22 });
     assert.deepEqual(mapHours([{ startMin: 1170, endMin: 1410 }]), { from: 7, to: 24 });
   });
-  it('남은 날은 오늘 포함', () => {
-    assert.equal(daysLeft(1), 6);
-    assert.equal(daysLeft(6), 1);
-    assert.equal(daysLeft(null), 7);
+});
+
+describe('이번 주 세 칸(#165 시안 R3)', () => {
+  const wk = (d: number) => [
+    { weekday: d, startMin: 480, endMin: 540 },
+    { weekday: d, startMin: 1080, endMin: 1140 },
+    { weekday: d, startMin: 1170, endMin: 1320 },
+  ];
+  const pieces = [0, 1, 2, 3].flatMap(wk);
+  it('남은 틈 = 오늘 지금 뒤 + 다음 날들', () => {
+    assert.equal(leftMinutes(pieces, 2, 900), 60 + 150 + 270); // 수 15시 → 수 18–19 · 19:30–22 + 목
+    assert.equal(leftMinutes(pieces, 2, 1110), 30 + 150 + 270); // 18:30 — 든 조각은 남은 만큼
+    assert.equal(leftMinutes(pieces, null, 0), 270 * 4);
+    assert.equal(leftMinutes(pieces, 6, 0), 0);
+  });
+  it('다음 틈: 지금 · 오늘 시각 · 다른 날 요일', () => {
+    assert.equal(nextGapText(pieces, 2, 900), '18:00');
+    assert.equal(nextGapText(pieces, 2, 1100), '지금');
+    assert.equal(nextGapText(pieces, 2, 1320), '목 08:00');
+    assert.equal(nextGapText(pieces, 3, 1400), '–');
+    assert.equal(nextGapText(pieces, null, 0), '월 08:00');
   });
 });
