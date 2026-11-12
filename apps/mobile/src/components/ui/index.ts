@@ -18,4 +18,5 @@ export { Section } from './section';
 export { Dialog, type DialogAction } from './dialog';
 export { StatePage } from './state-page';
 export { IconTile } from './icon-tile';
+export { AddButton } from './add-button';
 export { BackButton } from './back-button';

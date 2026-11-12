@@ -38,21 +38,23 @@ export function GroupSection({ groups, onChanged }: { groups: Group[]; onChanged
   );
 }
 
-// '+ 그룹 만들기' — 누르면 이름 칸이 펼쳐짐. 만들면 바로 목록에 카드가 생기고 거기서 링크 복사.
-export function CreateGroup({ onCreated }: { onCreated: () => void }) {
+// 그룹 만들기 — 그룹 탭 머리 '+'를 누르면 맨 위에 이름 칸 카드(11-12 도연 '만들기 위치가 저기가 맞니?' — 목록 아래 글자 버튼이었음).
+// 만들면 바로 그 그룹 화면으로(초대 링크 복사가 다음 할 일).
+export function CreateGroup({
+  open,
+  onClose,
+  onCreated,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onCreated: () => void;
+}) {
   const c = usePalette();
-  const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  if (!open) {
-    return (
-      <Button kind="text" onPress={() => setOpen(true)}>
-        + 같이 할 그룹 만들기
-      </Button>
-    );
-  }
+  if (!open) return null;
   const submit = async () => {
     const trimmed = name.trim();
     if (!trimmed || busy) return;
@@ -60,7 +62,7 @@ export function CreateGroup({ onCreated }: { onCreated: () => void }) {
     setErr(null);
     try {
       const g = await createGroup(trimmed);
-      setOpen(false);
+      onClose();
       setName('');
       onCreated();
       // 만든 직후 그 그룹 화면으로 — 맨 위 '초대 링크 복사'가 다음 할 일(#165 한 바퀴 — 목록에 머물러 초대가 한 번 더 안쪽이었음)
@@ -74,9 +76,6 @@ export function CreateGroup({ onCreated }: { onCreated: () => void }) {
   return (
     <Card>
       <Text kind="strong">그룹 만들기</Text>
-      <Text kind="xs" color="inkSub">
-        10명까지 · 목표는 각자 정해요
-      </Text>
       <TextInput
         value={name}
         onChangeText={setName}
@@ -97,7 +96,7 @@ export function CreateGroup({ onCreated }: { onCreated: () => void }) {
         </Text>
       ) : null}
       <View style={styles.rowEnd}>
-        <Button kind="text" onPress={() => setOpen(false)} disabled={busy}>
+        <Button kind="text" onPress={onClose} disabled={busy}>
           취소
         </Button>
         <Button onPress={() => void submit()} busy={busy} disabled={!name.trim()}>

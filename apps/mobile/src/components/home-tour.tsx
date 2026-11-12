@@ -131,10 +131,10 @@ export function HomeTour({ userId, onDone }: { userId: string; onDone: () => voi
             { backgroundColor: c.surface, borderColor: c.line },
           ]}
         >
-          <Text kind="xs" color="teum" num style={styles.bold}>
-            {`${i + 1}/${STEPS.length}`}
+          {/* 몇 번째인지는 아래 점 다섯 개로만(11-12 도연 — 초록 '1/5' 글자는 뺌). 화면 읽기엔 제목 앞에 */}
+          <Text kind="strong" accessibilityLabel={`${i + 1}/${STEPS.length}단계, ${step.title}`}>
+            {step.title}
           </Text>
-          <Text kind="strong">{step.title}</Text>
           <Text kind="sub" color="inkSub">
             {step.body}
           </Text>
