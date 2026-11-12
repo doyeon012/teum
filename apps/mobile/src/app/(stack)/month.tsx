@@ -1,12 +1,12 @@
 // 17 다음 달 목표(#37) — ?month=YYYY-MM(정할 달, 없으면 이번 달). 한 달 방향을 추상적으로: 문장만 써도 되고 숫자는 선택.
-// 위: 그 달 목표(줄을 누르면 고치기·지우기 시트, '+ 목표') · 지난달 목표 불러오기 · '첫 주 정하러 가기'(8번). 3~5개 권장, 막지는 않음(서버 10개).
+// 위: 그 달 목표(줄을 누르면 고치기·지우기 시트, '+ 목표') · 지난달 목표 불러오기 · '첫 주 정하기'(8번). 3~5개 권장, 막지는 않음(서버 10개).
 // 아래: 그 전 달 돌아보기(GET /months/{전 달}/review — 목표마다 쌓인 시간·횟수, '끝냈어요'). 사실만.
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BackButton, Button, Card, Chip, ListRow, Loading, ProgressBar, Section, Sheet, Text } from '@/components/ui';
+import { Button, Card, Chip, ListRow, Loading, ProgressBar, ScreenHeader, Section, Sheet, Text } from '@/components/ui';
 import {
   ApiError,
   createMonthlyGoal,
@@ -72,13 +72,7 @@ export default function MonthScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <View>
-          <BackButton fallback="/challenges" />
-          <Text kind="title">{monthLabel(month)} 목표</Text>
-          <Text kind="sub" color="inkSub">
-            문장으로 적고, 챌린지와 이으면 그 시간이 쌓여요
-          </Text>
-        </View>
+        <ScreenHeader title={`${monthLabel(month)} 목표`} back={{ fallback: '/challenges' }} />
 
         {/* 1 그 달 목표 — 한 카드 안 목록 줄. 누르면 고치기 시트(지우기도 거기서). 제목이 'N월 목표'라 칸 제목은 없음 */}
         <Section>
@@ -166,7 +160,7 @@ export default function MonthScreen() {
         ) : null}
 
         {/* 3 첫 주로 */}
-        <Button onPress={() => router.navigate('/challenges')}>{month === thisMonth ? '이번 주 챌린지 정하러 가기' : `${monthLabel(month)} 첫 주 정하러 가기`}</Button>
+        <Button onPress={() => router.navigate('/challenges')}>{month === thisMonth ? '이번 주 챌린지 정하기' : `${monthLabel(month)} 첫 주 정하기`}</Button>
       </ScrollView>
 
       {editing ? (

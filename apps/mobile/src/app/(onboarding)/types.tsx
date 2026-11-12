@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Chip, Loading, Text, Warn } from '@/components/ui';
+import { Button, Chip, Loading, ScreenHeader, Text, Warn } from '@/components/ui';
 import { SetupSteps } from '@/components/setup-steps';
 import { ApiError, type Me, patchMe } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -57,7 +57,7 @@ function TypesForm({ me }: { me: Me }) {
       if (editing && router.canGoBack()) router.back();
       else router.replace('/');
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : '저장하지 못했어요. 다시 시도해 주세요');
+      setError(e instanceof ApiError ? e.message : '저장하지 못했어요');
       setBusy(false);
     }
   };
@@ -66,14 +66,10 @@ function TypesForm({ me }: { me: Me }) {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.scroll}>
         {!editing ? <SetupSteps step={0} /> : null}
-        <View style={styles.titleBox}>
-          <Text kind="title">생활 유형</Text>
-          <Text kind="sub" color="inkSub">
-            {editing
-              ? '바꿔도 시간표와 챌린지는 그대로예요'
-              : '고르면 시간표에 넣을 칸과 권하는 챌린지가 맞춰져요 · 여러 개 골라도 되고, 나중에 설정에서 바꿀 수 있어요'}
-          </Text>
-        </View>
+        <ScreenHeader
+          title="생활 유형"
+          sub={editing ? '바꿔도 시간표와 챌린지는 그대로' : '여러 개 골라도 돼요'}
+        />
 
         <View style={styles.chips}>
           {USER_TYPE_OPTIONS.map((o) => (
@@ -131,7 +127,7 @@ function TypesForm({ me }: { me: Me }) {
               </>
             ) : null}
             <Text kind="xs" color="inkSub" style={chips.length ? styles.gapTop : undefined}>
-              권하는 챌린지
+              추천 챌린지
             </Text>
             <View style={styles.pills}>
               {challenges.map((x) => (
@@ -148,13 +144,7 @@ function TypesForm({ me }: { me: Me }) {
               </Text>
             ))}
           </View>
-        ) : (
-          <View style={[styles.prev, styles.empty, { borderColor: c.track }]}>
-            <Text kind="sub" color="inkSub">
-              고르면 여기에 시간표에 넣을 칸과 권하는 챌린지가 보여요
-            </Text>
-          </View>
-        )}
+        ) : null}
 
         <View accessibilityLiveRegion="polite" aria-live="polite">
           {error ? <Warn>{error}</Warn> : null}
@@ -198,9 +188,7 @@ const styles = StyleSheet.create({
     minHeight: 42,
   },
   gapTop: { marginTop: space.xs },
-  titleBox: { gap: space.xs },
   prev: { borderRadius: radius.l, padding: space.l, gap: space.s },
-  empty: { borderWidth: 1.5, borderStyle: 'dashed' },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   pill: { borderRadius: radius.m, paddingHorizontal: 10, paddingVertical: 4 },
   bold: { fontWeight: '600' },

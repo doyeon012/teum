@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BackButton, Button, Chip, Loading, Pressable, Section, Text } from '@/components/ui';
+import { Button, Chip, Loading, Pressable, ScreenHeader, Section, Text } from '@/components/ui';
 import { ApiError, getNotificationPrefs, type NotificationPref, putNotificationPrefs, sendTestPush } from '@/lib/api';
 import { KIND_TEXT, stepHour, whenText } from '@/lib/notify';
 import { enablePush, type PushState, pushState, savedPushToken } from '@/lib/push';
@@ -15,10 +15,10 @@ import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 
 const WHY: Record<string, string> = {
-  denied: '알림이 꺼져 있어요. 설정 앱 › 틈 › 알림에서 켜요',
+  denied: '알림 꺼짐 · 설정 앱 › 틈 › 알림',
   'no-project': '앱 빌드(TestFlight·설치용)에서 켤 수 있어요 — 지금 쓰는 앱은 알림을 받을 수 없어요',
-  simulator: '시뮬레이터에서는 알림을 받을 수 없어요. 폰에서 켜요',
-  unsupported: '웹에서는 알림이 오지 않아요. 앱에서 켜요',
+  simulator: '시뮬레이터에선 알림이 안 와요',
+  unsupported: '웹은 알림이 안 와요',
 };
 
 export default function NotifyScreen() {
@@ -82,21 +82,17 @@ export default function NotifyScreen() {
   const test = () =>
     run('test', async () => {
       const r = await sendTestPush();
-      setNote(r.sent ? `테스트 알림을 보냈어요(${r.sent}대)` : '받을 기기가 없어요. 위에서 알림을 켜요');
+      setNote(r.sent ? `테스트 알림을 보냈어요(${r.sent}대)` : '알림 켠 기기가 없어요');
     });
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <View>
-          {!first ? (
-            <BackButton fallback="/settings" />
-          ) : null}
-          <Text kind="title">{first ? '이 5가지만 알려드려요' : '알림'}</Text>
-          <Text kind="sub" color="inkSub">
-            알림은 이 5개만 보내요
-          </Text>
-        </View>
+        <ScreenHeader
+          title={first ? '알림 5가지' : '알림'}
+          back={first ? undefined : { fallback: '/settings' }}
+          sub="알림은 이 5개만 보내요"
+        />
 
         {/* 이 기기 상태 */}
         <Section title="이 기기">

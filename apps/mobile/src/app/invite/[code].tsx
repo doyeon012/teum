@@ -30,7 +30,7 @@ export default function InviteScreen() {
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={styles.pad}>
-          <Empty title="끝난 초대예요" body="보낸 사람에게 새 링크를 받아 주세요" />
+          <Empty title="끝난 초대예요" body="새 링크가 필요해요" />
           <Button kind="secondary" onPress={() => router.replace('/')}>
             틈 열기
           </Button>
@@ -76,7 +76,7 @@ export default function InviteScreen() {
             {p.inviterNickname}님이 ‘{p.groupName}’에 초대했어요
           </Text>
           <Text kind="sub" color="inkSub" num>
-            지금 {p.memberCount}명 · 목표는 각자 내 틈에 맞춰 정해요
+            지금 {p.memberCount}명 · 목표는 각자
           </Text>
           {p.challenge ? <Text kind="strong">같이 할 챌린지 · {p.challenge.name}</Text> : null}
         </Card>

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BackButton, Button, Card, Chip, ListRow, Loading, ProgressBar, Section, Text } from '@/components/ui';
+import { Button, Card, Chip, ListRow, Loading, ProgressBar, ScreenHeader, Section, Text } from '@/components/ui';
 import { FEATURES } from '@/lib/features';
 import { ApiError, getReview, type ReviewChallenge, submitReview } from '@/lib/api';
 import { kstMondayOf, kstToday } from '@/lib/challenge-draft';
@@ -37,7 +37,7 @@ export default function ReviewScreen() {
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={styles.pad}>
-          <Text kind="title">회고</Text>
+          <ScreenHeader title="회고" back={{ fallback: '/today' }} />
           <Loading error={review.error} onRetry={review.reload} />
         </View>
       </SafeAreaView>
@@ -71,26 +71,23 @@ export default function ReviewScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <View>
-          <BackButton fallback="/today" />
-          <Text kind="title">
-            {d.firstWeek
+        {/* 주 행이 없으면(시간표 없음) 확정될 일도 없어 '확정'을 안 띄운다 */}
+        <ScreenHeader
+          title={
+            d.firstWeek
               ? '첫 주 돌아보기'
               : d.weekStart === kstMondayOf(kstToday())
                 ? '이번 주 돌아보기'
-                : '지난주 돌아보기'}
-          </Text>
-          <Text kind="sub" color="inkSub" num>
-            {weekRangeKo(d.weekStart, d.weekEnd)}
-            {/* 주 행이 없으면(시간표 없음) 확정될 일도 없어 안내를 안 띄운다 */}
-            {!d.finalized && d.gapMinutes !== null ? ' · 월요일 12시 전엔 바뀔 수 있어요' : ''}
-          </Text>
-        </View>
+                : '지난주 돌아보기'
+          }
+          back={{ fallback: '/today' }}
+          sub={`${weekRangeKo(d.weekStart, d.weekEnd)}${!d.finalized && d.gapMinutes !== null ? ' · 월요일 12시 확정' : ''}`}
+        />
 
         {/* 1 챌린지에 쓴 시간('의도대로 쓴 시간'은 처음 보는 말이라 #165 2차) · 기록 안 된 시간(첫 주는 뺌) — 이 화면에서 하나만 크게 */}
         <Card>
           {d.isRest ? (
-            <Text kind="strong">쉬어간 주예요 · 연속은 그대로예요</Text>
+            <Text kind="strong">쉬어간 주 · 연속 유지</Text>
           ) : null}
           <View>
             <Text kind="sub" color="inkSub">

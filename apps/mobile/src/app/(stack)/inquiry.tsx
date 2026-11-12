@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BackButton, Button, Chip, Loading, Pressable, Section, Text, Toast, Warn } from '@/components/ui';
+import { Button, Chip, Loading, Pressable, ScreenHeader, Section, Text, Toast, Warn } from '@/components/ui';
 import { ApiError, createInquiry, getInquiries, type Inquiry } from '@/lib/api';
 import { BODY_MAX, KINDS, agoKo, kindLabel, statusKo, type InquiryKind } from '@/lib/inquiries';
 import { radius, space } from '@/lib/theme';
@@ -57,15 +57,13 @@ export default function InquiryScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-        <View>
-          <BackButton fallback="/settings" label="설정으로" />
-          <Text kind="title">문의하기</Text>
-          <Text kind="sub" color="inkSub">
-            안 되는 것 · 있었으면 하는 것
-          </Text>
-        </View>
+        <ScreenHeader
+          title="문의하기"
+          back={{ fallback: '/settings', label: '설정으로' }}
+          sub="안 되는 것 · 있었으면 하는 것"
+        />
 
-        <Section title="어떤 일인가요">
+        <Section title="종류">
           <View style={styles.chips} accessibilityRole="radiogroup">
             {KINDS.map((k) => (
               <Chip key={k.key} label={k.label} on={kind === k.key} onPress={() => setKind(k.key)} />
@@ -87,7 +85,7 @@ export default function InquiryScreen() {
             />
             <View style={styles.meta}>
               <Text kind="xs" color="inkSub" style={styles.grow}>
-                앱 버전과 기기만 같이 가요
+                앱 버전 · 기기 정보 함께 전송
               </Text>
               <Text kind="xs" color="inkSub" num>
                 {body.length} / {BODY_MAX}

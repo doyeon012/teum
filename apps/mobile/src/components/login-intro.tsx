@@ -47,7 +47,7 @@ export function LoginIntro() {
         비는 시간에 하고 싶은 걸
       </Text>
 
-      <Step n={1} title="시간표를 한 번 넣어요" sub="근무 · 수업 · 잠. 5분이면 돼요">
+      <Step n={1} title="시간표를 한 번 넣어요" sub="근무 · 수업 · 잠">
         <View style={styles.grid} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {[0, 1, 2, 3, 4, 5, 6].map((d) => (
             <View key={d} style={[styles.gcol, { backgroundColor: c.soft }]}>

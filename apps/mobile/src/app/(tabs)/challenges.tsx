@@ -5,10 +5,10 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AddButton, Button, Card, Chip, IconTile, ListRow, Loading, Pressable, Text } from '@/components/ui';
+import { AddButton, Button, Card, Chip, Hero, IconTile, ListRow, Loading, Pressable, Text } from '@/components/ui';
 import {
   ApiError,
   type ChallengeCard,
@@ -145,7 +145,7 @@ export default function ChallengesScreen() {
         {/* 이어하기 대기 — 지난주 것 버튼 한 번 */}
         {d.pending.length ? (
           <Card>
-            <Text kind="row">지난주 챌린지 {d.pending.length}개를 이어갈까요?</Text>
+            <Text kind="row">지난주 챌린지 {d.pending.length}개</Text>
             <Text kind="sub" color="inkSub">
               {/* 단위까지(#165 한 바퀴 — '독서 이번 주 2' 가 2회인지 2시간인지 안 읽혔음) */}
               {d.pending
@@ -197,16 +197,14 @@ export default function ChallengesScreen() {
           <>
             {/* 요약 카드 — 이번 주 채움 한눈에 */}
             <Card style={styles.sum}>
-              {/* 위가 눌려 보였음(11-12 도연) — 링 72 + 큰 숫자, 완료 · 남은은 아래 세 칸으로 */}
-              <View style={styles.sumTop}>
-                <Ring ratio={G ? D / G : 0} track={c.soft} fill={c.teum} ink={c.ink} />
-                <View style={styles.grow}>
-                  <Text kind="display" num>
-                    {minutesKo(D)}
-                  </Text>
-                  <Text kind="sub" color="inkSub" num>{`정한 시간 ${minutesKo(G)}`}</Text>
-                </View>
-              </View>
+              {/* 머리는 홈 · 이번 주와 같은 모양(11-12 도연 '톤 통일'), 완료 · 남은은 아래 세 칸 */}
+              <Hero
+                ratio={G ? D / G : 0}
+                cap="이번 주 챌린지"
+                big={minutesKo(D)}
+                tail=" 채움"
+                sub={`정한 시간 ${minutesKo(G)}`}
+              />
               <Trio
                 items={[
                   ['남은 시간', hoursShort(Math.max(0, G - D))],
@@ -290,11 +288,7 @@ export default function ChallengesScreen() {
             {list.length === 0 ? (
               <Card>
                 <Text kind="sub" color="inkSub" style={styles.center}>
-                  {q.trim()
-                    ? `'${q.trim()}' 챌린지가 없어요`
-                    : tab === 'full'
-                      ? '아직 다 채운 챌린지가 없어요'
-                      : '다 채웠어요'}
+                  {q.trim() ? `'${q.trim()}' 챌린지가 없어요` : tab === 'full' ? '완료한 챌린지 없음' : '모두 완료'}
                 </Text>
               </Card>
             ) : groups ? (
@@ -340,7 +334,7 @@ export default function ChallengesScreen() {
           <View style={[styles.suggest, edge]}>
             <View style={styles.grow}>
               <Text kind="xs" color="teum">
-                틈이 제안해요
+                추천
               </Text>
               <Text kind="row" numberOfLines={1}>
                 {`${sg.name} ${sg.measure === 'time' && !sg.isHabit ? minutesKo(sg.target) : `${sg.target}회`}${sg.period === 'month' ? '(이번 달)' : ''}`}
@@ -448,57 +442,21 @@ function Row({ x, line }: { x: Item<ChallengeCard>; line: boolean }) {
 }
 
 // 요약 링(52) + 가운데 %
-function Ring({ ratio, track, fill, ink }: { ratio: number; track: string; fill: string; ink: string }) {
-  const r = 24;
-  const len = 2 * Math.PI * r;
-  const v = Math.max(0, Math.min(1, ratio));
-  return (
-    <View
-      style={styles.ring}
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(v * 100) }}
-    >
-      <Svg width={72} height={72} viewBox="0 0 56 56" style={StyleSheet.absoluteFill}>
-        <Circle cx={28} cy={28} r={r} fill="none" stroke={track} strokeWidth={6} />
-        {v > 0 ? (
-          <Circle
-            cx={28}
-            cy={28}
-            r={r}
-            fill="none"
-            stroke={fill}
-            strokeWidth={6}
-            strokeLinecap="round"
-            strokeDasharray={`${len} ${len}`}
-            strokeDashoffset={len * (1 - v)}
-            transform="rotate(-90 28 28)"
-          />
-        ) : null}
-      </Svg>
-      <Text kind="sub" num style={[styles.b, { color: ink }]}>
-        {`${Math.round(v * 100)}%`}
-      </Text>
-    </View>
-  );
-}
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.m },
-  titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 34 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 40 }, // 탭 제목 줄 — 네 탭 같게
   grow: { flex: 1, minWidth: 0 },
   bold: { fontWeight: '600' },
   b: { fontWeight: '700' },
   center: { textAlign: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   sum: { gap: space.l, paddingVertical: 18 },
-  sumTop: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   empty: { alignItems: 'center', gap: space.l, paddingVertical: 28 },
   emptyIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   emptyText: { gap: 4, alignItems: 'center' },
   centerRow: { justifyContent: 'center' },
-  ring: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center' },
   stack: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.m, rowGap: 2 },
   lg: { flexDirection: 'row', alignItems: 'center', gap: 4 },

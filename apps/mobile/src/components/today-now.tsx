@@ -5,9 +5,8 @@
 // 지금 시각은 서버 시각 기준(타이머와 같은 차이), 1분마다 다시.
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
 
-import { Card, Text } from '@/components/ui';
+import { Card, Hero, Text } from '@/components/ui';
 import { spanShort } from '@/lib/home-picks';
 import { minutesKo } from '@/lib/time';
 import { gapState, hhmm, kstNowMin, kstToday } from '@/lib/today-gaps';
@@ -51,7 +50,7 @@ export function TodayNow({
         ? `다음 틈 · ${hhmm(next.startMin)} – ${hhmm(next.endMin)}`
         : todayGapMinutes > 0
           ? '오늘 틈은 끝났어요'
-          : '오늘은 비는 시간이 없어요';
+          : '오늘은 틈이 없어요';
   const big = stale
     ? null
     : cur
@@ -59,31 +58,21 @@ export function TodayNow({
       : next
         ? { n: minutesKo(next.endMin - next.startMin), tail: '' }
         : todayGapMinutes > 0
-          ? { n: minutesKo(filled), tail: ' 채웠어요' }
+          ? { n: minutesKo(filled), tail: ' 채움' }
           : null;
   const ended = !stale && !cur && !next && todayGapMinutes > 0; // 큰 숫자가 이미 '채웠어요'라 아래 줄은 전체만
   const ratio = todayGapMinutes > 0 ? Math.min(1, filled / todayGapMinutes) : 0;
 
   return (
     <Card style={styles.card}>
-      <View style={styles.top}>
-        <Ring ratio={ratio} track={c.soft} fill={c.teum} />
-        <View style={styles.text}>
-          <Text kind="sub" color="teum" style={styles.cap} accessibilityRole="header">
-            {cap}
-          </Text>
-          {big ? (
-            <Text kind="display" num>
-              {big.n}
-              <Text kind="row" color="inkSub">
-                {big.tail}
-              </Text>
-            </Text>
-          ) : null}
-          {todayGapMinutes > 0 && ended ? (
-            <Text kind="sub" color="inkSub" num>
-              {`오늘 틈 ${minutesKo(todayGapMinutes)} 중`}
-            </Text>
+      <Hero
+        ratio={ratio}
+        cap={cap}
+        big={big?.n}
+        tail={big?.tail}
+        sub={
+          todayGapMinutes > 0 && ended ? (
+            `오늘 틈 ${minutesKo(todayGapMinutes)} 중`
           ) : todayGapMinutes > 0 ? (
             <Text kind="sub" color="inkSub" num>
               오늘{' '}
@@ -92,9 +81,9 @@ export function TodayNow({
               </Text>
               {` 채움 · 틈 ${minutesKo(todayGapMinutes)}`}
             </Text>
-          ) : null}
-        </View>
-      </View>
+          ) : undefined
+        }
+      />
       {pieces.length > 0 && !stale ? (
         <View
           style={styles.seg}
@@ -127,42 +116,8 @@ export function TodayNow({
   );
 }
 
-// 오늘 채운 비율 링(72, 굵기 7) — react-native-svg
-function Ring({ ratio, track, fill }: { ratio: number; track: string; fill: string }) {
-  const r = 23;
-  const len = 2 * Math.PI * r;
-  return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
-    >
-      <Svg width={72} height={72} viewBox="0 0 56 56">
-        <Circle cx={28} cy={28} r={r} fill="none" stroke={track} strokeWidth={7} />
-        {ratio > 0 ? (
-          <Circle
-            cx={28}
-            cy={28}
-            r={r}
-            fill="none"
-            stroke={fill}
-            strokeWidth={7}
-            strokeLinecap="round"
-            strokeDasharray={`${len} ${len}`}
-            strokeDashoffset={len * (1 - ratio)}
-            transform="rotate(-90 28 28)"
-          />
-        ) : null}
-      </Svg>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   card: { gap: space.l, paddingTop: 18, paddingBottom: 16, paddingHorizontal: 18 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: space.l },
-  text: { flex: 1, minWidth: 0, gap: 2 },
-  cap: { fontWeight: '600' },
   b: { fontWeight: '700' },
   past: { opacity: 0.6 },
   seg: { flexDirection: 'row', gap: space.xs },

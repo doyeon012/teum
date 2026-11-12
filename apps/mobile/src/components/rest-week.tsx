@@ -1,4 +1,4 @@
-// 이번 주 쉬어가기(#34) — 6번 '이번 주는 쉬어갈래요'(확인 한 번)와 9번 '이번 주는 쉬어가요 · 다시 시작' 한 줄.
+// 이번 주 쉬어가기(#34) — 6번 '이번 주는 쉬어갈래요'(확인 한 번)와 9번 '이번 주 쉬는 중 · 다시 시작' 한 줄.
 // 저장은 서버 user_weeks.is_rest 한 곳(PUT /weeks/current/rest). 숫자 규칙(주 챌린지 보류 · 달 챌린지 목표 줄임 · 연속 멈춤)은 서버가 계산.
 // 오프라인이면 큐에 안 쌓는다(기록만 오프라인 — CLAUDE.md). 실패하면 한 줄로 알림.
 import { useState } from 'react';
@@ -39,9 +39,6 @@ export function RestToggle({ onChanged }: { onChanged: () => void }) {
       <ListRow title="이번 주 쉬어가기" onPress={confirm ? undefined : () => setConfirm(true)} />
       {confirm ? (
         <View style={styles.confirm}>
-          <Text kind="xs" color="inkSub">
-            연속은 멈춰만 있어요 · 그룹 평균에서 빠지고 이번 달 목표는 그만큼 줄어요
-          </Text>
           <View style={styles.rowEnd}>
             <Button kind="text" onPress={() => setConfirm(false)} disabled={busy}>
               취소
@@ -61,7 +58,7 @@ export function RestToggle({ onChanged }: { onChanged: () => void }) {
   );
 }
 
-// 9번 진행 카드 자리 · 6번 위 — '이번 주는 쉬어가요 · 다시 시작'
+// 9번 진행 카드 자리 · 6번 위 — '이번 주 쉬는 중 · 다시 시작'
 export function RestBanner({ onChanged }: { onChanged: () => void }) {
   const { busy, err, set } = useRest(onChanged);
   return <RestLine busy={busy} err={err} onRestart={() => void set(false)} />;
@@ -72,7 +69,7 @@ function RestLine({ busy, err, onRestart }: { busy: boolean; err: string | null;
     <View style={styles.box}>
       <View style={styles.row}>
         <Text kind="strong" style={styles.grow}>
-          이번 주는 쉬어가요
+          이번 주 쉬는 중
         </Text>
         <Button kind="text" onPress={onRestart} busy={busy}>
           다시 시작

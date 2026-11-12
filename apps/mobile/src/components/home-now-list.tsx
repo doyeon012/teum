@@ -1,5 +1,5 @@
 // 홈 '지금 하기 좋은 것'(#147, 시안 v2) — 카드 하나에 4줄. 위 '지금 틈' 카드보다 작게(이름 14 · 바 3 · +15 알약 26, 누르는 영역은 44).
-// 줄 = 이름 · 그룹/횟수 태그(같은 이름 둘 구분, #163) · '지금' 태그(지금 조각 묶음 = whenHint) · 한/목표 · 얇은 바 · +15분(횟수면 +1회). 줄을 누르면 그 챌린지 기록 시트(+30 · 타이머 · 시각 넣어 기록 · 이번 주 기록, 11-12 아래 기록 바 대신).
+// 줄 = 이름 · 그룹 이름(같은 이름 둘일 때만, #163) · '지금' 태그(지금 조각 묶음 = whenHint) · 한/목표 · 얇은 바 · +15분(횟수면 +1회). 줄을 누르면 그 챌린지 기록 시트(+30 · 타이머 · 시각 넣어 기록 · 이번 주 기록, 11-12 아래 기록 바 대신).
 // 고르는 규칙은 lib/home-picks.ts. 다 채우면 빈 칸 대신 한 줄.
 import { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -32,12 +32,14 @@ export function HomeNowList({
   onOpen: (ch: TodayChallenge) => void;
 }) {
   const c = usePalette();
+  // 그룹 이름은 같은 이름 챌린지가 둘 이상일 때만(구분용, #163). '횟수' 태그는 뺌 — 오른쪽 '2회 / 5회' · '+1회'로 보임(11-12 도연 '그룹 이름이야 횟수야?')
+  const dup = new Set(picks.map((p) => p.name).filter((n, i, a) => a.indexOf(n) !== i));
   return (
     <Card style={styles.card}>
       {top}
       {picks.length === 0 ? (
         <Text kind="sub" color="inkSub" style={styles.empty}>
-          이번 주 목표를 다 채웠어요
+          이번 주 목표 완료
         </Text>
       ) : (
         picks.map((ch, i) => {
@@ -63,12 +65,10 @@ export function HomeNowList({
                   <Text kind="row" numberOfLines={1} style={styles.name}>
                     {ch.name}
                   </Text>
-                  {ch.groupName || count ? (
-                    <View style={[styles.tag, { backgroundColor: c.soft }]}>
-                      <Text kind="xs" color="inkSub" style={styles.tagText} numberOfLines={1}>
-                        {ch.groupName ?? '횟수'}
-                      </Text>
-                    </View>
+                  {ch.groupName && dup.has(ch.name) ? (
+                    <Text kind="xs" color="inkSub" numberOfLines={1} style={styles.name}>
+                      {ch.groupName}
+                    </Text>
                   ) : null}
                   {hint && bundleKo(hint) ? (
                     <View style={[styles.tag, { backgroundColor: now ? soft(c.teum) : c.soft }]}>

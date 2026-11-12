@@ -12,10 +12,12 @@ export function BackButton({
   fallback,
   onPress,
   label = '뒤로',
+  inline,
 }: {
   fallback?: Href;
   onPress?: () => void;
   label?: string;
+  inline?: boolean; // ScreenHeader 안(제목과 한 줄) — 아래 여백 없음
 }) {
   const c = usePalette();
   const edge = useEdge();
@@ -26,7 +28,7 @@ export function BackButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={6}
-      style={[styles.btn, edge]}
+      style={[styles.btn, edge, inline && styles.inline]}
     >
       <Svg width={18} height={18} viewBox="0 0 20 20" fill="none">
         <Path d="M12.5 4.5 7 10l5.5 5.5" stroke={c.ink} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
@@ -45,4 +47,5 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     marginBottom: 10, // 아래 제목과 붙지 않게(11-12 도연)
   },
+  inline: { marginBottom: 0, alignSelf: 'center' },
 });

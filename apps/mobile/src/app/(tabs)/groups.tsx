@@ -105,7 +105,7 @@ export default function GroupsScreen() {
               <Card>
                 <Text kind="row">아직 그룹이 없어요</Text>
                 <Text kind="sub" color="inkSub">
-                  그룹을 만들고 링크를 보내 보세요. 목표는 각자 정해요
+                  링크로 초대 · 목표는 각자
                 </Text>
               </Card>
             )}
@@ -119,7 +119,7 @@ export default function GroupsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.m },
-  titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 36 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 40 }, // 탭 제목 줄 — 네 탭 같게
   title: { minHeight: 34, textAlignVertical: 'center' },
   sec: { marginTop: space.xs },
   grow: { flex: 1, minWidth: 0 },

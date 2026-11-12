@@ -20,3 +20,5 @@ export { StatePage } from './state-page';
 export { IconTile } from './icon-tile';
 export { AddButton } from './add-button';
 export { BackButton } from './back-button';
+export { Hero, Ring, pctShort } from './hero';
+export { ScreenHeader } from './screen-header';

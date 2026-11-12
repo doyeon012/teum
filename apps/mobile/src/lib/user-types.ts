@@ -54,5 +54,5 @@ export const USER_TYPE_OPTIONS: {
 
 export const PREVIEW_NOTE: Partial<Record<UserType, string>> = {
   shift: '근무 시각은 오른쪽 끝 "근무 코드"(D·E·N·OFF)로, 매주 근무표는 이번 주 탭에서 넣어요', // #31
-  parent: '육아를 고르면 10~20분 짧은 틈에 맞는 제안이 와요',
+  parent: '10~20분 짧은 틈 위주로 추천',
 };

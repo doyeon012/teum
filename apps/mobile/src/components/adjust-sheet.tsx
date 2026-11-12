@@ -29,7 +29,7 @@ export function AdjustSheet({ adjustment: a, onClose, onDone }: { adjustment: Ad
         onDone('목표를 맞췄어요');
       } else if (kind === 'keep') {
         await postAdjustment({ action: 'keep' });
-        onDone('이번 주는 그대로 갈게요');
+        onDone('목표 그대로');
       } else {
         await putWeekRest('current', true);
         onDone('이번 주는 쉬어가요');
@@ -64,10 +64,10 @@ export function AdjustSheet({ adjustment: a, onClose, onDone }: { adjustment: Ad
           </Button>
           <View style={styles.row}>
             <Button kind="text" style={styles.half} onPress={() => void run('keep')} busy={busy === 'keep'} disabled={!!busy && busy !== 'keep'}>
-              그대로 둘게요
+              그대로 두기
             </Button>
             <Button kind="text" style={styles.half} onPress={() => void run('rest')} busy={busy === 'rest'} disabled={!!busy && busy !== 'rest'}>
-              이번 주는 쉬어갈래요
+              이번 주 쉬어가기
             </Button>
           </View>
         </View>

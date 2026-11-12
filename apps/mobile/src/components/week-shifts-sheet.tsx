@@ -72,7 +72,7 @@ export function WeekShiftsSheet({
       ) : list.length === 0 ? (
         <View style={styles.empty}>
           <Text kind="sub" color="inkSub">
-            근무 코드(D·E·N·OFF)부터 만들어요
+            근무 코드가 없어요
           </Text>
           <Button
             kind="secondary"
@@ -87,7 +87,7 @@ export function WeekShiftsSheet({
       ) : (
         <>
           <Text kind="xs" color="inkSub">
-            누를 때마다 코드가 바뀌어요 · 비운 날은 시간표대로
+            비운 날은 시간표대로
           </Text>
           <View style={styles.week}>
             {days.map((d, i) => {

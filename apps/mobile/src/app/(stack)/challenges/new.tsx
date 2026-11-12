@@ -9,7 +9,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, Loading, Pressable, Section, TeumRatio, Text, Warn, BackButton } from '@/components/ui';
+import { Button, Card, Chip, Loading, Pressable, ScreenHeader, Section, TeumRatio, Text, Warn } from '@/components/ui';
 import {
   ApiError,
   archiveChallenge,
@@ -401,13 +401,13 @@ function ChallengeForm({
             <Text kind="sub" color="inkSub">
               {p
                 ? `${PERIOD_LABEL[done.challenge.period]} 목표 ${targetText(done.challenge.measure, p.target, p.minSessionMinutes)}`
-                : '이미 같이 하고 있어요. 이번 목표는 챌린지 탭에서 정해요'}
+                : '이미 참여 중이에요'}
             </Text>
             {donePct !== null && !done.challenge.isHabit && done.challenge.measure !== 'count' ? (
               <TeumRatio percent={donePct} />
             ) : null}
             {done.warnings.some((w) => w.code === 'OVER_GAP') ? (
-              <Warn>틈보다 큰 목표예요. 그대로 두어도 되고, 정하기 화면에서 줄일 수 있어요</Warn>
+              <Warn>틈보다 큰 목표예요</Warn>
             ) : null}
           </Card>
           {doneGroup && !join ? (
@@ -419,14 +419,14 @@ function ChallengeForm({
                   const r = await shareInvite(url, doneGroup.name);
                   setShared(
                     r === 'copied'
-                      ? '링크를 복사했어요. 받은 사람은 이 챌린지에 바로 목표를 정해요'
+                      ? '링크를 복사했어요'
                       : r === 'failed'
                         ? url
                         : null,
                   );
                 }}
               >
-                이 챌린지로 초대 링크 복사
+                초대 링크 복사
               </Button>
               {shared ? (
                 <Text kind="xs" color="inkSub" selectable accessibilityLiveRegion="polite">
@@ -458,12 +458,14 @@ function ChallengeForm({
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
         <View>
-          <BackButton onPress={goBack} label="챌린지로" />
-          <Text kind="title">{join ? '같이 하기' : edit ? '챌린지 고치기' : '챌린지 만들기'}</Text>
+          <ScreenHeader
+            title={join ? '같이 하기' : edit ? '챌린지 고치기' : '챌린지 만들기'}
+            back={{ onPress: goBack, label: '챌린지로' }}
+          />
           {/* 못 바꾸는 칸 안내 줄은 뺌(11-12 도연) — 잠긴 칩 모양으로 보인다. 같이 하기 · 남의 그룹 챌린지만 한 줄 */}
           {join || ownerOnly ? (
             <Text kind="sub" color="inkSub">
-              {join ? `${joinTarget.groupName} · 목표는 각자 정해요` : '그룹 챌린지는 내 목표만 바꿀 수 있어요'}
+              {join ? `${joinTarget.groupName} · 목표는 각자` : '그룹 챌린지 · 내 목표만 바뀌어요'}
             </Text>
           ) : null}
         </View>
@@ -546,14 +548,14 @@ function ChallengeForm({
               </Text>
             ) : measure === 'count' ? (
               <Text kind="xs" color="inkSub">
-                횟수만 세면 틈의 %는 안 나와요
+                횟수는 틈 % 없음
               </Text>
             ) : weekGap === null ? (
               <Text kind="xs" color="inkSub">
-                시간표를 넣으면 추천이 보여요
+                시간표가 없어 추천 없음
               </Text>
             ) : null}
-            {overGap ? <Warn>틈보다 큰 목표예요. 그대로 만들어도 돼요</Warn> : null}
+            {overGap ? <Warn>틈보다 큰 목표예요</Warn> : null}
           </Card>
         </Field>
 
@@ -563,9 +565,9 @@ function ChallengeForm({
             title="누구랑"
             hint={
               groups.length === 0
-                ? '같이 하려면 그룹 탭에서 그룹부터 만들어요'
+                ? '그룹이 없어요'
                 : groupId
-                  ? '목표는 각자 정해요'
+                  ? '목표는 각자'
                   : undefined
             }
           >
@@ -616,7 +618,7 @@ function ChallengeForm({
 
             {/* 언제(#124, 선택) — 그룹 챌린지는 만든 사람 것이라 참여자에겐 숨김 */}
             {!ownerOnly ? (
-              <Field small title="언제" hint={whenHint ? '그 시간에 홈에서 권해 줘요' : undefined}>
+              <Field small title="언제" hint={whenHint ? '그 시간에 홈 위쪽에' : undefined}>
                 <View style={styles.chips}>
                   <Chip small label="아무 때나" on={whenHint === null} onPress={() => setWhenHint(null)} />
                   {(Object.keys(WHEN_LABEL) as WhenHint[]).map((w) => (
@@ -643,7 +645,7 @@ function ChallengeForm({
               <>
                 <Field
                   small
-                  title="어떻게 셀까요"
+                  title="세는 법"
                   hint={
                     measure === 'time'
                       ? '쓴 시간을 다 더해요'
@@ -688,7 +690,7 @@ function ChallengeForm({
                   </View>
                 </Field>
                 {FEATURES.advancedMeasures || isHabit ? (
-                  <Field small title="습관" hint="물 마시기처럼 금방 끝나는 일은 틈에서 안 빼요">
+                  <Field small title="습관" hint="물 마시기처럼 짧은 일 · 틈에서 안 빼요">
                     <View style={styles.chips}>
                       <Chip
                         small
@@ -720,8 +722,8 @@ function ChallengeForm({
               <Card>
                 <Text kind="sub">
                   {initial.scope === 'group'
-                    ? '그룹 모두에게서 끝나요. 기록은 남고, 다시 살릴 수는 없어요'
-                    : '끝내면 목록에서 사라지고, 기록은 남아요. 다시 살릴 수는 없어요'}
+                    ? '그룹 모두에게서 끝나요 · 기록은 남고 되돌릴 수 없어요'
+                    : '목록에서 빠져요 · 기록은 남고 되돌릴 수 없어요'}
                 </Text>
                 <View style={styles.rowEnd}>
                   <Button small kind="text" onPress={() => setConfirmEnd(false)} disabled={busy}>

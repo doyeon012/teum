@@ -417,7 +417,7 @@ export function TimetableGrid({
       {/* 한 줄씩 320 폭에 들어가게 짧게(#169 ego-lite) */}
       <Text kind="xs" color="inkSub" style={[styles.tip, { borderColor: c.line }]} numberOfLines={2}>
         {finePointer
-          ? '빈 칸 누르기 1시간 · 끌면 원하는 만큼 · 요일 누르면 복사\n블록은 끌어 옮기기 · 아래 손잡이로 늘리기'
+          ? '빈 칸 탭 1시간 · 끌어 길게 · 요일 탭 복사\n블록 끌어 옮기기 · 손잡이로 늘리기'
           : '빈 칸 누르기 1시간 · 길게 끌기 · 요일 누르면 복사\n블록은 길게 눌러 옮기기 · 아래 손잡이로 늘리기'}
       </Text>
     </View>
