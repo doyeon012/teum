@@ -22,7 +22,9 @@ import { TodayNow, useNowPiece } from '@/components/today-now';
 import { TimerStaleSheet } from '@/components/timer-stale-sheet';
 import { HomeTour, tourSeen, useTourTarget } from '@/components/home-tour';
 import { Button, Empty, Loading, Pressable, ScreenHeader, Sheet, Text, Toast } from '@/components/ui';
-import { ApiError } from '@/lib/api';
+import { ApiError, getRankings } from '@/lib/api';
+import { LeagueTile, StreakTile, WeekTile } from '@/components/home-tiles';
+import { dayIndex } from '@/lib/week-view';
 import {
   createRecord,
   deleteRecord,
@@ -98,6 +100,7 @@ export default function TodayScreen() {
   const nowPiece = useNowPiece(today.data?.todayPieces ?? [], today.data?.date ?? '', today.data?.offsetMs ?? 0);
   // 오늘 기록 한 줄(#147) — /today 를 다시 읽을 때마다 같이
   const recs = useApi((signal) => getRecords('current', undefined, signal), [listKey, today.data?.fetchedAt]);
+  const league = useApi((signal) => getRankings({ scope: 'friends', period: 'week' }, signal), [today.data?.fetchedAt]); // 홈 친구 리그 한 줄(11-12)
   // 올리기 전 기록 수(⏳). 다 올라가 0 이 되면 서버 숫자로 다시. 뒤에서 거절된 기록은 한 줄로 알림(23번, #25)
   const pending = useSyncExternalStore(subscribeQueue, pendingRecords, pendingRecords);
   const wasPending = useRef(pending);
@@ -427,22 +430,41 @@ export default function TodayScreen() {
             </Text>
           ) : null}
 
-          {/* 2 이번 주 챌린지(전 '지금 하기 좋은 것' — 추천인지 진행 중인지 헷갈려서 11-12 도연) — 진행 중 4줄, 지금 틈에 맞는 것 먼저 · 다 채운 건 빼고. 나머지는 챌린지 탭. 줄 오른쪽 +15분 = 바로 기록, 줄 누르면 기록 시트 */}
-          <View style={styles.secHead}>
-            <Text kind="strong" style={styles.grow} accessibilityRole="header">
-              이번 주 챌린지
-            </Text>
-            <Pressable onPress={() => router.navigate('/challenges')} accessibilityRole="button" hitSlop={8}>
-              <Text kind="sub" color="inkSub">
-                {`전체 ${shown.length} ›`}
-              </Text>
-            </Pressable>
-          </View>
+          {/* 2 작은 카드 두 칸(11-12 도연 시안 A — 애플 피트니스 '요약') — [이번 주] [친구 리그 또는 연속]. 누르면 그 탭 */}
+          {d.weekFilledMinutes && d.weekGapMinutes !== null ? (
+            <View style={styles.tiles}>
+              <WeekTile
+                filled={d.weekFilledMinutes}
+                gapMinutes={d.weekGapMinutes}
+                todayIdx={dayIndex(d.weekStart, d.date)}
+                onPress={() => router.navigate('/week')}
+              />
+              {league.data && league.data.total >= 2 && !league.data.me.resting ? (
+                <LeagueTile data={league.data} onPress={() => router.navigate('/groups')} />
+              ) : (
+                <StreakTile weeks={d.streakWeeks} onPress={() => router.navigate('/week')} />
+              )}
+            </View>
+          ) : null}
+
+          {/* 3 이번 주 챌린지 — 제목은 카드 안 머리(시안 A). 진행 중 4줄, 지금 틈에 맞는 것 먼저 · 다 채운 건 빼고. 줄 오른쪽 +15분 = 바로 기록, 줄 누르면 기록 시트 */}
           <View ref={pickRef} collapsable={false}>
             <HomeNowList
               picks={picks}
               quick={quickValues[0]}
               nowBundle={nowPiece.cur?.bundle ?? null}
+              head={
+                <View style={styles.cardHead}>
+                  <Text kind="strong" style={styles.grow} accessibilityRole="header">
+                    이번 주 챌린지
+                  </Text>
+                  <Pressable onPress={() => router.navigate('/challenges')} accessibilityRole="button" hitSlop={8}>
+                    <Text kind="sub" color="inkSub">
+                      {`전체 ${shown.length} ›`}
+                    </Text>
+                  </Pressable>
+                </View>
+              }
               top={resting ? <RestBanner onChanged={today.reload} /> : null}
               busy={busy}
               onAdd={(ch) => void record(isCountCh(ch) ? { qty: 1 } : { minutes: quickValues[0] }, ch)}
@@ -756,6 +778,8 @@ const styles = StyleSheet.create({
   },
   offN: { fontSize: 11, fontWeight: '700' },
   secHead: { flexDirection: 'row', alignItems: 'baseline', marginTop: space.xs },
+  tiles: { flexDirection: 'row', gap: space.m },
+  cardHead: { flexDirection: 'row', alignItems: 'baseline', paddingTop: space.m, paddingBottom: space.xs },
   grow: { flex: 1 },
   bold: { fontWeight: '600' },
   line: {

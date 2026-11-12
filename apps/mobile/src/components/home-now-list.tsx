@@ -18,6 +18,7 @@ export function HomeNowList({
   picks,
   nowBundle,
   top,
+  head,
   quick = 15,
   busy,
   onAdd,
@@ -26,6 +27,7 @@ export function HomeNowList({
   picks: TodayChallenge[];
   nowBundle: string | null;
   top?: ReactNode; // 쉬어가는 주 한 줄
+  head?: ReactNode; // 카드 안 머리(제목 · 전체 ›, 11-12 시안 A)
   quick?: number; // 빠른 기록 단위(#155)
   busy: boolean;
   onAdd: (ch: TodayChallenge) => void;
@@ -36,6 +38,7 @@ export function HomeNowList({
   const dup = new Set(picks.map((p) => p.name).filter((n, i, a) => a.indexOf(n) !== i));
   return (
     <Card style={styles.card}>
+      {head}
       {top}
       {picks.length === 0 ? (
         <Text kind="sub" color="inkSub" style={styles.empty}>
