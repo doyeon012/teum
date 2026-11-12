@@ -16,7 +16,7 @@ export const colors = {
     toastBg: '#111111',
     toastInk: '#FFFFFF',
     cardBorder: 'transparent',
-    danger: '#C62828', // 되돌릴 수 없는 버튼 글자에만(UI방향 v2 #145) — 진행·순위엔 안 씀
+    danger: '#111111', // 되돌릴 수 없는 버튼 글자 — 색 셋 규칙(11-12)으로 빨강 대신 글자색, 굵기 · 바탕으로 구분
   },
   dark: {
     bg: '#111111',
@@ -33,7 +33,7 @@ export const colors = {
     toastBg: '#F2F2F2',
     toastInk: '#111111',
     cardBorder: 'transparent', // 테두리 없이 면 밝기로만(토스식)
-    danger: '#FF8A80',
+    danger: '#F2F2F2',
   },
 } as const;
 
@@ -50,38 +50,8 @@ export const TEUM_COLORS: { key: TeumColor; label: string; light: string; dark: 
 ];
 
 // 아이콘 타일 색(#151, UI방향 v2 '아이콘') — 아이폰 설정식 색 네모 + 흰 선. 색은 타일에만(진행 · 채움은 teum 하나). 라이트 · 다크 같은 값.
-export const ICON_COLORS = {
-  run: '#FF3B30',
-  read: '#FF9500',
-  globe: '#007AFF',
-  code: '#5E5CE6',
-  leaf: '#34C759',
-  music: '#FF2D55',
-  pen: '#AF52DE',
-  heart: '#FF6482',
-  moon: '#5856D6', // 옅은 타일 위 선이라 다크에서도 보이게(11-12)
-  star: '#8E8E93',
-  // 설정 줄(#155) — 유형 남색 · 시간표 빨강 · 카테고리 주황 · 알림 분홍 · 화면 파랑 · 문의 초록 · 관리자 회색
-  person: '#5E5CE6',
-  calendar: '#FF3B30',
-  tag: '#FF9500',
-  bell: '#FF2D55',
-  palette: '#007AFF',
-  chat: '#34C759',
-  wrench: '#8E8E93',
-  link: '#5AC8FA',
-} as const;
 
-// 리그(#153, 시안 v2 그룹) — 메달 금 · 은 · 동, 트로피 · D-day 배지, 사람마다 파스텔 아바타. 색은 이 자리에만(진행 바는 teum).
-export const LEAGUE = {
-  medal: ['#F5B400', '#AEB7C4', '#D08A4E'],
-  trophy: '#F5A50B',
-  ddayInk: '#B45309',
-  ddayBg: '#FEF3C7',
-  up: '#16A34A', // ▲ — ▼ 는 회색(빨강 안 씀)
-  avatars: ['#BFE3CC', '#F5CFDD', '#CFDCF7', '#F9DDB8', '#DED2F5', '#F8D3C2', '#CDEBEA', '#E9E3C3'],
-  avatarInk: '#1A1A1A',
-} as const;
+// 한 화면 색은 배경 · 글자 · 포인트(teum) 셋만(11-12 도연) — 아이콘 · 아바타 · 메달 · 위험 버튼도 이 안에서. 아이콘별 색 · 리그 금은동 · 파스텔 아바타는 뺌.
 
 export type Palette = { [K in keyof (typeof colors)['light']]: string };
 

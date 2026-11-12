@@ -17,22 +17,22 @@ const STEPS: { key: Target; title: string; body: string }[] = [
   {
     key: 'now',
     title: '지금 틈',
-    body: '오늘 일정과 잠을 빼고 비는 시간이에요. 지금 틈이 몇 분 남았는지, 오늘 얼마나 채웠는지가 여기 나와요.',
+    body: '일정 · 잠을 뺀 비는 시간. 지금 틈이 얼마 남았는지, 오늘 얼마나 채웠는지',
   },
   {
     key: 'pick',
     title: '기록',
-    body: '줄 오른쪽 +15분을 누르면 바로 기록돼요. 줄을 누르면 +30분 · 타이머 · 시각 넣어 기록. 잘못 눌렀으면 아래 토스트의 되돌리기로.',
+    body: '+15분은 바로 기록. 줄을 누르면 타이머 · 시각 넣어 기록. 잘못 누르면 토스트에서 되돌리기',
   },
   {
     key: 'week',
     title: '이번 주',
-    body: '이번 주 얼마나 채웠는지 봐요. 요일을 누르면 그날 비는 시간, 일정 바꾸기도 여기서.',
+    body: '이번 주 채운 시간. 누르면 요일별 채움 · 일정 바꾸기',
   },
   {
     key: 'gear',
     title: '설정',
-    body: '시간표 · 알림 · 화면은 오른쪽 위 톱니에서. 이 둘러보기도 설정에서 다시 볼 수 있어요.',
+    body: '시간표 · 알림 · 화면 · 이 둘러보기 다시 보기',
   },
 ];
 
@@ -154,7 +154,7 @@ export function HomeTour({ userId, onDone }: { userId: string; onDone: () => voi
               accessibilityRole="button"
               style={({ pressed }) => [styles.next, { backgroundColor: c.teum, opacity: pressed ? 0.85 : 1 }]}
             >
-              <Text kind="sub" style={[styles.bold, { color: '#FFFFFF' }]}>
+              <Text kind="sub" style={[styles.bold, { color: c.onAccent }]}>
                 {last ? '시작하기' : '다음'}
               </Text>
             </RNPressable>

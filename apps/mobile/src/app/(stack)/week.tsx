@@ -1,4 +1,4 @@
-// 6 이번 주 틈 — GET /v1/weeks/current + GET /today(조각별 채운 분) (화면별데이터 6번). 틈이 엔진이라는 게 드러나는 첫 화면.
+// 6 이번 주 틈(11-12 탭에서 쌓인 화면으로 — 홈 [이번 주] 카드 · 알림 · 처음 설정 끝에서 열림) — GET /v1/weeks/current + GET /today(조각별 채운 분) (화면별데이터 6번). 틈이 엔진이라는 게 드러나는 첫 화면.
 // 카드 하나: 머리(ui/Hero — 홈과 같은 링 72 + 큰 숫자) → 요일 동그라미(누르면 그날 결과: 채운 / 틈 + 조각 막대) → 기록 타임라인 버튼.
 // 카드 아래 줄 목록: 일정 바꾸기(시트 — 이번 주만 다른 일정 · 근무표 · 쉬어가기 · 시간표 고치기, 소제목 · 설명 줄 없음 11-12 도연) · 지난주 돌아보기(첫 주는 숨김).
 import { Redirect, router } from 'expo-router';
@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdjustSheet } from '@/components/adjust-sheet';
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { RestBanner, RestToggle } from '@/components/rest-week';
-import { Button, Card, Hero, ListRow, Loading, Pressable, Sheet, Text } from '@/components/ui';
+import { Button, Card, Hero, ListRow, Loading, Pressable, ScreenHeader, Sheet, Text } from '@/components/ui';
 import { WeekExceptionsSheet } from '@/components/week-exceptions-sheet';
 import { WeekRecords } from '@/components/week-records';
 import { WeekTimetableSheet } from '@/components/week-timetable-sheet';
@@ -88,14 +88,8 @@ export default function WeekScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={[styles.pad, { paddingHorizontal: look.gutter, gap: look.gap }]}>
-        <View style={styles.titleRow}>
-          <View style={styles.grow}>
-            {/* 날짜 · 시간표 이름은 아래 카드 머리에(#165 시안 R3) */}
-            <Text kind="title2" accessibilityRole="header">
-              이번 주
-            </Text>
-          </View>
-        </View>
+        {/* 탭에서 빠져 홈 [이번 주] 카드로 들어오는 화면(11-12 도연 '탭 3개로') — 뒤로 = 홈 */}
+        <ScreenHeader title="이번 주" back={{ fallback: '/today', label: '홈으로' }} />
         {week.data.isRest ? (
           <Card>
             <RestBanner onChanged={reloadAll} />
@@ -304,7 +298,6 @@ function Timeline() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.m },
-  titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 40 }, // 탭 제목 줄 — 네 탭 같게
   grow: { flex: 1 },
   btns: { flexDirection: 'row', gap: space.s },
   btn: { flex: 1 },

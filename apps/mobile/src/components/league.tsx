@@ -7,16 +7,15 @@ import { StyleSheet, View } from 'react-native';
 import { Card, Hero, Pressable, Text } from '@/components/ui';
 import { type Ranking } from '@/lib/api';
 import { dday, nextTarget, nobodyFilled, ratePct } from '@/lib/ranking';
-import { LEAGUE, space } from '@/lib/theme';
+import { space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 
 const soft = (hex: string, a = '26') => (/^#[0-9a-f]{6}$/i.test(hex) ? `${hex}${a}` : hex);
 const kstToday = (now: number) => new Date(now + 9 * 3_600_000).toISOString().slice(0, 10);
 
-// 사람마다 같은 파스텔(이름으로)
+// 사람 동그라미 — 회색 바탕 + 이름 첫 글자(색 셋 규칙, 11-12 — 파스텔 여러 색은 뺌)
 export function Avatar({ name, size = 28, ring }: { name: string; size?: number; ring?: string }) {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const c = usePalette();
   return (
     <View
       style={[
@@ -25,13 +24,13 @@ export function Avatar({ name, size = 28, ring }: { name: string; size?: number;
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: LEAGUE.avatars[h % LEAGUE.avatars.length],
+          backgroundColor: c.soft,
         },
         ring ? { borderWidth: 2, borderColor: ring } : null,
       ]}
       accessible={false}
     >
-      <Text kind="xs" style={[styles.avText, { color: LEAGUE.avatarInk, fontSize: size > 30 ? 13 : 12 }]}>
+      <Text kind="xs" style={[styles.avText, { color: c.ink, fontSize: size > 30 ? 13 : 12 }]}>
         {[...name][0] ?? '?'}
       </Text>
     </View>
@@ -42,7 +41,7 @@ function Change({ n }: { n: number | null | undefined }) {
   const c = usePalette();
   const up = (n ?? 0) > 0;
   return (
-    <Text kind="xs" num style={[styles.bd, { color: up ? LEAGUE.up : c.inkSub }]}>
+    <Text kind="xs" num style={[styles.bd, { color: up ? c.teum : c.inkSub }]}>
       {n === null || n === undefined || n === 0 ? '–' : up ? `▲${n}` : `▼${-n}`}
     </Text>
   );
@@ -86,7 +85,7 @@ export function LeagueCard({ data, title, allHref }: { data: Ranking; title: str
           {/* 상위 3명 — 금은동 */}
           <View>
             {top.map((x) => {
-              const medal = !nobody && x.rank <= 3 ? LEAGUE.medal[x.rank - 1] : null;
+              const medal = !nobody && x.rank === 1 ? c.teum : null; // 1위만 포인트색(금은동 대신, 색 셋 규칙)
               return (
                 <View
                   key={x.userId}
@@ -95,7 +94,7 @@ export function LeagueCard({ data, title, allHref }: { data: Ranking; title: str
                   accessibilityLabel={`${nobody ? '' : `${x.rank}위 `}${x.nickname}${x.isMe ? '(나)' : ''} ${ratePct(x.rate)}${x.rankChange ? `, 지난주보다 ${Math.abs(x.rankChange)}계단 ${x.rankChange > 0 ? '올라감' : '내려감'}` : ''}`}
                 >
                   <View style={[styles.rkb, medal ? { backgroundColor: medal } : null]}>
-                    <Text kind="xs" num style={[styles.rkText, { color: medal ? '#fff' : c.inkSub }]}>
+                    <Text kind="xs" num style={[styles.rkText, { color: medal ? c.onAccent : c.inkSub }]}>
                       {nobody ? '–' : x.rank}
                     </Text>
                   </View>
@@ -107,7 +106,7 @@ export function LeagueCard({ data, title, allHref }: { data: Ranking; title: str
                       </Text>
                       {x.isMe ? (
                         <View style={[styles.meTag, { backgroundColor: c.teum }]}>
-                          <Text kind="xs" style={styles.meText}>
+                          <Text kind="xs" style={[styles.meText, { color: c.onAccent }]}>
                             나
                           </Text>
                         </View>
@@ -166,7 +165,7 @@ const styles = StyleSheet.create({
   avText: { fontWeight: '700' },
   bn: { flex: 1, minWidth: 0, gap: 4 },
   meTag: { borderRadius: 5, paddingHorizontal: 5 },
-  meText: { color: '#fff', fontSize: 11, lineHeight: 16, fontWeight: '800' },
+  meText: { fontSize: 11, lineHeight: 16, fontWeight: '800' },
   bbar: { height: 3, borderRadius: 2, overflow: 'hidden' },
   bfill: { height: '100%' },
   bd: { width: 28, textAlign: 'right', fontWeight: '700', fontSize: 11 },

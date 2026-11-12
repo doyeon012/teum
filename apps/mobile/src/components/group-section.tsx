@@ -8,7 +8,8 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { BattleSection } from '@/components/battle-section';
-import { Button, Card, ListRow, ProgressBar, Pressable, Section, Text } from '@/components/ui';
+import { Button, Card, Dialog, ListRow, ProgressBar, Pressable, Text } from '@/components/ui';
+import { Avatar } from '@/components/league';
 import {
   ApiError,
   CHEER_EMOJIS,
@@ -120,13 +121,7 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
     const url = inviteUrl(group.inviteCode);
     const r = await shareInvite(url, group.name);
     setShownUrl(r === 'failed' ? url : null);
-    setNote(
-      r === 'copied'
-        ? '링크를 복사했어요'
-        : r === 'failed'
-          ? '복사 실패 · 아래 링크를 길게 눌러 복사'
-          : null,
-    );
+    setNote(r === 'copied' ? '링크를 복사했어요' : r === 'failed' ? '복사 실패 · 아래 링크를 길게 눌러 복사' : null);
   };
   const regenerate = async () => {
     if (busy) return;
@@ -159,19 +154,26 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
 
   return (
     <View style={styles.card}>
-      <View>
-        <Text kind="title" numberOfLines={2}>
-          {group.name}
-        </Text>
-        <Text kind="sub" color="inkSub" num>
-          {group.members.length}명 · {members}
-        </Text>
-      </View>
-
-      <View style={styles.inviteBlock}>
-        <Button kind="secondary" onPress={() => void copy()} style={styles.stretch}>
-          초대 링크 복사
-        </Button>
+      {/* (11-12 도연 '위에서 아래로 쭉 뿌려서 어지러워') 이름은 화면 머리에 한 번만. 칸 = 멤버 카드 → 같이 하는 챌린지 카드 → 대결 카드 → 맨 아래 글자 버튼 */}
+      <Card style={styles.membersCard}>
+        <View style={styles.membersRow}>
+          <View style={styles.avs} accessible accessibilityLabel={`${group.members.length}명 · ${members}`}>
+            {group.members.slice(0, 5).map((m, k) => (
+              <View key={`${k}-${m.nickname}`} style={k > 0 ? styles.avOver : undefined}>
+                <Avatar name={m.nickname} size={32} ring={c.surface} />
+              </View>
+            ))}
+          </View>
+          <View style={styles.grow}>
+            <Text kind="strong" num>{`${group.members.length}명`}</Text>
+            <Text kind="xs" color="inkSub" numberOfLines={1}>
+              {members}
+            </Text>
+          </View>
+          <Button kind="secondary" small onPress={() => void copy()}>
+            초대
+          </Button>
+        </View>
         {note ? (
           <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
             {note}
@@ -182,12 +184,15 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
             {shownUrl}
           </Text>
         ) : null}
-      </View>
+      </Card>
 
       {/* 받은 응원(#40) — 사실만, 최근 3줄 */}
       {group.cheers.length ? (
-        <Section title="받은 응원">
-          <View style={styles.cheers} accessibilityLabel={`받은 응원 ${group.cheers.length}개`}>
+        <View style={styles.sec}>
+          <Text kind="strong" accessibilityRole="header">
+            받은 응원
+          </Text>
+          <Card style={styles.cheers}>
             {group.cheers.slice(0, 3).map((x, i) => (
               <Text key={i} kind="sub" numberOfLines={1}>
                 {x.emoji} {x.fromNickname}
@@ -196,74 +201,70 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
                 </Text>
               </Text>
             ))}
-          </View>
-        </Section>
+          </Card>
+        </View>
       ) : null}
 
-      {/* 같이 하는 챌린지(#39) — 남들 진행만. 내 목표·기록은 이번 주·홈 탭 */}
-      <Section title="같이 하는 챌린지">
-        {group.challenges.map((ch, i) => (
-          <ChallengeProgress key={ch.id} ch={ch} first={i === 0} startOpen={group.challenges.length === 1} />
-        ))}
-        <ListRow
-          first={group.challenges.length === 0}
-          accent
-          title="+ 같이 할 챌린지"
-          onPress={() => router.push({ pathname: '/challenges/new', params: { groupId: group.id } } as Href)}
-        />
-      </Section>
+      {/* 같이 하는 챌린지(#39) — 카드 하나에 줄, 맨 아래 '+ 같이 할 챌린지' */}
+      <View style={styles.sec}>
+        <Text kind="strong" accessibilityRole="header">
+          같이 하는 챌린지
+        </Text>
+        <Card style={styles.listCard}>
+          {group.challenges.map((ch, i) => (
+            <ChallengeProgress key={ch.id} ch={ch} first={i === 0} startOpen={group.challenges.length === 1} />
+          ))}
+          <ListRow
+            first={group.challenges.length === 0}
+            accent
+            title="+ 같이 할 챌린지"
+            onPress={() => router.push({ pathname: '/challenges/new', params: { groupId: group.id } } as Href)}
+          />
+        </Card>
+      </View>
 
       <BattleSection group={group} />
 
-      <View style={[styles.footer, { borderTopColor: c.line }]}>
-        <View style={styles.rowWrap}>
-          {group.isOwner && !confirmNew ? (
-            <Button kind="text" onPress={() => setConfirmNew(true)} style={styles.textBtn}>
-              링크 다시 만들기
-            </Button>
-          ) : null}
-          {group.isOwner && !confirmNew && !confirmLeave ? (
-            <Text kind="xs" color="inkSub" aria-hidden>
-              ·
-            </Text>
-          ) : null}
-          {!confirmLeave ? (
-            <Button kind="text" onPress={() => setConfirmLeave(true)} style={styles.textBtn}>
-              그룹 나가기
-            </Button>
-          ) : null}
-        </View>
-        {confirmLeave ? (
-          <View style={styles.confirm}>
-            <Text kind="sub">
-              {alone
-                ? '나가면 그룹이 없어져요 · 기록은 남아요'
-                : `그룹 챌린지에서도 빠져요 · 기록은 남아요${group.isOwner ? ' · 주인은 다음 멤버에게' : ''}`}
-            </Text>
-            <View style={styles.rowEnd}>
-              <Button kind="text" onPress={() => setConfirmLeave(false)} disabled={busy}>
-                취소
-              </Button>
-              <Button kind="secondary" onPress={() => void leave()} busy={busy}>
-                나가기
-              </Button>
-            </View>
-          </View>
+      {/* 맨 아래 글자 버튼 — 누르면 확인 창(11-12 도연 '나가시겠습니까? 이것도 있어야지') */}
+      <View style={styles.rowCenter}>
+        {group.isOwner ? (
+          <Button kind="text" onPress={() => setConfirmNew(true)} style={styles.textBtn}>
+            링크 다시 만들기
+          </Button>
         ) : null}
-        {confirmNew ? (
-          <View style={styles.confirm}>
-            <Text kind="sub">예전 링크는 바로 막혀요</Text>
-            <View style={styles.rowEnd}>
-              <Button kind="text" onPress={() => setConfirmNew(false)} disabled={busy}>
-                취소
-              </Button>
-              <Button kind="secondary" onPress={() => void regenerate()} busy={busy}>
-                다시 만들기
-              </Button>
-            </View>
-          </View>
+        {group.isOwner ? (
+          <Text kind="xs" color="inkSub" aria-hidden>
+            ·
+          </Text>
         ) : null}
+        <Button kind="text" onPress={() => setConfirmLeave(true)} style={styles.textBtn}>
+          그룹 나가기
+        </Button>
       </View>
+      <Dialog
+        open={confirmLeave}
+        title="그룹을 나갈까요?"
+        body={
+          alone
+            ? '그룹이 없어져요 · 기록은 남아요'
+            : `그룹 챌린지에서도 빠져요 · 기록은 남아요${group.isOwner ? ' · 주인은 다음 멤버에게' : ''}`
+        }
+        onClose={() => setConfirmLeave(false)}
+        actions={[
+          { label: '나가기', kind: 'danger', onPress: () => void leave(), disabled: busy },
+          { label: '취소', kind: 'plain', onPress: () => setConfirmLeave(false) },
+        ]}
+      />
+      <Dialog
+        open={confirmNew}
+        title="링크를 다시 만들까요?"
+        body="예전 링크는 바로 막혀요"
+        onClose={() => setConfirmNew(false)}
+        actions={[
+          { label: '다시 만들기', kind: 'primary', onPress: () => void regenerate(), busy },
+          { label: '취소', kind: 'plain', onPress: () => setConfirmNew(false) },
+        ]}
+      />
     </View>
   );
 }
@@ -436,10 +437,17 @@ export function CheerRow({
 
 const styles = StyleSheet.create({
   list: { gap: space.s },
-  card: { gap: space.xl },
+  card: { gap: space.l },
+  membersCard: { gap: space.s },
+  membersRow: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  avs: { flexDirection: 'row' },
+  avOver: { marginLeft: -8 },
+  sec: { gap: space.s },
+  listCard: { paddingVertical: space.xs, gap: 0 },
+  rowCenter: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: space.s },
   inviteBlock: { gap: space.xs },
   stretch: { alignSelf: 'stretch' },
-  cheers: { gap: 2, paddingTop: space.xs },
+  cheers: { gap: 2 },
   cheerRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexWrap: 'wrap' }, // 320 폭에서 4개가 한 줄에(이름 칸만큼 들이면 두 줄로 꺾임)
   cheerBtn: {
     borderWidth: StyleSheet.hairlineWidth,

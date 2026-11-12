@@ -1,4 +1,5 @@
-// 아래 탭 4개(11-08 #139 → 11-10 #163): 홈(지금 · 기록) / 이번 주(틈) / 챌린지(내 목표 목록) / 그룹(다른 사람). 탭마다 질문 하나.
+// 아래 탭 3개(11-08 #139 → 11-10 #163 → 11-12 #165 '탭 3개로'): 홈(지금 · 기록 · 이번 주 요약) / 챌린지(내 목표 목록) / 그룹(다른 사람).
+// 이번 주(6번)는 홈 [이번 주] 카드를 누르면 열리는 쌓인 화면((stack)/week).
 // 설정은 탭이 아니라 홈 오른쪽 위 톱니 → (stack)/settings(아현 의견 · 자주 안 여는 건 탭 자리 안 줌).
 // 기준 하나 — 내 목표·기록은 홈·이번 주, 남과 얽힌 건 그룹. 자주 여는 순서대로 왼쪽부터.
 // 아이콘 라이브러리 없이 글자 탭(가볍게, 10-24). 로그인·시간표 분기는 index.tsx 가 한다.
@@ -6,7 +7,6 @@ import { Redirect, Tabs } from 'expo-router';
 import { useEffect, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useTourTarget } from '@/components/home-tour';
 import { Pressable, Text } from '@/components/ui';
 import { startSyncLoop } from '@/lib/records';
 import { useSession } from '@/lib/session';
@@ -21,7 +21,6 @@ type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>
 
 const TABS = [
   { name: 'today', title: '홈' },
-  { name: 'week', title: '이번 주' },
   { name: 'challenges', title: '챌린지' },
   { name: 'groups', title: '그룹' },
 ] as const;
@@ -44,7 +43,6 @@ export default function TabsLayout() {
 // 탭 바: surface 바탕 + 위 1px line, 칸마다 44 이상, 켜진 탭은 accent 굵게. 노치 아래 안전 영역만큼 띄움.
 function TabBar({ state, navigateToTab, insets }: TabBarProps) {
   const c = usePalette();
-  const weekRef = useTourTarget('week'); // 첫 홈 둘러보기 4단계(#165)
   return (
     <View
       accessibilityRole="tablist"
@@ -54,12 +52,7 @@ function TabBar({ state, navigateToTab, insets }: TabBarProps) {
         const on = state.index === i;
         const title = TABS.find((t) => t.name === route.name)?.title ?? route.name;
         return (
-          <View
-            key={route.key}
-            ref={route.name === 'week' ? weekRef : undefined}
-            collapsable={false}
-            style={styles.tabBox}
-          >
+          <View key={route.key} style={styles.tabBox}>
             <Pressable
               onPress={() => {
                 if (!on) navigateToTab(route.key);
