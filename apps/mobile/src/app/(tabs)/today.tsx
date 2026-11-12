@@ -21,7 +21,7 @@ import { HomeNowList, isCountCh, soft } from '@/components/home-now-list';
 import { TodayNow, useNowPiece } from '@/components/today-now';
 import { TimerStaleSheet } from '@/components/timer-stale-sheet';
 import { HomeTour, tourSeen, useTourTarget } from '@/components/home-tour';
-import { Empty, Loading, Pressable, ScreenHeader, Sheet, Text, Toast } from '@/components/ui';
+import { Button, Empty, Loading, Pressable, ScreenHeader, Sheet, Text, Toast } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import {
   createRecord,
@@ -38,7 +38,7 @@ import {
 } from '@/lib/records';
 import { homePicks } from '@/lib/home-picks';
 import { elapsedMs, MIN_KEEP_MS, STALE_MS } from '@/lib/timer';
-import { clockKo, minutesKo, spanKo } from '@/lib/time';
+import { clockKo, minutesKo } from '@/lib/time';
 import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { useSession } from '@/lib/session';
@@ -427,10 +427,10 @@ export default function TodayScreen() {
             </Text>
           ) : null}
 
-          {/* 2 지금 하기 좋은 것 — 4줄, 다 채운 건 빼고. 나머지는 챌린지 탭. 줄 오른쪽 +15분 = 바로 기록, 줄 누르면 기록 시트 */}
+          {/* 2 이번 주 챌린지(전 '지금 하기 좋은 것' — 추천인지 진행 중인지 헷갈려서 11-12 도연) — 진행 중 4줄, 지금 틈에 맞는 것 먼저 · 다 채운 건 빼고. 나머지는 챌린지 탭. 줄 오른쪽 +15분 = 바로 기록, 줄 누르면 기록 시트 */}
           <View style={styles.secHead}>
             <Text kind="strong" style={styles.grow} accessibilityRole="header">
-              지금 하기 좋은 것
+              이번 주 챌린지
             </Text>
             <Pressable onPress={() => router.navigate('/challenges')} accessibilityRole="button" hitSlop={8}>
               <Text kind="sub" color="inkSub">
@@ -553,29 +553,38 @@ export default function TodayScreen() {
             ))}
           </View>
         ) : null}
+        {/* 타이머 · 시각 넣기 = 작은 버튼 둘 나란히(줄 목록으로 쭉 늘어놓지 않게, 11-12 도연) */}
         {openCh && !isCountCh(openCh) ? (
-          <View>
+          <View style={styles.acts}>
             {!d.timer ? (
-              <SheetLine
-                label="타이머 시작"
+              <Button
+                kind="secondary"
+                small
+                style={styles.act}
                 onPress={() => {
                   const ch = openCh;
                   setOpenCh(null);
                   void start(ch);
                 }}
-              />
+              >
+                타이머 시작
+              </Button>
             ) : null}
-            <SheetLine
-              label="시각 넣어 기록"
+            <Button
+              kind="secondary"
+              small
+              style={styles.act}
               onPress={() => {
                 setAtCh(openCh);
                 setOpenCh(null);
               }}
-            />
+            >
+              시각 넣어 기록
+            </Button>
           </View>
         ) : null}
         {openCh ? (
-          <Text kind="sub" color="inkSub" style={styles.bold}>
+          <Text kind="strong" style={styles.sheetSec} accessibilityRole="header">
             이번 주 기록
           </Text>
         ) : null}
@@ -633,18 +642,10 @@ export default function TodayScreen() {
 }
 
 // ⋯ 시트 한 줄
-function SheetLine({ label, onPress }: { label: string; onPress: () => void }) {
-  const c = usePalette();
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={[styles.recordRow, { borderTopColor: c.line }]}>
-      <Text kind="row" num style={styles.grow}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-// 이번 주 그 챌린지 기록 목록 — "07:42–08:12 · 30분", 횟수는 "08:12 · 2회". 한 줄 누르면 10번 시트.
+// 이번 주 그 챌린지 기록 목록 — '수 07:42–08:12 | 30분 ›', 횟수는 '수 08:12 | 2회 ›'. 한 줄 누르면 10번 시트.
+const KDAY = ['일', '월', '화', '수', '목', '금', '토'];
+const kstHm = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString().slice(11, 16);
+const dayHm = (iso: string) => `${KDAY[new Date(Date.parse(iso) + 9 * 3_600_000).getUTCDay()]} ${kstHm(iso)}`;
 function RecordsList({
   challengeId,
   listKey,
@@ -656,6 +657,7 @@ function RecordsList({
   isCount: boolean;
   onPick: (r: RecordItem) => void;
 }) {
+  const c = usePalette();
   const list = useApi((signal) => getRecords('current', challengeId, signal), [challengeId, listKey]);
   if (!list.data) {
     return (
@@ -678,17 +680,19 @@ function RecordsList({
           key={r.id}
           onPress={() => onPick(r)}
           accessibilityRole="button"
-          accessibilityLabel={`${clockKo(r.endedAt)} 기록 고치기`}
-          style={styles.recordRow}
+          accessibilityLabel={`${dayHm(r.endedAt)} ${isCount ? `${r.qty}회` : minutesKo(r.minutes)} 기록 고치기`}
+          style={[styles.recordRow, { borderTopColor: c.line }]}
         >
-          <Text kind="sub" num style={styles.grow}>
-            {isCount
-              ? `${clockKo(r.endedAt)} · ${r.qty}회`
-              : `${spanKo(r.startedAt, r.endedAt)} · ${minutesKo(r.minutes)}`}
+          {/* 주 기록 목록(week-records)과 같은 줄: 요일 · 24시 시각 | 양 › */}
+          <Text kind="sub" color="inkSub" num style={styles.grow}>
+            {isCount ? dayHm(r.endedAt) : `${dayHm(r.startedAt)}–${kstHm(r.endedAt)}`}
             {r.overlapIds.length ? ' · 겹침' : ''}
           </Text>
-          <Text kind="xs" color="accent">
-            고치기 ›
+          <Text kind="row" num>
+            {isCount ? `${r.qty}회` : minutesKo(r.minutes)}
+          </Text>
+          <Text kind="sub" color="inkSub" aria-hidden>
+            ›
           </Text>
         </Pressable>
       ))}
@@ -782,12 +786,16 @@ const styles = StyleSheet.create({
   time: { minWidth: 44 },
   todayCard: { paddingHorizontal: space.l, paddingVertical: space.xs },
   quickRow: { flexDirection: 'row', gap: space.s },
+  sheetSec: { marginTop: space.s },
+  // 빠른 단위 = 홈 줄의 +15분 알약과 같은 모양(작게, 늘이지 않음 — 11-12 도연 '크기가 밤티')
   add: {
-    flex: 1,
-    minWidth: 40,
-    height: 44,
-    borderRadius: radius.m + 2,
+    minWidth: 64,
+    height: 34,
+    paddingHorizontal: space.m,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  acts: { flexDirection: 'row', gap: space.s },
+  act: { flex: 1 },
 });

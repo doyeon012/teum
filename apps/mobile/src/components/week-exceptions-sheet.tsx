@@ -1,5 +1,5 @@
 // 7 이번 주만 다른 일정(#30) — 매주 시간표는 그대로 두고 이 주에만 일이 생기거나(야근·약속) 비는(휴가) 시간을 넣는다.
-// (11-12 도연 '바빠요 · 비어요 · 하루 종일 이건 뭐야 · 이름은 사람 이름?') 칸 = 요일 · 무슨 일(칩 + 직접 쓰기) · 시간(하루 종일 칩 + 시각).
+// (11-12 도연 '바빠요 · 비어요 · 하루 종일 없애') 칸 = 요일 · 무슨 일(칩 + 직접 쓰기) · 시간(시각만).
 // 바빠요/비어요(removes)는 따로 안 묻고 무슨 일로 정한다 — 휴가 · 쉬는 날 = 비어요(틈 늘어남), 나머지 = 바빠요(틈 줄어듦).
 // 저장하면 서버가 그 주 틈을 다시 계산(weeks/gap.ts 하나)해서 돌려준다 — 이번 주 숫자·오늘 비는 시간·타임라인에 바로.
 import { useState } from 'react';
@@ -33,7 +33,6 @@ export function WeekExceptionsSheet({
   const c = usePalette();
   const [list, setList] = useState<WeekException[]>(initial);
   const [day, setDay] = useState(0);
-  const [allDay, setAllDay] = useState(false);
   const [custom, setCustom] = useState(''); // 직접 쓴 이름(칩 대신)
   const [start, setStart] = useState(19 * 60);
   const [end, setEnd] = useState(22 * 60);
@@ -43,8 +42,8 @@ export function WeekExceptionsSheet({
 
   const name = custom.trim() || label;
   const removes = !custom.trim() && FREE.has(label);
-  const s = allDay ? 0 : start;
-  const e = allDay ? 1440 : end;
+  const s = start;
+  const e = end;
   const bad = e <= s ? '끝은 시작보다 뒤여야 해요' : null;
 
   const same = (a: WeekException, b: WeekException) =>
@@ -154,22 +153,17 @@ export function WeekExceptionsSheet({
         />
       </Section>
       <Section title="시간">
-        <View style={styles.row}>
-          <Chip small label="하루 종일" on={allDay} onPress={() => setAllDay((v) => !v)} />
-        </View>
-        {/* 시간표와 같은 시각 고르기(#165 2차) — 하루 안만(24:00 까지) */}
-        {!allDay ? (
-          <TimeRangePick
-            start={start}
-            end={end}
-            until={1440}
-            dayEnd
-            onChange={(s2, e2) => {
-              setStart(s2);
-              setEnd(e2);
-            }}
-          />
-        ) : null}
+        {/* 시간표와 같은 시각 고르기(#165 2차) — 하루 안만(24:00 까지). '하루 종일' 칩은 뺌(11-12 도연) — 00:00–24:00 로 고르면 됨 */}
+        <TimeRangePick
+          start={start}
+          end={end}
+          until={1440}
+          dayEnd
+          onChange={(s2, e2) => {
+            setStart(s2);
+            setEnd(e2);
+          }}
+        />
       </Section>
       {bad ? (
         <Text kind="xs" accessibilityLiveRegion="polite">
