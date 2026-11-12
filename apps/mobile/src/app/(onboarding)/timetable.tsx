@@ -450,7 +450,7 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
 }
 
 // 고정 일정 하나 넣기·고치기(#164 시간표 v3) — 많이 하는 결정 순서대로: 최근에 넣은 것 → 요일(묶음 칩 + 7개) → 시간(시작·끝 → 15분 칸) → 이름(안 써도 됨).
-// 고칠 땐 그 요일 한 줄만(grill Q6), 다른 요일을 켜면 거기에도 넣는다(복사). 지우기는 2단계("한 번 더 누르면 지워요", UI방향 Sheet).
+// 고칠 땐 시간 → 이름 → 접힌 '다른 요일에도 넣기'(11-12, 켜면 거기에도 넣는다 = 복사). 칸마다 붙던 설명 줄은 뺌. 지우기는 2단계("한 번 더 누르면 지워요", UI방향 Sheet).
 function BlockSheet({
   seed,
   others,
@@ -470,6 +470,7 @@ function BlockSheet({
   const [start, setStart] = useState(seed.start);
   const [end, setEnd] = useState(() => endAfter(seed.start, seed.end));
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [moreDays, setMoreDays] = useState(false); // 고치기: 다른 요일에도 넣기 펼침
   const editing = seed.index !== undefined;
   const locked = seed.locked ?? [];
   const mustOn = editing ? [seed.days[0], ...locked] : []; // 고칠 때 끌 수 없는 요일
@@ -489,6 +490,44 @@ function BlockSheet({
   const pickPreset = (pd: number[]) => setDays([...new Set([...pd, ...mustOn])].sort());
   const preset = presetOf(days);
   const recents = editing ? [] : recent;
+  // 고치기는 시간 → 이름이 먼저, 넣기는 요일 다음(11-12)
+  const timeField = (
+    <View style={styles.field}>
+      <Text kind="strong">시간</Text>
+      <TimeRangePick
+        start={start}
+        end={end}
+        onChange={(s2, e2) => {
+          setStart(s2);
+          setEnd(e2);
+        }}
+      />
+    </View>
+  );
+  const nameField = (
+    <View style={styles.field}>
+      <Text kind="strong" nativeID="block-label">
+        이름
+      </Text>
+      <TextInput
+        value={label}
+        onChangeText={setLabel}
+        placeholder={seed.kind === 'commute' ? seed.label : DEFAULT_LABEL}
+        placeholderTextColor={c.inkSub}
+        maxLength={20}
+        autoComplete="off"
+        autoCorrect={false}
+        returnKeyType="done"
+        accessibilityLabelledBy="block-label"
+        style={[
+          styles.input,
+          text.body,
+          styles.inputSize,
+          { color: c.ink, backgroundColor: c.surface, borderColor: c.track },
+        ]}
+      />
+    </View>
+  );
 
   return (
     <Sheet
@@ -528,12 +567,7 @@ function BlockSheet({
     >
       {recents.length ? (
         <View style={styles.field}>
-          <View style={styles.fieldHead}>
-            <Text kind="strong">최근에 넣은 것</Text>
-            <Text kind="xs" color="inkSub">
-              누르면 그대로 채워져요
-            </Text>
-          </View>
+          <Text kind="strong">최근에 넣은 것</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recent}>
             {recents.map((r) => (
               <Pressable
@@ -560,82 +594,81 @@ function BlockSheet({
         </View>
       ) : null}
 
-      <View style={styles.field}>
-        <View style={styles.fieldHead}>
-          <Text kind="strong">{editing ? '요일 · 다른 요일에도 넣기' : '요일'}</Text>
-          <Text kind="xs" color="inkSub">
-            {days.length ? days.map((d) => DAY_NAMES[d]).join(' ') : '골라 주세요'}
-          </Text>
+      {editing ? (
+        <>
+          {timeField}
+          {nameField}
+        </>
+      ) : null}
+      {editing ? (
+        // 고치기는 그 요일 하나가 기본 — 다른 요일에 복사는 접어 둔다(11-12 도연 '너무 많은 내용을 와다다')
+        <View style={styles.field}>
+          <Pressable
+            onPress={() => setMoreDays((v) => !v)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: moreDays }}
+            style={styles.fieldHead}
+          >
+            <Text kind="strong">다른 요일에도 넣기</Text>
+            <Text kind="sub" color="inkSub" aria-hidden>
+              {moreDays ? '▴' : '▾'}
+            </Text>
+          </Pressable>
+          {moreDays ? (
+            <View style={styles.days}>
+              {ALL_DAYS.map((d) =>
+                editing && d === seed.days[0] ? (
+                  // 고치는 요일 — 켜진 채 고정(끄면 지우기와 헷갈림, 지우기는 아래 버튼)
+                  <Chip key={d} label={DAY_NAMES[d]} on fixed style={styles.day} />
+                ) : locked.includes(d) ? (
+                  <Chip key={d} label={DAY_NAMES[d]} on disabled style={styles.day} />
+                ) : (
+                  <Chip
+                    key={d}
+                    label={DAY_NAMES[d]}
+                    on={days.includes(d)}
+                    onPress={() => toggleDay(d)}
+                    style={styles.day}
+                  />
+                ),
+              )}
+            </View>
+          ) : null}
         </View>
-        <View style={styles.presets}>
-          {DAY_PRESETS.map((p) => (
-            <Chip key={p.key} label={p.label} on={preset === p.key} onPress={() => pickPreset(p.days)} />
-          ))}
+      ) : (
+        <View style={styles.field}>
+          <Text kind="strong">요일</Text>
+          <View style={styles.presets}>
+            {DAY_PRESETS.map((p) => (
+              <Chip key={p.key} label={p.label} on={preset === p.key} onPress={() => pickPreset(p.days)} />
+            ))}
+          </View>
+          <View style={styles.days}>
+            {ALL_DAYS.map((d) =>
+              editing && d === seed.days[0] ? (
+                // 고치는 요일 — 켜진 채 고정(끄면 지우기와 헷갈림, 지우기는 아래 버튼)
+                <Chip key={d} label={DAY_NAMES[d]} on fixed style={styles.day} />
+              ) : locked.includes(d) ? (
+                <Chip key={d} label={DAY_NAMES[d]} on disabled style={styles.day} />
+              ) : (
+                <Chip
+                  key={d}
+                  label={DAY_NAMES[d]}
+                  on={days.includes(d)}
+                  onPress={() => toggleDay(d)}
+                  style={styles.day}
+                />
+              ),
+            )}
+          </View>
         </View>
-        <View style={styles.days}>
-          {ALL_DAYS.map((d) =>
-            editing && d === seed.days[0] ? (
-              // 고치는 요일 — 켜진 채 고정(끄면 지우기와 헷갈림, 지우기는 아래 버튼)
-              <Chip key={d} label={DAY_NAMES[d]} on fixed style={styles.day} />
-            ) : locked.includes(d) ? (
-              <Chip key={d} label={DAY_NAMES[d]} on disabled style={styles.day} />
-            ) : (
-              <Chip
-                key={d}
-                label={DAY_NAMES[d]}
-                on={days.includes(d)}
-                onPress={() => toggleDay(d)}
-                style={styles.day}
-              />
-            ),
-          )}
-        </View>
-        {locked.length ? (
-          <Text kind="xs" color="inkSub">
-            흐린 요일엔 같은 일정이 이미 있어요
-          </Text>
-        ) : null}
-      </View>
-
-      <View style={styles.field}>
-        <Text kind="strong">시간</Text>
-        <TimeRangePick
-          start={start}
-          end={end}
-          onChange={(s2, e2) => {
-            setStart(s2);
-            setEnd(e2);
-          }}
-        />
-      </View>
-
-      <View style={styles.field}>
-        <View style={styles.fieldHead}>
-          <Text kind="strong" nativeID="block-label">
-            이름
-          </Text>
-          <Text kind="xs" color="inkSub">
-            안 써도 돼요
-          </Text>
-        </View>
-        <TextInput
-          value={label}
-          onChangeText={setLabel}
-          placeholder={seed.kind === 'commute' ? seed.label : DEFAULT_LABEL}
-          placeholderTextColor={c.inkSub}
-          maxLength={20}
-          autoComplete="off"
-          autoCorrect={false}
-          returnKeyType="done"
-          accessibilityLabelledBy="block-label"
-          style={[
-            styles.input,
-            text.body,
-            styles.inputSize,
-            { color: c.ink, backgroundColor: c.surface, borderColor: c.track },
-          ]}
-        />
-      </View>
+      )}
+      {!editing ? (
+        <>
+          {timeField}
+          {nameField}
+        </>
+      ) : null}
       {seed.hint ? (
         <Text kind="sub" color="inkSub">
           {seed.hint}

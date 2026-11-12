@@ -78,7 +78,7 @@ export function LeagueCard({ data, title, allHref }: { data: Ranking; title: str
             {title}
           </Text>
           <Text kind="xs" color="inkSub" num>
-            {`${data.total}명 · 일요일 밤 마감`}
+            {`${data.total}명`}
           </Text>
         </View>
         <View style={[styles.dday, { backgroundColor: LEAGUE.ddayBg }]}>
@@ -88,11 +88,8 @@ export function LeagueCard({ data, title, allHref }: { data: Ranking; title: str
         </View>
       </View>
 
-      {data.total < 2 ? (
-        <Text kind="sub" color="inkSub">
-          같이 할 사람을 초대하면 순위가 생겨요
-        </Text>
-      ) : (
+      {/* 혼자면 순위 칸 없이 머리만(11-12 도연 '초대하면 순위가 생겨요' · '일요일 밤 마감' 같은 안내는 뺌) */}
+      {data.total < 2 ? null : (
         <>
           {/* 내 자리 — 몇 위 · 지난주 대비 · 앞 사람까지 */}
           <View style={[styles.mystat, { backgroundColor: soft(c.teum) }]}>

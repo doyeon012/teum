@@ -199,9 +199,6 @@ export default function ChallengesScreen() {
               <View style={styles.sumTop}>
                 <Ring ratio={G ? D / G : 0} track={c.soft} fill={c.teum} ink={c.ink} />
                 <View style={styles.grow}>
-                  <Text kind="xs" color="inkSub">
-                    이번 주 채움
-                  </Text>
                   <Text kind="title2" num>
                     {minutesKo(D)}
                     <Text kind="sub" color="inkSub" num>{` / ${minutesKo(G)}`}</Text>

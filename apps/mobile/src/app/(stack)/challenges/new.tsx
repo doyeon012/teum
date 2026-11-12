@@ -712,7 +712,7 @@ function ChallengeForm({
           </Text>
         ) : null}
         <View style={styles.actions}>
-          <Button onPress={() => void submit()} busy={busy} disabled={!name.trim() || (target === 0 && !isHabit)}>
+          <Button small onPress={() => void submit()} busy={busy} disabled={!name.trim() || (target === 0 && !isHabit)}>
             {join ? '같이 하기' : edit ? '저장' : '만들기'}
           </Button>
           {edit && initial.isOwner ? (
@@ -724,16 +724,16 @@ function ChallengeForm({
                     : '끝내면 목록에서 사라지고, 기록은 남아요. 다시 살릴 수는 없어요'}
                 </Text>
                 <View style={styles.rowEnd}>
-                  <Button kind="text" onPress={() => setConfirmEnd(false)} disabled={busy}>
+                  <Button small kind="text" onPress={() => setConfirmEnd(false)} disabled={busy}>
                     취소
                   </Button>
-                  <Button kind="secondary" onPress={() => void end()} busy={busy}>
+                  <Button small kind="secondary" onPress={() => void end()} busy={busy}>
                     끝내기
                   </Button>
                 </View>
               </Card>
             ) : (
-              <Button kind="text" onPress={() => setConfirmEnd(true)} disabled={busy}>
+              <Button small kind="text" onPress={() => setConfirmEnd(true)} disabled={busy}>
                 끝내기
               </Button>
             )
