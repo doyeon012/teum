@@ -9,16 +9,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdjustSheet } from '@/components/adjust-sheet';
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { RestBanner, RestToggle } from '@/components/rest-week';
-import { Button, Card, Hero, ListRow, Loading, Sheet, Text } from '@/components/ui';
+import { Button, Card, Hero, ListRow, Loading, Pressable, Sheet, Text } from '@/components/ui';
 import { WeekExceptionsSheet } from '@/components/week-exceptions-sheet';
-import { WeekTimeline } from '@/components/week-timeline';
+import { WeekRecords } from '@/components/week-records';
 import { WeekTimetableSheet } from '@/components/week-timetable-sheet';
 import { WeekShiftsSheet } from '@/components/week-shifts-sheet';
 import { DayDots, DayPanel } from '@/components/week-ring';
 import { FEATURES } from '@/lib/features';
 import { useSession } from '@/lib/session';
 import type { Adjustment } from '@/lib/adjust';
-import { ApiError, type GapPiece, getChallenges, getWeek } from '@/lib/api';
+import { ApiError, getChallenges, getWeek } from '@/lib/api';
 import { space } from '@/lib/theme';
 import { getRecords, getToday, type RecordItem } from '@/lib/records';
 import { addDaysIso } from '@/lib/review';
@@ -131,35 +131,30 @@ export default function WeekScreen() {
               day={selPieces}
             />
           ) : null}
-          {/* 기록 타임라인(16번) */}
-          <Button kind="secondary" onPress={() => setTimeline((v) => !v)}>
-            {timeline ? '타임라인 닫기' : '기록 타임라인 보기'}
-          </Button>
+          {/* 카드 아래 작은 버튼 둘(11-12 도연 '일정 바꾸기 저 부분도 크기가 커 보여') — 이번 주 기록(16번 목록) · 일정 바꾸기(시트) */}
+          <View style={styles.btns}>
+            <Button kind="secondary" small onPress={() => setTimeline((v) => !v)} style={styles.btn}>
+              {timeline ? '기록 닫기' : '이번 주 기록'}
+            </Button>
+            <Button kind="secondary" small onPress={() => setChangeOpen(true)} style={styles.btn}>
+              {week.data.isRest ? '일정 바꾸기 · 쉬는 중' : '일정 바꾸기'}
+            </Button>
+          </View>
         </Card>
-        {/* 바꾸기 · 돌아보기는 카드 아래 줄 목록(11-12 도연 '오른쪽 위에 있는 게 맞아?').
-            '이번 주만 바꾸기' · '시간표 고치기' 두 줄은 같은 말로 들려서(도연) '일정 바꾸기' 한 줄 → 시트에서 이번 주만 / 매주 제목으로 나눔 */}
-        <Card style={styles.listCard}>
-          <ListRow
-            first
-            title="일정 바꾸기"
-            right={
-              week.data.isRest
-                ? '쉬는 중'
-                : week.data.exceptions?.length
-                  ? `다른 일정 ${week.data.exceptions.length}개`
-                  : undefined
-            }
-            onPress={() => setChangeOpen(true)}
-          />
-          {chs.data && !chs.data.firstWeek ? (
-            <ListRow
-              title="지난주 돌아보기"
-              right={weekText(addDaysIso(weekStart, -7))}
-              onPress={() => router.push({ pathname: '/review', params: { week: addDaysIso(weekStart, -7) } })}
-            />
-          ) : null}
-        </Card>
-        {timeline ? <Timeline weekStart={weekStart} pieces={gap.pieces} /> : null}
+        {/* 지난주 돌아보기 — 카드 아래 작은 글자 한 줄(첫 주는 숨김) */}
+        {chs.data && !chs.data.firstWeek ? (
+          <Pressable
+            onPress={() => router.push({ pathname: '/review', params: { week: addDaysIso(weekStart, -7) } })}
+            accessibilityRole="button"
+            hitSlop={8}
+            style={styles.link}
+          >
+            <Text kind="sub" color="inkSub">
+              지난주 돌아보기 ›
+            </Text>
+          </Pressable>
+        ) : null}
+        {timeline ? <Timeline /> : null}
       </ScrollView>
       <Sheet open={changeOpen} onClose={() => setChangeOpen(false)} title="일정 바꾸기">
         <View>
@@ -269,8 +264,8 @@ export default function WeekScreen() {
   );
 }
 
-// 16 타임라인 — 이번 주 기록(GET /records)과 오늘 묶음(챌린지 목록·서버 시각 차이, 고치기 시트용)을 받아 그린다
-function Timeline({ weekStart, pieces }: { weekStart: string; pieces: GapPiece[] }) {
+// 16 이번 주 기록 — GET /records 를 날짜별 목록으로(components/week-records.tsx). 오늘 묶음은 고치기 시트용(챌린지 목록)
+function Timeline() {
   const [key, setKey] = useState(0);
   const recs = useApi((signal) => getRecords('current', undefined, signal), [key]);
   const today = useApi((signal) => getToday(signal), [key]);
@@ -280,13 +275,7 @@ function Timeline({ weekStart, pieces }: { weekStart: string; pieces: GapPiece[]
     return <Loading error={recs.error ?? today.error} onRetry={() => setKey((k) => k + 1)} />;
   return (
     <Card>
-      <WeekTimeline
-        weekStart={weekStart}
-        pieces={pieces}
-        records={recs.data.records}
-        offsetMs={today.data.offsetMs}
-        onPick={setEditing}
-      />
+      <WeekRecords records={recs.data.records} onPick={setEditing} />
       {note ? (
         <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
           {note}
@@ -317,6 +306,8 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.m },
   titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 40 }, // 탭 제목 줄 — 네 탭 같게
   grow: { flex: 1 },
-  listCard: { paddingVertical: space.xs, gap: 0 },
+  btns: { flexDirection: 'row', gap: space.s },
+  btn: { flex: 1 },
+  link: { alignSelf: 'center', minHeight: 32, justifyContent: 'center' },
   weekCard: { gap: space.l, paddingTop: 18, paddingBottom: 16, paddingHorizontal: 18 },
 });

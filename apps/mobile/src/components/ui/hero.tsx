@@ -8,10 +8,10 @@ import { Text } from './text';
 import { space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 
-// 채운 비율 글자 — 조금이라도 채웠으면 0% 대신 '1%'보다 작다고(#165 — 0% 를 보고 기록이 안 된 줄 앎)
+// 채운 비율 글자 — 1% 미만이면 비움(링 점 + 옆 큰 숫자가 채운 걸 보여 줌). '<1%' 는 기호가 낯설었고(11-12 도연 '< 이거 뭐야'), 0% 는 기록이 안 된 줄 앎(#165)
 export const pctShort = (ratio: number) => {
   const p = Math.floor(Math.min(1, Math.max(0, ratio)) * 100);
-  return ratio > 0 && p === 0 ? '<1%' : `${p}%`;
+  return ratio > 0 && p === 0 ? '' : `${p}%`;
 };
 
 export function Ring({ ratio, size = 72, pct = true }: { ratio: number; size?: number; pct?: boolean }) {
@@ -43,7 +43,7 @@ export function Ring({ ratio, size = 72, pct = true }: { ratio: number; size?: n
           />
         ) : null}
       </Svg>
-      {pct ? (
+      {pct && pctShort(ratio) ? (
         <Text kind="xs" num style={styles.pct}>
           {pctShort(ratio)}
         </Text>
