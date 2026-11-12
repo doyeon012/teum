@@ -201,7 +201,7 @@ export class ReviewService {
       yearChallenges,
       streak,
       bestStreak: Math.max(best, streak),
-      // 이번 주는 일요일(회고 열리는 날)부터만 — 주중에 주소로 열면 "목표가 컸나요?"가 이르다 (11-07 #88)
+      // 이번 주는 일요일(회고 열리는 날)부터만 — 주중에 주소로 열면 조언이 이르다 (11-07 #88)
       advice: week?.is_rest || (weekStart === cur && !canSubmit) ? null : adviceOf(hadRecords, firstWeek, challenges, weekStart === cur),
       reviewedAt: week?.reviewed_at ?? null,
       battle: firstWeek ? null : await this.battles.resultFor(me.id, weekStart), // 팀 결과(#43) — 이겼든 졌든 '같이 ○% 채웠어요'
@@ -267,13 +267,13 @@ function adviceOf(
   challenges: ReviewChallengeDto[],
   thisWeek: boolean,
 ): string | null {
-  if (!hadRecords) return `${thisWeek ? '이번 주는' : '그 주엔'} 기록이 없었어요. 괜찮아요, 다음 주부터`;
+  if (!hadRecords) return `${thisWeek ? '이번 주' : '그 주'} 기록 없음`;
   if (!firstWeek) return null;
   const rates = challenges
     .filter((c) => c.period === 'week' && c.achievedRate !== null)
     .map((c) => c.achievedRate as number);
   if (rates.length === 0) return null;
-  if (rates.every((r) => r >= 1)) return '다 채웠어요. 다음 주엔 조금 올려볼까요?';
-  if (rates.reduce((a, b) => a + b, 0) / rates.length < 0.5) return '목표가 컸나요? 다음 주엔 조금 줄여 봐요';
+  if (rates.every((r) => r >= 1)) return '모두 채움 · 다음 주는 목표를 조금 높게';
+  if (rates.reduce((a, b) => a + b, 0) / rates.length < 0.5) return '절반 못 채움 · 다음 주는 목표를 조금 낮게';
   return null;
 }

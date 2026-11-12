@@ -269,7 +269,7 @@ export class RecordsService {
     }
     const row = await this.db.getRepository(Rec0).findOneByOrFail({ userId: me.id, clientEventId: dto.clientEventId });
     const running = row.endedAt === null && row.deletedAt === null;
-    if (inserted.length && running) await this.notifications.scheduleTimer(me.id, row.id, row.startedAt); // 2·4시간 '아직 하고 있어요?'(#29)
+    if (inserted.length && running) await this.notifications.scheduleTimer(me.id, row.id, row.startedAt); // 2·4시간 '타이머 n시간째'(#29)
     return { timer: running ? await this.runningTimer(me.id) : null, duplicate: inserted.length === 0 };
   }
 

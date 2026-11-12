@@ -259,17 +259,17 @@ describe('/v1/weeks/{week}/review · /v1/internal/periods/finalize', () => {
     expect(early.warnings.filter((w) => w.code === 'LATE_FOR_FINALIZED')).toEqual([]);
   });
 
-  it('첫 주: 기록 없으면 괜찮다는 한 줄, 다 채우면 올려볼까요 — 이번 주 조언은 일요일부터', async () => {
+  it('첫 주: 기록 없으면 \'기록 없음\', 다 채우면 \'조금 높게\' — 이번 주 조언은 일요일부터', async () => {
     const review = app.get(ReviewService);
     const jayMe = { id: (await http().get('/v1/me').set(auth(jay)).expect(200)).body.id as string, mealsAsGap: false };
     const sunday = new Date(kst(addDays(cur, 6), '23:50'));
     const saturday = new Date(kst(addDays(cur, 5), '20:00'));
     const r = await review.get(jayMe, cur, sunday);
-    expect(r).toMatchObject({ firstWeek: true, streak: 0, advice: '이번 주는 기록이 없었어요. 괜찮아요, 다음 주부터' });
+    expect(r).toMatchObject({ firstWeek: true, streak: 0, advice: '이번 주 기록 없음' });
     expect((await review.get(jayMe, cur, saturday)).advice).toBeNull(); // 주중엔 숨김(11-07 #88)
     await http().post('/v1/records').set(auth(jay)).send({ clientEventId: randomUUID(), challengeId: ids.jayRun, qty: 1 }).expect(201);
     const done = await review.get(jayMe, cur, sunday);
-    expect(done).toMatchObject({ firstWeek: true, streak: 1, bestStreak: 1, advice: '다 채웠어요. 다음 주엔 조금 올려볼까요?' });
+    expect(done).toMatchObject({ firstWeek: true, streak: 1, bestStreak: 1, advice: '모두 채움 · 다음 주는 목표를 조금 높게' });
     expect(done.challenges[0]).toMatchObject({ achievedRate: 1, shortfall: 0 });
   });
 

@@ -2,11 +2,11 @@
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
 export const KIND_TEXT: Record<string, { title: string; example: string }> = {
-  sunday_review: { title: '일요일 회고', example: '"이번 주 돌아볼까요?"' },
-  monday_gap: { title: '월요일 틈', example: '"이번 주 틈은 26시간이에요"' },
-  timer_nag: { title: '타이머', example: '2시간 넘으면 "아직 하고 있어요?" · 4시간에 한 번 더, 그 뒤엔 안 보내요' },
-  sunday_group: { title: '그룹 요약', example: '"아침반 4명 중 3명이 이번 주 기록했어요" · 그룹이 있을 때만' },
-  midweek_nudge: { title: '주중 재촉', example: '"남은 틈 14시간 · 남은 목표 채워 볼까요?" · 기본 꺼짐' },
+  sunday_review: { title: '일요일 회고', example: '"이번 주 돌아보기가 열렸어요"' },
+  monday_gap: { title: '월요일 틈', example: '"이번 주 틈 26시간"' },
+  timer_nag: { title: '타이머', example: '"독서 타이머 2시간째 켜져 있어요" · 4시간에 한 번 더' },
+  sunday_group: { title: '그룹 요약', example: '아침반 "4명 중 3명 이번 주 기록" · 그룹이 있을 때만' },
+  midweek_nudge: { title: '주중 재촉', example: '"이번 주 남은 틈 14시간" · 기본 꺼짐' },
 };
 
 // '일 20시' — 시각 없는 타이머는 null

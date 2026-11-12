@@ -406,15 +406,15 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
     <div><b style="font-size:16px">이 3가지만 알려드려요</b><div class="small">이 외의 알림은 보내지 않아요</div></div>
     <div class="el"><i class="m">1</i>
       <div class="row"><b>일요일 저녁 8시</b><span class="toggle on" style="flex:none"></span></div>
-      <div class="small">"이번 주 돌아볼까요?"</div>
+      <div class="small">"이번 주 돌아보기가 열렸어요"</div>
     </div>
     <div class="el">
       <div class="row"><b>월요일 아침 7시</b><span class="toggle on" style="flex:none"></span></div>
-      <div class="small">"이번 주 틈은 26시간이에요"</div>
+      <div class="small">"이번 주 틈 26시간"</div>
     </div>
     <div class="el">
       <div class="row"><b>타이머 2시간 넘었을 때</b><span class="toggle on" style="flex:none"></span></div>
-      <div class="small">"아직 하고 있어요?" · 4시간에 한 번 더, 그 뒤엔 안 보내요</div>
+      <div class="small">"독서 타이머 2시간째 켜져 있어요" · 4시간에 한 번 더, 그 뒤엔 안 보내요</div>
     </div>
     <div class="el fill" style="font-size:12px"><i class="m">2</i>시각은 눌러서 바꿀 수 있어요 (정시 단위)</div>
     <div class="grow"></div>
@@ -431,7 +431,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
       <li><span class="n">3</span><div><b>알림 켜기.</b> <span class="tap">누르면 → 기기 허용 창 → 6번 이번 주 틈.</span></div></li>
     </ol>
     <div class="states"><h3>상태</h3><ul>
-      <li><b>교대근무:</b> 월요일 알림 대신 "근무표 넣을까요?", 시각은 직접 (나이트 뒤 자는 시간 피하기).</li>
+      <li><b>교대근무:</b> 월요일 알림 대신 "이번 주 근무표가 비어 있어요", 시각은 직접 (나이트 뒤 자는 시간 피하기).</li>
       <li>허용 거부: "설정 앱에서 켜는 방법"만 남기고 넘어간다.</li>
       <li>웹에서 열었음: 이 화면 대신 4번(알림은 앱에서만).</li>
       <li>앱은 처음 "알림 켜기"를 누를 때만 기기 허용 창을 띄운다(expo-notifications). 허용되면 Expo 푸시 토큰을 서버에 저장.</li>
@@ -1216,7 +1216,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
       <div>첫 챌린지 <b>1개</b> · 독서 <b>1h 15m</b></div>
       <div>연속 <b>1주</b> 시작</div>
     </div>
-    <div class="el hint"><i class="m">4</i>목표가 컸나요? 다음 주는 틈의 10%쯤(2~3시간)이 편해요</div>
+    <div class="el hint"><i class="m">4</i>절반 못 채움 · 다음 주는 목표를 조금 낮게</div>
     <div class="grow"></div>
     <div class="thumb">
       <div class="el btn"><i class="m">5</i>다음 주 틈 보기</div>
@@ -1228,11 +1228,11 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
       <li><span class="n">1</span><div><b>있는 것만 보여준다.</b> 카테고리 막대·팀 결과·"기록 안 된 시간"은 숨긴다. 첫 주에 "기록 안 된 시간 24h"를 보여주면 혼내는 것이 된다.</div></li>
       <li><span class="n">2</span><div><b>챌린지 결과는 15번과 같다.</b> 다음 주로 / 여기까지. 기록이 0인 챌린지는 "이번 주는 못 했어요"가 아니라 "0 / 3h"로만.</div></li>
       <li><span class="n">3</span><div><b>누적은 1부터.</b> "연속 1주 시작". 최고 기록 줄은 없음(=1이라 의미 없음).</div></li>
-      <li><span class="n">4</span><div><b>한 줄 조언.</b> 달성률 50% 미만이면 "목표가 컸나요?", 100%면 "다음 주는 조금 올려볼까요?". 둘 다 아니면 안 보임.</div></li>
+      <li><span class="n">4</span><div><b>한 줄 조언.</b> 달성률 50% 미만이면 "절반 못 채움 · 다음 주는 목표를 조금 낮게", 100%면 "모두 채움 · 다음 주는 목표를 조금 높게". 둘 다 아니면 안 보임.</div></li>
       <li><span class="n">5</span><div><b>다음 주로.</b> <span class="tap">누르면 → 6번.</span> 15번과 같다.</div></li>
     </ol>
     <div class="states"><h3>상태</h3><ul>
-      <li>기록이 하나도 없는 첫 주: 1번이 "이번 주는 기록이 없었어요. 괜찮아요, 다음 주부터"로. 연속은 시작되지 않음(0주 표시 안 함).</li>
+      <li>기록이 하나도 없는 첫 주: 1번이 "이번 주 기록 없음"으로. 연속은 시작되지 않음(0주 표시 안 함).</li>
       <li>월 마지막 일요일이 첫 주: 17번 다음 달 목표는 "건너뛰기"를 크게. 첫 주부터 월 목표까지 묻지 않는다.</li>
     </ul></div>
   </div>
@@ -1287,7 +1287,7 @@ body:not(.detail) .screen,body:not(.detail) .decide{display:none}
       <div>아이폰: 설정 → 알림 → 틈 → 허용<br>안드로이드: 설정 → 앱 → 틈 → 알림</div>
       <div class="el btn ghost" style="padding:10px;border-color:var(--warn);color:var(--warn)">켠 다음 여기 눌러 다시 확인</div>
     </div>
-    <div class="el off"><div class="row"><b>일요일 저녁 8시</b><span class="toggle" style="flex:none"></span></div><div class="small">"이번 주 돌아볼까요?"</div></div>
+    <div class="el off"><div class="row"><b>일요일 저녁 8시</b><span class="toggle" style="flex:none"></span></div><div class="small">"이번 주 돌아보기가 열렸어요"</div></div>
     <div class="el off"><div class="row"><b>월요일 아침 7시</b><span class="toggle" style="flex:none"></span></div></div>
     <div class="el off"><div class="row"><b>타이머 2시간 넘었을 때</b><span class="toggle" style="flex:none"></span></div></div>
     <div class="el hint"><i class="m">2</i>알림 없이도 써요. 일요일에 앱을 열면 회고부터 보여드려요</div>
