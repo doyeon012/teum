@@ -5,10 +5,10 @@
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, IconTile, ListRow, Loading, Pressable, Text } from '@/components/ui';
+import { AddButton, Button, Card, Chip, IconTile, ListRow, Loading, Pressable, Text } from '@/components/ui';
 import {
   ApiError,
   type ChallengeCard,
@@ -17,6 +17,8 @@ import {
   getChallenges,
   getMonthlyGoals,
 } from '@/lib/api';
+import { Trio } from '@/components/week-ring';
+import { hoursShort } from '@/lib/week-view';
 import { iconFor } from '@/lib/challenge-icon';
 import { arrange, groupByCategory, type Item, MANY, mergeItems, type Sort, categoryLabel } from '@/lib/challenge-list';
 import { PERIOD_LABEL } from '@/lib/challenge-draft';
@@ -137,17 +139,7 @@ export default function ChallengesScreen() {
               챌린지
             </Text>
           </View>
-          <Pressable
-            onPress={() => router.push('/challenges/new')}
-            accessibilityRole="button"
-            accessibilityLabel="챌린지 추가"
-            hitSlop={8}
-            style={[styles.addBtn, edge]}
-          >
-            <Text kind="sub" style={styles.bold}>
-              + 추가
-            </Text>
-          </Pressable>
+          <AddButton onPress={() => router.push('/challenges/new')} label="챌린지 추가" />
         </View>
 
         {/* 이어하기 대기 — 지난주 것 버튼 한 번 */}
@@ -171,51 +163,57 @@ export default function ChallengesScreen() {
         ) : null}
 
         {items.length === 0 ? (
-          <Card>
-            {recs.length ? (
-              <>
-                <Text kind="row">첫 주예요. 이런 건 어때요?</Text>
-                <View style={styles.chips}>
-                  {recs.map((name) => (
-                    <Chip
-                      key={name}
-                      label={name}
-                      onPress={() => router.push({ pathname: '/challenges/new', params: { name } })}
-                    />
-                  ))}
-                </View>
-              </>
-            ) : (
-              <Text kind="sub" color="inkSub">
-                아직 정한 챌린지가 없어요
+          // 빈 상태(11-12 도연 '없으면 허전해') — 가운데 큰 글자 + 이번 주 틈 사실 한 줄 + 추천 칩 + 만들기
+          <Card style={styles.empty}>
+            <View style={[styles.emptyIcon, { backgroundColor: c.soft }]}>
+              <Svg width={26} height={26} viewBox="0 0 20 20" fill="none">
+                <Path d="M10 4v12M4 10h12" stroke={c.inkSub} strokeWidth={2} strokeLinecap="round" />
+              </Svg>
+            </View>
+            <View style={styles.emptyText}>
+              <Text kind="title2" style={styles.center}>
+                아직 챌린지가 없어요
               </Text>
-            )}
+              {d.gapMinutes ? (
+                <Text kind="sub" color="inkSub" num style={styles.center}>
+                  {`이번 주 틈 ${minutesKo(d.gapMinutes)}`}
+                </Text>
+              ) : null}
+            </View>
+            {recs.length ? (
+              <View style={[styles.chips, styles.centerRow]}>
+                {recs.map((name) => (
+                  <Chip
+                    key={name}
+                    label={name}
+                    onPress={() => router.push({ pathname: '/challenges/new', params: { name } })}
+                  />
+                ))}
+              </View>
+            ) : null}
             <Button onPress={() => router.push('/challenges/new')}>챌린지 만들기</Button>
           </Card>
         ) : (
           <>
             {/* 요약 카드 — 이번 주 채움 한눈에 */}
             <Card style={styles.sum}>
+              {/* 위가 눌려 보였음(11-12 도연) — 링 72 + 큰 숫자, 완료 · 남은은 아래 세 칸으로 */}
               <View style={styles.sumTop}>
                 <Ring ratio={G ? D / G : 0} track={c.soft} fill={c.teum} ink={c.ink} />
                 <View style={styles.grow}>
-                  <Text kind="title2" num>
+                  <Text kind="display" num>
                     {minutesKo(D)}
-                    <Text kind="sub" color="inkSub" num>{` / ${minutesKo(G)}`}</Text>
                   </Text>
-                </View>
-                <View style={styles.sumRight}>
-                  <Text kind="xs" color="inkSub" num>
-                    완료{' '}
-                    <Text kind="xs" style={styles.b}>
-                      {done.length}
-                    </Text>
-                  </Text>
-                  <Text kind="xs" color="inkSub" num>
-                    남은 {minutesKo(Math.max(0, G - D))}
-                  </Text>
+                  <Text kind="sub" color="inkSub" num>{`정한 시간 ${minutesKo(G)}`}</Text>
                 </View>
               </View>
+              <Trio
+                items={[
+                  ['남은 시간', hoursShort(Math.max(0, G - D))],
+                  ['진행 중', `${ing.length}개`],
+                  ['완료', `${done.length}개`],
+                ]}
+              />
               {shownCats.length ? (
                 <>
                   <View style={[styles.stack, { backgroundColor: c.soft }]}>
@@ -451,7 +449,7 @@ function Row({ x, line }: { x: Item<ChallengeCard>; line: boolean }) {
 
 // 요약 링(52) + 가운데 %
 function Ring({ ratio, track, fill, ink }: { ratio: number; track: string; fill: string; ink: string }) {
-  const r = 23;
+  const r = 24;
   const len = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(1, ratio));
   return (
@@ -461,8 +459,8 @@ function Ring({ ratio, track, fill, ink }: { ratio: number; track: string; fill:
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(v * 100) }}
     >
-      <Svg width={52} height={52} viewBox="0 0 56 56" style={StyleSheet.absoluteFill}>
-        <Circle cx={28} cy={28} r={r} fill="none" stroke={track} strokeWidth={7} />
+      <Svg width={72} height={72} viewBox="0 0 56 56" style={StyleSheet.absoluteFill}>
+        <Circle cx={28} cy={28} r={r} fill="none" stroke={track} strokeWidth={6} />
         {v > 0 ? (
           <Circle
             cx={28}
@@ -470,7 +468,7 @@ function Ring({ ratio, track, fill, ink }: { ratio: number; track: string; fill:
             r={r}
             fill="none"
             stroke={fill}
-            strokeWidth={7}
+            strokeWidth={6}
             strokeLinecap="round"
             strokeDasharray={`${len} ${len}`}
             strokeDashoffset={len * (1 - v)}
@@ -478,7 +476,7 @@ function Ring({ ratio, track, fill, ink }: { ratio: number; track: string; fill:
           />
         ) : null}
       </Svg>
-      <Text kind="xs" num style={[styles.b, { color: ink }]}>
+      <Text kind="sub" num style={[styles.b, { color: ink }]}>
         {`${Math.round(v * 100)}%`}
       </Text>
     </View>
@@ -493,12 +491,14 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '600' },
   b: { fontWeight: '700' },
   center: { textAlign: 'center' },
-  addBtn: { minHeight: 32, paddingHorizontal: space.m, borderRadius: radius.pill, justifyContent: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
-  sum: { gap: space.m },
+  sum: { gap: space.l, paddingVertical: 18 },
   sumTop: { flexDirection: 'row', alignItems: 'center', gap: space.m },
-  sumRight: { alignItems: 'flex-end', gap: 2 },
-  ring: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
+  empty: { alignItems: 'center', gap: space.l, paddingVertical: 28 },
+  emptyIcon: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+  emptyText: { gap: 4, alignItems: 'center' },
+  centerRow: { justifyContent: 'center' },
+  ring: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center' },
   stack: { flexDirection: 'row', height: 6, borderRadius: 3, overflow: 'hidden' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.m, rowGap: 2 },
   lg: { flexDirection: 'row', alignItems: 'center', gap: 4 },

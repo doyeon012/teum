@@ -1,13 +1,13 @@
 // 그룹 — (#153 시안 v2) 이번 주 친구 리그(트로피 · D-day · 내 자리 · 금은동 상위 3명 → 30번 전체) → 내 그룹 목록(→ 그룹 화면) → + 그룹 만들기.
 // '친구' = 지금 같은 그룹 사람 전부(GET /rankings). 그룹 챌린지 카드 자체는 챌린지 탭에도 나온다(목표·기록은 거기서).
 import { Redirect, router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CreateGroup } from '@/components/group-section';
 import { Avatar, LeagueCard } from '@/components/league';
-import { Card, Loading, Pressable, Text } from '@/components/ui';
+import { AddButton, Card, Loading, Pressable, Text } from '@/components/ui';
 import { ApiError, getGroups, getRankings } from '@/lib/api';
 import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -16,6 +16,7 @@ import { useLook, usePalette } from '@/lib/use-palette';
 export default function GroupsScreen() {
   const c = usePalette();
   const look = useLook(); // 간격 설정이 화면 양옆 · 칸 사이도(#161)
+  const [creating, setCreating] = useState(false); // 머리 '+' → 맨 위 그룹 만들기 카드
   const groups = useApi((signal) => getGroups(signal));
   const rank = useApi((signal) => getRankings({ scope: 'friends', period: 'week' }, signal));
   const focused = useRef(false);
@@ -35,9 +36,13 @@ export default function GroupsScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={[styles.pad, { paddingHorizontal: look.gutter, gap: look.gap }]}>
-        <Text kind="title2" accessibilityRole="header" style={styles.title}>
-          그룹
-        </Text>
+        <View style={styles.titleRow}>
+          <Text kind="title2" accessibilityRole="header" style={styles.grow}>
+            그룹
+          </Text>
+          <AddButton onPress={() => setCreating(true)} label="그룹 만들기" />
+        </View>
+        <CreateGroup open={creating} onClose={() => setCreating(false)} onCreated={groups.reload} />
         {!groups.data ? (
           <Loading error={groups.error} onRetry={groups.reload} />
         ) : (
@@ -104,7 +109,6 @@ export default function GroupsScreen() {
                 </Text>
               </Card>
             )}
-            <CreateGroup onCreated={groups.reload} />
           </>
         )}
       </ScrollView>
@@ -115,6 +119,7 @@ export default function GroupsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.m },
+  titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 36 },
   title: { minHeight: 34, textAlignVertical: 'center' },
   sec: { marginTop: space.xs },
   grow: { flex: 1, minWidth: 0 },

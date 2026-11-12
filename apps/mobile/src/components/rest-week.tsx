@@ -36,7 +36,7 @@ export function RestToggle({ onChanged }: { onChanged: () => void }) {
   });
   return (
     <View style={styles.box}>
-      <ListRow title="이번 주는 쉬어갈래요" onPress={confirm ? undefined : () => setConfirm(true)} />
+      <ListRow title="이번 주 쉬어가기" onPress={confirm ? undefined : () => setConfirm(true)} />
       {confirm ? (
         <View style={styles.confirm}>
           <Text kind="xs" color="inkSub">

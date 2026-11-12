@@ -1,6 +1,6 @@
 // 6 이번 주 틈 — GET /v1/weeks/current + GET /today(조각별 채운 분) (화면별데이터 6번). 틈이 엔진이라는 게 드러나는 첫 화면.
 // (#165 시안 R3) 카드 하나(components/week-ring.tsx): 큰 링(채운 / 이번 주 틈) → 요일 동그라미(누르면 그날 하루 띠) → 세 칸 → 기록 타임라인 버튼.
-// 머리 버튼 둘: [시간표](매주 계속 — 바로 고치기) / [이번 주만](다른 일정 · 근무표 · 쉬어가기). 기록 타임라인(16번)은 아래 링크.
+// 카드 아래 줄 목록: 일정 바꾸기(시트 — 이번 주만: 다른 일정 · 근무표 · 쉬어가기 / 매주: 시간표 고치기) · 지난주 돌아보기(첫 주는 숨김).
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdjustSheet } from '@/components/adjust-sheet';
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { RestBanner, RestToggle } from '@/components/rest-week';
-import { Button, Card, ListRow, Loading, Pressable, Sheet, Text } from '@/components/ui';
+import { Button, Card, ListRow, Loading, Sheet, Text } from '@/components/ui';
 import { WeekExceptionsSheet } from '@/components/week-exceptions-sheet';
 import { WeekTimeline } from '@/components/week-timeline';
 import { WeekTimetableSheet } from '@/components/week-timetable-sheet';
@@ -18,12 +18,13 @@ import { DayDots, DayPanel, Trio, WeekCardHead, WeekRing } from '@/components/we
 import { FEATURES } from '@/lib/features';
 import { useSession } from '@/lib/session';
 import type { Adjustment } from '@/lib/adjust';
-import { ApiError, type GapPiece, getWeek } from '@/lib/api';
-import { radius, space } from '@/lib/theme';
+import { ApiError, type GapPiece, getChallenges, getWeek } from '@/lib/api';
+import { space } from '@/lib/theme';
 import { getRecords, getToday, type RecordItem } from '@/lib/records';
+import { addDaysIso } from '@/lib/review';
 import { kstNowMin } from '@/lib/today-gaps';
 import { useApi } from '@/lib/use-api';
-import { useEdge, useLook, usePalette } from '@/lib/use-palette';
+import { useLook, usePalette } from '@/lib/use-palette';
 import { minutesKo } from '@/lib/time';
 import { dayIndex, dayLabel, hoursShort, leftMinutes, nextGapText } from '@/lib/week-view';
 
@@ -46,9 +47,9 @@ const pctText = (filled: number, gap: number) => {
 export default function WeekScreen() {
   const c = usePalette();
   const look = useLook(); // 간격 설정이 화면 양옆 · 칸 사이도(#161)
-  const edge = useEdge(); // 직접 그린 흰 상자도 카드 테두리(#156)
   const week = useApi((signal) => getWeek('current', signal));
   const today = useApi((signal) => getToday(signal)); // 요일별 채운 틈 · 오늘 칸 · 서버 시각(#149)
+  const chs = useApi((signal) => getChallenges('current', signal)); // 첫 주면 '지난주 돌아보기' 줄을 숨긴다
   const [sel, setSel] = useState<number | null>(null); // 펼친 날(처음엔 닫힘, 같은 날 다시 누르면 닫힘)
   const [openedAt] = useState(() => Date.now()); // 지금 시각(남은 틈 · 다음 틈 · 지난/지금 조각) — 열 때 기준
   const [timeline, setTimeline] = useState(false); // 기록 타임라인(16번, #36)
@@ -100,29 +101,6 @@ export default function WeekScreen() {
               이번 주
             </Text>
           </View>
-          {/* 시간표(매주 계속)와 이번 주만(다른 일정 · 근무표 · 쉬어가기)을 나눔(#168, 도연 "섞여서 헷갈려") */}
-          <Pressable
-            onPress={() => router.push('/timetable')}
-            accessibilityRole="button"
-            accessibilityLabel="시간표 고치기"
-            hitSlop={6}
-            style={[styles.changeBtn, edge]}
-          >
-            <Text kind="sub" style={styles.bold}>
-              시간표
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setChangeOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel="이번 주만 바꾸기"
-            hitSlop={6}
-            style={[styles.changeBtn, edge]}
-          >
-            <Text kind="sub" style={styles.bold}>
-              이번 주만 ▾
-            </Text>
-          </Pressable>
         </View>
         {week.data.isRest ? (
           <Card>
@@ -174,17 +152,40 @@ export default function WeekScreen() {
             {timeline ? '타임라인 닫기' : '기록 타임라인 보기'}
           </Button>
         </Card>
+        {/* 바꾸기 · 돌아보기는 카드 아래 줄 목록(11-12 도연 '오른쪽 위에 있는 게 맞아?').
+            '이번 주만 바꾸기' · '시간표 고치기' 두 줄은 같은 말로 들려서(도연) '일정 바꾸기' 한 줄 → 시트에서 이번 주만 / 매주 제목으로 나눔 */}
+        <Card style={styles.listCard}>
+          <ListRow
+            first
+            title="일정 바꾸기"
+            right={
+              week.data.isRest
+                ? '쉬는 중'
+                : week.data.exceptions?.length
+                  ? `다른 일정 ${week.data.exceptions.length}개`
+                  : undefined
+            }
+            onPress={() => setChangeOpen(true)}
+          />
+          {chs.data && !chs.data.firstWeek ? (
+            <ListRow
+              title="지난주 돌아보기"
+              right={weekText(addDaysIso(weekStart, -7))}
+              onPress={() => router.push({ pathname: '/review', params: { week: addDaysIso(weekStart, -7) } })}
+            />
+          ) : null}
+        </Card>
         {timeline ? <Timeline weekStart={weekStart} pieces={gap.pieces} /> : null}
       </ScrollView>
-      <Sheet open={changeOpen} onClose={() => setChangeOpen(false)} title="이번 주만">
+      <Sheet open={changeOpen} onClose={() => setChangeOpen(false)} title="일정 바꾸기">
         <View>
-          <Text kind="xs" color="inkSub" style={styles.sheetNote}>
-            다음 주엔 원래 시간표로 돌아가요
+          <Text kind="sub" color="inkSub" style={styles.sheetNote}>
+            이번 주만
           </Text>
           <ListRow
             first
             title="다른 일정 넣기"
-            sub="야근 · 여행 · 약속 — 그날만 틈이 줄어요"
+            sub="야근 · 여행 · 약속"
             right={week.data.exceptions?.length ? `${week.data.exceptions.length}개` : undefined}
             onPress={() => {
               setChangeOpen(false);
@@ -223,6 +224,18 @@ export default function WeekScreen() {
               }}
             />
           ) : null}
+          <Text kind="sub" color="inkSub" style={[styles.sheetNote, styles.sheetGap]}>
+            매주
+          </Text>
+          <ListRow
+            first
+            title="시간표 고치기"
+            right={week.data.timetableName}
+            onPress={() => {
+              setChangeOpen(false);
+              router.push('/timetable');
+            }}
+          />
         </View>
       </Sheet>
       {exOpen ? (
@@ -329,8 +342,8 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.m },
   titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 34 },
   grow: { flex: 1 },
-  bold: { fontWeight: '600' },
-  changeBtn: { minHeight: 32, paddingHorizontal: space.m, borderRadius: radius.pill, justifyContent: 'center' },
+  listCard: { paddingVertical: space.xs, gap: 0 },
   weekCard: { gap: space.l, paddingTop: 20, paddingBottom: 16 },
+  sheetGap: { paddingTop: space.l },
   sheetNote: { paddingBottom: space.s },
 });
