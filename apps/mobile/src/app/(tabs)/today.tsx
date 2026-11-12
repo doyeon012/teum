@@ -21,7 +21,7 @@ import { HomeNowList, isCountCh, soft } from '@/components/home-now-list';
 import { TodayNow, useNowPiece } from '@/components/today-now';
 import { TimerStaleSheet } from '@/components/timer-stale-sheet';
 import { HomeTour, tourSeen, useTourTarget } from '@/components/home-tour';
-import { Chip, Empty, Loading, Pressable, Sheet, Text, Toast } from '@/components/ui';
+import { Empty, Loading, Pressable, Sheet, Text, Toast } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import {
   createRecord,
@@ -72,7 +72,6 @@ export default function TodayScreen() {
   // 첫 홈 둘러보기(#165) — 챌린지가 있는 홈에 처음 왔을 때 한 번. 설정에서 '다시 보기'를 누르고 오면 다시(포커스마다 확인)
   const nowRef = useTourTarget('now');
   const pickRef = useTourTarget('pick');
-  const dockRef = useTourTarget('dock');
   const [tourOn, setTourOn] = useState(false);
   const tourReady = !!me && !!today.data && !today.data.empty && today.data.challenges.length > 0;
   useFocusEffect(
@@ -80,16 +79,13 @@ export default function TodayScreen() {
       if (tourReady && me && !tourSeen(me.id)) setTourOn(true);
     }, [tourReady, me]),
   );
-  const [picked, setPicked] = useState<string | null>(null); // 고른 챌린지(없으면 마지막 기록 것)
-  const [pickOpen, setPickOpen] = useState(false); // 기록 줄의 챌린지 고르기 펼침
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false); // 두 번 탭이 같은 렌더 안에 들어와도 한 번만(리뷰 10-26)
   const [toast, setToast] = useState<{ text: string; recordId: string | null; pendingId?: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [openCh, setOpenCh] = useState<TodayChallenge | null>(null); // 이번 주 기록 시트를 연 챌린지
+  const [openCh, setOpenCh] = useState<TodayChallenge | null>(null); // 줄을 눌러 연 챌린지 — 기록 시트(+30 · 타이머 · 시각 · 이번 주 기록)
   const [todayOpen, setTodayOpen] = useState(false); // 오늘 기록 시트
-  const [moreOpen, setMoreOpen] = useState(false); // 기록 줄 ⋯
-  const [atOpen, setAtOpen] = useState(false); // ⋯ → 시각 넣어 기록
+  const [atCh, setAtCh] = useState<TodayChallenge | null>(null); // 기록 시트 → 시각 넣어 기록
   const [editing, setEditing] = useState<RecordItem | null>(null); // 10번 시트
   const [listKey, setListKey] = useState(0); // 저장·삭제 뒤 펼친 목록 다시
   const [staleManual, setStaleManual] = useState<{ id: string; elapsed: number } | null>(null); // '끝'을 눌렀는데 6시간 넘음 → 24번
@@ -173,13 +169,12 @@ export default function TodayScreen() {
     );
   }
 
-  const current = d.challenges.find((x) => x.id === (picked ?? d.lastChallengeId)) ?? d.challenges[0];
   const resting = d.isRest === true; // 옛 캐시(오프라인)엔 칸이 없을 수 있어서
   const shown = resting ? d.challenges.filter((x) => x.period !== 'week') : d.challenges;
 
   const record = async (
     body: { minutes?: number; qty?: number; startedAt?: string; endedAt?: string },
-    ch: TodayChallenge | undefined = current,
+    ch: TodayChallenge | null | undefined,
   ) => {
     if (!ch || busyRef.current) return;
     const current = ch;
@@ -204,7 +199,8 @@ export default function TodayScreen() {
       const label = isCountNow ? `${res.record.qty}회` : minutesKo(res.record.minutes); // 서버가 저장한 값으로(방금 끝 추정과 어긋나지 않게)
       // 지금이 틈 밖이면 '채움'엔 안 들어간다 — 기록은 됐는데 홈 숫자가 0인 이유를 바로(#163). 시간 기록만(횟수는 채움 자체가 없음)
       const timed = body.startedAt !== undefined; // 시각 넣어 기록 — 지금 틈 기준 안내는 안 맞아서 뺀다
-      const outside = !timed && !isCountNow && !nowPiece.stale && !nowPiece.cur && (today.data?.todayGapMinutes ?? 0) > 0;
+      const outside =
+        !timed && !isCountNow && !nowPiece.stale && !nowPiece.cur && (today.data?.todayGapMinutes ?? 0) > 0;
       // 일부만 틈 안이면 그 분만(#165 한 바퀴 — 15분 기록했는데 홈엔 '14분 채움'이라 헷갈렸음)
       const inside =
         !timed && !isCountNow && nowPiece.cur && today.data
@@ -257,8 +253,8 @@ export default function TodayScreen() {
   };
 
   // 타이머 시작: 서버 시각으로. 다른 기기에서 켠 게 있으면 409 → 다시 불러와 그 '진행 중'을 보여 준다.
-  const start = async () => {
-    if (!current || busyRef.current) return;
+  const start = async (current: TodayChallenge) => {
+    if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     setErr(null);
@@ -349,14 +345,9 @@ export default function TodayScreen() {
     reload();
   };
 
-  const isCount = current && isCountCh(current);
-  const quick = current
-    ? isCount
-      ? current.isHabit
-        ? COUNT_OPTIONS.slice(0, 1)
-        : COUNT_OPTIONS
-      : timeOptions(quickValues)
-    : [];
+  // 기록 시트의 빠른 단위 — 시간은 설정 › 빠른 기록 값, 횟수는 1 · 2 · 3회(습관은 1회만)
+  const quickFor = (ch: TodayChallenge) =>
+    isCountCh(ch) ? (ch.isHabit ? COUNT_OPTIONS.slice(0, 1) : COUNT_OPTIONS) : timeOptions(quickValues);
   const picks = homePicks(shown, nowPiece.cur?.bundle ?? null);
   const nameOf = new Map(d.challenges.map((x) => [x.id, x.name]));
   const todayRecs = (recs.data?.records ?? []).filter((r) => kstDate(r.endedAt) === d.date);
@@ -423,7 +414,24 @@ export default function TodayScreen() {
             <TodayNow pieces={d.todayPieces ?? []} todayGapMinutes={d.todayGapMinutes ?? 0} now={nowPiece} />
           </View>
 
-          {/* 2 지금 하기 좋은 것 — 4줄, 다 채운 건 빼고. 나머지는 챌린지 탭 */}
+          {/* 켜진 타이머 — 아래 기록 바가 없어져서(11-12) 지금 틈 카드 바로 밑에 한 줄 */}
+          {d.timer ? (
+            <TimerRow
+              timer={d.timer}
+              offsetMs={d.offsetMs}
+              canStart={false}
+              busy={busy}
+              onStart={() => undefined}
+              onStop={() => void stop()}
+            />
+          ) : null}
+          {err ? (
+            <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
+              {err}
+            </Text>
+          ) : null}
+
+          {/* 2 지금 하기 좋은 것 — 4줄, 다 채운 건 빼고. 나머지는 챌린지 탭. 줄 오른쪽 +15분 = 바로 기록, 줄 누르면 기록 시트 */}
           <View style={styles.secHead}>
             <Text kind="strong" style={styles.grow} accessibilityRole="header">
               지금 하기 좋은 것
@@ -469,9 +477,7 @@ export default function TodayScreen() {
               latest.slice(0, 3).map((r, i) => recordLine(r, i === 0, false))
             ) : (
               <Text kind="sub" color="inkSub" style={styles.todayEmpty}>
-                {recs.error
-                  ? '기록을 불러오지 못했어요'
-                  : `아직 없어요 · 아래 +${quickValues[0]}분을 누르면 여기 쌓여요`}
+                {recs.error ? '기록을 불러오지 못했어요' : `아직 없어요 · 위 +${quickValues[0]}분을 누르면 여기 쌓여요`}
               </Text>
             )}
           </View>
@@ -503,128 +509,17 @@ export default function TodayScreen() {
         />
       </View>
 
-      {/* 기록 줄 — 탭 바로 위에 뜬 카드(#147). [챌린지 ▾] +15 +30 ⋯. 타이머가 켜져 있으면 그 줄이 맨 위 */}
-      <View ref={dockRef} collapsable={false} style={[styles.dock, { backgroundColor: c.surface }]}>
-        {d.timer ? (
-          <TimerRow
-            timer={d.timer}
-            offsetMs={d.offsetMs}
-            canStart={false}
-            busy={busy}
-            onStart={() => undefined}
-            onStop={() => void stop()}
-          />
-        ) : null}
-        {pickOpen && d.challenges.length > 1 ? (
-          <View style={styles.chips}>
-            {d.challenges.map((ch) => (
-              <Chip
-                key={ch.id}
-                label={ch.groupName ? `${ch.name} · ${ch.groupName}` : isCountCh(ch) ? `${ch.name} · 횟수` : ch.name}
-                on={current?.id === ch.id}
-                onPress={() => {
-                  setPicked(ch.id);
-                  setPickOpen(false);
-                }}
-              />
-            ))}
-          </View>
-        ) : null}
-        <View style={styles.dockRow}>
-          <Pressable
-            onPress={() => setPickOpen((v) => !v)}
-            disabled={d.challenges.length < 2}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: pickOpen }}
-            accessibilityLabel={`기록할 챌린지 ${current?.name ?? ''}${d.challenges.length > 1 ? ', 바꾸기' : ''}`}
-            style={[styles.pick, { backgroundColor: c.soft }]}
-          >
-            <Text kind="sub" numberOfLines={1} style={[styles.pickText, styles.bold]}>
-              {current?.name ?? ''}
-            </Text>
-            {d.challenges.length > 1 ? (
-              <Text kind="xs" color="inkSub" aria-hidden>
-                {pickOpen ? '▴' : '▾'}
-              </Text>
-            ) : null}
-          </Pressable>
-          {current
-            ? quick.slice(0, 2).map((o) => (
-                <Pressable
-                  key={o.label}
-                  onPress={() => void (isCount ? record({ qty: o.value }) : record({ minutes: o.value }))}
-                  disabled={busy}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${current.name} ${o.a11y} 기록`}
-                  style={[styles.add, { backgroundColor: c.accent, opacity: busy ? 0.5 : 1 }]}
-                >
-                  <Text kind="sub" color="onAccent" num style={styles.bold}>
-                    {o.label}
-                  </Text>
-                </Pressable>
-              ))
-            : null}
-          {current && (!isCount || quick.length > 2) ? (
-            <Pressable
-              onPress={() => setMoreOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel={isCount ? '더 기록' : '타이머 · 시각 넣어 기록'}
-              style={[styles.more, { backgroundColor: c.soft }]}
-            >
-              <Text kind="strong" aria-hidden>
-                ⋯
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-        {err ? (
-          <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
-            {err}
-          </Text>
-        ) : null}
-      </View>
-
-      {/* ⋯ — 시간: 타이머 시작 · 시각 넣어 기록(길이 버튼은 바깥 +15 · +30 만) / 횟수: 남은 빠른 단위 */}
-      <Sheet open={moreOpen && !!current} onClose={() => setMoreOpen(false)} title={current?.name ?? ''}>
-        {(isCount ? quick.slice(2) : []).map((o) => (
-          <SheetLine
-            key={o.label}
-            label={`${o.a11y} 기록`}
-            onPress={() => {
-              setMoreOpen(false);
-              void (isCount ? record({ qty: o.value }) : record({ minutes: o.value }));
-            }}
-          />
-        ))}
-        {!d.timer && current && !isCount ? (
-          <SheetLine
-            label="타이머 시작"
-            onPress={() => {
-              setMoreOpen(false);
-              void start();
-            }}
-          />
-        ) : null}
-        {current && !isCount ? (
-          <SheetLine
-            label="시각 넣어 기록"
-            onPress={() => {
-              setMoreOpen(false);
-              setAtOpen(true);
-            }}
-          />
-        ) : null}
-      </Sheet>
-      {atOpen && current ? (
+      {atCh ? (
         <RecordAtSheet
-          challenge={current}
+          challenge={atCh}
           today={d.date}
           weekStart={d.weekStart}
           busy={busy}
-          onClose={() => setAtOpen(false)}
+          onClose={() => setAtCh(null)}
           onSave={(startedAt, endedAt) => {
-            setAtOpen(false);
-            void record({ startedAt, endedAt });
+            const ch = atCh;
+            setAtCh(null);
+            void record({ startedAt, endedAt }, ch);
           }}
         />
       ) : null}
@@ -645,8 +540,56 @@ export default function TodayScreen() {
         ) : null}
       </Sheet>
 
-      {/* 챌린지 줄 → 이번 주 기록 시트(10번으로) */}
+      {/* 챌린지 줄 → 기록 시트(11-12 도연 '아래 바가 항상 있어서 — 필요할 때만'): 빠른 단위 · 타이머 · 시각 넣어 기록 → 이번 주 기록(누르면 10번) */}
       <Sheet open={openCh !== null} onClose={() => setOpenCh(null)} title={openCh?.name ?? ''}>
+        {openCh ? (
+          <View style={styles.quickRow}>
+            {quickFor(openCh).map((o) => (
+              <Pressable
+                key={o.label}
+                onPress={() => {
+                  const ch = openCh;
+                  setOpenCh(null);
+                  void record(isCountCh(ch) ? { qty: o.value } : { minutes: o.value }, ch);
+                }}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel={`${openCh.name} ${o.a11y} 기록`}
+                style={[styles.add, { backgroundColor: c.accent, opacity: busy ? 0.5 : 1 }]}
+              >
+                <Text kind="sub" color="onAccent" num style={styles.bold}>
+                  {o.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        {openCh && !isCountCh(openCh) ? (
+          <View>
+            {!d.timer ? (
+              <SheetLine
+                label="타이머 시작"
+                onPress={() => {
+                  const ch = openCh;
+                  setOpenCh(null);
+                  void start(ch);
+                }}
+              />
+            ) : null}
+            <SheetLine
+              label="시각 넣어 기록"
+              onPress={() => {
+                setAtCh(openCh);
+                setOpenCh(null);
+              }}
+            />
+          </View>
+        ) : null}
+        {openCh ? (
+          <Text kind="sub" color="inkSub" style={styles.bold}>
+            이번 주 기록
+          </Text>
+        ) : null}
         {openCh ? (
           <RecordsList
             challengeId={openCh.id}
@@ -828,7 +771,6 @@ const styles = StyleSheet.create({
   },
   offN: { fontSize: 11, fontWeight: '700' },
   secHead: { flexDirection: 'row', alignItems: 'baseline', marginTop: space.xs },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, paddingHorizontal: space.xs },
   grow: { flex: 1 },
   bold: { fontWeight: '600' },
   line: {
@@ -860,38 +802,13 @@ const styles = StyleSheet.create({
   todayCard: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xs },
   todayHead: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingBottom: space.xs },
   todayEmpty: { paddingBottom: space.m },
-  dock: {
-    marginHorizontal: space.m,
-    marginBottom: space.s,
-    borderRadius: 14,
-    padding: 6,
-    gap: 6,
-    shadowColor: '#000',
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  dockRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  pick: {
-    flex: 1.4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space.xs,
-    minWidth: 0,
-    height: 40,
-    paddingHorizontal: space.m,
-    borderRadius: radius.m + 2,
-  },
-  pickText: { flexShrink: 1 },
+  quickRow: { flexDirection: 'row', gap: space.s },
   add: {
     flex: 1,
     minWidth: 40,
-    height: 40,
+    height: 44,
     borderRadius: radius.m + 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  more: { width: 40, height: 40, borderRadius: radius.m + 2, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,5 +1,5 @@
 // 홈 '지금 하기 좋은 것'(#147, 시안 v2) — 카드 하나에 4줄. 위 '지금 틈' 카드보다 작게(이름 14 · 바 3 · +15 알약 26, 누르는 영역은 44).
-// 줄 = 이름 · 그룹/횟수 태그(같은 이름 둘 구분, #163) · '지금' 태그(지금 조각 묶음 = whenHint) · 한/목표 · 얇은 바 · +15분(횟수면 +1회). 줄을 누르면 그 챌린지 이번 주 기록 시트.
+// 줄 = 이름 · 그룹/횟수 태그(같은 이름 둘 구분, #163) · '지금' 태그(지금 조각 묶음 = whenHint) · 한/목표 · 얇은 바 · +15분(횟수면 +1회). 줄을 누르면 그 챌린지 기록 시트(+30 · 타이머 · 시각 넣어 기록 · 이번 주 기록, 11-12 아래 기록 바 대신).
 // 고르는 규칙은 lib/home-picks.ts. 다 채우면 빈 칸 대신 한 줄.
 import { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -56,7 +56,7 @@ export function HomeNowList({
               <Pressable
                 onPress={() => onOpen(ch)}
                 accessibilityRole="button"
-                accessibilityLabel={`${ch.name} ${ch.target ? `${fmt(ch.progress)} / ${fmt(ch.target)}` : fmt(ch.progress)}, 이번 주 기록 보기`}
+                accessibilityLabel={`${ch.name} ${ch.target ? `${fmt(ch.progress)} / ${fmt(ch.target)}` : fmt(ch.progress)}, 기록하기`}
                 style={styles.main}
               >
                 <View style={styles.head}>
