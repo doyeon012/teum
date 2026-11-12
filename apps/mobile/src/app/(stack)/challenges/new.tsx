@@ -460,17 +460,12 @@ function ChallengeForm({
         <View>
           <BackButton onPress={goBack} label="챌린지로" />
           <Text kind="title">{join ? '같이 하기' : edit ? '챌린지 고치기' : '챌린지 만들기'}</Text>
-          <Text kind="sub" color="inkSub">
-            {join
-              ? `${joinTarget.groupName} · 목표는 각자 정해요`
-              : ownerOnly
-                ? '그룹 챌린지는 내 목표만 바꿀 수 있어요'
-                : edit
-                  ? measureLocked
-                    ? '재는 법·기간·습관은 못 바꿔요'
-                    : '기간·습관은 못 바꿔요 · 재는 법은 기록이 생기기 전까지'
-                  : '이번 주 틈 중 얼마를 쓸지 정해요'}
-          </Text>
+          {/* 못 바꾸는 칸 안내 줄은 뺌(11-12 도연) — 잠긴 칩 모양으로 보인다. 같이 하기 · 남의 그룹 챌린지만 한 줄 */}
+          {join || ownerOnly ? (
+            <Text kind="sub" color="inkSub">
+              {join ? `${joinTarget.groupName} · 목표는 각자 정해요` : '그룹 챌린지는 내 목표만 바꿀 수 있어요'}
+            </Text>
+          ) : null}
         </View>
 
         {/* 참여·남의 그룹 챌린지: 못 바꾸는 칸을 늘어놓지 않고 요약 한 장 → 바로 내 목표(11-02 ego-lite) */}
@@ -587,7 +582,7 @@ function ChallengeForm({
           </Text>
         ) : null}
 
-        {/* 자세히(#133) — 카테고리 · 언제 · 월 목표 · 세는 법 · 기간 · 끝나면 · 습관은 기본값이 있어 접어 둔다. 머리 줄에 지금 값 요약 */}
+        {/* 자세히(#133) — 카테고리 · 언제 · 월 목표 · 세는 법 · 기간 · 끝나면 · 습관은 기본값이 있어 접어 둔다. 머리 줄 요약은 뺌(11-12) */}
         {!ownerOnly ? (
           <Pressable
             onPress={() => setMore((v) => !v)}
@@ -596,12 +591,9 @@ function ChallengeForm({
             accessibilityLabel={`자세히, ${detailSummary}, ${more ? '접기' : '펼치기'}`}
             style={[styles.moreRow, { borderTopColor: c.line, borderBottomColor: more ? 'transparent' : c.line }]}
           >
-            <View style={styles.grow}>
-              <Text kind="strong">자세히</Text>
-              <Text kind="xs" color="inkSub" numberOfLines={1}>
-                {detailSummary}
-              </Text>
-            </View>
+            <Text kind="strong" style={styles.grow}>
+              자세히
+            </Text>
             <Text kind="sub" color="inkSub" aria-hidden>
               {more ? '▴' : '▾'}
             </Text>
@@ -611,7 +603,7 @@ function ChallengeForm({
           <>
             {/* 2 카테고리 — 대분류 칩, 누르면 그 밑 소분류 칩이 펼쳐짐. 선택은 하나. 그룹 챌린지는 만든 사람 것이라 참여자에겐 숨김 */}
             {!ownerOnly ? (
-              <Field title="카테고리">
+              <Field small title="카테고리">
                 <CategoryPicker
                   tops={cats}
                   value={categoryId}
@@ -624,11 +616,11 @@ function ChallengeForm({
 
             {/* 언제(#124, 선택) — 그룹 챌린지는 만든 사람 것이라 참여자에겐 숨김 */}
             {!ownerOnly ? (
-              <Field title="언제" hint={whenHint ? '그 시간에 홈에서 권해 줘요' : undefined}>
+              <Field small title="언제" hint={whenHint ? '그 시간에 홈에서 권해 줘요' : undefined}>
                 <View style={styles.chips}>
-                  <Chip label="아무 때나" on={whenHint === null} onPress={() => setWhenHint(null)} />
+                  <Chip small label="아무 때나" on={whenHint === null} onPress={() => setWhenHint(null)} />
                   {(Object.keys(WHEN_LABEL) as WhenHint[]).map((w) => (
-                    <Chip key={w} label={WHEN_LABEL[w]} on={whenHint === w} onPress={() => setWhenHint(w)} />
+                    <Chip small key={w} label={WHEN_LABEL[w]} on={whenHint === w} onPress={() => setWhenHint(w)} />
                   ))}
                 </View>
               </Field>
@@ -636,11 +628,11 @@ function ChallengeForm({
 
             {/* 이번 달 목표에 연결(#37, 선택) — 연결하면 이 챌린지 기록이 월 회고에서 그 목표 아래 쌓인다. 참여 화면은 다음 주부터 카드에서 */}
             {FEATURES.monthlyGoals && monthGoals.length && !join ? (
-              <Field title="이번 달 목표" hint={goalId ? '이 시간이 월 목표에 쌓여요' : undefined}>
+              <Field small title="이번 달 목표" hint={goalId ? '이 시간이 월 목표에 쌓여요' : undefined}>
                 <View style={styles.chips}>
-                  <Chip label="연결 안 함" on={goalId === null} onPress={() => setGoalId(null)} />
+                  <Chip small label="연결 안 함" on={goalId === null} onPress={() => setGoalId(null)} />
                   {monthGoals.map((g) => (
-                    <Chip key={g.id} label={g.sentence} on={goalId === g.id} onPress={() => setGoalId(g.id)} />
+                    <Chip small key={g.id} label={g.sentence} on={goalId === g.id} onPress={() => setGoalId(g.id)} />
                   ))}
                 </View>
               </Field>
@@ -650,27 +642,20 @@ function ChallengeForm({
             {!ownerOnly ? (
               <>
                 <Field
+                  small
                   title="어떻게 셀까요"
-                  hint={`${
+                  hint={
                     measure === 'time'
                       ? '쓴 시간을 다 더해요'
                       : measure === 'count'
                         ? '한 번 할 때마다 1회'
                         : '최소 시간을 넘겨야 1회'
-                  } · ${
-                    // 바꿀 수 있는 때를 미리(#165) — 기록이 생기면 잠긴다
-                    !edit
-                      ? '기록이 생기면 못 바꿔요'
-                      : measureLocked
-                        ? initial?.scope === 'group'
-                          ? '그룹 챌린지는 못 바꿔요 · 멤버마다 목표가 이 단위라'
-                          : '기록이 있어서 못 바꿔요 · 새로 만들어 주세요'
-                        : '아직 기록이 없어서 바꿀 수 있어요'
-                  }`}
+                  }
                 >
                   <View style={styles.chips}>
                     {(MEASURES.includes(measure) ? MEASURES : [...MEASURES, measure]).map((m) => (
                       <Chip
+                        small
                         key={m}
                         label={MEASURE_LABEL[m]}
                         on={measure === m}
@@ -681,10 +666,11 @@ function ChallengeForm({
                     ))}
                   </View>
                 </Field>
-                <Field title="기간">
+                <Field small title="기간">
                   <View style={styles.chips}>
                     {PERIODS.map((p) => (
                       <Chip
+                        small
                         key={p}
                         label={PERIOD_LABEL[p]}
                         on={period === p}
@@ -695,16 +681,17 @@ function ChallengeForm({
                     ))}
                   </View>
                 </Field>
-                <Field title="끝나면">
+                <Field small title="끝나면">
                   <View style={styles.chips}>
-                    <Chip label="다음에도 이어하기" on={repeats} onPress={() => setRepeats(true)} />
-                    <Chip label="끝나면 끝" on={!repeats} onPress={() => setRepeats(false)} />
+                    <Chip small label="다음에도 이어하기" on={repeats} onPress={() => setRepeats(true)} />
+                    <Chip small label="끝나면 끝" on={!repeats} onPress={() => setRepeats(false)} />
                   </View>
                 </Field>
                 {FEATURES.advancedMeasures || isHabit ? (
-                  <Field title="습관" hint="물 마시기처럼 금방 끝나는 일은 틈에서 안 빼요">
+                  <Field small title="습관" hint="물 마시기처럼 금방 끝나는 일은 틈에서 안 빼요">
                     <View style={styles.chips}>
                       <Chip
+                        small
                         label="습관 · 틈 0분"
                         on={isHabit}
                         onPress={() => setIsHabit((v) => !v)}
@@ -759,18 +746,36 @@ function ChallengeForm({
 }
 
 // 칸 하나 — 회색 칸 이름 + 내용 + (있으면) 설명 한 줄. 상자 없이 여백으로만 나눔(#133 토스식)
-function Field({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+// small = '자세히' 안 칸(11-12 도연 '크기가 좀 크다') — 칸 이름을 작게, 칩도 한 단계 작게(SmallChips)
+function Field({
+  title,
+  hint,
+  small,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  small?: boolean;
+  children: ReactNode;
+}) {
+  const body = (
+    <View style={small ? styles.fieldSmall : styles.field}>
+      {children}
+      {hint ? (
+        <Text kind="xs" color="inkSub">
+          {hint}
+        </Text>
+      ) : null}
+    </View>
+  );
+  if (!small) return <Section title={title}>{body}</Section>;
   return (
-    <Section title={title}>
-      <View style={styles.field}>
-        {children}
-        {hint ? (
-          <Text kind="xs" color="inkSub">
-            {hint}
-          </Text>
-        ) : null}
-      </View>
-    </Section>
+    <View>
+      <Text kind="sub" color="inkSub" style={styles.smallTitle}>
+        {title}
+      </Text>
+      {body}
+    </View>
   );
 }
 
@@ -795,12 +800,14 @@ function CategoryPicker({
   const open = tops.find((t) => t.id === openTop);
   return (
     <View style={styles.pickerWrap}>
-      <View style={styles.chips}>
-        <Chip label="없음" on={value === null} onPress={() => onChange(null)} />
+      {/* 가로 한 줄로 넘기기(11-12 도연 '위로 쭉 펼치기만') — 소분류도 그 아래 한 줄 */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catRow}>
+        <Chip small label="없음" on={value === null} onPress={() => onChange(null)} />
         {tops.map((t) => {
           const on = value === t.id || t.children.some((s) => s.id === value);
           return (
             <Chip
+              small
               key={t.id}
               label={t.children.length ? `${t.name} ▾` : t.name}
               on={on}
@@ -811,14 +818,19 @@ function CategoryPicker({
             />
           );
         })}
-      </View>
+      </ScrollView>
       {open && open.children.length ? (
-        <View style={styles.subChips} accessibilityLabel={`${open.name} 소분류`}>
-          <Chip label={`${open.name} 전체`} on={value === open.id} onPress={() => onChange(open.id)} />
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.catRow}
+          accessibilityLabel={`${open.name} 소분류`}
+        >
+          <Chip small label={`${open.name} 전체`} on={value === open.id} onPress={() => onChange(open.id)} />
           {open.children.map((s) => (
-            <Chip key={s.id} label={s.name} on={value === s.id} onPress={() => onChange(s.id)} />
+            <Chip small key={s.id} label={s.name} on={value === s.id} onPress={() => onChange(s.id)} />
           ))}
-        </View>
+        </ScrollView>
       ) : null}
     </View>
   );
@@ -889,6 +901,8 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xxl, gap: space.xl },
   center: { flex: 1, justifyContent: 'center', gap: space.m },
   field: { gap: space.s, paddingTop: space.xs },
+  fieldSmall: { gap: space.xs, paddingTop: space.xs },
+  smallTitle: { fontWeight: '600' },
   input: {
     borderWidth: 1,
     borderRadius: radius.m,
@@ -898,7 +912,7 @@ const styles = StyleSheet.create({
   },
   inputSize: { fontSize: 16 }, // 16 미만이면 iOS 웹에서 확대(mobile-native)
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
-  subChips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, paddingLeft: space.m },
+  catRow: { flexDirection: 'row', gap: space.s, paddingRight: space.m },
   pickerWrap: { gap: space.s },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m },
   ratio: {

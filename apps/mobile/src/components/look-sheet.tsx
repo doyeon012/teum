@@ -1,5 +1,6 @@
 // 설정 › 화면 시트(#155, 시안 v2) — 위아래로 다 뿌리지 않고: 맨 위 미리보기 카드(고르면 바로 바뀜) → 탭(색 · 테마 / 세부).
-// 탭 셋: 스타일 6개(가로로 넘기는 미리보기, #156) / 틈 색 · 테마 / 세부(글자 · 모서리 · 간격 · 시간 · 빠른 기록). 전부 이 기기에만.
+// 탭 셋: 스타일 6개(가로로 넘기는 미리보기, #156) / 틈 색 · 테마 / 세부(빠른 기록 · 글자). 전부 이 기기에만.
+// (11-12 #165) 안내 문구 · 스타일 설명 · 모서리 · 간격은 뺌(도연 '필요 없어') — 모서리 · 간격은 보통으로 고정.
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -113,16 +114,10 @@ export function LookSheet({ open, onClose }: { open: boolean; onClose: () => voi
                     <Text kind="sub" style={styles.b}>
                       {x.label}
                     </Text>
-                    <Text kind="xs" color="inkSub">
-                      {x.desc}
-                    </Text>
                   </Pressable>
                 );
               })}
             </ScrollView>
-            <Text kind="xs" color="inkSub" style={styles.hint}>
-              옆으로 넘겨 보세요 · 종이는 늘 밝게, 밤은 늘 어둡게
-            </Text>
           </>
         ) : tab === 'col' ? (
           <>
@@ -143,9 +138,6 @@ export function LookSheet({ open, onClose }: { open: boolean; onClose: () => voi
                 ))}
               </View>
             </Line>
-            <Text kind="xs" color="inkSub" style={styles.hint}>
-              채운 시간 · 진행 바 · 지금 표시에 쓰여요
-            </Text>
             <Line label="테마">
               <Opts
                 items={THEME_PREFS.map((x) => [x.key, x.label])}
@@ -166,27 +158,11 @@ export function LookSheet({ open, onClose }: { open: boolean; onClose: () => voi
                 onPick={(k) => t.setLook({ size: Number(k) as Step })}
               />
             </Line>
-            <Line label="모서리">
-              <Opts
-                items={STEPS(['각지게', '보통', '둥글게'])}
-                value={String(t.look.round)}
-                onPick={(k) => t.setLook({ round: Number(k) as Step })}
-              />
-            </Line>
-            <Line label="간격">
-              <Opts
-                items={STEPS(['촘촘', '보통', '여유'])}
-                value={String(t.look.density)}
-                onPick={(k) => t.setLook({ density: Number(k) as Step })}
-              />
-            </Line>
           </>
         )}
 
         <View style={styles.foot}>
-          <Text kind="xs" color="inkSub" style={styles.grow}>
-            누르면 바로 바뀌어요
-          </Text>
+          <View style={styles.grow} />
           <Pressable onPress={reset} accessibilityRole="button" hitSlop={8}>
             <Text kind="xs" color="inkSub" style={styles.b}>
               기본으로

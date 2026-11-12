@@ -82,7 +82,7 @@ export default function SettingsScreen() {
     // 첫 홈 둘러보기 다시(#165) — 본 표시를 지우고 홈으로. 홈이 포커스될 때 다시 띄운다
     {
       icon: 'star',
-      title: '둘러보기 다시 보기',
+      title: '홈 둘러보기',
       value: '',
       onPress: () => {
         resetTour(me.id);

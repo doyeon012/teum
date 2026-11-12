@@ -32,9 +32,17 @@ export function Sheet({ open, onClose, title, children, footer }: Props) {
           accessibilityViewIsModal
         >
           <View style={[styles.handle, { backgroundColor: c.track }]} />
-          <Text kind="title2" accessibilityRole="header">
-            {title}
-          </Text>
+          {/* 제목 + 닫기(11-12 도연 '취소 버튼이 없네') — 바깥 누르기 · 뒤로 가기를 모르는 사람도 닫을 수 있게 */}
+          <View style={styles.head}>
+            <Text kind="title2" accessibilityRole="header" style={styles.grow}>
+              {title}
+            </Text>
+            <RNPressable onPress={onClose} accessibilityRole="button" accessibilityLabel="닫기" hitSlop={10}>
+              <Text kind="strong" color="inkSub">
+                닫기
+              </Text>
+            </RNPressable>
+          </View>
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
@@ -60,5 +68,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   handle: { width: 36, height: 4, borderRadius: radius.pill, alignSelf: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  grow: { flex: 1 },
   body: { gap: space.m, paddingBottom: space.xs },
 });

@@ -9,7 +9,7 @@ import { SetupSteps } from '@/components/setup-steps';
 import { TimetableGrid } from '@/components/timetable-grid';
 import { TimetableListSheet } from '@/components/timetable-list-sheet';
 import { ShiftCodesSheet } from '@/components/shift-codes-sheet';
-import { Button, Chip, Loading, Pressable, Sheet, Text, TimeStepper, Toast, Warn } from '@/components/ui';
+import { BackButton, Button, Chip, Loading, Pressable, Sheet, Text, TimeStepper, Toast, Warn } from '@/components/ui';
 import {
   ApiError,
   type BlockInput,
@@ -303,6 +303,8 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
       <View style={styles.top}>
         {/* 처음 설정 2/2(#165 첫인상) — 유형 화면에서 이어짐. 이미 시간표가 있으면(고치기) 안 보임 */}
         {!current ? <SetupSteps step={1} /> : null}
+        {/* 고치러 들어왔으면 뒤로(취소) — 바꾼 게 있으면 나가기 전에 묻는다(useLeaveGuard). 처음 설정엔 없음(11-12 도연 '취소 버튼이 없네') */}
+        {current ? <BackButton fallback="/settings" label="취소" /> : null}
         <View style={styles.titleRow}>
           <Text kind="title" style={styles.grow}>
             내 시간표

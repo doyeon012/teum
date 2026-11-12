@@ -122,7 +122,7 @@ export function LeagueCard({ data, title, allHref }: { data: Ranking; title: str
                     </Text>
                   ) : null}
                   <Text kind="xs" color="inkSub" num style={styles.gapText} numberOfLines={1}>
-                    {next ? `${next.rank}위 ${next.nickname}까지 ` : '1위예요 · 지키면 돼요'}
+                    {next ? `${next.rank}위 ${next.nickname}까지 ` : ''}
                     {next ? (
                       <Text kind="xs" num style={styles.b}>
                         {`${next.gapPt}%p`}
