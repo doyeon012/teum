@@ -43,5 +43,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'flex-start',
+    marginBottom: 10, // 아래 제목과 붙지 않게(11-12 도연)
   },
 });

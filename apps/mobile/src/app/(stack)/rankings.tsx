@@ -96,9 +96,6 @@ export default function RankingsScreen() {
 
             {r.data.total < 2 ? (
               <Section>
-                <Text kind="sub" color="inkSub">
-                  같이 할 사람을 초대하면 순위가 생겨요
-                </Text>
                 <ListRow first title="그룹에서 초대 링크 보내기" onPress={() => router.push('/groups')} />
               </Section>
             ) : (
