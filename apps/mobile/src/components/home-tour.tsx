@@ -1,4 +1,4 @@
-// 첫 홈 둘러보기(#165 첫인상 · 시안 https://claude.ai/artifact/F5VRyTAyZv7DARBNt9KrLB) — 짚는 곳만 밝게, 말풍선 하나, 다섯 단계.
+// 첫 홈 둘러보기(#165 첫인상 · 시안 https://claude.ai/artifact/F5VRyTAyZv7DARBNt9KrLB) — 짚는 곳만 밝게, 말풍선 하나, 네 단계(11-12 아래 기록 바가 없어져 그 단계 뺌).
 // 챌린지가 하나 이상 있는 홈에 처음 왔을 때 한 번(이 기기 · 계정마다 `teum.tour.{userId}`), 설정 › '홈 둘러보기'로 다시.
 // 말풍선은 카드 색 + 초록 포인트(11-11 도연 — 반전색 흰 덩어리가 튀었음). 짚을 곳은 화면이 useTourTarget(이름)으로 표시해 둔다.
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
@@ -9,7 +9,7 @@ import { kvDelete, kvGet, kvSet } from '@/lib/kv';
 import { radius, space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 
-type Target = 'now' | 'pick' | 'dock' | 'week' | 'gear';
+type Target = 'now' | 'pick' | 'week' | 'gear';
 type Rect = { x: number; y: number; w: number; h: number };
 type ViewEl = ComponentRef<typeof View>;
 
@@ -17,22 +17,17 @@ const STEPS: { key: Target; title: string; body: string }[] = [
   {
     key: 'now',
     title: '지금 틈',
-    body: '오늘 일정과 잠을 빼고 비는 시간이에요. 지금 틈이 몇 분 남았는지, 틈 안에서 얼마나 채웠는지가 여기 나와요.',
+    body: '오늘 일정과 잠을 빼고 비는 시간이에요. 지금 틈이 몇 분 남았는지, 오늘 얼마나 채웠는지가 여기 나와요.',
   },
   {
     key: 'pick',
-    title: '+15분',
-    body: '줄 오른쪽 +15분을 누르면 바로 기록돼요. 잘못 눌렀으면 아래 토스트의 되돌리기로 지워요. 횟수 챌린지는 +1회.',
-  },
-  {
-    key: 'dock',
-    title: '아래 기록 바',
-    body: '챌린지를 고르고 +15분 · +30분. 오른쪽 ⋯ 에서 타이머를 켜거나 시작·끝 시각을 넣어 기록해요.',
+    title: '기록',
+    body: '줄 오른쪽 +15분을 누르면 바로 기록돼요. 줄을 누르면 +30분 · 타이머 · 시각 넣어 기록. 잘못 눌렀으면 아래 토스트의 되돌리기로.',
   },
   {
     key: 'week',
     title: '이번 주',
-    body: '요일마다 비는 시간과 채운 만큼을 한 줄씩 봐요. 시간표 고치기 · 이번 주만 다른 일정도 여기서.',
+    body: '이번 주 얼마나 채웠는지 봐요. 요일을 누르면 그날 비는 시간, 일정 바꾸기도 여기서.',
   },
   {
     key: 'gear',
