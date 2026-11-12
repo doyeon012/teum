@@ -52,9 +52,15 @@ export default function GroupsScreen() {
             ) : null}
             {groups.data.length ? (
               <>
-                <Text kind="strong" style={styles.sec}>
-                  {`내 그룹 ${groups.data.length}`}
-                </Text>
+                {/* 칸 머리 = 홈 '지금 하기 좋은 것'과 같은 모양(제목 왼쪽 · 개수 오른쪽) */}
+                <View style={styles.sec}>
+                  <Text kind="strong" style={styles.grow} accessibilityRole="header">
+                    내 그룹
+                  </Text>
+                  <Text kind="sub" color="inkSub" num>
+                    {`${groups.data.length}개`}
+                  </Text>
+                </View>
                 <Card style={styles.list}>
                   {groups.data.map((g, i) => {
                     const avgs = g.challenges.map((x) => x.average).filter((x): x is number => x !== null);
@@ -121,7 +127,7 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.m },
   titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 40 }, // 탭 제목 줄 — 네 탭 같게
   title: { minHeight: 34, textAlignVertical: 'center' },
-  sec: { marginTop: space.xs },
+  sec: { flexDirection: 'row', alignItems: 'baseline', marginTop: space.xs },
   grow: { flex: 1, minWidth: 0 },
   list: { paddingVertical: space.xs, gap: 0 },
   li: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.m },

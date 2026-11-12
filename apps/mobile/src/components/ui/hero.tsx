@@ -14,7 +14,7 @@ export const pctShort = (ratio: number) => {
   return ratio > 0 && p === 0 ? '<1%' : `${p}%`;
 };
 
-export function Ring({ ratio, size = 72 }: { ratio: number; size?: number }) {
+export function Ring({ ratio, size = 72, pct = true }: { ratio: number; size?: number; pct?: boolean }) {
   const c = usePalette();
   const v = Math.max(0, Math.min(1, ratio));
   const r = 23;
@@ -43,9 +43,11 @@ export function Ring({ ratio, size = 72 }: { ratio: number; size?: number }) {
           />
         ) : null}
       </Svg>
-      <Text kind="xs" num style={styles.pct}>
-        {pctShort(ratio)}
-      </Text>
+      {pct ? (
+        <Text kind="xs" num style={styles.pct}>
+          {pctShort(ratio)}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -56,7 +58,9 @@ export function Hero({
   big,
   tail,
   sub,
+  pct = true,
 }: {
+  pct?: boolean; // 링 가운데 % — 큰 숫자가 이미 %면 끔
   ratio: number;
   cap: string;
   big?: string | null;
@@ -65,7 +69,7 @@ export function Hero({
 }) {
   return (
     <View style={styles.top}>
-      <Ring ratio={ratio} />
+      <Ring ratio={ratio} pct={pct} />
       <View style={styles.text}>
         <Text kind="sub" color="teum" style={styles.cap} accessibilityRole="header" numberOfLines={1}>
           {cap}

@@ -18,7 +18,6 @@ import {
   getMonthlyGoals,
 } from '@/lib/api';
 import { Trio } from '@/components/week-ring';
-import { hoursShort } from '@/lib/week-view';
 import { iconFor } from '@/lib/challenge-icon';
 import { arrange, groupByCategory, type Item, MANY, mergeItems, type Sort, categoryLabel } from '@/lib/challenge-list';
 import { PERIOD_LABEL } from '@/lib/challenge-draft';
@@ -207,7 +206,7 @@ export default function ChallengesScreen() {
               />
               <Trio
                 items={[
-                  ['남은 시간', hoursShort(Math.max(0, G - D))],
+                  ['남은 시간', minutesKo(Math.max(0, G - D))],
                   ['진행 중', `${ing.length}개`],
                   ['완료', `${done.length}개`],
                 ]}

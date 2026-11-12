@@ -15,9 +15,9 @@ describe('이번 주 고른 날(#149)', () => {
     assert.equal(dayLabel(4, 1), '금요일');
   });
   it('막대 위 숫자', () => {
-    assert.equal(hoursShort(270), '4h30m');
-    assert.equal(hoursShort(15), '15m');
-    assert.equal(hoursShort(120), '2h');
+    assert.equal(hoursShort(270), '4.5시간');
+    assert.equal(hoursShort(15), '15분');
+    assert.equal(hoursShort(120), '2시간');
     assert.equal(hoursShort(0), '–');
   });
 });
