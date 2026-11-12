@@ -56,7 +56,7 @@ export function TimerStaleSheet({
     try {
       const out = await stopTimer(timer.id, endIso);
       if (out.kind === 'queued') {
-        onDone(`${timer.challengeName} ${minutesKo(minutes)} 저장했어요 · 연결되면 올릴게요`, null);
+        onDone(`${timer.challengeName} ${minutesKo(minutes)} 기록했어요 · 연결되면 올라가요`, null);
         return;
       }
       const res = out.result;
@@ -116,7 +116,7 @@ export function TimerStaleSheet({
         {staleText(elapsed)}
       </Text>
       {tooOld ? (
-        <Text kind="strong">너무 오래돼서 기록할 수 없어요 · 지난주까지만 돼요</Text>
+        <Text kind="strong">지난주보다 오래된 건 기록 안 돼요</Text>
       ) : (
         <View>
           <View style={styles.line}>
@@ -134,7 +134,7 @@ export function TimerStaleSheet({
             onInc={() => setMinutes((v) => Math.min(cap, v + 5))}
           />
           <Text kind="xs" color="inkSub">
-            {crossesMidnight ? '자정 넘긴 시간은 두 날로 나눠 들어가요' : '최근 기록에 맞춰뒀어요'}
+            {crossesMidnight ? '자정 넘긴 시간은 두 날로 나눠 들어가요' : '최근 기록 길이'}
           </Text>
         </View>
       )}

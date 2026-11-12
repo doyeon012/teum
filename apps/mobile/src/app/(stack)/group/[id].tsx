@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GroupCard } from '@/components/group-section';
 import { LeagueCard } from '@/components/league';
-import { BackButton, Loading } from '@/components/ui';
+import { Loading, ScreenHeader } from '@/components/ui';
 import { ApiError, getGroups, getRankings } from '@/lib/api';
 import { space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -25,7 +25,7 @@ export default function GroupScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <BackButton fallback="/groups" />
+        <ScreenHeader title={group?.name ?? '그룹'} back={{ fallback: '/groups' }} />
         {group && rank.data && group.members.length > 1 ? (
           <LeagueCard data={rank.data} title={`${group.name} 이번 주 리그`} />
         ) : null}

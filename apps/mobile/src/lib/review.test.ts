@@ -17,7 +17,7 @@ describe('review 표시', () => {
 
   it('결과 한 줄: 진행/목표, 다 채움 ✓, 목표 0은 사실만, 횟수는 회', () => {
     assert.equal(resultLine(mk({}), ko), '120분 / 180분');
-    assert.equal(resultLine(mk({ achievedRate: 1, progress: 200 }), ko), '✓ 180분 다 채웠어요');
+    assert.equal(resultLine(mk({ achievedRate: 1, progress: 200 }), ko), '✓ 180분 완료');
     assert.equal(resultLine(mk({ achievedRate: null, target: 0, progress: 60 }), ko), '60분 기록');
     assert.equal(resultLine(mk({ measure: 'count', target: 5, progress: 2, achievedRate: 0.4 }), ko), '2회 / 5회');
     assert.equal(resultLine(mk({ period: 'month', achievedRate: 0.2 }), ko), '달 목표 120분 / 180분');
@@ -32,7 +32,7 @@ describe('review 표시', () => {
     assert.equal(streakLine(0, 0, false), null);
     assert.equal(streakLine(0, 4, false), '최고 4주 연속');
     assert.equal(streakLine(3, 5, false), '3주 연속 · 최고 5주');
-    assert.equal(streakLine(5, 5, false), '5주 연속 · 최고 기록이에요');
+    assert.equal(streakLine(5, 5, false), '5주 연속 · 최고 기록');
   });
 
   it('목표 조정 이력 한 줄 — 조정 안 했으면 없음', () => {

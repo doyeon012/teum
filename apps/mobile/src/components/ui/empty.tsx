@@ -31,7 +31,7 @@ export function Loading({ error, onRetry }: { error?: Error | null; onRetry?: ()
     const t = errorText(error);
     return <Empty title={t.title} body={t.body} action={onRetry && t.retry ? { label: '다시 시도', onPress: onRetry } : undefined} />;
   }
-  return <Empty title="서버 깨우는 중…" body="처음 열면 1분쯤 걸릴 수 있어요" />;
+  return <Empty title="서버 깨우는 중…" body="최대 1분 걸려요" />;
 }
 
 const styles = StyleSheet.create({

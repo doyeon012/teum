@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BackButton, Button, Card, Loading, Pressable, Text } from '@/components/ui';
+import { Button, Card, Loading, Pressable, ScreenHeader, Text } from '@/components/ui';
 import { ApiError, createCategory, getCategories, patchCategory, type TopCategory } from '@/lib/api';
 import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
@@ -83,13 +83,7 @@ export default function CategoriesScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-        <View>
-          <BackButton fallback="/settings" label="설정으로" />
-          <Text kind="title">카테고리</Text>
-          <Text kind="sub" color="inkSub">
-            소분류는 만들고 이름을 바꿀 수 있어요
-          </Text>
-        </View>
+        <ScreenHeader title="카테고리" back={{ fallback: '/settings', label: '설정으로' }} />
 
         <Card style={styles.card}>
           {list.data.map((top, i) => (

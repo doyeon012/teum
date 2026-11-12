@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ConfirmBox, NicknameEdit, Section } from '@/components/settings-parts';
-import { BackButton, ListRow, Text, Warn } from '@/components/ui';
+import { ListRow, ScreenHeader, Warn } from '@/components/ui';
 import { ApiError, deleteMe, deleteTimetable, getTimetables, logoutAll } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { space } from '@/lib/theme';
@@ -47,7 +47,7 @@ export default function AccountScreen() {
       leave();
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return leave(); // 토큰이 이미 끊겼으면 나간 것으로
-      setError(e instanceof ApiError ? e.message : '잠시 문제가 생겼어요. 다시 해 주세요');
+      setError(e instanceof ApiError ? e.message : '잠시 뒤 다시 해 주세요');
       setBusy(false);
       setConfirm(null);
     }
@@ -56,14 +56,11 @@ export default function AccountScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <View>
-          <BackButton fallback="/settings" />
-          <Text kind="title">계정</Text>
-          <Text kind="sub" color="inkSub">
-            {me.name ? `${me.name} · ` : ''}
-            {me.email ?? ''}
-          </Text>
-        </View>
+        <ScreenHeader
+          title="계정"
+          back={{ fallback: '/settings' }}
+          sub={`${me.name ? `${me.name} · ` : ''}${me.email ?? ''}`}
+        />
 
         <Section title="그룹·순위에 보이는 나">
           <NicknameEdit nickname={me.nickname} hideFromRanking={me.hideFromRanking} onSaved={refresh} />
@@ -89,7 +86,7 @@ export default function AccountScreen() {
           {current && count === 1 ? (
             confirm === 'timetable' ? (
               <ConfirmBox
-                text="지우면 바로 새 시간표를 넣는 화면으로 가요"
+                text="지우고 새 시간표를 넣어요"
                 yes="지우고 새로 넣기"
                 busy={busy}
                 onYes={() => void run('timetable')}

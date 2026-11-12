@@ -10,7 +10,7 @@ import { Avatar } from '@/components/league';
 import { LookSheet } from '@/components/look-sheet';
 import { LinkCodeRow } from '@/components/settings-parts';
 import { resetTour } from '@/components/home-tour';
-import { BackButton, Card, IconTile, Pressable, Text } from '@/components/ui';
+import { Card, IconTile, Pressable, ScreenHeader, Text } from '@/components/ui';
 import type { IconKey } from '@/lib/challenge-icon';
 import { FEATURES } from '@/lib/features';
 import { LOOK_STYLES } from '@/lib/look';
@@ -46,7 +46,7 @@ export default function SettingsScreen() {
           .map((k) => (k === 'custom' ? me.customType : USER_TYPE_OPTIONS.find((o) => o.key === k)?.label))
           .filter(Boolean)
           .join(' · ')
-      : '안 골랐어요';
+      : '없음';
   const current = timetables.data?.find((t) => t.isDefault) ?? timetables.data?.[0];
   const count = timetables.data?.length ?? 0;
   const on = notifyPrefs.data?.prefs.filter((x) => x.enabled).length;
@@ -96,12 +96,7 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={[styles.pad, { paddingHorizontal: lk.gutter, gap: lk.gap }]}>
-        <View style={styles.head}>
-          <BackButton fallback="/today" label="홈으로" />
-          <Text kind="title2" accessibilityRole="header" style={styles.title}>
-            설정
-          </Text>
-        </View>
+        <ScreenHeader title="설정" back={{ fallback: '/today', label: '홈으로' }} />
 
         {/* 프로필 카드 = 나의 한 달. 누르면 계정 */}
         <Pressable
@@ -231,8 +226,6 @@ function SettingRow({ r, line }: { r: Row; line: boolean }) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.m },
-  head: { gap: 2 },
-  title: { minHeight: 34, textAlignVertical: 'center' },
   grow: { flex: 1, minWidth: 0 },
   me: { borderRadius: radius.l, padding: space.l, gap: space.m },
   meTop: { flexDirection: 'row', alignItems: 'center', gap: space.m },

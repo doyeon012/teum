@@ -4,7 +4,8 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { type IconKey } from '@/lib/challenge-icon';
 import { ICON_COLORS } from '@/lib/theme';
 
-// 아이콘 타일(#151) — 색 네모 + 흰 선 아이콘(viewBox 20). 이모지 대신. 홈 · 챌린지 · 그룹 · 설정이 같은 세트.
+// 아이콘 타일(#151) — 옅은 색 네모 + 같은 색 선 아이콘(viewBox 20). 이모지 대신. 홈 · 챌린지 · 그룹 · 설정이 같은 세트.
+// 진한 색 네모 + 흰 선은 튀어서(11-12 도연 '더 자연스러운 거') 옅게.
 const PATHS: Record<IconKey, (string | [number, number, number])[]> = {
   run: ['M2.5 10h3l1.8-4 3 8 2-5.5 1.2 1.5h4'],
   read: [
@@ -49,7 +50,7 @@ export function IconTile({ icon, size = 30 }: { icon: IconKey; size?: number }) 
         width: size,
         height: size,
         borderRadius: Math.round(size * 0.28),
-        backgroundColor: ICON_COLORS[icon],
+        backgroundColor: `${ICON_COLORS[icon]}24`,
         alignItems: 'center',
         justifyContent: 'center',
       }}
@@ -59,8 +60,8 @@ export function IconTile({ icon, size = 30 }: { icon: IconKey; size?: number }) 
         height={size * 0.62}
         viewBox="0 0 20 20"
         fill="none"
-        stroke="#fff"
-        strokeWidth={1.7}
+        stroke={ICON_COLORS[icon]}
+        strokeWidth={1.8}
         strokeLinecap="round"
         strokeLinejoin="round"
       >

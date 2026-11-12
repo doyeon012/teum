@@ -1,6 +1,6 @@
 // 6 이번 주 틈 — GET /v1/weeks/current + GET /today(조각별 채운 분) (화면별데이터 6번). 틈이 엔진이라는 게 드러나는 첫 화면.
-// (#165 시안 R3) 카드 하나(components/week-ring.tsx): 큰 링(채운 / 이번 주 틈) → 요일 동그라미(누르면 그날 하루 띠) → 세 칸 → 기록 타임라인 버튼.
-// 카드 아래 줄 목록: 일정 바꾸기(시트 — 이번 주만: 다른 일정 · 근무표 · 쉬어가기 / 매주: 시간표 고치기) · 지난주 돌아보기(첫 주는 숨김).
+// 카드 하나: 머리(ui/Hero — 홈과 같은 링 72 + 큰 숫자) → 요일 동그라미(누르면 그날 결과: 채운 / 틈 + 조각 막대) → 기록 타임라인 버튼.
+// 카드 아래 줄 목록: 일정 바꾸기(시트 — 이번 주만 다른 일정 · 근무표 · 쉬어가기 · 시간표 고치기, 소제목 · 설명 줄 없음 11-12 도연) · 지난주 돌아보기(첫 주는 숨김).
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -9,12 +9,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdjustSheet } from '@/components/adjust-sheet';
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { RestBanner, RestToggle } from '@/components/rest-week';
-import { Button, Card, ListRow, Loading, Sheet, Text } from '@/components/ui';
+import { Button, Card, Hero, ListRow, Loading, Sheet, Text } from '@/components/ui';
 import { WeekExceptionsSheet } from '@/components/week-exceptions-sheet';
 import { WeekTimeline } from '@/components/week-timeline';
 import { WeekTimetableSheet } from '@/components/week-timetable-sheet';
 import { WeekShiftsSheet } from '@/components/week-shifts-sheet';
-import { DayDots, DayPanel, Trio, WeekCardHead, WeekRing } from '@/components/week-ring';
+import { DayDots, DayPanel } from '@/components/week-ring';
 import { FEATURES } from '@/lib/features';
 import { useSession } from '@/lib/session';
 import type { Adjustment } from '@/lib/adjust';
@@ -26,7 +26,7 @@ import { kstNowMin } from '@/lib/today-gaps';
 import { useApi } from '@/lib/use-api';
 import { useLook, usePalette } from '@/lib/use-palette';
 import { minutesKo } from '@/lib/time';
-import { dayIndex, dayLabel, hoursShort, leftMinutes, nextGapText } from '@/lib/week-view';
+import { dayIndex, dayLabel, leftMinutes } from '@/lib/week-view';
 
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000);
 const md = (d: Date) => `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
@@ -37,12 +37,6 @@ function weekText(weekStart: string): string {
   const e = addDays(weekStart, 6);
   return s.getUTCMonth() === e.getUTCMonth() ? `${md(s)} – ${e.getUTCDate()}일` : `${md(s)} – ${md(e)}`;
 }
-
-// 채운 비율 — 조금이라도 채웠으면 0% 대신 '1% 미만'(#165 한 바퀴 — 처음 기록한 날 0% 를 보고 기록이 안 된 줄 앎)
-const pctText = (filled: number, gap: number) => {
-  const p = Math.floor((filled / gap) * 100);
-  return filled > 0 && p === 0 ? '1% 미만' : `${p}%`;
-};
 
 export default function WeekScreen() {
   const c = usePalette();
@@ -113,14 +107,14 @@ export default function WeekScreen() {
           </Text>
         ) : null}
 
-        {/* 카드 하나(#165 시안 R3) — 한눈에 = 이번 주 얼마나 채웠나. 0분이면 링 가운데에 이번 주 틈 총량 */}
+        {/* 카드 하나 — 머리는 홈 지금 틈과 같은 모양(링 72 + 큰 숫자, 11-12 도연 '원이 저렇게까지?' · '톤 통일') */}
         <Card style={styles.weekCard}>
-          <WeekCardHead title="이번 주 틈" sub={`${weekText(weekStart)} · ${week.data.timetableName}`} />
-          <WeekRing
+          <Hero
             ratio={ratio}
-            big={minutesKo(filledSum || gap.gapMinutes)}
-            caption={filledSum ? `채운 시간 · ${pctText(filledSum, gap.gapMinutes)}` : '이번 주 틈'}
-            small={sel !== null}
+            cap={weekText(weekStart)}
+            big={minutesKo(filledSum)}
+            tail=" 채움"
+            sub={`틈 ${minutesKo(gap.gapMinutes)} · 남은 틈 ${minutesKo(leftMinutes(gap.pieces, todayIdx, nowMin))}`}
           />
           <DayDots
             gap={gap.days}
@@ -132,21 +126,11 @@ export default function WeekScreen() {
           />
           {sel !== null ? (
             <DayPanel
-              title={`${dayLabel(sel, todayIdx)} · ${md(addDays(weekStart, sel))}`}
-              total={`틈 ${minutesKo(gap.days[sel])}`}
+              title={`${dayLabel(sel, todayIdx)} ${addDays(weekStart, sel).getUTCDate()}일`}
+              gap={gap.days[sel]}
               day={selPieces}
-              all={mapPieces}
-              today={sel === todayIdx}
-              nowMin={t ? nowMin : null}
             />
           ) : null}
-          <Trio
-            items={[
-              filledSum ? ['이번 주 틈', hoursShort(gap.gapMinutes)] : ['채운 시간', '0분'],
-              ['남은 틈', hoursShort(leftMinutes(gap.pieces, todayIdx, nowMin))],
-              ['다음 틈', nextGapText(gap.pieces, todayIdx, nowMin)],
-            ]}
-          />
           {/* 기록 타임라인(16번) */}
           <Button kind="secondary" onPress={() => setTimeline((v) => !v)}>
             {timeline ? '타임라인 닫기' : '기록 타임라인 보기'}
@@ -179,13 +163,9 @@ export default function WeekScreen() {
       </ScrollView>
       <Sheet open={changeOpen} onClose={() => setChangeOpen(false)} title="일정 바꾸기">
         <View>
-          <Text kind="sub" color="inkSub" style={styles.sheetNote}>
-            이번 주만
-          </Text>
           <ListRow
             first
-            title="다른 일정 넣기"
-            sub="야근 · 여행 · 약속"
+            title="이번 주만 다른 일정"
             right={week.data.exceptions?.length ? `${week.data.exceptions.length}개` : undefined}
             onPress={() => {
               setChangeOpen(false);
@@ -224,13 +204,8 @@ export default function WeekScreen() {
               }}
             />
           ) : null}
-          <Text kind="sub" color="inkSub" style={[styles.sheetNote, styles.sheetGap]}>
-            매주
-          </Text>
           <ListRow
-            first
             title="시간표 고치기"
-            right={week.data.timetableName}
             onPress={() => {
               setChangeOpen(false);
               router.push('/timetable');
@@ -340,10 +315,8 @@ function Timeline({ weekStart, pieces }: { weekStart: string; pieces: GapPiece[]
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.m },
-  titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 34 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', minHeight: 40 }, // 탭 제목 줄 — 네 탭 같게
   grow: { flex: 1 },
   listCard: { paddingVertical: space.xs, gap: 0 },
-  weekCard: { gap: space.l, paddingTop: 20, paddingBottom: 16 },
-  sheetGap: { paddingTop: space.l },
-  sheetNote: { paddingBottom: space.s },
+  weekCard: { gap: space.l, paddingTop: 18, paddingBottom: 16, paddingHorizontal: 18 },
 });

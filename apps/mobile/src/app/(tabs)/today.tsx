@@ -21,7 +21,7 @@ import { HomeNowList, isCountCh, soft } from '@/components/home-now-list';
 import { TodayNow, useNowPiece } from '@/components/today-now';
 import { TimerStaleSheet } from '@/components/timer-stale-sheet';
 import { HomeTour, tourSeen, useTourTarget } from '@/components/home-tour';
-import { Empty, Loading, Pressable, Sheet, Text, Toast } from '@/components/ui';
+import { Empty, Loading, Pressable, ScreenHeader, Sheet, Text, Toast } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import {
   createRecord,
@@ -67,7 +67,7 @@ export default function TodayScreen() {
   const edge = useEdge(); // 직접 그린 흰 상자도 카드 테두리(#156)
   const k = useLook();
   const { quickValues } = useTheme(); // 빠른 기록 단위(#155)
-  const { me } = useSession(); // 머리 둘째 줄 닉네임(#163)
+  const { me } = useSession(); // 홈 둘러보기(처음 한 번)
   const today = useApi((signal) => getToday(signal));
   // 첫 홈 둘러보기(#165) — 챌린지가 있는 홈에 처음 왔을 때 한 번. 설정에서 '다시 보기'를 누르고 오면 다시(포커스마다 확인)
   const nowRef = useTourTarget('now');
@@ -133,7 +133,7 @@ export default function TodayScreen() {
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={styles.pad}>
-          <Text kind="title">오늘</Text>
+          <ScreenHeader title="오늘" />
           <Loading error={today.error} onRetry={today.reload} />
         </View>
       </SafeAreaView>
@@ -145,21 +145,17 @@ export default function TodayScreen() {
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={[styles.pad, { paddingHorizontal: look.gutter, gap: look.gap }]}>
           {/* 빈 홈도 같은 머리(#165 한 바퀴) — 설정 입구는 이 톱니 하나라, 챌린지 0개일 때 빠지면 새 사용자가 설정에 못 갔다 */}
-          <HomeHead date={d.date} nickname={me?.nickname ?? ''} streak={d.streakWeeks ?? 0} />
+          <HomeHead date={d.date} />
           {d.empty === 'no_timetable' ? (
             <Empty
-              title="시간표를 먼저 넣어요"
+              title="시간표가 없어요"
               body="시간표가 있어야 오늘 틈이 나와요"
               action={{ label: '시간표 넣기', onPress: () => router.push('/timetable') }}
             />
           ) : (
             <Empty
-              title="아직 정한 챌린지가 없어요"
-              body={
-                d.todayGapMinutes !== null
-                  ? `오늘 틈 ${minutesKo(d.todayGapMinutes)}. 이 중 얼마를 쓸지 정해 보세요`
-                  : undefined
-              }
+              title="챌린지가 없어요"
+              body={d.todayGapMinutes !== null ? `오늘 틈 ${minutesKo(d.todayGapMinutes)}` : undefined}
               // 바로 만들기 화면으로(#165 — 전엔 챌린지 탭으로 가서 한 번 더 눌러야 했음)
               action={{ label: '챌린지 만들기', onPress: () => router.push('/challenges/new') }}
             />
@@ -185,7 +181,7 @@ export default function TodayScreen() {
       const out = await createRecord({ challengeId: current.id, ...body });
       if (out.kind === 'queued') {
         setToast({
-          text: `${current.name} 저장했어요 · 연결되면 올릴게요`,
+          text: `${current.name} 기록했어요 · 연결되면 올라가요`,
           recordId: null,
           pendingId: out.clientEventId,
         });
@@ -208,7 +204,7 @@ export default function TodayScreen() {
           : null;
       const partial = inside !== null && inside > 0 && inside < res.record.minutes;
       setToast({
-        text: `${current.name} ${label} 기록했어요${outside ? ' · 틈 밖이라 채움엔 안 들어가요' : ''}${partial ? ` · 틈 안에는 ${minutesKo(inside)}만 들어가요` : ''}${overlap ? ' · 겹치는 기록이 있어요' : ''}${late ? ' · 이미 확정된 기간이라 점수에는 안 들어가요' : ''}`,
+        text: `${current.name} ${label} 기록했어요${outside ? ' · 틈 밖이라 채움 제외' : ''}${partial ? ` · 틈 안에는 ${minutesKo(inside)}만 들어가요` : ''}${overlap ? ' · 겹친 기록 있음' : ''}${late ? ' · 확정된 주라 점수 제외' : ''}`,
         recordId: res.record.id,
       });
       reload();
@@ -291,12 +287,12 @@ export default function TodayScreen() {
       // 1분 안 되게 켰다 끈 건 실수로 보고 지운다(폰만 판단 — 서버는 0분도 받음, 11-02)
       if (elapsed < MIN_KEEP_MS) {
         await deleteRecord(t.id);
-        setToast({ text: '1분 안 돼서 안 남겼어요', recordId: null });
+        setToast({ text: '1분 미만은 기록 안 돼요', recordId: null });
         return;
       }
       const out = await stopTimer(t.id);
       if (out.kind === 'queued') {
-        setToast({ text: `${t.challengeName} 끝냈어요 · 연결되면 올릴게요`, recordId: null });
+        setToast({ text: `${t.challengeName} 기록했어요 · 연결되면 올라가요`, recordId: null });
         reload();
         return;
       }
@@ -306,7 +302,7 @@ export default function TodayScreen() {
         const overlap = res.warnings.some((w) => w.code === 'OVERLAP');
         const late = res.warnings.some((w) => w.code === 'LATE_FOR_FINALIZED');
         setToast({
-          text: `${t.challengeName} ${minutesKo(res.record.minutes)} 기록했어요${overlap ? ' · 겹치는 기록이 있어요' : ''}${late ? ' · 이미 확정된 기간이라 점수에는 안 들어가요' : ''}`,
+          text: `${t.challengeName} ${minutesKo(res.record.minutes)} 기록했어요${overlap ? ' · 겹친 기록 있음' : ''}${late ? ' · 확정된 주라 점수 제외' : ''}`,
           recordId: res.record.id,
         });
       }
@@ -387,7 +383,7 @@ export default function TodayScreen() {
         go: () => router.push({ pathname: '/review', params: { week: d.reviewPrompt!.week } }),
       }
     : adj && !adjShown
-      ? { text: '이번 주 목표 맞춰볼까요?', tail: '›', go: () => setAdjOpen(true) }
+      ? { text: '이번 주 목표 조정', tail: '›', go: () => setAdjOpen(true) }
       : null;
 
   return (
@@ -398,7 +394,7 @@ export default function TodayScreen() {
           {d.offline || pending > 0 ? (
             <View style={[styles.offbar, { backgroundColor: c.ink }]} accessibilityLiveRegion="polite">
               <Text kind="xs" style={[styles.grow, { color: c.bg }]} numberOfLines={1}>
-                {d.offline ? '오프라인 · 기록은 연결되면 보낼게요' : '올리기 전 기록이 있어요 · 연결되면 보낼게요'}
+                {d.offline ? '오프라인 · 기록은 연결되면 올라가요' : '올리기 전 기록'}
               </Text>
               {pending > 0 ? (
                 <Text kind="xs" num style={[styles.offN, { color: c.bg }]}>
@@ -407,7 +403,7 @@ export default function TodayScreen() {
               ) : null}
             </View>
           ) : null}
-          <HomeHead date={d.date} nickname={me?.nickname ?? ''} streak={d.streakWeeks} />
+          <HomeHead date={d.date} />
 
           {/* 1 지금 틈 — 주인공 */}
           <View ref={nowRef} collapsable={false}>
@@ -454,33 +450,31 @@ export default function TodayScreen() {
             />
           </View>
 
-          {/* 3 오늘 기록 — 최근 3줄을 바로(줄 누르면 10번), 넘치면 '전체 ›' 시트. 홈 아래가 비어 보이던 것(#165, 11-10 도연).
-              없으면 아래 기록 줄을 가리키는 한 줄 */}
-          <View style={[styles.todayCard, edge, { borderRadius: k.radiusCard }]}>
-            <View style={styles.todayHead}>
-              <Text kind="strong" style={styles.grow} accessibilityRole="header">
-                오늘 기록
-              </Text>
-              {todayRecs.length > 3 ? (
-                <Pressable onPress={() => setTodayOpen(true)} accessibilityRole="button" hitSlop={8}>
-                  <Text kind="sub" color="inkSub" num>
-                    {`${todayRecs.length}개 · ${minutesKo(todayMin)} · 전체 ›`}
-                  </Text>
-                </Pressable>
-              ) : todayRecs.length ? (
-                <Text kind="sub" color="inkSub" num>
-                  {`${todayRecs.length}개 · ${minutesKo(todayMin)}`}
+          {/* 3 오늘 기록 — 최근 3줄(줄 누르면 10번), 넘치면 '전체 ›' 시트. 제목은 '지금 하기 좋은 것'처럼 카드 밖.
+              기록이 없으면 칸째 숨김(11-12 도연 '없어서 없어 보여') */}
+          {latest.length ? (
+            <>
+              <View style={styles.secHead}>
+                <Text kind="strong" style={styles.grow} accessibilityRole="header">
+                  오늘 기록
                 </Text>
-              ) : null}
-            </View>
-            {!recs.data ? null : latest.length ? (
-              latest.slice(0, 3).map((r, i) => recordLine(r, i === 0, false))
-            ) : (
-              <Text kind="sub" color="inkSub" style={styles.todayEmpty}>
-                {recs.error ? '기록을 불러오지 못했어요' : `아직 없어요 · 위 +${quickValues[0]}분을 누르면 여기 쌓여요`}
-              </Text>
-            )}
-          </View>
+                {todayRecs.length > 3 ? (
+                  <Pressable onPress={() => setTodayOpen(true)} accessibilityRole="button" hitSlop={8}>
+                    <Text kind="sub" color="inkSub" num>
+                      {`${minutesKo(todayMin)} · 전체 ${todayRecs.length} ›`}
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <Text kind="sub" color="inkSub" num>
+                    {minutesKo(todayMin)}
+                  </Text>
+                )}
+              </View>
+              <View style={[styles.todayCard, edge, { borderRadius: k.radiusCard }]}>
+                {latest.slice(0, 3).map((r, i) => recordLine(r, i === 0, false))}
+              </View>
+            </>
+          ) : null}
 
           {/* 4 알림 하나 — 돌아보기 먼저, 없으면 목표 맞추기. 할 일은 맨 아래(지금 틈 → 할 것 사이를 끊지 않게) */}
           {notice ? (
@@ -533,11 +527,6 @@ export default function TodayScreen() {
         ) : (
           latest.map((r, i) => recordLine(r, i === 0, true))
         )}
-        {todayRecs.length ? (
-          <Text kind="xs" color="inkSub">
-            줄을 누르면 고치거나 지울 수 있어요
-          </Text>
-        ) : null}
       </Sheet>
 
       {/* 챌린지 줄 → 기록 시트(11-12 도연 '아래 바가 항상 있어서 — 필요할 때만'): 빠른 단위 · 타이머 · 시각 넣어 기록 → 이번 주 기록(누르면 10번) */}
@@ -678,7 +667,7 @@ function RecordsList({
   if (list.data.records.length === 0) {
     return (
       <Text kind="xs" color="inkSub" style={styles.listPad}>
-        이번 주 기록이 아직 없어요
+        이번 주 기록 없음
       </Text>
     );
   }
@@ -707,24 +696,16 @@ function RecordsList({
   );
 }
 
-// 홈 머리 = 날짜 굵게 / 닉네임 · 연속 N주 + 오른쪽 톱니 → 설정(#163). 빈 홈도 같이(#165)
-function HomeHead({ date, nickname, streak }: { date: string; nickname: string; streak: number }) {
+// 홈 머리 = 날짜(다른 탭 제목과 같은 크기) + 오른쪽 톱니 → 설정(#163). 닉네임 · 연속 N주 줄은 뺌(11-12 도연 '필요없어 보여')
+function HomeHead({ date }: { date: string }) {
   const c = usePalette();
   const edge = useEdge();
   const gearRef = useTourTarget('gear');
   return (
     <View style={styles.head}>
       <View style={styles.grow}>
-        <Text kind="strong" accessibilityRole="header">
+        <Text kind="title2" accessibilityRole="header">
           {dateText(date)}
-        </Text>
-        <Text kind="xs" color="inkSub" numberOfLines={1}>
-          {nickname}
-          {streak > 0 ? (
-            <Text kind="xs" color="teum" style={styles.bold} num>
-              {` · 연속 ${streak}주`}
-            </Text>
-          ) : null}
         </Text>
       </View>
       <View ref={gearRef} collapsable={false}>
@@ -759,8 +740,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.m, gap: space.m, paddingBottom: space.xl },
   body: { flex: 1 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 40 },
-  gear: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 40 }, // 탭 제목 줄 높이 40 — 네 탭 같게
+  gear: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   offbar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -799,9 +780,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   time: { minWidth: 44 },
-  todayCard: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xs },
-  todayHead: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingBottom: space.xs },
-  todayEmpty: { paddingBottom: space.m },
+  todayCard: { paddingHorizontal: space.l, paddingVertical: space.xs },
   quickRow: { flexDirection: 'row', gap: space.s },
   add: {
     flex: 1,

@@ -10,10 +10,10 @@ export function CrashPage({ error, retry }: ErrorBoundaryProps) {
     <StatePage
       mark="!"
       title="이 화면을 못 열었어요"
-      body="앱 안에서 오류가 났어요. 남긴 기록은 지워지지 않았어요"
+      body="기록은 그대로 있어요"
       primary={{ label: '다시 열기', onPress: () => void retry() }}
       secondary={{ label: '홈으로', onPress: () => router.replace('/' as Href) }}
-      footer={{ label: '계속되면 문의하기 ›', onPress: () => router.push('/inquiry' as Href) }}
+      footer={{ label: '문의하기 ›', onPress: () => router.push('/inquiry' as Href) }}
     />
   );
 }

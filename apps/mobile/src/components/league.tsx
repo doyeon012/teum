@@ -100,12 +100,12 @@ export function LeagueCard({ data, title, allHref }: { data: Ranking; title: str
             ) : nobody ? (
               <Text kind="sub" color="teum" style={styles.b}>
                 {nobody === 'none'
-                  ? '아직 아무도 안 채웠어요 · 먼저 채우면 1위'
-                  : '다들 1% 미만이에요 · 먼저 1%를 넘기면 1위'}
+                  ? '아직 아무도 기록 안 함'
+                  : '모두 1% 미만'}
               </Text>
             ) : me.rank === null ? (
               <Text kind="sub" color="inkSub">
-                기록하면 순위에 들어가요
+                아직 순위 없음
               </Text>
             ) : (
               <>

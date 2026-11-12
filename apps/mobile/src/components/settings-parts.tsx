@@ -103,7 +103,7 @@ export function NicknameEdit({
         style={[styles.input, { borderColor: c.line, color: c.ink, backgroundColor: c.bg }]}
       />
       <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
-        {err ?? '2~12자, 다른 사람과 겹치면 안 돼요'}
+        {err ?? '2~12자 · 중복 불가'}
       </Text>
       <View style={styles.confirmRow}>
         <Button kind="text" onPress={() => setOpen(false)} disabled={busy}>

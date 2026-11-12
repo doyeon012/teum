@@ -30,9 +30,9 @@ export function BattleSection({ group }: { group: Group }) {
     setShownUrl(r === 'failed' ? url : null);
     setNote(
       r === 'copied'
-        ? '대결 링크를 복사했어요 · 상대 그룹 주인에게 보내요'
+        ? '대결 링크를 복사했어요'
         : r === 'failed'
-          ? '복사가 안 돼요 · 아래 링크를 길게 눌러 복사해요'
+          ? '복사 실패 · 아래 링크를 길게 눌러 복사'
           : null,
     );
   };
@@ -63,8 +63,8 @@ export function BattleSection({ group }: { group: Group }) {
         !canStart ? (
           <Text kind="xs" color="inkSub">
             {group.isOwner
-              ? '2명부터 다른 그룹과 한 주 겨룰 수 있어요'
-              : '그룹 주인이 다른 그룹에 대결을 신청할 수 있어요'}
+              ? '2명부터 대결할 수 있어요'
+              : '대결 신청은 그룹 주인만'}
           </Text>
         ) : !open ? (
           <Button kind="text" onPress={() => setOpen(true)} style={styles.textBtn}>
@@ -73,7 +73,7 @@ export function BattleSection({ group }: { group: Group }) {
         ) : (
           <View style={styles.form}>
             <Text kind="xs" color="inkSub">
-              시간보다 목표를 잘 채운 팀이 이겨요 · 평균 달성률
+              평균 달성률로 겨뤄요
             </Text>
             <View style={styles.chips}>
               <Chip label="그룹 챌린지 전부 평균" on={mode === 'avg'} onPress={() => setMode('avg')} />
@@ -151,7 +151,7 @@ export function BattleSection({ group }: { group: Group }) {
             {b.mode === 'avg'
               ? ' · 그룹 챌린지 평균'
               : ` · 우리 ‘${b.myChallengeName ?? ''}’ vs ‘${b.theirChallengeName ?? ''}’`}
-            {b.stopped ? ` · ${b.weekStart ? MD(b.weekStart) : '이번'} 주까지만` : ' · 매주 이어져요'}
+            {b.stopped ? ` · ${b.weekStart ? MD(b.weekStart) : '이번'} 주까지만` : ' · 매주'}
           </Text>
           {/* 그 주가 왔으면 집계 중 점수 + 우리 팀원(이름순 — 팀 안에서 줄 세우지 않음). 상대 팀은 점수·인원만(#43) */}
           {b.live ? (

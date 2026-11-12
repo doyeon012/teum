@@ -60,7 +60,7 @@ export default function BattleInviteScreen() {
           <View>
             <Text kind="title2">팀 대결 초대가 왔어요</Text>
             <Text kind="sub" color="inkSub">
-              그룹 주인이 로그인하면 받을 수 있어요
+              그룹 주인만 받을 수 있어요
             </Text>
           </View>
           {notice ? (
@@ -167,7 +167,7 @@ export default function BattleInviteScreen() {
                 </Section>
               ) : (
                 <Text kind="sub" color="inkSub">
-                  그룹 챌린지가 하나 있어야 받을 수 있어요
+                  그룹 챌린지가 없어요
                 </Text>
               )
             ) : null}

@@ -32,7 +32,7 @@ export function WeekTimetableSheet({ currentId, onClose, onSaved }: { currentId:
   return (
     <Sheet open onClose={onClose} title="이번 주 시간표">
       <Text kind="xs" color="inkSub">
-        이번 주만 바뀌고 다음 주엔 기본으로 돌아가요
+        이번 주만 · 다음 주엔 기본으로
       </Text>
       {!list.data ? (
         <Loading error={list.error} onRetry={list.reload} />

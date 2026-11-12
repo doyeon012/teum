@@ -100,14 +100,14 @@ export function RecordEditSheet({
         ...(isCount && qty !== base.qty ? { qty } : {}),
       });
       if (out.kind === 'queued') {
-        onSaved(`${ch.name} 고쳤어요 · 연결되면 올릴게요`);
+        onSaved(`${ch.name} 고쳤어요 · 연결되면 올라가요`);
         return;
       }
       const res = out.result;
       const label = isCount ? `${res.record.qty}회` : minutesKo(res.record.minutes);
       const overlap = res.warnings.some((w) => w.code === 'OVERLAP');
       const late = res.warnings.some((w) => w.code === 'LATE_FOR_FINALIZED');
-      onSaved(`${ch.name} ${label}로 고쳤어요${overlap ? ' · 겹치는 기록이 있어요' : ''}${late ? ' · 이미 확정된 기간이라 점수에는 안 들어가요' : ''}`);
+      onSaved(`${ch.name} ${label}로 고쳤어요${overlap ? ' · 겹친 기록 있음' : ''}${late ? ' · 확정된 주라 점수 제외' : ''}`);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'RECORD_CONFLICT') {
         // 서버본으로 바꿔 보여 주고, 다시 저장하면 그 rev 로 간다. 목록도 다시 불러오게
@@ -122,7 +122,7 @@ export function RecordEditSheet({
           setQty(next.qty);
         }
         onConflict();
-        setErr('다른 기기에서 먼저 고쳤어요 · 바뀐 내용을 보고 다시 저장해 주세요');
+        setErr('다른 기기에서 먼저 고쳤어요');
       } else
         setErr(
           e instanceof ApiError && e.code === 'FUTURE_TIME'
@@ -232,7 +232,7 @@ export function RecordEditSheet({
       {/* 3 겹침 — 막지 않음 */}
       {overlap ? (
         <Text kind="xs" color="inkSub">
-          같은 시간대에 다른 기록이 있어요 · 그대로 저장해도 돼요
+          같은 시간대에 다른 기록 있음
         </Text>
       ) : null}
       {err ? (

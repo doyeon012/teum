@@ -122,9 +122,9 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
     setShownUrl(r === 'failed' ? url : null);
     setNote(
       r === 'copied'
-        ? '링크를 복사했어요 · 카톡에 붙여 넣어 보내요'
+        ? '링크를 복사했어요'
         : r === 'failed'
-          ? '복사가 안 돼요 · 아래 링크를 길게 눌러 복사해요'
+          ? '복사 실패 · 아래 링크를 길게 눌러 복사'
           : null,
     );
   };
@@ -134,7 +134,7 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
     try {
       await regenerateInviteCode(group.id);
       setConfirmNew(false);
-      setNote('새 링크를 만들었어요 · 예전 링크는 막혔어요');
+      setNote('새 링크로 바꿨어요');
       setShownUrl(null);
       onChanged();
     } catch (e) {
@@ -237,8 +237,8 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
           <View style={styles.confirm}>
             <Text kind="sub">
               {alone
-                ? '혼자 남은 그룹이라 나가면 그룹과 초대 링크가 닫혀요 · 기록은 남아요'
-                : `같이 하던 챌린지에서도 빠져요 · 기록은 남아요${group.isOwner ? ' · 주인은 먼저 들어온 사람에게 넘어가요' : ''}`}
+                ? '나가면 그룹이 없어져요 · 기록은 남아요'
+                : `그룹 챌린지에서도 빠져요 · 기록은 남아요${group.isOwner ? ' · 주인은 다음 멤버에게' : ''}`}
             </Text>
             <View style={styles.rowEnd}>
               <Button kind="text" onPress={() => setConfirmLeave(false)} disabled={busy}>
@@ -354,7 +354,7 @@ function ChallengeProgress({ ch, first, startOpen }: { ch: GroupChallenge; first
           style={styles.joinRow}
         >
           <Text kind="strong" color="accent">
-            나도 같이 하기 ›
+            같이 하기 ›
           </Text>
         </Pressable>
       ) : null}

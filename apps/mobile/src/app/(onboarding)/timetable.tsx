@@ -9,7 +9,7 @@ import { SetupSteps } from '@/components/setup-steps';
 import { TimetableGrid } from '@/components/timetable-grid';
 import { TimetableListSheet } from '@/components/timetable-list-sheet';
 import { ShiftCodesSheet } from '@/components/shift-codes-sheet';
-import { BackButton, Button, Chip, Loading, Pressable, Sheet, Text, TimeStepper, Toast, Warn } from '@/components/ui';
+import { Button, Chip, Loading, Pressable, ScreenHeader, Sheet, Text, TimeStepper, Toast, Warn } from '@/components/ui';
 import {
   ApiError,
   type BlockInput,
@@ -171,8 +171,8 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
   const hint = missing
     ? `${missing.label} 시간부터 넣어 주세요 · 일정과 잠을 빼고 남는 시간이 틈이에요`
     : basicUntouched
-      ? '일정과 잠을 빼고 남는 시간이 틈이에요 · 잠·식사는 기본값이니 내 시간으로 고쳐 주세요'
-      : (notes[0] ?? (fixed.length === 0 ? '출퇴근은 틈이에요. 적어 두면 "출퇴근 틈"으로 묶여요' : null));
+      ? '잠 · 식사는 기본값이에요'
+      : (notes[0] ?? (fixed.length === 0 ? '출퇴근 시간도 틈이에요' : null));
   const basicList = useMemo(() => basicBlocks(basic), [basic]);
 
   const openChip = (chip: TimetableChip) =>
@@ -191,7 +191,7 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
             days: [],
             start: 9 * 60,
             end: 10 * 60,
-            hint: '요일마다 시간이 다르면 시간별로 나눠 넣어요',
+            hint: '요일마다 다르면 나눠 넣기',
           },
     );
   const editFixed = (index: number) => {
@@ -283,7 +283,7 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
       setBusy(false);
       return true;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : '저장하지 못했어요. 다시 시도해 주세요');
+      setError(e instanceof ApiError ? e.message : '저장하지 못했어요');
       setBusy(false);
       return false;
     }
@@ -304,27 +304,27 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
         {/* 처음 설정 2/2(#165 첫인상) — 유형 화면에서 이어짐. 이미 시간표가 있으면(고치기) 안 보임 */}
         {!current ? <SetupSteps step={1} /> : null}
         {/* 고치러 들어왔으면 뒤로(취소) — 바꾼 게 있으면 나가기 전에 묻는다(useLeaveGuard). 처음 설정엔 없음(11-12 도연 '취소 버튼이 없네') */}
-        {current ? <BackButton fallback="/settings" label="취소" /> : null}
-        <View style={styles.titleRow}>
-          <Text kind="title" style={styles.grow}>
-            내 시간표
-          </Text>
-          {onOpenList && current ? (
-            <Pressable
-              onPress={onOpenList}
-              accessibilityRole="button"
-              accessibilityLabel={`지금 ${current.name}${current.isDefault ? '(기본)' : ''}, 시간표 목록 열기`}
-              style={[styles.rowBtn, styles.pick, { backgroundColor: c.surface }]}
-            >
-              <Text kind="strong" numberOfLines={1} style={styles.pickName}>
-                {current.name}
-              </Text>
-              <Text kind="sub" color="accent">
-                ▾
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
+        <ScreenHeader
+          title="내 시간표"
+          back={current ? { fallback: '/settings', label: '취소' } : undefined}
+          right={
+            onOpenList && current ? (
+              <Pressable
+                onPress={onOpenList}
+                accessibilityRole="button"
+                accessibilityLabel={`지금 ${current.name}${current.isDefault ? '(기본)' : ''}, 시간표 목록 열기`}
+                style={[styles.rowBtn, styles.pick, { backgroundColor: c.surface }]}
+              >
+                <Text kind="strong" numberOfLines={1} style={styles.pickName}>
+                  {current.name}
+                </Text>
+                <Text kind="sub" color="accent">
+                  ▾
+                </Text>
+              </Pressable>
+            ) : null
+          }
+        />
         <Pressable
           onPress={() => setBasicOpen(true)}
           accessibilityRole="button"
@@ -450,7 +450,7 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
 }
 
 // 고정 일정 하나 넣기·고치기(#164 시간표 v3) — 많이 하는 결정 순서대로: 최근에 넣은 것 → 요일(묶음 칩 + 7개) → 시간(시작·끝 → 15분 칸) → 이름(안 써도 됨).
-// 고칠 땐 시간 → 이름 → 접힌 '다른 요일에도 넣기'(11-12, 켜면 거기에도 넣는다 = 복사). 칸마다 붙던 설명 줄은 뺌. 지우기는 2단계("한 번 더 누르면 지워요", UI방향 Sheet).
+// 고칠 땐 시간 → 이름 → 접힌 '다른 요일에도 넣기'(11-12, 켜면 거기에도 넣는다 = 복사). 칸마다 붙던 설명 줄은 뺌. 지우기는 2단계("한 번 더 눌러 지우기", UI방향 Sheet).
 function BlockSheet({
   seed,
   others,
@@ -549,7 +549,7 @@ function BlockSheet({
           <View style={styles.sheetActions}>
             {editing ? (
               <Button kind="text" onPress={() => (confirmDelete ? onApply([]) : setConfirmDelete(true))}>
-                {confirmDelete ? '한 번 더 누르면 지워요' : '지우기'}
+                {confirmDelete ? '한 번 더 눌러 지우기' : '지우기'}
               </Button>
             ) : null}
             <Button onPress={() => onApply(blocks)} disabled={!!problem || noDays} style={styles.grow}>
@@ -710,14 +710,14 @@ function DayCopySheet({
     <Sheet
       open
       onClose={onClose}
-      title={`${DAY_NAMES[from]}요일 그대로 복사`}
+      title={`${DAY_NAMES[from]}요일 복사`}
       footer={
         <View style={styles.footer}>
           <View accessibilityLiveRegion="polite" aria-live="polite">
             {problem ? <Warn>{problem}</Warn> : null}
             {!problem && lost > 0 ? (
               <Text kind="xs" color="inkSub">
-                {`고른 요일에 있던 일정 ${lost}개는 ${DAY_NAMES[from]}요일 것으로 바뀌어요`}
+                {`있던 일정 ${lost}개 덮어씀`}
               </Text>
             ) : null}
           </View>
@@ -727,17 +727,6 @@ function DayCopySheet({
         </View>
       }
     >
-      <View style={styles.field}>
-        <Text kind="sub" color="inkSub">
-          {src.length
-            ? src
-                .slice()
-                .sort((a, b) => a.startMin - b.startMin)
-                .map((b) => `${b.label} ${span(b.startMin, b.endMin)}`)
-                .join(' · ')
-            : '먼저 이 요일에 일정을 넣어 주세요'}
-        </Text>
-      </View>
       <View style={styles.field}>
         <Text kind="strong">어느 요일에</Text>
         <View style={styles.presets}>
@@ -839,7 +828,7 @@ function BasicSheet({
           onPress={() => flip(REST_LABEL)}
         >
           <Text kind="xs" color="inkSub">
-            이 시각부터 잠들 때까지는 틈에서 빼요. 안 채워도 되는 시간이에요
+            잠들 때까지 틈에서 빼요
           </Text>
           {/* 시작을 바꾸면 고른 요일 전부가 그 시각. 요일마다 다르면(예전 '일 18:00') 글자로 보여 주고 그대로 둔다 */}
           <TimeStepper
@@ -864,7 +853,7 @@ function BasicSheet({
           onPress={() => flip(OFF_LABEL)}
         >
           <Text kind="xs" color="inkSub">
-            쉬는 날엔 낮에도 약속·외출로 비지 않는 시간이 많아요. 고른 날의 이 시간은 틈에서 빼요 — 주말이 아니어도 돼요
+            고른 날의 이 시간은 틈에서 빼요
           </Text>
           <DayChips days={b.rest.offDays} onChange={(d) => setRest({ offDays: d })} />
           {b.rest.offDays.length ? (
@@ -900,7 +889,7 @@ function BasicSheet({
       <View style={styles.field}>
         <Chip label="식사 시간도 틈에 넣기" on={gap} onPress={() => setGap((v) => !v)} />
         <Text kind="xs" color="inkSub">
-          밥 먹으면서 책·강의도 보면 켜요
+          밥 먹으며 책 · 강의를 볼 때
         </Text>
       </View>
     </Sheet>
@@ -1006,7 +995,6 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: space.l, paddingTop: space.xl },
   top: { paddingHorizontal: space.l, paddingTop: space.m, gap: space.xs },
   basicRow: { borderRadius: radius.m, paddingHorizontal: space.m, minHeight: 40 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   pick: { borderRadius: radius.m, paddingHorizontal: space.m, gap: space.xs, maxWidth: 180, minHeight: 36 },
   pickName: { flexShrink: 1 },
   chipRow: { flexGrow: 0, marginTop: space.s },

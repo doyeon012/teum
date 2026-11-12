@@ -7,7 +7,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CheerRow } from '@/components/group-section';
-import { BackButton, Card, Chip, ListRow, Loading, Pressable, Section, Text } from '@/components/ui';
+import { Card, Chip, ListRow, Loading, Pressable, ScreenHeader, Section, Text } from '@/components/ui';
 import { ApiError, getGroups, getRankings } from '@/lib/api';
 import { ratePct } from '@/lib/ranking';
 import { space } from '@/lib/theme';
@@ -33,13 +33,7 @@ export default function RankingsScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <View>
-          <BackButton fallback="/groups" />
-          <Text kind="title">순위</Text>
-          <Text kind="sub" color="inkSub">
-            시간이 많은 사람보다 자기 틈을 잘 채운 사람이 1등
-          </Text>
-        </View>
+        <ScreenHeader title="순위" back={{ fallback: '/groups' }} sub="틈 채운 비율로 순위" />
 
         <View style={styles.filters}>
           <View style={styles.chips}>

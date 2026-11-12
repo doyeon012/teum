@@ -10,8 +10,8 @@ export const colors = {
     accent: '#111111',
     onAccent: '#FFFFFF',
     soft: '#F0F0EE',
-    ok: '#2F8F5B',
-    teum: '#2F8F5B',
+    ok: '#2A8253',
+    teum: '#2A8253', // 흰 바탕 4.8:1 — 작은 글자도 4.5 넘게(11-12, 전 #2F8F5B 는 4.0)
     track: '#E3E3E0', // 진행 바 트랙 · 칩 테두리
     toastBg: '#111111',
     toastInk: '#FFFFFF',
@@ -41,7 +41,7 @@ export const colors = {
 // 라이트 값은 흰 바탕에서 작은 글자('틈의 8%')로도 읽히게 어둡게 골랐다.
 export type TeumColor = 'green' | 'blue' | 'orange' | 'purple' | 'pink' | 'gray';
 export const TEUM_COLORS: { key: TeumColor; label: string; light: string; dark: string }[] = [
-  { key: 'green', label: '초록', light: '#2F8F5B', dark: '#5CC98A' },
+  { key: 'green', label: '초록', light: '#2A8253', dark: '#5CC98A' },
   { key: 'blue', label: '파랑', light: '#2563C9', dark: '#6EA0FF' },
   { key: 'orange', label: '주황', light: '#C25E0C', dark: '#F2A25C' },
   { key: 'purple', label: '보라', light: '#6F45C9', dark: '#B095FF' },
@@ -59,7 +59,7 @@ export const ICON_COLORS = {
   music: '#FF2D55',
   pen: '#AF52DE',
   heart: '#FF6482',
-  moon: '#3A3A8C',
+  moon: '#5856D6', // 옅은 타일 위 선이라 다크에서도 보이게(11-12)
   star: '#8E8E93',
   // 설정 줄(#155) — 유형 남색 · 시간표 빨강 · 카테고리 주황 · 알림 분홍 · 화면 파랑 · 문의 초록 · 관리자 회색
   person: '#5E5CE6',

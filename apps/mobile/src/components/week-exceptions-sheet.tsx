@@ -86,7 +86,7 @@ export function WeekExceptionsSheet({
       }
     >
       <Text kind="xs" color="inkSub">
-        매주 시간표는 그대로 두고 이번 주만 바꿔요
+        이번 주만 바뀌어요
       </Text>
 
       {/* 넣은 것 */}

@@ -30,7 +30,7 @@ export function resultLine(ch: ReviewChallenge, minutesKo: (m: number) => string
   const amt = (n: number) => amountKo(ch, n, minutesKo);
   const prefix = ch.period === 'month' ? '달 목표 ' : '';
   if (ch.achievedRate === null) return `${prefix}${amt(ch.progress)} 기록`;
-  if (ch.achievedRate >= 1) return `${prefix}✓ ${amt(ch.target)} 다 채웠어요`;
+  if (ch.achievedRate >= 1) return `${prefix}✓ ${amt(ch.target)} 완료`;
   return `${prefix}${amt(ch.progress)} / ${amt(ch.target)}`;
 }
 
@@ -49,5 +49,5 @@ export function initialChoices(challenges: ReviewChallenge[]): Record<string, Ou
 export function streakLine(streak: number, best: number, firstWeek: boolean): string | null {
   if (streak <= 0) return best > 0 ? `최고 ${best}주 연속` : null;
   if (firstWeek) return `연속 ${streak}주 시작`;
-  return streak >= best ? `${streak}주 연속 · 최고 기록이에요` : `${streak}주 연속 · 최고 ${best}주`;
+  return streak >= best ? `${streak}주 연속 · 최고 기록` : `${streak}주 연속 · 최고 ${best}주`;
 }
