@@ -105,7 +105,7 @@ export function WeekGrid({
       <View style={styles.gFoot}>
         <View style={styles.gAxis} />
         {DAY_NAMES.map((d, i) => (
-          <Text key={d} kind="xs" num color="teum" style={[styles.gCol, styles.gSum]} numberOfLines={1}>
+          <Text key={d} kind="xs" num color="teum" style={[styles.gCol, styles.gSum]} numberOfLines={2}>
             {dayFilled?.[i] ? hoursShort(dayFilled[i]) : ' '}
           </Text>
         ))}

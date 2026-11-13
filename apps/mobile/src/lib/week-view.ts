@@ -1,4 +1,3 @@
-
 // 0=월 기준 그 주 안 오늘 칸(주 밖이면 -1 또는 7 이상)
 export function dayIndex(weekStart: string, date: string): number {
   return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${weekStart}T00:00:00Z`)) / 86_400_000);
@@ -12,13 +11,16 @@ export function dayLabel(idx: number, todayIdx: number | null): string {
 }
 
 // 요일 머리 아래 좁은 칸 숫자(UI방향 '좁은 칸만 7h 40m'): 270 → '4h30m', 15 → '15m', 0 → '–'.
-// 소수(4.5h)는 15분이 '0.3h'로 읽혀서 안 쓴다(#165). 칸이 좁아 띄어쓰기는 뺀다.
-// 요일 동그라미 밑 짧은 글자 — 한글 단위로(11-12 '4h30m' 같은 영어 단위가 다른 화면과 안 맞음): 15분 · 4시간 · 4.5시간
+// 소수는 안 쓴다(#165).
+// 요일 밑 짧은 글자 — 한글 단위로: 15분 · 4시간 · 4시간\n30분
 export function hoursShort(min: number): string {
   if (min <= 0) return '–';
-  if (min < 60) return `${min}분`;
-  const h = Math.round((min / 60) * 10) / 10;
-  return `${h}시간`;
+  // 다른 곳과 같은 '1시간 50분' 표기(11-13 #165 — 전엔 '1.8시간'). 요일 칸이 좁아 시간 · 분은 두 줄
+  const m = Math.round(min);
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  if (h === 0) return `${r}분`;
+  return r === 0 ? `${h}시간` : `${h}시간\n${r}분`;
 }
 
 // 한 주 지도(#168) — 세로 축 범위. 틈 조각이 든 시간만 보이게: 기본 7~24시, 조각이 더 이르면 그 정시부터.
