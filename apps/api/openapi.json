@@ -2939,9 +2939,12 @@
               "enum": [
                 "worker",
                 "student",
+                "highschool",
+                "homemaker",
+                "freelancer",
+                "owner",
                 "shift",
                 "parent",
-                "freelancer",
                 "custom"
               ]
             }
@@ -2982,9 +2985,12 @@
               "enum": [
                 "worker",
                 "student",
+                "highschool",
+                "homemaker",
+                "freelancer",
+                "owner",
                 "shift",
                 "parent",
-                "freelancer",
                 "custom"
               ]
             }

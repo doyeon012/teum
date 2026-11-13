@@ -1,5 +1,5 @@
 // 첫 홈 둘러보기(#165 첫인상 · 시안 https://claude.ai/artifact/F5VRyTAyZv7DARBNt9KrLB) — 짚는 곳만 밝게, 말풍선 하나, 네 단계(11-12 아래 기록 바가 없어져 그 단계 뺌).
-// 챌린지가 하나 이상 있는 홈에 처음 왔을 때 한 번(이 기기 · 계정마다 `teum.tour.{userId}`), 설정 › '홈 둘러보기'로 다시.
+// 챌린지가 하나 이상 있는 홈에 처음 왔을 때 한 번(이 기기 · 계정마다 `teum.tour.{userId}`), 설정 › '튜토리얼 다시 보기'로 다시.
 // 말풍선은 카드 색 + 초록 포인트(11-11 도연 — 반전색 흰 덩어리가 튀었음). 짚을 곳은 화면이 useTourTarget(이름)으로 표시해 둔다.
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Modal, Pressable as RNPressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -32,7 +32,7 @@ const STEPS: { key: Target; title: string; body: string }[] = [
   {
     key: 'gear',
     title: '설정',
-    body: '시간표 · 알림 · 화면 · 이 둘러보기 다시 보기',
+    body: '시간표 · 알림 · 화면 · 이 튜토리얼 다시 보기',
   },
 ];
 

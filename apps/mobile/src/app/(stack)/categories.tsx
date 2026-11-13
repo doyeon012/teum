@@ -146,43 +146,40 @@ function TopRow({
 }) {
   const c = usePalette();
   const count = top.children.length;
+  // 깊이(11-13 #165 도연 '위에서부터 뿌려서 뎁스가 안 보여'): 대분류 = 카드 줄(이름 · 개수 · ›), 소분류 = 펼치면 안쪽 회색 상자.
+  // 숨기기는 줄마다 두지 않고 펼친 상자 안으로 — 대분류 숨기기는 상자 맨 아래 한 줄.
   return (
     <View style={[styles.top, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
-      <View style={styles.row}>
-        <Pressable
-          onPress={onToggle}
-          accessibilityRole="button"
-          accessibilityLabel={`${top.name}, 소분류 ${count}개, ${open ? '접기' : '펼치기'}`}
-          accessibilityState={{ expanded: open }}
-          style={styles.grow}
-        >
-          <Text kind="strong" color={top.hidden ? 'inkSub' : 'ink'} numberOfLines={1}>
-            {top.name}
-            {top.hidden ? ' · 숨김' : ''}
-          </Text>
-          {count || open ? (
+      <Pressable
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityLabel={`${top.name}${top.hidden ? ' 숨김' : ''}, 소분류 ${count}개, ${open ? '접기' : '펼치기'}`}
+        accessibilityState={{ expanded: open }}
+        style={styles.row}
+      >
+        <Text kind="row" color={top.hidden ? 'inkSub' : 'ink'} numberOfLines={1} style={styles.grow}>
+          {top.name}
+        </Text>
+        {top.hidden ? (
+          <View style={[styles.tag, { backgroundColor: c.soft }]}>
             <Text kind="xs" color="inkSub">
-              {count ? `소분류 ${count}개 ` : ''}
-              {open ? '▴' : '▾'}
+              숨김
             </Text>
-          ) : null}
-        </Pressable>
-        <Pressable
-          onPress={() => onHide(top.id, !top.hidden)}
-          disabled={busy}
-          accessibilityRole="button"
-          accessibilityLabel={`${top.name} ${top.hidden ? '다시 보이기' : '숨기기'}`}
-          hitSlop={8}
-        >
-          <Text kind="sub" color="inkSub">
-            {top.hidden ? '보이기' : '숨기기'}
+          </View>
+        ) : null}
+        {count ? (
+          <Text kind="sub" color="inkSub" num>
+            {count}
           </Text>
-        </Pressable>
-      </View>
+        ) : null}
+        <Text kind="sub" color="inkSub" style={[styles.chev, open && styles.chevOpen]} aria-hidden>
+          ›
+        </Text>
+      </Pressable>
 
       {open ? (
-        <View style={styles.children}>
-          {top.children.map((sub) =>
+        <View style={[styles.children, { backgroundColor: c.bg }]}>
+          {top.children.map((sub, i) =>
             editing?.id === sub.id ? (
               <NameInput
                 key={sub.id}
@@ -193,7 +190,11 @@ function TopRow({
                 busy={busy}
               />
             ) : (
-              <View key={sub.id} style={[styles.subRow, { borderTopColor: c.line }]}>
+              <View
+                key={sub.id}
+                style={[styles.subRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
+              >
+                <View style={[styles.dot, { backgroundColor: sub.hidden ? c.track : c.inkSub }]} />
                 <Pressable
                   onPress={() => setEditing({ parentId: top.id, id: sub.id, name: sub.name, orig: sub.name })}
                   accessibilityRole="button"
@@ -233,16 +234,31 @@ function TopRow({
               busy={busy}
             />
           ) : (
-            <Pressable
-              onPress={() => setEditing({ parentId: top.id, id: null, name: '', orig: '' })}
-              accessibilityRole="button"
-              accessibilityLabel={`${top.name}에 소분류 추가`}
-              style={[styles.add, { borderTopColor: c.line }]}
+            <View
+              style={[styles.subRow, count > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
             >
-              <Text kind="sub" color="accent">
-                + 소분류
-              </Text>
-            </Pressable>
+              <Pressable
+                onPress={() => setEditing({ parentId: top.id, id: null, name: '', orig: '' })}
+                accessibilityRole="button"
+                accessibilityLabel={`${top.name}에 소분류 추가`}
+                style={styles.grow}
+              >
+                <Text kind="sub" color="accent" style={styles.strong}>
+                  + 소분류
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => onHide(top.id, !top.hidden)}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel={`${top.name} ${top.hidden ? '다시 보이기' : '숨기기'}`}
+                hitSlop={8}
+              >
+                <Text kind="xs" color="inkSub">
+                  {top.hidden ? `${top.name} 보이기` : `${top.name} 숨기기`}
+                </Text>
+              </Pressable>
+            </View>
           )}
         </View>
       ) : null}
@@ -297,18 +313,16 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.xl },
   card: { gap: 0, paddingVertical: space.xs },
-  top: { paddingVertical: space.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 46 },
-  subRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.m,
-    minHeight: 40,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
+  top: { paddingVertical: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 50 },
+  chev: { width: 16, textAlign: 'center', fontSize: 18 },
+  chevOpen: { transform: [{ rotate: '90deg' }] },
+  tag: { borderRadius: 6, paddingHorizontal: 6 },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 42 },
+  dot: { width: 5, height: 5, borderRadius: 3 },
   grow: { flex: 1 },
-  children: { paddingLeft: space.l, paddingBottom: space.xs },
-  add: { minHeight: 40, justifyContent: 'center', borderTopWidth: StyleSheet.hairlineWidth },
+  strong: { fontWeight: '700' },
+  children: { borderRadius: radius.m, paddingHorizontal: space.m, marginBottom: space.s, marginLeft: space.m },
   inputBlock: { gap: space.s, paddingVertical: space.s },
   inputActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.s },
   input: {

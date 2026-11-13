@@ -977,7 +977,7 @@ export interface components {
             /** @description 순위에 안 나오기 */
             hideFromRanking: boolean;
             /** @description null = 아직 안 고름(온보딩 2번) */
-            types?: ("worker" | "student" | "shift" | "parent" | "freelancer" | "custom")[] | null;
+            types?: ("worker" | "student" | "highschool" | "homemaker" | "freelancer" | "owner" | "shift" | "parent" | "custom")[] | null;
             /** @description 'custom' 일 때 직접 적은 이름 */
             customType?: string | null;
             /** @description 식사 시간을 틈으로 칠지 */
@@ -987,7 +987,7 @@ export interface components {
         };
         UpdateMeDto: {
             /** @description 여러 개. 빈 배열 = 건너뛰기(고른 적 있음) */
-            types?: ("worker" | "student" | "shift" | "parent" | "freelancer" | "custom")[];
+            types?: ("worker" | "student" | "highschool" | "homemaker" | "freelancer" | "owner" | "shift" | "parent" | "custom")[];
             /** @description types 에 'custom' 이 있을 때만 저장 */
             customType?: string | null;
             mealsAsGap?: boolean;

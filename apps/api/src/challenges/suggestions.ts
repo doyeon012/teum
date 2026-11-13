@@ -43,6 +43,9 @@ export const POOL: Record<string, Candidate[]> = {
     c('sales_mail', '영업 메일', '커리어', { measure: 'count', count: 5 }),
     WORKOUT,
   ],
+  highschool: [c('school_study', '내신 공부', '자기계발'), c('english', '영어', '자기계발'), WALK],
+  homemaker: [c('stretch', '10분 스트레칭', '운동', { measure: 'count', isHabit: true, count: 5 }), READ, WALK],
+  owner: [c('marketing', '마케팅 공부', '커리어'), READ, WORKOUT],
   any: [READ, WALK, AI],
 };
 
