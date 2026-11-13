@@ -10,6 +10,7 @@ import { Avatar } from '@/components/league';
 import { LookSheet } from '@/components/look-sheet';
 import { LinkCodeRow } from '@/components/settings-parts';
 import { resetTour } from '@/components/home-tour';
+import { TypesSheet } from '@/components/types-sheet';
 import { Card, IconTile, Pressable, ScreenHeader, Text } from '@/components/ui';
 import type { IconKey } from '@/lib/challenge-icon';
 import { FEATURES } from '@/lib/features';
@@ -22,7 +23,7 @@ import { radius, space, TEUM_COLORS } from '@/lib/theme';
 import { useTheme } from '@/lib/theme-context';
 import { useApi } from '@/lib/use-api';
 import { useEdge, useLook, usePalette } from '@/lib/use-palette';
-import { USER_TYPE_OPTIONS } from '@/lib/user-types';
+import { typeLabel } from '@/lib/user-types';
 
 export default function SettingsScreen() {
   const c = usePalette();
@@ -32,6 +33,7 @@ export default function SettingsScreen() {
   const { me } = useSession();
   const { color, scheme, look } = useTheme();
   const [lookOpen, setLookOpen] = useState(false);
+  const [typesOpen, setTypesOpen] = useState(false); // 유형은 시트(11-13 #165)
   const timetables = useApi((signal) => getTimetables(signal));
   const notifyPrefs = useApi((signal) => getNotificationPrefs(signal)); // 알림 요약(#28) — 실패하면 비움
   const cats = useApi((signal) => getCategories(false, signal));
@@ -43,7 +45,7 @@ export default function SettingsScreen() {
   const typeText =
     me.types && me.types.length > 0
       ? me.types
-          .map((k) => (k === 'custom' ? me.customType : USER_TYPE_OPTIONS.find((o) => o.key === k)?.label))
+          .map((k) => typeLabel(k, me.customType))
           .filter(Boolean)
           .join(' · ')
       : '없음';
@@ -56,7 +58,7 @@ export default function SettingsScreen() {
   const version = Constants.expoConfig?.version ?? '';
 
   const rows1: Row[] = [
-    { icon: 'person', title: '유형', value: typeText, go: '/types' },
+    { icon: 'person', title: '생활 유형', value: typeText, onPress: () => setTypesOpen(true) },
     {
       icon: 'calendar',
       title: '시간표',
@@ -79,10 +81,10 @@ export default function SettingsScreen() {
       swatch: teum[scheme],
       onPress: () => setLookOpen(true),
     },
-    // 첫 홈 둘러보기 다시(#165) — 본 표시를 지우고 홈으로. 홈이 포커스될 때 다시 띄운다
+    // 첫 홈 튜토리얼 다시(#165) — 본 표시를 지우고 홈으로. 홈이 포커스될 때 다시 띄운다(11-13 도연 '둘러보기가 아니라 튜토리얼')
     {
       icon: 'star',
-      title: '홈 둘러보기',
+      title: '튜토리얼 다시 보기',
       value: '',
       onPress: () => {
         resetTour(me.id);
@@ -191,6 +193,7 @@ export default function SettingsScreen() {
         </Text>
       </ScrollView>
       <LookSheet open={lookOpen} onClose={() => setLookOpen(false)} />
+      <TypesSheet open={typesOpen} onClose={() => setTypesOpen(false)} />
     </SafeAreaView>
   );
 }

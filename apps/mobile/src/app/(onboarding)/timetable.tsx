@@ -64,7 +64,7 @@ import { TimeRangePick } from '@/components/time-range-pick';
 import { useApi } from '@/lib/use-api';
 import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { usePalette } from '@/lib/use-palette';
-import { COMMUTE_CHIPS, PREVIEW_NOTE, type TimetableChip, USER_TYPE_OPTIONS } from '@/lib/user-types';
+import { typeBlocks } from '@/lib/user-types';
 
 // 최근에 넣은 것 — 계정마다 따로(#165 한 바퀴 — 같은 기기에서 다른 계정으로 들어가면 앞 사람 일정이 보였음)
 const recentKey = (userId: string | undefined) => `teum.timetable.recent.${userId ?? 'anon'}`;
@@ -129,7 +129,11 @@ type Seed = {
 function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpenList?: () => void }) {
   const c = usePalette();
   const { me, refresh } = useSession();
-  const [init] = useState(() => splitTimetable(current));
+  // 처음이면 고른 유형의 기본 일정(근무 09–18 …)을 깔아 둔다(11-13 #165 — 유형 칩 대신)
+  const [init] = useState(() => {
+    const t = splitTimetable(current);
+    return current || t.fixed.length ? t : { ...t, fixed: typeBlocks(me?.types ?? []) };
+  });
   // 저장에 성공하면 새 id 로 바꾼다 — 다시 누르면 POST 를 또 하거나 보관된 옛 id 로 PUT(404) 하지 않게(리뷰 10-21)
   const [savedId, setSavedId] = useState(current?.id);
   const [basic, setBasic] = useState<BasicLife>(init.basic);
@@ -155,45 +159,10 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
   const snap = JSON.stringify([basic, fixed, mealsAsGap]);
 
   const types = me?.types ?? [];
-  const chips = [
-    ...USER_TYPE_OPTIONS.filter((o) => types.includes(o.key)).flatMap((o) => o.timetableChips),
-    ...COMMUTE_CHIPS,
-  ];
-  const notes = types.map((k) => PREVIEW_NOTE[k]).filter((n): n is string => !!n);
-  // 안내 한 줄: 처음 넣는데 기본 생활을 안 고쳤으면 그게 먼저(23:30–07:00 을 내 값으로 착각하고 저장하지 않게, 10-21),
-  // 다음은 유형 안내, 없으면 고정 일정이 0개일 때만(grill Q11)
-  const basicUntouched = !current && basic === init.basic;
-  // 처음 넣을 때 유형 칩(근무 · 수업 …)이 아직 하나도 안 들어갔으면 그것부터(#165 한 바퀴 — 근무 없이 저장하면 틈이 77시간처럼 부풀었음).
-  // '틈'이 뭔지도 여기서 처음 말한다 — 틈 숫자가 처음 나오는 화면이라
-  const missing = !current
-    ? chips.find((ch) => !COMMUTE_CHIPS.includes(ch) && !fixed.some((b) => b.label === ch.label))
-    : undefined;
-  const hint = missing
-    ? `${missing.label} 시간부터 넣어 주세요 · 일정과 잠을 빼고 남는 시간이 틈이에요`
-    : basicUntouched
-      ? '잠 · 식사는 기본값이에요'
-      : (notes[0] ?? (fixed.length === 0 ? '출퇴근 시간도 틈이에요' : null));
+  // 안내는 처음 한 번 틈이 뭔지만(11-13 #165 도연 '설명 필요 없고')
+  const hint = !current ? '일정과 잠을 빼고 남는 시간이 틈이에요' : null;
   const basicList = useMemo(() => basicBlocks(basic), [basic]);
 
-  const openChip = (chip: TimetableChip) =>
-    setSeed(
-      chip.block
-        ? {
-            label: chip.label,
-            kind: chip.kind,
-            days: chip.block.days,
-            start: chip.block.startMin,
-            end: chip.block.endMin,
-          }
-        : {
-            label: chip.label,
-            kind: chip.kind,
-            days: [],
-            start: 9 * 60,
-            end: 10 * 60,
-            hint: '요일마다 다르면 나눠 넣기',
-          },
-    );
   const editFixed = (index: number) => {
     const b = fixed[index];
     setSeed({
@@ -325,42 +294,49 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
             ) : null
           }
         />
-        <Pressable
-          onPress={() => setBasicOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel={`기본 생활: 잠 ${span(basic.sleepStart, endAfter(basic.sleepStart, basic.wake))}${basic.meals.length ? ', 식사' : ''}, 준비 30분. 고치기`}
-          style={[styles.rowBtn, styles.basicRow, { backgroundColor: c.surface }]}
-        >
-          <Text kind="sub" num style={styles.grow} numberOfLines={1}>
-            {/* 한 줄에 맞추려고 '다음 날'은 뺀다 — 잠은 밤→아침이라 읽힘(320 폭 10-21 ego-lite) */}잠{' '}
-            {clock(basic.sleepStart)}–{clock(basic.wake)}
-            {/* 끼니를 다 끄면 '식사'도 뺀다(리뷰 10-23) */}
-            {basic.meals.length ? ' · 식사' : ''} · 준비 30분
-          </Text>
-          <Text kind="sub" color="accent" style={styles.strong}>
-            고치기
-          </Text>
-        </Pressable>
+        {/* 기본 생활 한 줄 + 오른쪽 작은 버튼(11-13 #165 — 유형 · 출퇴근 칩 줄을 빼고 '+ 넣기'만 여기로). 그리드가 그만큼 커진다 */}
+        <View style={styles.barRow}>
+          <Pressable
+            onPress={() => setBasicOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`기본 생활: 잠 ${span(basic.sleepStart, endAfter(basic.sleepStart, basic.wake))}${basic.meals.length ? ', 식사' : ''}, 준비 30분. 고치기`}
+            style={[styles.rowBtn, styles.basicRow, { backgroundColor: c.surface }]}
+          >
+            <Text kind="sub" num style={styles.grow} numberOfLines={1}>
+              {/* 한 줄에 맞추려고 '다음 날'은 뺀다 — 잠은 밤→아침이라 읽힘(320 폭 10-21 ego-lite) */}잠{' '}
+              {clock(basic.sleepStart)}–{clock(basic.wake)}
+              {/* 끼니를 다 끄면 '식사'도 뺀다(리뷰 10-23) */}
+              {basic.meals.length ? ' · 식사' : ''} · 준비 30분
+            </Text>
+            <Text kind="sub" color="accent" style={styles.strong}>
+              고치기
+            </Text>
+          </Pressable>
+          {/* 교대근무 유형이거나 코드가 있으면 — 근무 시각은 코드로, 매주 근무표는 6번에서(#31) */}
+          {types.includes('shift') || (codes.data?.length ?? 0) > 0 ? (
+            <Pressable
+              onPress={() => setCodesOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={codes.data?.length ? `근무 코드 ${codes.data.length}개` : '근무 코드'}
+              style={[styles.rowBtn, styles.addBtn, { backgroundColor: c.surface }]}
+            >
+              <Text kind="sub" style={styles.strong}>
+                코드
+              </Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={() => setSeed({ label: '', days: [], start: 19 * 60, end: 20 * 60 })}
+            accessibilityRole="button"
+            accessibilityLabel="일정 넣기"
+            style={[styles.rowBtn, styles.addBtn, { backgroundColor: c.surface }]}
+          >
+            <Text kind="sub" color="accent" style={styles.strong}>
+              + 넣기
+            </Text>
+          </Pressable>
+        </View>
       </View>
-      {/* 칩은 한 줄, 넘치면 옆으로(grill Q10) — 줄을 바꾸면 그리드가 줄어든다 */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
-        style={styles.chipRow}
-      >
-        {chips.map((chip) => (
-          <Chip key={chip.label} label={`+ ${chip.label}`} on={chip === missing} onPress={() => openChip(chip)} />
-        ))}
-        <Chip label="+ 넣기" onPress={() => setSeed({ label: '', days: [], start: 19 * 60, end: 20 * 60 })} />
-        {/* 교대근무 유형이거나 코드가 있으면 — 근무 시각은 코드로, 매주 근무표는 6번에서(#31) */}
-        {types.includes('shift') || (codes.data?.length ?? 0) > 0 ? (
-          <Chip
-            label={codes.data?.length ? `근무 코드 ${codes.data.length}개` : '근무 코드'}
-            onPress={() => setCodesOpen(true)}
-          />
-        ) : null}
-      </ScrollView>
       {hint ? (
         <Text kind="xs" color="inkSub" style={styles.hint}>
           {hint}
@@ -994,11 +970,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   pad: { paddingHorizontal: space.l, paddingTop: space.xl },
   top: { paddingHorizontal: space.l, paddingTop: space.m, gap: space.xs },
-  basicRow: { borderRadius: radius.m, paddingHorizontal: space.m, minHeight: 40 },
+  basicRow: { flex: 1, borderRadius: radius.m, paddingHorizontal: space.m, minHeight: 40 },
   pick: { borderRadius: radius.m, paddingHorizontal: space.m, gap: space.xs, maxWidth: 180, minHeight: 36 },
   pickName: { flexShrink: 1 },
-  chipRow: { flexGrow: 0, marginTop: space.s },
-  chips: { flexDirection: 'row', gap: space.s, paddingHorizontal: space.l },
+  barRow: { flexDirection: 'row', gap: space.s },
+  addBtn: { flexGrow: 0, paddingHorizontal: space.m },
   hint: { paddingHorizontal: space.l, marginTop: space.xs },
   grid: { flex: 1, marginTop: space.s, marginHorizontal: space.s, borderRadius: radius.l, overflow: 'hidden' },
   days: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }, // 요일 7개가 320~390 폭에서 넘치지 않게 줄바꿈(#97)

@@ -64,7 +64,7 @@ erDiagram
     text nickname UK "순위에 보이는 이름 — 가입 때 자동 '틈러1234', 수정 가능"
     int token_version "모든 기기 로그아웃 때 +1, JWT와 비교"
     bool hide_from_ranking "순위에 안 나오기"
-    text_arr types "null=아직 안 고름, []=건너뜀. worker·student·shift·parent·freelancer·custom"
+    text_arr types "null=아직 안 고름, []=건너뜀. worker·student·highschool·homemaker·freelancer·owner·shift (parent·custom 은 예전 값, 11-13)"
     text custom_type "'+ 직접' 유형 이름, custom일 때만"
     bool meals_as_gap
     text role "user·admin"

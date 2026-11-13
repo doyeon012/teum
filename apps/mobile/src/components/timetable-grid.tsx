@@ -3,7 +3,7 @@
 // 내 고정 일정·출퇴근 블록 끌기(#169): 같은 규칙(손가락 길게 · 마우스 바로)으로 옮기기 — 위아래 15분 · 옆으로 다른 요일,
 // 블록 아래 손잡이에서 시작하면 끝 시각만. 누른 그 요일 한 줄만 바뀐다. 놓은 뒤 겹침 · 토스트는 화면이(onMove).
 // 위·아래 끝으로 끌면 그리드가 따라 스크롤(끌기 셋 다).
-// 요일 머리를 누르면 그 요일 그대로 다른 요일에 복사(#164). 아래 안내 한 줄이 이걸 다 말해 준다(운영에서 '끌기가 안 돼요' — 길게 눌러야 하는 걸 몰랐음).
+// 요일 머리를 누르면 그 요일 그대로 다른 요일에 복사(#164). 아래 안내 줄은 뺐다(11-13 #165 도연 '설명 필요 없어').
 // 스크린 리더는 고정 일정 블록과 화면의 '+ 직접' 칩으로(빈 칸은 버튼이 아니다).
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable as RNPressable, StyleSheet, View } from 'react-native';
@@ -23,7 +23,6 @@ import {
   dayAt,
   draggable,
   endsHere,
-  initialScrollMin,
   layoutPieces,
   moveClash,
   movedBlock,
@@ -38,7 +37,8 @@ import {
 } from '@/lib/timetable-grid';
 import { usePalette } from '@/lib/use-palette';
 
-const ROW = 22; // 30분 칸 높이 (화면 보고 조정, grill Q8)
+const ROW = 22; // 30분 칸 높이 — 화면 높이를 재기 전 처음 값(grill Q8)
+const MIN_ROW = 12; // 화면이 아주 낮으면 이보다 작게는 안 줄이고 스크롤
 const GUTTER = 28;
 const LONG_PRESS = 350; // 0.35초(#169 — 블록 집기와 빈 칸 끌기가 같은 손짓)
 const SIDE = 0.3; // 근무 안 식사 띠 = 칸 오른쪽 30%
@@ -85,13 +85,25 @@ export function TimetableGrid({
 }) {
   const c = usePalette();
   const pieces = useMemo(() => layoutPieces(basic, fixed), [basic, fixed]);
+  // 보이는 창(11-13 #165 도연 '새벽까지 다 그릴 필요 없이 스크롤 없이 한 번에'): 일어나는 시각(또는 더 이른 내 일정)의 정시 ~ 24시.
+  // 칸 높이는 그 창이 그리드 높이에 꼭 맞게. lo = 창 맨 위 칸 번호(30분 칸).
+  const lo = useMemo(() => {
+    let m = Math.floor(wake / 60) * 60;
+    for (const p of pieces)
+      if (p.tone === 'fixed' || p.tone === 'commute') m = Math.min(m, Math.floor(p.start / 60) * 60);
+    return Math.max(0, m) / SLOT;
+  }, [pieces, wake]);
+  const [availH, setAvailH] = useState(0);
+  const row = availH ? Math.max(MIN_ROW, availH / (SLOTS - lo)) : ROW;
+  const yOf = (min: number) => (min / SLOT - lo) * row; // 하루 안 분 → 그리드 y
+  const minOf = (y: number) => (y / row + lo) * SLOT; // 그리드 y → 하루 안 분
+  const slotOf = (y: number) => Math.min(SLOTS - 1, lo + slotAt(y, row));
   const [colW, setColW] = useState(0);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const startRef = useRef({ x: 0, y: 0 }); // 누른 자리 — 마우스는 4px 움직인 뒤 활성화돼서, 활성화 때 좌표를 쓰면 한 칸 밀린다
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const bodyRef = useRef<ComponentRef<typeof View>>(null);
-  const scrolled = useRef(false);
   const scrollY = useRef(0);
   const viewH = useRef(0);
   const last = useRef({ x: 0, y: 0, scroll: 0 }); // 마지막 손가락 자리(그리드 기준) + 그때 스크롤 — 자동 스크롤 중엔 손이 멈춰도 칸이 바뀐다
@@ -102,9 +114,9 @@ export function TimetableGrid({
   const hitAt = (x: number, y: number) => {
     if (!colW) return { day: 0, slot: 0, piece: null };
     const day = dayAt(x, colW);
-    const slot = slotAt(y, ROW);
+    const slot = slotOf(y);
     const right = x - day * colW > colW * (1 - SIDE);
-    return { day, slot, piece: pieceAt(pieces, day, Math.floor((y / ROW) * SLOT), right) };
+    return { day, slot, piece: pieceAt(pieces, day, Math.floor(minOf(y)), right) };
   };
   // 웹 손가락: 드래그 중에만 브라우저 스크롤을 막는다. 처음부터 non-passive touchmove 를 걸어 두면
   // 막지 않아도 그리드 위 스크롤이 죽는다(10-21 ego-lite) — 그래서 길게 눌러 시작된 순간 붙이고 끝나면 뗀다.
@@ -125,7 +137,7 @@ export function TimetableGrid({
     const d = dragRef.current;
     if (!d) return;
     if (d.kind === 'new') {
-      const to = slotAt(y, ROW);
+      const to = slotOf(y);
       if (to !== d.to) setBoth({ ...d, to }); // 한 요일 안에서 위아래만
       return;
     }
@@ -133,7 +145,7 @@ export function TimetableGrid({
     const next = movedBlock(fixed[d.index], {
       mode: d.kind,
       dDay: d.kind === 'move' && colW ? dayAt(x, colW) - dayAt(st.x, colW) : 0,
-      dMin: snapDelta(y - st.y, ROW),
+      dMin: snapDelta(y - st.y, row),
     });
     if (next.weekday === d.next.weekday && next.startMin === d.next.startMin && next.endMin === d.next.endMin) return;
     setBoth({ ...d, next, clash: moveClash(basic, fixed, d.index, next) });
@@ -154,7 +166,7 @@ export function TimetableGrid({
     if (!speed.current) return stopAuto();
     if (auto.current) return;
     auto.current = setInterval(() => {
-      const max = Math.max(0, SLOTS * ROW - viewH.current);
+      const max = Math.max(0, (SLOTS - lo) * row - viewH.current);
       const y = Math.min(max, Math.max(0, scrollY.current + speed.current));
       if (y === scrollY.current || !dragRef.current) return stopAuto();
       scrollY.current = y;
@@ -185,14 +197,14 @@ export function TimetableGrid({
       if (hit.piece?.ref.source === 'fixed') {
         // 내 고정 일정·출퇴근 — 집어서 옮기기, 손잡이면 늘리기(#169)
         const { index } = hit.piece.ref;
-        const grip = onGrip(hit.piece, (st.y / ROW) * SLOT, (GRIP / ROW) * SLOT);
+        const grip = onGrip(hit.piece, minOf(st.y), (GRIP / row) * SLOT);
         if (Platform.OS === 'web') navigator.vibrate?.(10); // 떠올랐다는 신호(안 되는 브라우저는 그냥 지나감)
         setBoth({ kind: grip ? 'resize' : 'move', index, next: fixed[index], clash: null });
         follow(e.x, e.y);
         return;
       }
       if (hit.piece) return open(hit.piece); // 기본 생활 위에서 시작하면 끌기가 아니라 기본 생활 시트
-      setBoth({ kind: 'new', day: hit.day, from: hit.slot, to: slotAt(e.y, ROW) });
+      setBoth({ kind: 'new', day: hit.day, from: hit.slot, to: slotOf(e.y) });
     },
     onUpdate: (e) => {
       if (!dragRef.current) return;
@@ -273,38 +285,40 @@ export function TimetableGrid({
         showsVerticalScrollIndicator={false} // 웹에선 막대가 일요일 칸을 덮는다. 왼쪽 시각이 스크롤된다는 걸 보여 줌
         onLayout={(e) => {
           viewH.current = e.nativeEvent.layout.height;
-          if (scrolled.current) return;
-          scrolled.current = true;
-          scrollRef.current?.scrollTo({ y: (initialScrollMin(wake) / SLOT) * ROW, animated: false });
+          setAvailH(e.nativeEvent.layout.height);
         }}
       >
         <View style={styles.row}>
           <View style={{ width: GUTTER }} importantForAccessibility="no-hide-descendants">
-            {Array.from({ length: 24 }, (_, h) => (
-              <Text key={h} kind="xs" color="inkSub" num style={[styles.hour, { top: h * 2 * ROW - 8 }]}>
-                {h === 0 ? '' : h}
-              </Text>
-            ))}
+            {Array.from({ length: 24 }, (_, h) =>
+              h * 2 > lo ? (
+                <Text key={h} kind="xs" color="inkSub" num style={[styles.hour, { top: yOf(h * 60) - 8 }]}>
+                  {h}
+                </Text>
+              ) : null,
+            )}
           </View>
           <GestureDetector gesture={gesture} userSelect="none">
             <View
               ref={bodyRef}
               // @ts-expect-error dataSet 은 react-native-web 전용(→ data-timetable-grid) — 위 CSS 가 잡는다
               dataSet={{ timetableGrid: '' }}
-              style={[styles.body, { backgroundColor: c.surface }]}
+              style={[styles.body, { height: (SLOTS - lo) * row, backgroundColor: c.surface }]}
               onLayout={(e) => setColW(e.nativeEvent.layout.width / 7)}
             >
-              {Array.from({ length: 24 }, (_, h) => (
-                <View key={h} style={[styles.hLine, { top: h * 2 * ROW, backgroundColor: c.line }]} />
-              ))}
+              {Array.from({ length: 24 }, (_, h) =>
+                h * 2 > lo ? (
+                  <View key={h} style={[styles.hLine, { top: yOf(h * 60), backgroundColor: c.line }]} />
+                ) : null,
+              )}
               {colW
                 ? pieces.map((p, i) => {
-                    const h = ((p.end - p.start) / SLOT) * ROW;
+                    const h = ((p.end - p.start) / SLOT) * row;
                     const w = p.side ? colW * SIDE : colW;
                     const fixedHead = (p.tone === 'fixed' || p.tone === 'commute') && !p.cont;
                     const inset = band(p) ? 0 : 1; // 띠는 칸에 꽉 붙여 배경처럼, 블록은 1px 띄워 덩어리로
                     const held = !!moving && p.ref.source === 'fixed' && p.ref.index === moving.index; // 집은 블록의 원래 자리는 흐리게
-                    const grip = draggable(p) && endsHere(p) && h >= ROW && !p.side; // 손잡이 표시(30분 이상 블록만 — 짧은 건 아래 절반이 손잡이)
+                    const grip = draggable(p) && endsHere(p) && h >= row && !p.side; // 손잡이 표시(30분 이상 블록만 — 짧은 건 아래 절반이 손잡이)
                     return (
                       // 손은 위의 제스처가 받고(pointerEvents none), 키보드·스크린 리더는 고정 일정 블록만 누른다
                       <RNPressable
@@ -320,7 +334,7 @@ export function TimetableGrid({
                           styles.piece,
                           tone(p),
                           {
-                            top: (p.start / SLOT) * ROW,
+                            top: yOf(p.start),
                             height: Math.max(h - inset, 2),
                             left: p.day * colW + (p.side ? colW - w : 0) + inset,
                             width: w - inset * 2,
@@ -330,7 +344,7 @@ export function TimetableGrid({
                       >
                         {/* 이름은 1시간 이상인 조각에만. 고정 일정은 이어진 조각엔 안 씀(같은 이름 두 번). 기본 생활은 잠만(긴 새벽 조각) —
                             식사·준비가 뭔지는 위 기본 생활 줄에 있다 */}
-                        {h >= ROW * 2 &&
+                        {h >= row * 2 &&
                         !p.side &&
                         !(p.cont && (p.tone === 'fixed' || p.tone === 'commute')) &&
                         p.tone !== 'basic' ? (
@@ -365,8 +379,8 @@ export function TimetableGrid({
                     {
                       backgroundColor: c.soft,
                       borderColor: c.accent,
-                      top: (range.start / SLOT) * ROW,
-                      height: ((range.end - range.start) / SLOT) * ROW - 1,
+                      top: yOf(range.start),
+                      height: ((range.end - range.start) / SLOT) * row - 1,
                       left: drag.day * colW + 1,
                       width: colW - 2,
                     },
@@ -390,8 +404,8 @@ export function TimetableGrid({
                           backgroundColor: c.surface,
                           borderColor: moving.clash ? c.inkSub : c.accent,
                           borderStyle: moving.clash ? 'dashed' : 'solid',
-                          top: (p.start / SLOT) * ROW,
-                          height: Math.max(((p.end - p.start) / SLOT) * ROW - 1, 6),
+                          top: yOf(p.start),
+                          height: Math.max(((p.end - p.start) / SLOT) * row - 1, 6),
                           left: p.day * colW + 1,
                           width: colW - 2,
                         },
@@ -414,12 +428,6 @@ export function TimetableGrid({
           </GestureDetector>
         </View>
       </ScrollView>
-      {/* 한 줄씩 320 폭에 들어가게 짧게(#169 ego-lite) */}
-      <Text kind="xs" color="inkSub" style={[styles.tip, { borderColor: c.line }]} numberOfLines={2}>
-        {finePointer
-          ? '빈 칸 탭 1시간 · 끌어 길게 · 요일 탭 복사\n블록 끌어 옮기기 · 손잡이로 늘리기'
-          : '빈 칸 누르기 1시간 · 길게 끌기 · 요일 누르면 복사\n블록은 길게 눌러 옮기기 · 아래 손잡이로 늘리기'}
-      </Text>
     </View>
   );
 }
@@ -430,10 +438,9 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', borderBottomWidth: 1 },
   dayBtn: { flex: 1, minHeight: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   dayName: { textAlign: 'center', fontWeight: '600' },
-  tip: { paddingHorizontal: 10, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth, textAlign: 'center' },
   row: { flexDirection: 'row' },
   hour: { position: 'absolute', right: 6 },
-  body: { flex: 1, height: SLOTS * ROW, pointerEvents: 'box-only' },
+  body: { flex: 1, overflow: 'hidden', pointerEvents: 'box-only' },
   hLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
   vLine: { position: 'absolute', top: 0, bottom: 0, width: StyleSheet.hairlineWidth },
   piece: {

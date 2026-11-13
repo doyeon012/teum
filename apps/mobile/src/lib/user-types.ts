@@ -1,58 +1,70 @@
 import type { components } from '@/api/schema';
 
+import type { BlockInput } from '@/lib/api';
+
 export type UserType = NonNullable<components['schemas']['MeDto']['types']>[number];
 
-// 스토리보드 2번 "나는?" — 칩·미리보기는 코드 상수(화면별데이터 2번).
-// 시간표 칩은 3번(#14)에서 쓴다. 추천 챌린지는 직장인만 스토리보드에 있고 나머지는 임시(써보고 정할 것).
-// 칩 = 미리 채운 시트 바로가기. block 이 없으면(수업) 그리드에 직접 그리게 안내만.
-// 공강은 틈이라, 점심은 기본 생활에 있어서 칩이 없다. 출퇴근은 틈이지만 '출퇴근 틈'으로 묶으려고 적는다(COMMUTE_CHIP, 유형 무관).
-export type TimetableChip = {
-  label: string;
-  kind?: 'fixed' | 'commute';
-  block?: { days: number[]; startMin: number; endMin: number }; // days 0=월…6=일, KST 분
-};
+// 2번 생활 유형 — 칩 · 추천 챌린지는 코드 상수(화면별데이터 2번). 추천 챌린지 이름은 서버 suggestions.ts POOL 과 같게.
+// (11-13 #165 도연) 칩은 직장인 · 대학생 · 고등학생 · 주부 · 프리랜서 · 자영업자 · 교대근무. 시간표 칩(+근무 · +출근 …)은 뺐고,
+// 처음 시간표에 그 유형의 기본 일정(block)을 미리 깔아 둔다(근무 없이 저장하면 틈이 77시간처럼 부풀던 것 — 칩 대신 처음부터 그려 둠).
+export type TypeBlock = { label: string; startMin: number; endMin: number; days: number[] };
 
 const WEEKDAYS = [0, 1, 2, 3, 4];
-
-// 모두에게 보이는 칩. 출근 08–09 · 퇴근 18–19 두 블록(10-23 grill Q9).
-export const COMMUTE_CHIPS: TimetableChip[] = [
-  { label: '출근', kind: 'commute', block: { days: WEEKDAYS, startMin: 480, endMin: 540 } },
-  { label: '퇴근', kind: 'commute', block: { days: WEEKDAYS, startMin: 1080, endMin: 1140 } },
-];
 
 export const USER_TYPE_OPTIONS: {
   key: UserType;
   label: string;
-  timetableChips: TimetableChip[];
+  block?: TypeBlock;
   challenges: string[];
 }[] = [
   {
     key: 'worker',
     label: '직장인',
-    timetableChips: [{ label: '근무', block: { days: WEEKDAYS, startMin: 540, endMin: 1080 } }],
+    block: { label: '근무', startMin: 540, endMin: 1080, days: WEEKDAYS },
     challenges: ['이력서', '독서', '운동'],
   },
-  { key: 'student', label: '학생', timetableChips: [{ label: '수업' }], challenges: ['전공 복습', '영어', '운동'] },
-  { key: 'shift', label: '교대근무', timetableChips: [], challenges: ['수면 리듬', '산책', '독서'] },
+  { key: 'student', label: '대학생', challenges: ['전공 복습', '영어', '운동'] },
   {
-    key: 'parent',
-    label: '육아',
-    timetableChips: [
-      { label: '등원', block: { days: WEEKDAYS, startMin: 510, endMin: 570 } },
-      { label: '하원', block: { days: WEEKDAYS, startMin: 960, endMin: 1020 } },
-    ],
-    challenges: ['10분 스트레칭', '책 한 쪽', '일기'],
+    key: 'highschool',
+    label: '고등학생',
+    block: { label: '학교', startMin: 480, endMin: 1020, days: WEEKDAYS },
+    challenges: ['내신 공부', '영어', '산책'],
   },
+  { key: 'homemaker', label: '주부', challenges: ['10분 스트레칭', '독서', '산책'] },
   {
     key: 'freelancer',
     label: '프리랜서',
-    timetableChips: [{ label: '작업', block: { days: WEEKDAYS, startMin: 600, endMin: 1020 } }],
+    block: { label: '작업', startMin: 600, endMin: 1020, days: WEEKDAYS },
     challenges: ['포트폴리오', '영업 메일', '운동'],
   },
-  { key: 'custom', label: '+ 직접', timetableChips: [], challenges: [] },
+  {
+    key: 'owner',
+    label: '자영업자',
+    block: { label: '영업', startMin: 600, endMin: 1200, days: [0, 1, 2, 3, 4, 5] },
+    challenges: ['마케팅 공부', '독서', '운동'],
+  },
+  { key: 'shift', label: '교대근무', challenges: ['수면 리듬', '산책', '독서'] },
 ];
 
+// 예전에 고른 값(지금은 칩에 없음) — 설정 줄에 이름만
+const OLD_LABELS: Partial<Record<UserType, string>> = { parent: '육아' };
+
+export const typeLabel = (k: UserType, custom?: string | null) =>
+  k === 'custom' ? (custom ?? '') : (USER_TYPE_OPTIONS.find((o) => o.key === k)?.label ?? OLD_LABELS[k] ?? '');
+
+// 처음 시간표에 깔 고정 일정 — 고른 유형 순서대로, 겹치면 앞 것만
+export function typeBlocks(types: readonly string[]): BlockInput[] {
+  const out: BlockInput[] = [];
+  for (const o of USER_TYPE_OPTIONS) {
+    if (!o.block || !types.includes(o.key)) continue;
+    const { label, startMin, endMin, days } = o.block;
+    const clash = out.some((b) => days.includes(b.weekday) && b.startMin < endMin && startMin < b.endMin);
+    if (clash) continue;
+    for (const weekday of days) out.push({ weekday, startMin, endMin, kind: 'fixed', label });
+  }
+  return out;
+}
+
 export const PREVIEW_NOTE: Partial<Record<UserType, string>> = {
-  shift: '근무 시각은 오른쪽 끝 "근무 코드"(D·E·N·OFF)로, 매주 근무표는 이번 주 탭에서 넣어요', // #31
-  parent: '10~20분 짧은 틈 위주로 추천',
+  shift: '근무 시각은 시간표의 "근무 코드"(D·E·N·OFF)로, 매주 근무표는 이번 주에서 넣어요', // #31
 };
