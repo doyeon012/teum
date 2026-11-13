@@ -2341,6 +2341,12 @@ export interface components {
             /** @description 최근 6주(오래된 → 이번 주) */
             recent: components["schemas"]["WeekRateDto"][];
         };
+        LastWeekSoFarDto: {
+            /** @description 지난주 같은 요일 · 같은 시각까지 채운 시간(분, 틈까지) */
+            filledMinutes: number;
+            /** @description 그 채운 시간 ÷ 지난주 틈(0~1) */
+            rate: number;
+        };
         MyRankDto: {
             /** @description 쉬는 주·틈 없음이면 null */
             rank: number | null;
@@ -2355,6 +2361,8 @@ export interface components {
             resting: boolean;
             /** @description 설정 '순위에 안 나오기' — 남의 목록·인원 수에서 빠짐 */
             hidden: boolean;
+            /** @description 지난주 나 — 같은 요일 · 시각까지(주만). 지난주 행 없음 · 쉼 · 틈 0 · 달이면 null(11-13 #165) */
+            lastWeekSoFar: components["schemas"]["LastWeekSoFarDto"] | null;
         };
         RankItemDto: {
             /**
@@ -2391,7 +2399,7 @@ export interface components {
             me: components["schemas"]["MyRankDto"];
             /** @description 숨긴 사람 빼고, 순위 → 이름순 */
             items: components["schemas"]["RankItemDto"][];
-            /** @description 목록 인원(나 포함, 숨긴 사람 뺌) — 1명이면 "같이 할 사람을 초대하면 순위가 생겨요" */
+            /** @description 목록 인원(나 포함, 숨긴 사람 뺌) — 1명이면 앱은 지난주 나와 비교 */
             total: number;
         };
         HealthDto: {

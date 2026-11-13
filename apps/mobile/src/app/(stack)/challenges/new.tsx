@@ -54,7 +54,6 @@ import { useApi } from '@/lib/use-api';
 import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { usePalette } from '@/lib/use-palette';
 
-
 export default function NewChallengeScreen() {
   const c = usePalette();
   // 앱 제안 '담기'(#35)는 이름 말고도 측정·기간·습관·목표·카테고리를 채워 연다(저장은 사람이)
@@ -384,9 +383,7 @@ function ChallengeForm({
             {donePct !== null && !done.challenge.isHabit && done.challenge.measure !== 'count' ? (
               <TeumRatio percent={donePct} />
             ) : null}
-            {done.warnings.some((w) => w.code === 'OVER_GAP') ? (
-              <Warn>틈보다 큰 목표예요</Warn>
-            ) : null}
+            {done.warnings.some((w) => w.code === 'OVER_GAP') ? <Warn>틈보다 큰 목표예요</Warn> : null}
           </Card>
           {doneGroup && !join ? (
             <>
@@ -395,13 +392,7 @@ function ChallengeForm({
                 onPress={async () => {
                   const url = inviteUrl(doneGroup.inviteCode, done.challenge.id);
                   const r = await shareInvite(url, doneGroup.name);
-                  setShared(
-                    r === 'copied'
-                      ? '링크를 복사했어요'
-                      : r === 'failed'
-                        ? url
-                        : null,
-                  );
+                  setShared(r === 'copied' ? '링크를 복사했어요' : r === 'failed' ? url : null);
                 }}
               >
                 초대 링크 복사
@@ -494,7 +485,14 @@ function ChallengeForm({
                 text={minutesKo(minutes)}
                 onDec={() => setMinutes((v) => timeStep(v, -1))}
                 onInc={() => setMinutes((v) => timeStep(v, 1))}
-                hint={range && !isHabit ? `추천 ${minutesKo(range[0])}~${minutesKo(range[1])}` : undefined}
+                hint={
+                  [
+                    perDay(minutes, period, 'time'),
+                    range && !isHabit ? `추천 ${minutesKo(range[0])}~${minutesKo(range[1])}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || undefined
+                }
               />
             ) : (
               <Stepper
@@ -502,6 +500,7 @@ function ChallengeForm({
                 text={`${count}회`}
                 onDec={() => setCount((v) => Math.max(isHabit ? 0 : 1, v - 1))}
                 onInc={() => setCount((v) => Math.min(1000, v + 1))}
+                hint={perDay(count, period, 'count') ?? undefined}
               />
             )}
             {measure === 'count_min' ? (
@@ -539,16 +538,7 @@ function ChallengeForm({
 
         {/* 누구랑 — 만들 때만 고름(scope 는 못 바꿈). 고친·참여 땐 그룹 이름만 보여 줌 */}
         {!locked ? (
-          <Field
-            title="누구랑"
-            hint={
-              groups.length === 0
-                ? '그룹이 없어요'
-                : groupId
-                  ? '목표는 각자'
-                  : undefined
-            }
-          >
+          <Field title="누구랑" hint={groups.length === 0 ? '그룹이 없어요' : groupId ? '목표는 각자' : undefined}>
             <View style={styles.chips}>
               <Chip label="혼자" on={groupId === null} onPress={() => setGroupId(null)} />
               {groups.map((g) => (
@@ -568,6 +558,36 @@ function ChallengeForm({
           <Text kind="sub" color="inkSub" accessibilityLiveRegion="polite">
             {err}
           </Text>
+        ) : null}
+        {/* 미리 보기 — 홈 '이번 주 챌린지' 줄 모양 그대로(11-13 시안 1). 누르지 못함 */}
+        {!edit && !join && name.trim() ? (
+          <View
+            style={styles.preview}
+            accessible
+            accessibilityLabel={`미리 보기, ${name.trim()} ${amountText(measure, 0)} / ${amountText(measure, target)}`}
+          >
+            <Text kind="xs" color="inkSub">
+              미리 보기
+            </Text>
+            <Card style={styles.previewCard}>
+              <View style={styles.previewText}>
+                <View style={styles.previewLine}>
+                  <Text kind="row" numberOfLines={1} style={styles.previewName}>
+                    {name.trim()}
+                  </Text>
+                  <Text kind="xs" color="inkSub" num>
+                    {`${amountText(measure, 0)} / ${amountText(measure, target)}`}
+                  </Text>
+                </View>
+                <View style={[styles.previewTrack, { backgroundColor: c.soft }]} />
+              </View>
+              <View style={[styles.previewPlus, { backgroundColor: c.accent }]}>
+                <Text kind="xs" num style={[styles.previewPlusText, { color: c.onAccent }]}>
+                  {measure === 'time' ? '+15분' : '+1'}
+                </Text>
+              </View>
+            </Card>
+          </View>
         ) : null}
         <View style={styles.actions}>
           <Button small onPress={() => void submit()} busy={busy} disabled={!name.trim() || (target === 0 && !isHabit)}>
@@ -635,6 +655,21 @@ function Field({
       {body}
     </View>
   );
+}
+
+// 하루로 나눈 양(11-13 시안 2) — 주 7일 · 달 30일 기준, 시간은 5분 단위. 하루 1회 미만이면 안 보임
+function perDay(target: number, period: Period, kind: 'time' | 'count'): string | null {
+  const days = period === 'week' ? 7 : 30;
+  if (kind === 'time') {
+    const m = Math.round(target / days / 5) * 5;
+    return m >= 5 ? `하루 약 ${minutesKo(m)}` : null;
+  }
+  const n = Math.round((target / days) * 10) / 10;
+  return n >= 1 ? `하루 약 ${n}회` : null;
+}
+
+function amountText(measure: Measure, n: number): string {
+  return measure === 'time' ? minutesKo(n) : `${n}회`;
 }
 
 function targetText(measure: Measure, target: number, minSession: number | null): string {
@@ -735,5 +770,20 @@ const styles = StyleSheet.create({
   value: { minWidth: 96, textAlign: 'center' },
   doneCard: { gap: space.m },
   actions: { gap: space.s },
+  preview: { gap: space.xs },
+  previewCard: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.m },
+  previewText: { flex: 1, minWidth: 0, gap: 6 },
+  previewLine: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
+  previewName: { flex: 1, minWidth: 0 },
+  previewTrack: { height: 4, borderRadius: 2 },
+  previewPlus: {
+    height: 30,
+    minWidth: 56,
+    paddingHorizontal: 10,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewPlusText: { fontWeight: '700' },
   rowEnd: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.s },
 });

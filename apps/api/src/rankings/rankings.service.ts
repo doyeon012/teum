@@ -51,6 +51,7 @@ export class RankingsService {
         ? rankMap(rankEntries((await this.entriesFor(people, [addDays(weekStart, -7)], me.id)).entries), me.id)
         : null;
     const change = (userId: string, rank: number | null) => (prev ? rankChange(rank, prev.get(userId)) : null);
+    const lastSoFar = period === 'week' ? await this.lastWeekSoFar(me.id, addDays(weekStart, -7), now) : null;
     return {
       scope,
       period,
@@ -65,10 +66,29 @@ export class RankingsService {
         gapMinutes: meEntry?.gap ?? 0,
         resting: meEntry?.resting ?? false,
         hidden: meEntry?.hidden ?? false,
+        lastWeekSoFar: lastSoFar,
       },
       items: ranked.items.map((x) => ({ ...x, rankChange: change(x.userId, x.rank) })),
       total: entries.filter((e) => !e.hidden && !e.resting && e.gap > 0).length,
     };
+  }
+
+  // 지난주 나(11-13 #165 그룹 혼자 · 이번 주 비교) — 지난주 같은 요일 · 같은 시각까지 채운 시간(겹침 합침, 틈까지) ÷ 지난주 틈.
+  // 주 행이 없거나 쉬었거나 틈 0이면 null. 확정된 주도 저장값(주 전체) 대신 기록으로 그 시각까지만 센다.
+  private async lastWeekSoFar(meId: string, lastWeek: string, now: Date) {
+    const [row] = (await this.db.query(
+      `SELECT gap_minutes, is_rest FROM user_weeks WHERE user_id = $1 AND week_start = $2::date`,
+      [meId, lastWeek],
+    )) as { gap_minutes: number | null; is_rest: boolean }[];
+    if (!row || row.is_rest || !row.gap_minutes) return null;
+    const range = { startMs: msRange(lastWeek, lastWeek).startMs, endMs: now.getTime() - 7 * 86_400_000 };
+    const recs = (await this.db.query(
+      `SELECT started_at AS "startedAt", ended_at AS "endedAt", qty FROM records
+        WHERE user_id = $1 AND deleted_at IS NULL AND ended_at IS NOT NULL AND ended_at >= $2 AND started_at < $3`,
+      [meId, new Date(range.startMs), new Date(range.endMs)],
+    )) as Rec[];
+    const filled = Math.min(mergedMinutes(recs, range), row.gap_minutes);
+    return { filledMinutes: filled, rate: filled / row.gap_minutes };
   }
 
   // 사람들 × 주들 → 순위 재료. 틈 = 주 행 gap_minutes, 채운 시간 = 확정이면 저장값, 전이면 기록 겹침 합침(틈까지)

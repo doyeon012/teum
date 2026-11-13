@@ -117,6 +117,9 @@ export default function TodayScreen() {
     const below = r.items.find((x) => !x.isMe && x.rank === now + 1);
     setPassed(below?.nickname ?? '');
     successFeel();
+    // 아래 알림 줄 맨 앞에도(11-13 시안 6) — 방금 기록 알림이 떠 있으면 되돌리기는 그대로 두고 앞에 붙임
+    const head = `${below ? `${below.nickname} 앞지름 · ` : ''}친구 중 ${now}위`;
+    setToast((t) => (t ? { ...t, text: `${head} · ${t.text}` } : { text: head, recordId: null }));
   }, [league.data]);
   useEffect(() => {
     if (passed === null) return;

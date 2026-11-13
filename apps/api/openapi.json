@@ -6960,6 +6960,23 @@
           "recent"
         ]
       },
+      "LastWeekSoFarDto": {
+        "type": "object",
+        "properties": {
+          "filledMinutes": {
+            "type": "number",
+            "description": "지난주 같은 요일 · 같은 시각까지 채운 시간(분, 틈까지)"
+          },
+          "rate": {
+            "type": "number",
+            "description": "그 채운 시간 ÷ 지난주 틈(0~1)"
+          }
+        },
+        "required": [
+          "filledMinutes",
+          "rate"
+        ]
+      },
       "MyRankDto": {
         "type": "object",
         "properties": {
@@ -6992,6 +7009,16 @@
           "hidden": {
             "type": "boolean",
             "description": "설정 '순위에 안 나오기' — 남의 목록·인원 수에서 빠짐"
+          },
+          "lastWeekSoFar": {
+            "nullable": true,
+            "description": "지난주 나 — 같은 요일 · 시각까지(주만). 지난주 행 없음 · 쉼 · 틈 0 · 달이면 null(11-13 #165)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LastWeekSoFarDto"
+              }
+            ]
           }
         },
         "required": [
@@ -7001,7 +7028,8 @@
           "filledMinutes",
           "gapMinutes",
           "resting",
-          "hidden"
+          "hidden",
+          "lastWeekSoFar"
         ]
       },
       "RankItemDto": {
@@ -7084,7 +7112,7 @@
           },
           "total": {
             "type": "number",
-            "description": "목록 인원(나 포함, 숨긴 사람 뺌) — 1명이면 \"같이 할 사람을 초대하면 순위가 생겨요\""
+            "description": "목록 인원(나 포함, 숨긴 사람 뺌) — 1명이면 앱은 지난주 나와 비교"
           }
         },
         "required": [

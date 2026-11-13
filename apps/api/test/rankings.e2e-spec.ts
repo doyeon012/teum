@@ -139,6 +139,38 @@ describe('GET /v1/rankings · 순위에서 응원', () => {
     expect(r.me.rankChange).toBe(-2);
     const m = (await http().get('/v1/rankings?period=month').set(auth('me')).expect(200)).body;
     expect(m.me.rankChange).toBeNull(); // 달은 변화 없음
+    expect(m.me.lastWeekSoFar).toBeNull(); // 달은 지난주 나 없음
+    await db.query(`DELETE FROM user_weeks WHERE week_start = $1`, [prev]);
+  });
+
+  it('지난주 나(11-13): 지난주 행이 없으면 null, 같은 시각까지 기록만 셈', async () => {
+    expect((await http().get('/v1/rankings').set(auth('me')).expect(200)).body.me.lastWeekSoFar).toBeNull();
+    const prev = (await db.query(`SELECT ($1::date - 7)::text AS w`, [week]))[0].w as string;
+    await db.query(
+      `INSERT INTO user_weeks (user_id, week_start, timetable_id, gap_minutes, filled_minutes, finalized_at)
+       SELECT user_id, $2::date, timetable_id, 600, 600, now() FROM user_weeks WHERE user_id = $1 AND week_start = $3`,
+      [uid.me, prev, week],
+    );
+    // 지난주 이 시각 30분 전 ~ 10분 전(20분, 셈) · 10분 뒤 ~ 40분 뒤(안 셈). 확정 저장값 600 은 안 씀
+    const member = (await db.query(`SELECT member_id FROM records WHERE user_id = $1 LIMIT 1`, [uid.me]))[0].member_id;
+    const cutoff = Date.now() - 7 * 86_400_000;
+    for (const [a, b] of [
+      [-30, -10],
+      [10, 40],
+    ])
+      await db.query(
+        `INSERT INTO records (user_id, member_id, client_event_id, started_at, ended_at, source) VALUES ($1, $2, $3, $4, $5, 'tap')`,
+        [uid.me, member, randomUUID(), new Date(cutoff + a * 60_000), new Date(cutoff + b * 60_000)],
+      );
+    const weekStartMs = Date.parse(`${prev}T00:00:00+09:00`);
+    const want = Math.round((cutoff - 10 * 60_000 - Math.max(weekStartMs, cutoff - 30 * 60_000)) / 60_000);
+    const r = (await http().get('/v1/rankings').set(auth('me')).expect(200)).body;
+    expect(r.me.lastWeekSoFar.filledMinutes).toBe(Math.max(0, want)); // 월요일 0시 직후면 지난주 시작에서 잘림
+    expect(r.me.lastWeekSoFar.rate).toBeCloseTo(Math.max(0, want) / 600);
+    await db.query(`DELETE FROM records WHERE user_id = $1 AND ended_at < $2`, [
+      uid.me,
+      new Date(weekStartMs + 7 * 86_400_000),
+    ]);
     await db.query(`DELETE FROM user_weeks WHERE week_start = $1`, [prev]);
   });
 

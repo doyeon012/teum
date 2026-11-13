@@ -18,7 +18,8 @@ import { WeekGrid } from '@/components/week-ring';
 import { FEATURES } from '@/lib/features';
 import { useSession } from '@/lib/session';
 import type { Adjustment } from '@/lib/adjust';
-import { ApiError, getChallenges, getWeek } from '@/lib/api';
+import { ApiError, getChallenges, getRankings, getWeek } from '@/lib/api';
+import { vsLastWeek } from '@/lib/ranking';
 import { space } from '@/lib/theme';
 import { getRecords, getToday, type RecordItem } from '@/lib/records';
 import { addDaysIso } from '@/lib/review';
@@ -44,6 +45,8 @@ export default function WeekScreen() {
   const week = useApi((signal) => getWeek('current', signal));
   const today = useApi((signal) => getToday(signal)); // 요일별 채운 틈 · 오늘 칸 · 서버 시각(#149)
   const chs = useApi((signal) => getChallenges('current', signal)); // 첫 주면 '지난주 돌아보기' 줄을 숨긴다
+  // 지난주 나(11-13 시안 1) — 같은 요일 · 시각까지 비교. 순위 API 의 me 만 쓴다(채운 시간 · 지난주 값이 같은 규칙)
+  const rank = useApi((signal) => getRankings({ scope: 'friends', period: 'week' }, signal));
   const [openedAt] = useState(() => Date.now()); // 지금 시각(남은 틈 · 다음 틈 · 지난/지금 조각) — 열 때 기준
   const [timeline, setTimeline] = useState(false); // 기록 타임라인(16번, #36)
   const [exOpen, setExOpen] = useState(false); // 7 이번 주만 다른 일정(#30)
@@ -56,6 +59,7 @@ export default function WeekScreen() {
   const reloadAll = () => {
     week.reload();
     today.reload();
+    rank.reload();
   };
 
   // 웹에서 로그아웃 상태로 /week 를 바로 열거나(401), 시간표가 없어졌으면(409) 분기 화면으로(리뷰 10-23)
@@ -81,6 +85,13 @@ export default function WeekScreen() {
   const filledSum = filled ? filled.reduce((a, b) => a + b, 0) : 0;
   const dates = [0, 1, 2, 3, 4, 5, 6].map((d) => addDays(weekStart, d).getUTCDate());
   const ratio = gap.gapMinutes ? Math.min(1, filledSum / gap.gapMinutes) : 0;
+  const vs =
+    rank.data && !rank.data.me.resting ? vsLastWeek(rank.data.me.filledMinutes, rank.data.me.lastWeekSoFar) : null;
+  // 많이 한 것 3개(11-13 시안 3) — 이번 주 시간 챌린지 진행 순
+  const top = (t?.challenges ?? [])
+    .filter((x) => x.period === 'week' && x.measure === 'time' && x.progress > 0)
+    .sort((a, b) => b.progress - a.progress)
+    .slice(0, 3);
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
@@ -105,7 +116,30 @@ export default function WeekScreen() {
             cap={weekText(weekStart)}
             big={minutesKo(filledSum)}
             tail=" 채움"
-            sub={`틈 ${minutesKo(gap.gapMinutes)} · 남은 틈 ${minutesKo(leftMinutes(gap.pieces, todayIdx, nowMin))}`}
+            sub={
+              <View>
+                <Text kind="sub" color="inkSub" num>
+                  {`틈 ${minutesKo(gap.gapMinutes)} · 남은 틈 ${minutesKo(leftMinutes(gap.pieces, todayIdx, nowMin))}`}
+                </Text>
+                {vs ? (
+                  <Text kind="sub" color="inkSub" num>
+                    {vs.diffMinutes === 0 ? '지난주 이맘때와 같음' : '지난주 이맘때보다 '}
+                    {vs.diffMinutes !== 0 ? (
+                      <Text
+                        kind="sub"
+                        num
+                        color={vs.diffMinutes > 0 ? 'teum' : 'inkSub'}
+                        style={vs.diffMinutes > 0 ? styles.up : undefined}
+                      >
+                        {`${minutesKo(Math.abs(vs.diffMinutes))} ${vs.diffMinutes > 0 ? '더' : '덜'}`}
+                      </Text>
+                    ) : null}
+                    {/* '채움'(틈 안)과 기준이 달라서 — 순위와 같은 기록 합(틈까지) 비교라 '기록'을 붙임 */}
+                    {vs.diffMinutes !== 0 ? ' 기록' : ''}
+                  </Text>
+                ) : null}
+              </View>
+            }
           />
           <WeekGrid
             pieces={mapPieces}
@@ -124,6 +158,45 @@ export default function WeekScreen() {
             </Button>
           </View>
         </Card>
+        {/* 많이 한 것 3개 — 누르면 챌린지 탭(11-13 시안 3) */}
+        {top.length ? (
+          <Card style={styles.topCard}>
+            <Text kind="strong" accessibilityRole="header">
+              많이 한 것
+            </Text>
+            {top.map((x, i) => (
+              <Pressable
+                key={x.id}
+                onPress={() => router.navigate('/challenges')}
+                accessibilityRole="button"
+                accessibilityLabel={`${i + 1}위 ${x.name} ${minutesKo(x.progress)}`}
+                style={[styles.topRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
+              >
+                <Text kind="sub" color="inkSub" num style={styles.topRank}>
+                  {i + 1}
+                </Text>
+                <View style={styles.grow}>
+                  <View style={styles.topLine}>
+                    <Text kind="row" numberOfLines={1} style={styles.grow}>
+                      {x.name}
+                    </Text>
+                    <Text kind="sub" color="inkSub" num>
+                      {minutesKo(x.progress)}
+                    </Text>
+                  </View>
+                  <View style={[styles.topBar, { backgroundColor: c.soft }]}>
+                    <View
+                      style={[
+                        styles.topFill,
+                        { width: `${(x.progress / top[0].progress) * 100}%`, backgroundColor: c.teum },
+                      ]}
+                    />
+                  </View>
+                </View>
+              </Pressable>
+            ))}
+          </Card>
+        ) : null}
         {/* 지난주 돌아보기 — 카드 아래 작은 글자 한 줄(첫 주는 숨김) */}
         {chs.data && !chs.data.firstWeek ? (
           <Pressable
@@ -292,4 +365,11 @@ const styles = StyleSheet.create({
   btn: { flex: 1 },
   link: { alignSelf: 'center', minHeight: 32, justifyContent: 'center' },
   weekCard: { gap: space.l, paddingTop: 18, paddingBottom: 16, paddingHorizontal: 18 },
+  up: { fontWeight: '700' },
+  topCard: { gap: 2 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 48 },
+  topRank: { width: 14, fontWeight: '700' },
+  topLine: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
+  topBar: { height: 4, borderRadius: 2, overflow: 'hidden', marginTop: 5 },
+  topFill: { height: '100%', borderRadius: 2 },
 });

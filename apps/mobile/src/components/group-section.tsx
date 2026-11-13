@@ -170,7 +170,8 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
               {members}
             </Text>
           </View>
-          <Button kind="secondary" small onPress={() => void copy()}>
+          {/* 혼자면 초대가 다음 할 일이라 진한 버튼(11-13 시안 8) */}
+          <Button kind={alone ? 'primary' : 'secondary'} small onPress={() => void copy()}>
             초대
           </Button>
         </View>
