@@ -199,7 +199,8 @@ function ChallengeForm({
   const whenHint: WhenHint | null =
     initial?.whenHint && initial.whenHint in WHEN_LABEL ? (initial.whenHint as WhenHint) : null;
   const [groupId, setGroupId] = useState<string | null>(initGroupId); // 만들기에서 '누구랑' — null 이면 혼자
-  const measure: Measure = shape?.measure ?? prefill.measure ?? 'time';
+  // 재는 법 — 만들 때만 시간 / 횟수 칩으로 고름(11-13 #165 도연 '자세히'를 빼서 횟수를 새로 만들 길이 없던 것). 고치기 · 참여는 원래 값
+  const [measure, setMeasure] = useState<Measure>(shape?.measure ?? prefill.measure ?? 'time');
   const period: Period = shape?.period ?? prefill.period ?? 'week';
   const repeats = joinTarget?.repeats ?? initial?.repeats ?? true;
   const isHabit = shape?.isHabit ?? prefill.isHabit ?? false;
@@ -478,6 +479,12 @@ function ChallengeForm({
         ) : null}
         {/* 4 내 목표 + 틈 기준 — 한 카드 */}
         <Field title="내 목표">
+          {!locked && !isHabit ? (
+            <View style={styles.chips}>
+              <Chip label="시간" on={measure === 'time'} onPress={() => setMeasure('time')} />
+              <Chip label="횟수" on={measure !== 'time'} onPress={() => measure === 'time' && setMeasure('count')} />
+            </View>
+          ) : null}
           <Card>
             {measure === 'time' ? (
               <Stepper
