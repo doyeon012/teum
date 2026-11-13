@@ -39,6 +39,11 @@ export class RankItemDto {
   rankChange: number | null;
 }
 
+export class LastWeekSoFarDto {
+  @ApiProperty({ description: '지난주 같은 요일 · 같은 시각까지 채운 시간(분, 틈까지)' }) filledMinutes: number;
+  @ApiProperty({ description: '그 채운 시간 ÷ 지난주 틈(0~1)' }) rate: number;
+}
+
 export class MyRankDto {
   @ApiProperty({ nullable: true, type: Number, description: '쉬는 주·틈 없음이면 null' }) rank: number | null;
   @ApiProperty({ nullable: true, type: Number }) rate: number | null;
@@ -48,6 +53,12 @@ export class MyRankDto {
   @ApiProperty({ description: '틈(분)' }) gapMinutes: number;
   @ApiProperty({ description: '쉬어가는 중 — 순위에서 빠짐' }) resting: boolean;
   @ApiProperty({ description: "설정 '순위에 안 나오기' — 남의 목록·인원 수에서 빠짐" }) hidden: boolean;
+  @ApiProperty({
+    type: LastWeekSoFarDto,
+    nullable: true,
+    description: '지난주 나 — 같은 요일 · 시각까지(주만). 지난주 행 없음 · 쉼 · 틈 0 · 달이면 null(11-13 #165)',
+  })
+  lastWeekSoFar: LastWeekSoFarDto | null;
 }
 
 export class RankingDto {
@@ -58,6 +69,6 @@ export class RankingDto {
   @ApiProperty({ description: '전부 확정된 숫자인지 — 아니면 "집계 중"' }) finalized: boolean;
   @ApiProperty({ type: MyRankDto }) me: MyRankDto;
   @ApiProperty({ type: [RankItemDto], description: '숨긴 사람 빼고, 순위 → 이름순' }) items: RankItemDto[];
-  @ApiProperty({ description: '목록 인원(나 포함, 숨긴 사람 뺌) — 1명이면 "같이 할 사람을 초대하면 순위가 생겨요"' })
+  @ApiProperty({ description: '목록 인원(나 포함, 숨긴 사람 뺌) — 1명이면 앱은 지난주 나와 비교' })
   total: number;
 }

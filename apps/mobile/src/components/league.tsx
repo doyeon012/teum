@@ -6,7 +6,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { Card, Hero, Pressable, Text } from '@/components/ui';
 import { type Ranking } from '@/lib/api';
-import { dday, nextTarget, nobodyFilled, ratePct } from '@/lib/ranking';
+import { dday, gapPtMinutes, nextTarget, nobodyFilled, ratePct, vsLastWeek } from '@/lib/ranking';
+import { minutesKo } from '@/lib/time';
 import { space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 
@@ -47,14 +48,81 @@ function Change({ n }: { n: number | null | undefined }) {
   );
 }
 
-export function LeagueCard({ data, title, allHref }: { data: Ranking; title: string; allHref?: string }) {
+// 혼자일 때(같이 순위에 잡히는 사람이 나뿐) — '지난주 나'와 겨루기(11-13 도연 '그룹에 재미요소 어디 갔어?' 시안 7).
+// 링 = 이번 주 내 채움, 큰 숫자 = 지난주 같은 시각 대비 %p, 아래 두 줄(이번 주 · 지난주 이맘때).
+function SelfLeague({ data, lastRate }: { data: Ranking; lastRate: number }) {
   const c = usePalette();
   const [now] = useState(() => Date.now());
-  const top = data.items.slice(0, 3);
+  const me = data.me;
+  const p = (r: number) => Math.floor(r * 100 + 1e-9);
+  const diff = p(me.rate ?? 0) - p(lastRate);
+  const name = data.items.find((x) => x.isMe)?.nickname ?? '나';
+  const rows = [
+    { key: 'now', label: '이번 주', rate: me.rate ?? 0, mine: true },
+    { key: 'last', label: '지난주 이맘때', rate: lastRate, mine: false },
+  ];
+  return (
+    <Card style={styles.card}>
+      <Hero
+        ratio={me.rate ?? 0}
+        cap={`지난주 나와 · ${dday(data.weekStart, kstToday(now))}`}
+        big={diff === 0 ? '같음' : `${diff > 0 ? '+' : '−'}${Math.abs(diff)}%p`}
+        sub={`지난주 이맘때 ${ratePct(lastRate)}`}
+      />
+      <View>
+        {rows.map((x) => (
+          <View
+            key={x.key}
+            style={[styles.brow, x.mine ? { backgroundColor: soft(c.teum) } : { opacity: 0.6 }]}
+            accessible
+            accessibilityLabel={`${x.label} ${ratePct(x.rate)}`}
+          >
+            <Avatar name={name} size={30} />
+            <View style={styles.bn}>
+              <Text kind="row" numberOfLines={1}>
+                {x.label}
+              </Text>
+              <View style={[styles.bbar, { backgroundColor: c.soft }]}>
+                <View
+                  style={[
+                    styles.bfill,
+                    { width: `${x.rate * 100}%`, backgroundColor: c.teum, opacity: x.mine ? 1 : 0.5 },
+                  ]}
+                />
+              </View>
+            </View>
+            <Text kind="strong" num color={x.mine ? 'teum' : 'ink'} style={styles.bp}>
+              {ratePct(x.rate)}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+// all = 그룹 화면 — 상위 3명 대신 전원(11-13 시안 4)
+export function LeagueCard({
+  data,
+  title,
+  allHref,
+  all,
+}: {
+  data: Ranking;
+  title: string;
+  allHref?: string;
+  all?: boolean;
+}) {
+  const c = usePalette();
+  const [now] = useState(() => Date.now());
+  const top = all ? data.items : data.items.slice(0, 3);
   const next = nextTarget(data.items, data.me);
   const nobody = nobodyFilled(data.items); // 모두 1% 미만이면 순위 · 메달 대신 안내(#165)
   const me = data.me;
   const ranked = data.total >= 2 && !nobody && me.rank !== null;
+  const self = !me.resting && data.total < 2 ? vsLastWeek(me.filledMinutes, me.lastWeekSoFar) : null;
+  if (self) return <SelfLeague data={data} lastRate={self.lastRate} />;
+  const nextMin = next ? gapPtMinutes(next.gapPt, me.gapMinutes) : null;
   return (
     <Card style={styles.card}>
       {/* 머리 = 홈 · 이번 주 · 챌린지와 같은 Hero(11-12 도연 '네 탭 통일') — 링 = 내 채움, 큰 숫자 = 내 순위(혼자거나 순위 없으면 내 %) */}
@@ -68,7 +136,7 @@ export function LeagueCard({ data, title, allHref }: { data: Ranking; title: str
           me.resting
             ? '이번 주는 순위에서 빠져요'
             : next
-              ? `${next.rank}위 ${next.nickname}까지 ${next.gapPt}%p`
+              ? `${next.rank}위 ${next.nickname}까지 ${next.gapPt}%p${nextMin ? ` · 약 ${minutesKo(nextMin)}` : ''}`
               : ranked
                 ? `내 채움 ${ratePct(me.rate)}`
                 : nobody === 'none'
@@ -129,7 +197,7 @@ export function LeagueCard({ data, title, allHref }: { data: Ranking; title: str
               );
             })}
           </View>
-          {allHref ? (
+          {allHref && !all ? (
             <Pressable
               onPress={() => router.push(allHref as never)}
               accessibilityRole="button"

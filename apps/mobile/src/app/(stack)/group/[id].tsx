@@ -26,9 +26,8 @@ export default function GroupScreen() {
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
         <ScreenHeader title={group?.name ?? '그룹'} back={{ fallback: '/groups' }} />
-        {group && rank.data && group.members.length > 1 ? (
-          <LeagueCard data={rank.data} title={`${group.name} 이번 주 리그`} />
-        ) : null}
+        {/* 리그 — 2명 이상이면 전원 순위, 혼자면 '지난주 나'(LeagueCard 안에서 갈림, 11-13) */}
+        {group && rank.data ? <LeagueCard data={rank.data} title="이번 주 리그" all /> : null}
         {group ? (
           <GroupCard group={group} onChanged={groups.reload} />
         ) : (

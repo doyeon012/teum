@@ -44,3 +44,18 @@ export function nobodyFilled(items: { rate: number | null }[]): 'none' | 'under1
   if (!items.length || !items.every((x) => Math.floor((x.rate ?? 0) * 100 + 1e-9) === 0)) return null;
   return items.every((x) => !x.rate) ? 'none' : 'under1';
 }
+
+// 앞 사람까지 %p → 대략 시간(내 틈 기준, 10분 단위 올림). 틈 0 · 차이 0 이면 null(11-13 그룹 리그 '약 1시간 50분')
+export function gapPtMinutes(gapPt: number, gapMinutes: number): number | null {
+  if (gapPt <= 0 || gapMinutes <= 0) return null;
+  return Math.max(10, Math.ceil(((gapPt / 100) * gapMinutes) / 10) * 10);
+}
+
+// 지난주 나(11-13) — 이번 주 채운 분 − 지난주 같은 시각까지 채운 분. 지난주 값이 없으면 null
+export function vsLastWeek(
+  filledMinutes: number,
+  last: { filledMinutes: number; rate: number } | null | undefined,
+): { diffMinutes: number; lastRate: number } | null {
+  if (!last) return null;
+  return { diffMinutes: filledMinutes - last.filledMinutes, lastRate: last.rate };
+}
