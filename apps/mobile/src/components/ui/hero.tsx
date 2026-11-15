@@ -1,6 +1,6 @@
 // 탭 맨 위 카드 머리(11-12 도연 '무드 톤 통일 — 어딘 크고 어딘 작고') — 홈 지금 틈 · 이번 주 · 챌린지가 같은 모양.
 // 왼쪽 링 72(가운데 %) + 오른쪽 윗줄(강조색 작게) · 큰 숫자(display) · 아랫줄(회색).
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -14,6 +14,7 @@ import Animated, {
 import Svg, { Circle } from 'react-native-svg';
 
 import { Text } from './text';
+import { tickIn } from '@/lib/motion';
 import { space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 
@@ -120,6 +121,8 @@ export function Hero({
   tail?: string; // 큰 숫자 뒤 작은 회색 글자(' 남음' 같은)
   sub?: ReactNode;
 }) {
+  const reduced = useReducedMotion();
+  const [firstBig] = useState(big); // 처음 그린 숫자는 그대로(바뀐 뒤부터 움직임)
   return (
     <View style={styles.top}>
       <Ring ratio={ratio} pct={pct} pulseKey={pulseKey} />
@@ -127,15 +130,18 @@ export function Hero({
         <Text kind="sub" color="teum" style={styles.cap} accessibilityRole="header" numberOfLines={1}>
           {cap}
         </Text>
+        {/* 큰 숫자가 바뀌면(기록 · 분이 지남) 살짝 올라오며 바뀜(11-13). 처음 그릴 때는 그대로 */}
         {big ? (
-          <Text kind="display" num numberOfLines={1}>
-            {big}
-            {tail ? (
-              <Text kind="row" color="inkSub">
-                {tail}
-              </Text>
-            ) : null}
-          </Text>
+          <Animated.View key={big} style={reduced || big === firstBig ? null : tickIn}>
+            <Text kind="display" num numberOfLines={1}>
+              {big}
+              {tail ? (
+                <Text kind="row" color="inkSub">
+                  {tail}
+                </Text>
+              ) : null}
+            </Text>
+          </Animated.View>
         ) : null}
         {typeof sub === 'string' ? (
           <Text kind="sub" color="inkSub" num>

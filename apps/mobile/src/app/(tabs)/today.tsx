@@ -9,6 +9,7 @@ import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdjustSheet } from '@/components/adjust-sheet';
@@ -26,6 +27,7 @@ import { ApiError, getRankings } from '@/lib/api';
 import { LeagueTile, StreakTile, WeekTile } from '@/components/home-tiles';
 import { dayIndex } from '@/lib/week-view';
 import { successFeel, tapFeel } from '@/lib/haptics';
+import { riseIn } from '@/lib/motion';
 import {
   createRecord,
   deleteRecord,
@@ -76,6 +78,9 @@ export default function TodayScreen() {
   const nowRef = useTourTarget('now');
   const pickRef = useTourTarget('pick');
   const weekTileRef = useTourTarget('week'); // 둘러보기 '이번 주' — 탭에서 빠져 홈 카드로(11-12)
+  // 홈 칸이 처음 그려질 때 위에서부터 차례로(11-13 '심심해') — 탭은 계속 떠 있어서 앱을 열 때 한 번
+  const reduced = useReducedMotion();
+  const rise = (i: number) => (reduced ? undefined : riseIn(i));
   const [tourOn, setTourOn] = useState(false);
   const tourReady = !!me && !!today.data && !today.data.empty && today.data.challenges.length > 0;
   useFocusEffect(
@@ -442,14 +447,14 @@ export default function TodayScreen() {
           <HomeHead date={d.date} />
 
           {/* 1 지금 틈 — 주인공 */}
-          <View ref={nowRef} collapsable={false}>
+          <Animated.View ref={nowRef} collapsable={false} style={rise(0)}>
             <TodayNow
               pieces={d.todayPieces ?? []}
               todayGapMinutes={d.todayGapMinutes ?? 0}
               now={nowPiece}
               pulseKey={cheer}
             />
-          </View>
+          </Animated.View>
 
           {/* 켜진 타이머 — 아래 기록 바가 없어져서(11-12) 지금 틈 카드 바로 밑에 한 줄 */}
           {d.timer ? (
@@ -470,7 +475,7 @@ export default function TodayScreen() {
 
           {/* 2 작은 카드 두 칸(11-12 도연 시안 A — 애플 피트니스 '요약') — [이번 주] [친구 리그 또는 연속]. 누르면 그 탭 */}
           {d.weekFilledMinutes && d.weekGapMinutes !== null ? (
-            <View ref={weekTileRef} collapsable={false} style={styles.tiles}>
+            <Animated.View ref={weekTileRef} collapsable={false} style={[styles.tiles, rise(1)]}>
               <WeekTile
                 filled={d.weekFilledMinutes}
                 gapMinutes={d.weekGapMinutes}
@@ -482,11 +487,11 @@ export default function TodayScreen() {
               ) : (
                 <StreakTile weeks={d.streakWeeks} onPress={() => router.navigate('/week')} />
               )}
-            </View>
+            </Animated.View>
           ) : null}
 
           {/* 3 이번 주 챌린지 — 제목은 카드 안 머리(시안 A). 진행 중 4줄, 지금 틈에 맞는 것 먼저 · 다 채운 건 빼고. 줄 오른쪽 +15분 = 바로 기록, 줄 누르면 기록 시트 */}
-          <View ref={pickRef} collapsable={false}>
+          <Animated.View ref={pickRef} collapsable={false} style={rise(2)}>
             <HomeNowList
               picks={picks}
               quick={quickValues[0]}
@@ -508,7 +513,7 @@ export default function TodayScreen() {
               onAdd={(ch) => void record(isCountCh(ch) ? { qty: 1 } : { minutes: quickValues[0] }, ch)}
               onOpen={setOpenCh}
             />
-          </View>
+          </Animated.View>
 
           {/* 3 오늘 기록 — 최근 3줄(줄 누르면 10번), 넘치면 '전체 ›' 시트. 제목은 '지금 하기 좋은 것'처럼 카드 밖.
               기록이 없으면 칸째 숨김(11-12 도연 '없어서 없어 보여') */}

@@ -1,10 +1,12 @@
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, Loading, Pressable, ScreenHeader, Text } from '@/components/ui';
 import { ApiError, createCategory, getCategories, patchCategory, type TopCategory } from '@/lib/api';
+import { EASE_OUT_CSS } from '@/lib/motion';
 import { radius, space } from '@/lib/theme';
 import { useApi } from '@/lib/use-api';
 import { useLeaveGuard } from '@/lib/use-leave-guard';
@@ -172,9 +174,17 @@ function TopRow({
             {count}
           </Text>
         ) : null}
-        <Text kind="sub" color="inkSub" style={[styles.chev, open && styles.chevOpen]} aria-hidden>
-          ›
-        </Text>
+        {/* 펼치면 › 가 160ms 동안 아래로 돈다(11-13) */}
+        <Animated.View style={{
+            transform: [{ rotate: open ? '90deg' : '0deg' }],
+            transitionProperty: 'transform',
+            transitionDuration: 160,
+            transitionTimingFunction: EASE_OUT_CSS,
+          }} aria-hidden>
+          <Text kind="sub" color="inkSub" style={styles.chev}>
+            ›
+          </Text>
+        </Animated.View>
       </Pressable>
 
       {open ? (
@@ -316,7 +326,6 @@ const styles = StyleSheet.create({
   top: { paddingVertical: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 50 },
   chev: { width: 16, textAlign: 'center', fontSize: 18 },
-  chevOpen: { transform: [{ rotate: '90deg' }] },
   tag: { borderRadius: 6, paddingHorizontal: 6 },
   subRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 42 },
   dot: { width: 5, height: 5, borderRadius: 3 },
