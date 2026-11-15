@@ -3,9 +3,11 @@
 // 고르는 규칙은 lib/home-picks.ts. 다 채우면 빈 칸 대신 한 줄.
 import { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { Card, IconTile, Pressable, Text } from '@/components/ui';
 import { iconFor } from '@/lib/challenge-icon';
+import { useFillMotion } from '@/lib/motion';
 import { minutesKo } from '@/lib/time';
 import { bundleKo } from '@/lib/today-gaps';
 import { radius, space } from '@/lib/theme';
@@ -34,6 +36,7 @@ export function HomeNowList({
   onOpen: (ch: TodayChallenge) => void;
 }) {
   const c = usePalette();
+  const fill = useFillMotion();
   // 그룹 이름은 같은 이름 챌린지가 둘 이상일 때만(구분용, #163). '횟수' 태그는 뺌 — 오른쪽 '2회 / 5회' · '+1회'로 보임(11-12 도연 '그룹 이름이야 횟수야?')
   const dup = new Set(picks.map((p) => p.name).filter((n, i, a) => a.indexOf(n) !== i));
   return (
@@ -86,7 +89,7 @@ export function HomeNowList({
                 </View>
                 {ch.target ? (
                   <View style={[styles.track, { backgroundColor: c.soft }]}>
-                    <View style={[styles.fill, { width: `${ratio * 100}%`, backgroundColor: c.teum }]} />
+                    <Animated.View style={[styles.fill, { width: `${ratio * 100}%`, backgroundColor: c.teum }, fill]} />
                   </View>
                 ) : null}
               </Pressable>
