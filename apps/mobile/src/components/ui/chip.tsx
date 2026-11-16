@@ -35,6 +35,7 @@ export function Chip({
       accessibilityRole="checkbox"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: !!on, disabled: !!(disabled || fixed) }}
+      aria-checked={!!on} // 웹은 accessibilityState.checked 를 안 내보낸다(11-16 QA — 켜진 칩이 스크린 리더에 안 읽힘)
       style={[
         styles.chip,
         small && styles.small,
