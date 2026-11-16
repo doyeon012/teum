@@ -30,7 +30,7 @@ export function Chip({
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={small ? 8 : 5}
+      hitSlop={small ? 8 : 6}
       disabled={disabled || fixed}
       accessibilityRole="checkbox"
       accessibilityLabel={accessibilityLabel}

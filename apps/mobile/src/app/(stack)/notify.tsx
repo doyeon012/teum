@@ -167,6 +167,7 @@ export default function NotifyScreen() {
                       <Pressable
                         onPress={() => void save(p, { hour: stepHour(p.hour as number, -1) })}
                         disabled={busy === p.kind}
+                        hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
                         accessibilityRole="button"
                         accessibilityLabel={`${t?.title} 한 시간 앞으로`}
                         style={[styles.step, { backgroundColor: c.soft }]}
@@ -178,6 +179,7 @@ export default function NotifyScreen() {
                       <Pressable
                         onPress={() => void save(p, { hour: stepHour(p.hour as number, 1) })}
                         disabled={busy === p.kind}
+                        hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
                         accessibilityRole="button"
                         accessibilityLabel={`${t?.title} 한 시간 뒤로`}
                         style={[styles.step, { backgroundColor: c.soft }]}

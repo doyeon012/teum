@@ -633,6 +633,7 @@ function Stepper({
       onPress={fn}
       accessibilityRole="button"
       accessibilityLabel={`${label} ${a11y}`}
+      hitSlop={2}
       style={[styles.btn, { backgroundColor: c.soft }]}
     >
       <Text kind="strong" color="accent">

@@ -509,7 +509,7 @@ export default function TodayScreen() {
                   <Text kind="strong" style={styles.grow} accessibilityRole="header">
                     이번 주 챌린지
                   </Text>
-                  <Pressable onPress={() => router.navigate('/challenges')} accessibilityRole="button" hitSlop={8}>
+                  <Pressable onPress={() => router.navigate('/challenges')} accessibilityRole="button" hitSlop={13}>
                     <Text kind="sub" color="inkSub">
                       {`전체 ${shown.length} ›`}
                     </Text>
@@ -532,7 +532,7 @@ export default function TodayScreen() {
                   오늘 기록
                 </Text>
                 {todayRecs.length > 3 ? (
-                  <Pressable onPress={() => setTodayOpen(true)} accessibilityRole="button" hitSlop={8}>
+                  <Pressable onPress={() => setTodayOpen(true)} accessibilityRole="button" hitSlop={13}>
                     <Text kind="sub" color="inkSub" num>
                       {`${minutesKo(todayMin)} · 전체 ${todayRecs.length} ›`}
                     </Text>
@@ -553,13 +553,14 @@ export default function TodayScreen() {
           {notice ? (
             <Pressable
               onPress={notice.go}
+              hitSlop={{ top: 2, bottom: 2 }}
               accessibilityRole="button"
               style={[styles.notice, { backgroundColor: soft(c.teum) }]}
             >
-              <Text kind="sub" color="teum" style={[styles.grow, styles.bold]}>
+              <Text kind="sub" style={[styles.grow, styles.bold]}>
                 {notice.text}
               </Text>
-              <Text kind="xs" color="teum">
+              <Text kind="xs">
                 {notice.tail}
               </Text>
             </Pressable>
@@ -827,7 +828,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.s,
     paddingHorizontal: space.m,
   },
-  offN: { fontSize: 11, fontWeight: '700' },
+  offN: { fontSize: 12, fontWeight: '700' },
   secHead: { flexDirection: 'row', alignItems: 'baseline', marginTop: space.xs },
   tiles: { flexDirection: 'row', gap: space.m },
   cardHead: { flexDirection: 'row', alignItems: 'baseline', paddingTop: space.m, paddingBottom: space.xs },

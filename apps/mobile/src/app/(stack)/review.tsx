@@ -174,7 +174,7 @@ export default function ReviewScreen() {
             {streak ? <ListRow title="연속" right={streak} /> : null}
             {!d.firstWeek && d.monthCategories.length ? (
               <View style={[styles.textRow, { borderTopColor: c.line }]}>
-                <Text kind="body">이번 달</Text>
+                <Text kind="body2">이번 달</Text>
                 <Text kind="sub" color="inkSub" num>
                   {d.monthCategories.map((x) => `${x.name} ${minutesKo(x.minutes)}`).join(' · ')}
                 </Text>

@@ -38,6 +38,11 @@ export function HomeNowList({
   const c = usePalette();
   const fill = useFillMotion();
   // 그룹 이름은 같은 이름 챌린지가 둘 이상일 때만(구분용, #163). '횟수' 태그는 뺌 — 오른쪽 '2회 / 5회' · '+1회'로 보임(11-12 도연 '그룹 이름이야 횟수야?')
+  // 진한 버튼은 하나만(11-16 검수 — 검정 넷이 나란히라 어디를 누를지 흐렸음): 지금 틈에 맞는 첫 줄, 없으면 맨 위
+  const lead = Math.max(
+    0,
+    picks.findIndex((p) => (p.whenHint ?? null) !== null && p.whenHint === nowBundle),
+  );
   const dup = new Set(picks.map((p) => p.name).filter((n, i, a) => a.indexOf(n) !== i));
   return (
     <Card style={styles.card}>
@@ -63,6 +68,7 @@ export function HomeNowList({
               <IconTile icon={iconFor(ch.name)} size={30} />
               <Pressable
                 onPress={() => onOpen(ch)}
+                hitSlop={{ top: 13, bottom: 13 }}
                 accessibilityRole="button"
                 accessibilityLabel={`${ch.name} ${ch.target ? `${fmt(ch.progress)} / ${fmt(ch.target)}` : fmt(ch.progress)}, 기록하기`}
                 style={styles.main}
@@ -84,7 +90,7 @@ export function HomeNowList({
                     </View>
                   ) : null}
                   <Text kind="xs" color="inkSub" num style={styles.pv}>
-                    {ch.target ? `${fmt(ch.progress)} / ${fmt(ch.target)}` : `${fmt(ch.progress)} · 목표 없음`}
+                    {ch.target ? `${fmt(ch.progress)} / ${fmt(ch.target)}` : fmt(ch.progress)}
                   </Text>
                 </View>
                 {ch.target ? (
@@ -99,9 +105,9 @@ export function HomeNowList({
                 hitSlop={{ top: 9, bottom: 9, left: 2, right: 2 }}
                 accessibilityRole="button"
                 accessibilityLabel={`${ch.name} ${count ? '1회' : `${quick}분`} 기록`}
-                style={[styles.plus, { backgroundColor: c.accent, opacity: busy ? 0.5 : 1 }]}
+                style={[styles.plus, { backgroundColor: i === lead ? c.accent : c.soft, opacity: busy ? 0.5 : 1 }]}
               >
-                <Text kind="xs" color="onAccent" style={styles.plusText} num>
+                <Text kind="xs" color={i === lead ? 'onAccent' : 'ink'} style={styles.plusText} num>
                   {plus}
                 </Text>
               </Pressable>
@@ -124,7 +130,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
   name: { flexShrink: 1 },
   tag: { borderRadius: 5, paddingHorizontal: 5 },
-  tagText: { fontSize: 11, lineHeight: 16, fontWeight: '600' },
+  tagText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   pv: { marginLeft: 'auto' },
   track: { height: 3, borderRadius: 2, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 2 },

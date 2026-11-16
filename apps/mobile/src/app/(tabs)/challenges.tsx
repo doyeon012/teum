@@ -243,6 +243,7 @@ export default function ChallengesScreen() {
               ).map(([k, label, n]) => (
                 <Pressable
                   key={k}
+                  hitSlop={{ top: 4, bottom: 4 }}
                   onPress={() => {
                     setTab(k);
                     setQ('');

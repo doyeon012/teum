@@ -14,12 +14,12 @@ export function LegalLinks({ signup }: { signup?: boolean }) {
         </Text>
       ) : null}
       <View style={styles.row}>
-        <Pressable onPress={() => router.push('/terms')} accessibilityRole="link" hitSlop={10}>
+        <Pressable onPress={() => router.push('/terms')} accessibilityRole="link" hitSlop={14}>
           <Text kind="xs" color="inkSub" style={styles.link}>
             이용약관
           </Text>
         </Pressable>
-        <Pressable onPress={() => router.push('/privacy')} accessibilityRole="link" hitSlop={10}>
+        <Pressable onPress={() => router.push('/privacy')} accessibilityRole="link" hitSlop={14}>
           <Text kind="xs" color="inkSub" style={styles.link}>
             개인정보처리방침
           </Text>

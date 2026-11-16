@@ -158,7 +158,7 @@ export function LeagueTile({
 export function StreakTile({ weeks }: { weeks: number }) {
   const c = usePalette();
   return (
-    <Tile title="연속" big={`${weeks}주`} teum={weeks > 0} sub="기록한 주" label={`연속 ${weeks}주`}>
+    <Tile title="연속" big={`${weeks}주`} sub="기록한 주" label={`연속 ${weeks}주`}>
       <View style={styles.streak}>
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <View key={i} style={[styles.sDot, { backgroundColor: i < weeks ? c.teum : c.soft }]} />

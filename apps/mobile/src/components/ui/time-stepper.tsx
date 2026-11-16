@@ -20,6 +20,7 @@ export function TimeStepper({ label, value, onChange, hint, minuteStep = 10 }: P
   const btn = (text: string, d: number, a11y: string) => (
     <Pressable
       onPress={() => step(d)}
+      hitSlop={2}
       accessibilityRole="button"
       accessibilityLabel={`${label} ${a11y}`}
       style={[styles.btn, { backgroundColor: c.soft }]}
