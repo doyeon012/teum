@@ -31,7 +31,7 @@ export class NotificationsController {
   })
   async setPrefs(@Req() req: AuthedRequest, @Body() body: PutNotificationPrefsDto): Promise<NotificationPrefsDto> {
     if (new Set(body.prefs.map((p) => p.kind)).size !== body.prefs.length)
-      throw apiError('VALIDATION', '같은 알림이 두 번 있어요');
+      throw apiError('VALIDATION', '알림 중복');
     await this.notifications.setPrefs(req.user.id, body.prefs);
     return this.notifications.prefsOf(req.user.id);
   }
@@ -49,7 +49,7 @@ export class NotificationsController {
   @ApiQuery({ name: 'token', required: true })
   @ApiNoContentResponse({ description: '이 기기 구독 삭제(로그아웃·끄기). 내 구독일 때만 — 아니면 404' })
   async unsubscribe(@Req() req: AuthedRequest, @Query('token') token?: string): Promise<void> {
-    if (!token) throw apiError('VALIDATION', 'token 이 필요해요');
+    if (!token) throw apiError('VALIDATION', 'token 이 필요');
     if (!(await this.notifications.unsubscribe(req.user.id, token))) throw apiError('NOT_FOUND');
   }
 

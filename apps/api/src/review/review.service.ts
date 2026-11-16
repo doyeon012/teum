@@ -38,7 +38,7 @@ export class ReviewService {
   ) {}
 
   async get(me: Requester, weekStart: string, now = new Date()): Promise<ReviewDto> {
-    if (weekStart > kstWeekStart(now)) throw apiError('VALIDATION', '아직 오지 않은 주예요');
+    if (weekStart > kstWeekStart(now)) throw apiError('VALIDATION', '아직 오지 않은 주');
     const weekEnd = addDays(weekStart, 6);
     const deadline = deadlineOf(weekEnd);
     const month = periodForWeek('month', weekStart);
@@ -217,7 +217,7 @@ export class ReviewService {
     now = new Date(),
   ): Promise<ReviewDto> {
     if (!canSubmitWeek(weekStart, now))
-      throw apiError('VALIDATION', '회고는 일요일부터 이번 주, 그 뒤엔 지난주만 끝낼 수 있어요');
+      throw apiError('VALIDATION', '회고는 일요일부터 이번 주, 그 뒤엔 지난주만 끝낼 수 있음');
     await this.challenges.decideOutcomes(me, weekStart, choices);
     await this.weeks.markReviewed(me.id, weekStart, now);
     return this.get(me, weekStart, now);

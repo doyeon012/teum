@@ -62,7 +62,7 @@ export default function ReviewScreen() {
       );
       router.replace('/week');
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '회고를 저장하지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '회고 저장 실패');
     } finally {
       setBusy(false);
     }
@@ -86,9 +86,7 @@ export default function ReviewScreen() {
 
         {/* 1 챌린지에 쓴 시간('의도대로 쓴 시간'은 처음 보는 말이라 #165 2차) · 기록 안 된 시간(첫 주는 뺌) — 이 화면에서 하나만 크게 */}
         <Card>
-          {d.isRest ? (
-            <Text kind="strong">쉬어간 주 · 연속 유지</Text>
-          ) : null}
+          {d.isRest ? <Text kind="strong">쉬어간 주 · 연속 유지</Text> : null}
           <View>
             <Text kind="sub" color="inkSub">
               챌린지에 쓴 시간
@@ -99,7 +97,7 @@ export default function ReviewScreen() {
           </View>
           {!d.firstWeek && d.unrecordedMinutes !== null ? (
             <Text kind="sub" color="inkSub" num>
-              틈 {minutesKo(d.gapMinutes ?? 0)} 중 기록 안 된 시간 {minutesKo(d.unrecordedMinutes)}
+              기록 안 된 틈 {minutesKo(d.unrecordedMinutes)}
             </Text>
           ) : null}
           {d.advice ? <Text kind="sub">{d.advice}</Text> : null}
@@ -107,83 +105,93 @@ export default function ReviewScreen() {
 
         {/* 2 카테고리 막대 — 채운 틈 색 한 색, 이름 글자를 붙인다(UI방향) */}
         {!d.firstWeek && d.categories.length ? (
-          <Section title="어디에 썼나">
-            {d.categories.map((cat, i) => (
-              <View
-                key={cat.id ?? 'none'}
-                style={[styles.catRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
-                accessible
-                accessibilityLabel={`${cat.name} ${minutesKo(cat.minutes)}`}
-              >
-                <View style={styles.catHead}>
-                  <Text kind="strong" numberOfLines={1} style={styles.grow}>
-                    {cat.name}
-                  </Text>
-                  <Text kind="sub" color="inkSub" num>
-                    {minutesKo(cat.minutes)}
-                  </Text>
+          <Card>
+            <Section big title="어디에 썼나">
+              {d.categories.map((cat, i) => (
+                <View
+                  key={cat.id ?? 'none'}
+                  style={[styles.catRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
+                  accessible
+                  accessibilityLabel={`${cat.name} ${minutesKo(cat.minutes)}`}
+                >
+                  <View style={styles.catHead}>
+                    <Text kind="body" numberOfLines={1} style={styles.grow}>
+                      {cat.name}
+                    </Text>
+                    <Text kind="sub" color="inkSub" num>
+                      {minutesKo(cat.minutes)}
+                    </Text>
+                  </View>
+                  <ProgressBar ratio={cat.minutes / maxCat} />
                 </View>
-                <ProgressBar ratio={cat.minutes / maxCat} />
-              </View>
-            ))}
-          </Section>
+              ))}
+            </Section>
+          </Card>
         ) : null}
 
         {/* 3 챌린지 결과 — 주 챌린지는 다음 주로 / 여기까지, 달 챌린지는 진행만(월 회고 ④) */}
         {weekChallenges.length || monthChallenges.length ? (
-          <Section title="챌린지">
-            {weekChallenges.map((ch, i) => (
-              <ResultRow key={ch.id} ch={ch} first={i === 0} />
-            ))}
-            {monthChallenges.map((ch, i) => (
-              <ResultRow key={ch.id} ch={ch} first={i === 0 && !weekChallenges.length} />
-            ))}
-          </Section>
+          <Card>
+            <Section big title="챌린지">
+              {weekChallenges.map((ch, i) => (
+                <ResultRow key={ch.id} ch={ch} first={i === 0} />
+              ))}
+              {monthChallenges.map((ch, i) => (
+                <ResultRow key={ch.id} ch={ch} first={i === 0 && !weekChallenges.length} />
+              ))}
+            </Section>
+          </Card>
         ) : null}
 
         {/* 4 다음 주에도 — 줄마다 붙던 '다음 주로' 상자 대신 칩 한 줄(11-12 도연 '이 박스가 이상해'). 켠 것 = 이어가기, 끈 것 = 여기까지 */}
         {weekChallenges.some((ch) => ch.choosable) ? (
-          <Section title="다음 주에도">
-            <View style={styles.chips}>
-              {weekChallenges
-                .filter((ch) => ch.choosable)
-                .map((ch) => (
-                  <Chip
-                    key={ch.id}
-                    small
-                    label={ch.name}
-                    on={choices[ch.id] === 'carry'}
-                    onPress={() =>
-                      setPicked((cur) => ({ ...cur, [ch.id]: choices[ch.id] === 'carry' ? 'stop' : 'carry' }))
-                    }
-                    accessibilityLabel={`${ch.name} 다음 주에도 ${choices[ch.id] === 'carry' ? '켜짐' : '꺼짐'}`}
-                  />
-                ))}
-            </View>
-          </Section>
+          <Card>
+            <Section big title="다음 주에도">
+              <View style={styles.chips}>
+                {weekChallenges
+                  .filter((ch) => ch.choosable)
+                  .map((ch) => (
+                    <Chip
+                      key={ch.id}
+                      small
+                      label={ch.name}
+                      on={choices[ch.id] === 'carry'}
+                      onPress={() =>
+                        setPicked((cur) => ({ ...cur, [ch.id]: choices[ch.id] === 'carry' ? 'stop' : 'carry' }))
+                      }
+                      accessibilityLabel={`${ch.name} 다음 주에도 ${choices[ch.id] === 'carry' ? '켜짐' : '꺼짐'}`}
+                    />
+                  ))}
+              </View>
+            </Section>
+          </Card>
         ) : null}
 
         {/* 5 쌓인 것 · 연속 */}
-        <Section title="쌓인 것">
-          <ListRow first title="올해 해본 챌린지" right={`${d.yearChallenges}개`} />
-          {streak ? <ListRow title="연속" right={streak} /> : null}
-          {!d.firstWeek && d.monthCategories.length ? (
-            <View style={[styles.textRow, { borderTopColor: c.line }]}>
-              <Text kind="strong">이번 달</Text>
-              <Text kind="sub" color="inkSub" num>
-                {d.monthCategories.map((x) => `${x.name} ${minutesKo(x.minutes)}`).join(' · ')}
-              </Text>
-            </View>
-          ) : null}
-        </Section>
+        <Card>
+          <Section big title="쌓인 것">
+            <ListRow first title="올해 해본 챌린지" right={`${d.yearChallenges}개`} />
+            {streak ? <ListRow title="연속" right={streak} /> : null}
+            {!d.firstWeek && d.monthCategories.length ? (
+              <View style={[styles.textRow, { borderTopColor: c.line }]}>
+                <Text kind="body">이번 달</Text>
+                <Text kind="sub" color="inkSub" num>
+                  {d.monthCategories.map((x) => `${x.name} ${minutesKo(x.minutes)}`).join(' · ')}
+                </Text>
+              </View>
+            ) : null}
+          </Section>
+        </Card>
 
         {/* 팀 결과(#43) — 이겼든 졌든 '같이 ○% 채웠어요' */}
         {d.battle ? (
-          <Section title="팀 대결">
-            <Text kind="strong" num style={styles.line}>
-              {battleLine(d.battle, '우리 팀')}
-            </Text>
-          </Section>
+          <Card>
+            <Section big title="팀 대결">
+              <Text kind="strong" num style={styles.line}>
+                {battleLine(d.battle, '우리 팀')}
+              </Text>
+            </Section>
+          </Card>
         ) : null}
 
         {/* 월 마지막 주(다음 주 목요일이 다른 달)면 월 회고 + 다음 달 목표(17번, #37) */}
@@ -220,7 +228,7 @@ function ResultRow({ ch, first }: { ch: ReviewChallenge; first?: boolean }) {
   return (
     <View style={[styles.result, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
       <View style={styles.catHead}>
-        <Text kind="strong" numberOfLines={1} style={styles.grow}>
+        <Text kind="body" numberOfLines={1} style={styles.grow}>
           {ch.name}
           {/* 끝낸 챌린지 — 같은 이름 새 챌린지와 나란히 나와도 구분되게 이름 옆에(#165 2차) */}
           {ch.archived ? (

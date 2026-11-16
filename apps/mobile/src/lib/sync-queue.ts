@@ -46,7 +46,13 @@ export function enqueueCreate(q: QueueItem[], item: QueueItem): QueueItem[] {
   return [...q, item];
 }
 
-export function enqueueUpdate(q: QueueItem[], t: Target, baseRev: number, f: QueueFields, clientEventId: string): QueueItem[] {
+export function enqueueUpdate(
+  q: QueueItem[],
+  t: Target,
+  baseRev: number,
+  f: QueueFields,
+  clientEventId: string,
+): QueueItem[] {
   if ('clientEventId' in t) {
     const i = q.findIndex((it) => it.op === 'create' && it.clientEventId === t.clientEventId && !it.sent);
     if (i >= 0) return q.map((it, k) => (k === i ? mergeFields(it, f) : it)); // 아직 안 보낸 create 는 그 자체를 최종본으로
@@ -119,13 +125,27 @@ export type ProgressCard = {
 };
 
 // inFlight = 지금 올라가는 중(서버 /today 에 이미 들어갔을 수 있어 두 번 세지 않게). 지우기가 붙은 create 도 뺀다(되돌린 기록)
-export function withPending<C extends ProgressCard>(cards: C[], q: QueueItem[], inFlight: Set<string> = new Set()): C[] {
-  const deleted = new Set(q.filter((it) => it.op === 'delete' && it.targetClientEventId).map((it) => it.targetClientEventId));
+export function withPending<C extends ProgressCard>(
+  cards: C[],
+  q: QueueItem[],
+  inFlight: Set<string> = new Set(),
+): C[] {
+  const deleted = new Set(
+    q.filter((it) => it.op === 'delete' && it.targetClientEventId).map((it) => it.targetClientEventId),
+  );
   return cards.map((c) => {
     let add = 0;
     for (const it of q) {
-      if (it.op !== 'create' || it.challengeId !== c.id || inFlight.has(it.clientEventId) || deleted.has(it.clientEventId)) continue;
-      const minutes = it.minutes ?? (it.startedAt && it.endedAt ? (Date.parse(it.endedAt) - Date.parse(it.startedAt)) / 60_000 : c.estimateMinutes);
+      if (
+        it.op !== 'create' ||
+        it.challengeId !== c.id ||
+        inFlight.has(it.clientEventId) ||
+        deleted.has(it.clientEventId)
+      )
+        continue;
+      const minutes =
+        it.minutes ??
+        (it.startedAt && it.endedAt ? (Date.parse(it.endedAt) - Date.parse(it.startedAt)) / 60_000 : c.estimateMinutes);
       if (c.measure === 'time' && !c.isHabit) add += minutes;
       else if (c.measure === 'count_min') add += minutes >= (c.minSessionMinutes ?? 0) ? (it.qty ?? 1) : 0;
       else add += it.qty ?? 1;
@@ -142,11 +162,17 @@ export function timerAfterQueue<T extends { id: string }>(timer: T | null, q: Qu
 
 // ⏳ 에 보일 수: 올라가는 중인 것은 빼고(온라인에서 누를 때마다 깜빡이지 않게), 되돌린 create 와 그 delete 는 둘 다 뺀다
 export function pendingCount(q: QueueItem[], inFlight: Set<string> = new Set()): number {
-  const deleted = new Set(q.filter((it) => it.op === 'delete' && it.targetClientEventId).map((it) => it.targetClientEventId));
+  const deleted = new Set(
+    q.filter((it) => it.op === 'delete' && it.targetClientEventId).map((it) => it.targetClientEventId),
+  );
   return q.filter(
     (it) =>
       !inFlight.has(it.clientEventId) &&
       !deleted.has(it.clientEventId) &&
-      !(it.op === 'delete' && it.targetClientEventId && q.some((c) => c.op === 'create' && c.clientEventId === it.targetClientEventId)),
+      !(
+        it.op === 'delete' &&
+        it.targetClientEventId &&
+        q.some((c) => c.op === 'create' && c.clientEventId === it.targetClientEventId)
+      ),
   ).length;
 }

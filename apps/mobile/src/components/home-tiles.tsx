@@ -28,35 +28,44 @@ function Tile({
   teum?: boolean;
   sub: string;
   label: string;
-  onPress: () => void;
+  onPress?: () => void; // 없으면 누르지 못하는 칸(› 없음)
   children?: React.ReactNode;
 }) {
   const c = usePalette();
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.tileWrap}>
-      <Card style={[styles.tile, glow ? { backgroundColor: `${c.teum}26` } : null]}>
-        <View style={styles.head}>
-          <Text kind="strong" style={styles.grow} numberOfLines={1}>
-            {title}
-          </Text>
+  const card = (
+    <Card style={[styles.tile, glow ? { backgroundColor: `${c.teum}26` } : null]}>
+      <View style={styles.head}>
+        <Text kind="strong" style={styles.grow} numberOfLines={1}>
+          {title}
+        </Text>
+        {onPress ? (
           <Text kind="sub" color="inkSub" aria-hidden>
             ›
           </Text>
-        </View>
-        <Text kind="title2" color={teum ? 'teum' : 'ink'} num numberOfLines={1} style={styles.big}>
-          {big}
-          {bigTail ? (
-            <Text kind="sub" color="inkSub" num>
-              {bigTail}
-            </Text>
-          ) : null}
-        </Text>
-        <Text kind="xs" color="inkSub" num numberOfLines={1}>
-          {sub}
-        </Text>
-        <View style={styles.pic}>{children}</View>
-      </Card>
+        ) : null}
+      </View>
+      <Text kind="title2" color={teum ? 'teum' : 'ink'} num numberOfLines={1} style={styles.big}>
+        {big}
+        {bigTail ? (
+          <Text kind="sub" color="inkSub" num>
+            {bigTail}
+          </Text>
+        ) : null}
+      </Text>
+      <Text kind="xs" color="inkSub" num numberOfLines={1}>
+        {sub}
+      </Text>
+      <View style={styles.pic}>{children}</View>
+    </Card>
+  );
+  return onPress ? (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.tileWrap}>
+      {card}
     </Pressable>
+  ) : (
+    <View accessible accessibilityLabel={label} style={styles.tileWrap}>
+      {card}
+    </View>
   );
 }
 
@@ -145,18 +154,11 @@ export function LeagueTile({
   );
 }
 
-// 연속 — 리그를 못 보여 줄 때 그 칸(N주 연속 · 점 N개, 최대 6)
-export function StreakTile({ weeks, onPress }: { weeks: number; onPress: () => void }) {
+// 연속 — 리그를 못 보여 줄 때 그 칸(N주 연속 · 점 N개, 최대 6). 누르지 못함 — 들어가면 이번 주와 같은 화면이라(11-16 도연)
+export function StreakTile({ weeks }: { weeks: number }) {
   const c = usePalette();
   return (
-    <Tile
-      title="연속"
-      big={`${weeks}주`}
-      teum={weeks > 0}
-      sub={weeks > 0 ? '쉬지 않고 기록한 주' : '이번 주 기록하면 1주'}
-      label={`연속 ${weeks}주`}
-      onPress={onPress}
-    >
+    <Tile title="연속" big={`${weeks}주`} teum={weeks > 0} sub="기록한 주" label={`연속 ${weeks}주`}>
       <View style={styles.streak}>
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <View key={i} style={[styles.sDot, { backgroundColor: i < weeks ? c.teum : c.soft }]} />

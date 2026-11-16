@@ -47,7 +47,7 @@ export function LoginIntro() {
         비는 시간에 하고 싶은 걸
       </Text>
 
-      <Step n={1} title="시간표를 한 번 넣어요" sub="근무 · 수업 · 잠">
+      <Step n={1} title="시간표 입력" sub="근무 · 수업 · 잠">
         <View style={styles.grid} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {[0, 1, 2, 3, 4, 5, 6].map((d) => (
             <View key={d} style={[styles.gcol, { backgroundColor: c.soft }]}>
@@ -57,7 +57,7 @@ export function LoginIntro() {
         </View>
       </Step>
 
-      <Step n={2} title="이번 주 틈이 보여요" sub="요일마다 비는 시간 · 예시 직장인 한 주 37시간">
+      <Step n={2} title="이번 주 틈 확인" sub="요일마다 비는 시간 · 예시 직장인 한 주 37시간">
         <View style={styles.strip} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {STRIP.map((r) => (
             <View key={r.d} style={styles.srow}>
@@ -101,7 +101,7 @@ export function LoginIntro() {
         </View>
       </Step>
 
-      <Step n={3} title="틈에 채워요" sub="목표를 정하고 +15분으로 기록" last>
+      <Step n={3} title="틈에 기록" sub="목표를 정하고 +15분으로 기록" last>
         <View style={styles.rec} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Text kind="row" style={styles.grow}>
             독서

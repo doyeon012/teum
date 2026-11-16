@@ -7,23 +7,15 @@ import { Dialog } from '@/components/ui';
 type Options = {
   dirty: boolean; // 고친 게 있나 — 없으면 아무것도 안 묻는다
   onSave?: () => Promise<boolean>; // 성공하면 true. 없으면 '저장하고 나가기' 버튼이 없다
-  saveLabel?: string; // 기본 '저장하고 나가기' (문의는 '보내고 나가기')
+  saveLabel?: string; // 기본 '저장' (문의는 '보내기')
   canSave?: boolean; // 이름이 비었으면 저장 버튼을 끈다
-  title?: string; // 기본 '고친 내용을 저장할까요?'
-  dropLabel?: string; // 기본 '저장 안 하고 나가기'
+  title?: string; // 기본 '저장할까요?'
 };
 
-// 고치다 나갈 때 '고친 내용을 저장할까요?'(#145, 시안 v2 기본 화면).
+// 고치다 나갈 때 '저장할까요?'(#145) — 버튼 저장 · 나가기 · 취소, 설명 줄 없음(11-16 도연 'AI 톤').
 // 뒤로 가기·스와이프·router.back 모두 usePreventRemove 가 잡는다. 웹은 새로고침·탭 닫기도 beforeunload 로 브라우저가 묻는다.
 // 저장 성공·끝내기처럼 '나가도 되는' 이동은 allow(() => router.replace(...)) 로 — 막는 걸 풀고 다음 렌더에 이동한다.
-export function useLeaveGuard({
-  dirty,
-  onSave,
-  saveLabel = '저장하고 나가기',
-  canSave = true,
-  title = '고친 내용을 저장할까요?',
-  dropLabel = '저장 안 하고 나가기',
-}: Options) {
+export function useLeaveGuard({ dirty, onSave, saveLabel = '저장', canSave = true, title = '저장할까요?' }: Options) {
   const navigation = useNavigation();
   const [pending, setPending] = useState<(() => void) | null>(null);
   const [bypass, setBypass] = useState(false);
@@ -35,7 +27,8 @@ export function useLeaveGuard({
   // 아무 일도 안 일어난다(뒤로 갈 곳 없이 연 화면, 11-09 ego-lite) — 그땐 실린 경로로 다시 replace
   const replay = useCallback(
     (action: { type: string; payload?: object }) => {
-      const path = action.type === 'REPLACE' ? leafPath((action.payload as { state?: NavState } | undefined)?.state) : null;
+      const path =
+        action.type === 'REPLACE' ? leafPath((action.payload as { state?: NavState } | undefined)?.state) : null;
       if (path) router.replace(path as Href);
       else navigation.dispatch(action);
     },
@@ -96,12 +89,11 @@ export function useLeaveGuard({
     <Dialog
       open={pending !== null}
       title={title}
-      body="나가면 지금 쓴 내용이 사라져요"
       onClose={close}
       actions={[
         ...(onSave ? [{ label: saveLabel, kind: 'primary' as const, onPress: save, disabled: !canSave, busy }] : []),
-        { label: dropLabel, kind: 'danger' as const, onPress: leave },
-        { label: '계속 고치기', onPress: close },
+        { label: '나가기', kind: 'danger' as const, onPress: leave },
+        { label: '취소', onPress: close },
       ]}
     />
   );

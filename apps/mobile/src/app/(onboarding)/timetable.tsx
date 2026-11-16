@@ -46,7 +46,7 @@ import {
   span,
   splitTimetable,
 } from '@/lib/timetable-draft';
-import { moveClash, sameDays } from '@/lib/timetable-grid';
+import { moveClash, sameDays, sheetBlocks } from '@/lib/timetable-grid';
 import {
   copyDay,
   DAY_PRESETS,
@@ -152,7 +152,7 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // 블록 끌기 뒤 토스트(#169) — 옮겼으면 되돌리기, 겹치면 이유만. n = 같은 글이 연달아 와도 다시 띄우게
-  const [moved, setMoved] = useState<{ text: string; undo?: () => void; n: number } | null>(null);
+  const [moved, setMoved] = useState<{ text: string; undo?: () => void; copy?: BlockInput; n: number } | null>(null);
   const [actionsH, setActionsH] = useState(0);
   // 고치다 나갈 때 '저장할까요?'(#158) — 처음 값과 지금 값을 한 줄로 비교. 저장한 뒤엔 그 값이 새 기준
   const [snap0, setSnap0] = useState(() => JSON.stringify([init.basic, init.fixed, me?.mealsAsGap ?? false]));
@@ -186,9 +186,10 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
     setFixed((prev) => prev.map((b, i) => (i === index ? next : b)));
     const what = `${DAY_NAMES[next.weekday]} ${next.label} ${span(next.startMin, next.endMin)}`;
     setMoved({
-      text:
-        mode === 'move' ? `${what}로 옮겼어요` : `${what}로 ${next.endMin > before.endMin ? '늘렸어요' : '줄였어요'}`,
+      text: mode === 'move' ? `${what}로 옮김` : `${what}로 ${next.endMin > before.endMin ? '늘림' : '줄임'}`,
       undo: () => setFixed((prev) => prev.map((b) => (b === next ? before : b))),
+      // 끌어 옮긴 뒤 '복사' = 원래 자리에도 다시 둔다(11-16 도연 '드래그로 복붙 안 되나'). 원래 자리와 겹치면 못 함
+      copy: mode === 'move' ? before : undefined,
       n,
     });
   };
@@ -238,7 +239,7 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
     // 시트에서 막지만, 저장 직전에 전체를 한 번 더 본다(겹침은 앱에서만 막는다 — 서버는 받아 줌)
     const pair = firstOverlap(blocks);
     if (pair) {
-      setError(`겹치는 일정이 있어요: ${blockText(pair[0])} · ${blockText(pair[1])}`);
+      setError(`겹침: ${blockText(pair[0])} · ${blockText(pair[1])}`);
       setBusy(false);
       return false;
     }
@@ -252,7 +253,7 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
       setBusy(false);
       return true;
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : '저장하지 못했어요');
+      setError(e instanceof ApiError ? e.message : '저장 실패');
       setBusy(false);
       return false;
     }
@@ -417,6 +418,15 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
           moved?.undo?.();
           setMoved(null);
         }}
+        action2={moved?.copy ? '복사' : undefined}
+        onAction2={() => {
+          const orig = moved?.copy;
+          if (!orig) return setMoved(null);
+          const clashWith = findOverlap([orig], [...basicList, ...fixed]);
+          if (clashWith) return setMoved({ text: `겹쳐서 복사 못 함 — ${blockText(clashWith)}`, n: Date.now() });
+          setFixed((prev) => [...prev, orig]);
+          setMoved(null);
+        }}
         onDismiss={() => setMoved(null)}
         bottom={actionsH + space.s}
       />
@@ -452,14 +462,17 @@ function BlockSheet({
   const mustOn = editing ? [seed.days[0], ...locked] : []; // 고칠 때 끌 수 없는 요일
 
   const name = label.trim() || (seed.kind === 'commute' ? seed.label : DEFAULT_LABEL);
-  const blocks: BlockInput[] = days
-    .filter((d) => !locked.includes(d)) // 이미 같은 일정이 있는 요일엔 또 넣지 않는다
-    .map((weekday) => ({ weekday, startMin: start, endMin: end, kind: seed.kind ?? 'fixed', label: name }));
+  const blocks = sheetBlocks(days, locked, editing ? seed.days[0] : null, {
+    startMin: start,
+    endMin: end,
+    kind: seed.kind ?? 'fixed',
+    label: name,
+  });
   const clash = findOverlap(blocks, others);
   const problem = clash
-    ? `겹치는 일정이 있어요: ${blockText(clash)}`
+    ? `겹침: ${blockText(clash)}`
     : RESERVED_LABELS.includes(name)
-      ? `'${name}'은 기본 생활 이름이에요. 다른 이름을 써 주세요`
+      ? `'${name}'은 기본 생활 이름 · 다른 이름으로`
       : null;
   const noDays = days.length === 0; // 경고 대신 버튼 글자로 — 열자마자 혼내지 않게
   const toggleDay = (d: number) => setDays((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d].sort()));
@@ -530,7 +543,7 @@ function BlockSheet({
             ) : null}
             <Button onPress={() => onApply(blocks)} disabled={!!problem || noDays} style={styles.grow}>
               {noDays
-                ? '요일을 골라 주세요'
+                ? '요일 선택'
                 : editing
                   ? '고치기'
                   : days.length > 1
@@ -676,9 +689,9 @@ function DayCopySheet({
   const targets = to.filter((d) => d !== from);
   const problem =
     src.length === 0
-      ? `${DAY_NAMES[from]}요일엔 넣은 일정이 없어요`
+      ? `${DAY_NAMES[from]}요일 일정 없음`
       : pair
-        ? `겹치는 일정이 있어요: ${blockText(pair[0])} · ${blockText(pair[1])}`
+        ? `겹침: ${blockText(pair[0])} · ${blockText(pair[1])}`
         : null;
   const toggle = (d: number) => setTo((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d].sort()));
   const preset = presetOf([...new Set([...to, from])].sort());
@@ -698,7 +711,7 @@ function DayCopySheet({
             ) : null}
           </View>
           <Button onPress={() => onApply(next)} disabled={!!problem || targets.length === 0} style={styles.sheetButton}>
-            {targets.length ? `${targets.map((d) => DAY_NAMES[d]).join(' ')}에 복사` : '요일을 골라 주세요'}
+            {targets.length ? `${targets.map((d) => DAY_NAMES[d]).join(' ')}에 복사` : '요일 선택'}
           </Button>
         </View>
       }
@@ -750,7 +763,7 @@ function BasicSheet({
   const [open, setOpen] = useState<string | null>(null);
   const pair = basicProblem(b) ? null : firstOverlap([...basicBlocks(b), ...fixed]);
   const problem =
-    basicProblem(b) ?? (pair ? `겹치는 일정이 있어요: ${blockText(pair[0])} · ${blockText(pair[1])}` : null);
+    basicProblem(b) ?? (pair ? `겹침: ${blockText(pair[0])} · ${blockText(pair[1])}` : null);
   const setMeal = (label: string, patch: Partial<Meal>) =>
     setB((p) => ({ ...p, meals: p.meals.map((m) => (m.label === label ? { ...m, ...patch } : m)) }));
   const toggleMeal = (d: Meal) =>
@@ -845,7 +858,7 @@ function BasicSheet({
             <LifeRow
               key={d.label}
               label={d.label}
-              value={m ? `${clock(m.start)}–${clock(m.end)}` : '안 먹어요'}
+              value={m ? `${clock(m.start)}–${clock(m.end)}` : '안 먹음'}
               dim={!m}
               open={open === d.label}
               onPress={() => flip(d.label)}
@@ -856,7 +869,7 @@ function BasicSheet({
                   <TimeStepper label="끝" value={m.end} onChange={(v) => setMeal(d.label, { end: v })} />
                 </>
               ) : null}
-              <Chip label={`${d.label}은 안 먹어요`} on={!m} onPress={() => toggleMeal(m ?? d)} />
+              <Chip label={`${d.label}은 안 먹음`} on={!m} onPress={() => toggleMeal(m ?? d)} />
             </LifeRow>
           );
         })}
@@ -919,7 +932,7 @@ function restText(r: Rest): string {
 
 // "토·일 13:00–18:00" / "없어요"
 function offText(r: Rest): string {
-  return r.offDays.length ? `${daysText(r.offDays)} ${clock(r.offStart)}–${clock(r.offEnd)}` : '없어요';
+  return r.offDays.length ? `${daysText(r.offDays)} ${clock(r.offStart)}–${clock(r.offEnd)}` : '없음';
 }
 
 // 기본 생활 시트의 한 줄. onPress 가 없으면 고칠 수 없는 줄(준비).

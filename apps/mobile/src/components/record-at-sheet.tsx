@@ -71,7 +71,7 @@ export function RecordAtSheet({
       />
       {future ? (
         <Text kind="xs" accessibilityLiveRegion="polite">
-          끝 시각은 지금보다 뒤로 옮길 수 없어요
+          끝 시각은 지금까지만
         </Text>
       ) : null}
     </Sheet>

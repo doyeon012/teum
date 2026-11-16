@@ -30,7 +30,7 @@ export default function InviteScreen() {
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={styles.pad}>
-          <Empty title="끝난 초대예요" body="새 링크가 필요해요" />
+          <Empty title="끝난 초대" />
           <Button kind="secondary" onPress={() => router.replace('/')}>
             틈 열기
           </Button>
@@ -62,7 +62,7 @@ export default function InviteScreen() {
       else router.replace('/groups');
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) preview.reload(); // 그 사이 링크가 바뀜 → '끝난 초대'
-      setErr(e instanceof ApiError ? e.message : '들어가지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '참여 실패');
       setBusy(false);
     }
   };
@@ -73,7 +73,7 @@ export default function InviteScreen() {
         <Text kind="hero">틈</Text>
         <Card style={styles.hero}>
           <Text kind="title2">
-            {p.inviterNickname}님이 ‘{p.groupName}’에 초대했어요
+            {p.inviterNickname}님의 ‘{p.groupName}’ 초대
           </Text>
           <Text kind="sub" color="inkSub" num>
             지금 {p.memberCount}명 · 목표는 각자
@@ -81,7 +81,7 @@ export default function InviteScreen() {
           {p.challenge ? <Text kind="strong">같이 할 챌린지 · {p.challenge.name}</Text> : null}
         </Card>
 
-        {p.full ? <Warn>그룹이 가득 찼어요(10명) · 멤버가 아니면 못 들어가요</Warn> : null}
+        {p.full ? <Warn>정원 10명이 다 참</Warn> : null}
         {status === 'checking' ? (
           <Text kind="sub" color="inkSub">
             확인하는 중…

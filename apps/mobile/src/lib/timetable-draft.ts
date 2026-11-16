@@ -61,12 +61,12 @@ export function basicBlocks(b: BasicLife): BlockInput[] {
 
 // 기본 생활 값 자체의 문제.
 export function basicProblem(b: BasicLife): string | null {
-  if (b.sleepStart === b.wake) return '잠드는 시각과 일어나는 시각이 같아요';
+  if (b.sleepStart === b.wake) return '잠드는 시각과 일어나는 시각이 같음';
   const bad = b.meals.find((m) => m.end <= m.start);
-  if (bad) return `${bad.label} 끝 시각은 시작보다 뒤여야 해요`;
+  if (bad) return `${bad.label} 끝 시각은 시작보다 뒤로`;
   const sleepEnd = b.sleepStart <= 12 * 60 ? b.sleepStart + DAY : b.sleepStart;
-  if (b.rest.evening.some((r) => r !== null && r >= sleepEnd)) return '쉬기는 잠들기 전에 시작해야 해요';
-  if (b.rest.offDays.length && b.rest.offEnd <= b.rest.offStart) return '쉬는 날 끝 시각은 시작보다 뒤여야 해요';
+  if (b.rest.evening.some((r) => r !== null && r >= sleepEnd)) return '쉬기는 잠들기 전에 시작';
+  if (b.rest.offDays.length && b.rest.offEnd <= b.rest.offStart) return '쉬는 날 끝 시각은 시작보다 뒤로';
   return null;
 }
 

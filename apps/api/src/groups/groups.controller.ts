@@ -31,7 +31,7 @@ import { GroupsService } from './groups.service.js';
 // 초대 코드 모양이 아니면 DB 를 보지 않고 404(base32 10자, 소문자로 와도 받는다).
 function parseCode(raw: string): string {
   const code = raw.toUpperCase();
-  if (!/^[A-Z2-7]{10}$/.test(code)) throw apiError('NOT_FOUND', '끝난 초대예요');
+  if (!/^[A-Z2-7]{10}$/.test(code)) throw apiError('NOT_FOUND', '끝난 초대');
   return code;
 }
 

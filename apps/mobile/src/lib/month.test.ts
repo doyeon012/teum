@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { goalProgressText, goalTargetText, isLastWeekOfMonth, monthLabel, monthOfWeek, shiftMonth, stackedText } from './month.ts';
+import {
+  goalProgressText,
+  goalTargetText,
+  isLastWeekOfMonth,
+  monthLabel,
+  monthOfWeek,
+  shiftMonth,
+  stackedText,
+} from './month.ts';
 
 describe('월간 목표 표시', () => {
   it('이번 달 = 목요일이 든 달', () => {
@@ -28,13 +36,13 @@ describe('월간 목표 표시', () => {
     assert.equal(goalTargetText(8, 'count'), '8회');
     assert.equal(goalTargetText(null, null), null);
     assert.equal(stackedText(660, 6), '11시간 · 6회');
-    assert.equal(stackedText(0, 0), '아직 쌓인 기록 없음');
+    assert.equal(stackedText(0, 0), '기록 없음');
   });
 
   it('월 회고 목표 한 줄 — 목표 단위로, 0 이어도 숫자', () => {
     assert.equal(goalProgressText(30, 0, 600, 'minutes'), '30분 / 10시간');
     assert.equal(goalProgressText(0, 0, 8, 'count'), '0회 / 8회');
     assert.equal(goalProgressText(90, 2, 8, 'count'), '2회 / 8회 · 1시간 30분');
-    assert.equal(goalProgressText(0, 0, null, null), '아직 쌓인 기록 없음');
+    assert.equal(goalProgressText(0, 0, null, null), '기록 없음');
   });
 });

@@ -54,7 +54,7 @@ export class InternalController {
     try {
       const r = await this.finalizer.run();
       ok = r.failed === 0;
-      if (!ok) throw apiError('INTERNAL', `확정 ${r.failed}건 실패 — 다음 실행이 다시 집어요`);
+      if (!ok) throw apiError('INTERNAL', `확정 ${r.failed}건 실패 — 다음 실행이 다시 처리`);
       return summary(
         'finalize',
         Date.now() - started,

@@ -48,7 +48,7 @@ const FUTURE_SLACK_MS = 2 * 60_000;
 // 기록은 이번 주와 지난 주 것까지만 받는다(일요일 밤 것을 월요일에 적는 정도). 더 옛날은 기록 수정 화면이 아니라 거절 — 지난 기간 목표 행이 몰래 생기지 않게(리뷰 10-26).
 function parseTime(raw: string): Date {
   const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) throw apiError('VALIDATION', '시각 형식이 이상해요');
+  if (Number.isNaN(d.getTime())) throw apiError('VALIDATION', '시각 형식 오류');
   return d;
 }
 
@@ -68,14 +68,14 @@ export class RecordsService {
     const weekOfEnd = kstWeekStart(endedAt);
     const thisWeek = kstWeekStart(now);
     if (weekOfEnd !== thisWeek && weekOfEnd !== addDays(thisWeek, -7))
-      throw apiError('VALIDATION', '지난 주까지만 기록할 수 있어요');
+      throw apiError('VALIDATION', '지난 주까지만 기록할 수 있음');
     if (dto.startedAt !== undefined && dto.minutes !== undefined)
       throw apiError('VALIDATION', '시작 시각과 분은 하나만 보내요');
 
     const { ch, member } = await this.joined(this.db.manager, me.id, dto.challengeId);
     const qty = dto.qty ?? 1;
     if (ch.measure === 'time' && !ch.isHabit && qty !== 1)
-      throw apiError('VALIDATION', '시간 챌린지는 개수를 세지 않아요');
+      throw apiError('VALIDATION', '시간 챌린지는 개수 없음');
 
     // 이 기록이 속한 기간(끝난 시각 기준) — 목표 행이 없으면 만든다(get-or-create). 목표는 바로 앞 기간이 '이어하기'면 그 값, 아니면 0(목표 없음).
     const period = await this.ensurePeriod(this.db.manager, ch, member.id, weekOfEnd, now);
@@ -90,7 +90,7 @@ export class RecordsService {
         endedAt.getTime() - estimateMinutes(ch.measure, ch.isHabit, period.minSessionMinutes, recent) * 60_000,
       );
     }
-    if (startedAt.getTime() > endedAt.getTime()) throw apiError('VALIDATION', '시작이 끝보다 뒤예요');
+    if (startedAt.getTime() > endedAt.getTime()) throw apiError('VALIDATION', '시작이 끝보다 뒤');
     if (endedAt.getTime() - startedAt.getTime() > 24 * 3_600_000) throw apiError('TIMER_TOO_LONG');
 
     const repo = this.db.getRepository(Rec0);
@@ -111,7 +111,7 @@ export class RecordsService {
     const row = await repo.findOneByOrFail({ userId: me.id, clientEventId: dto.clientEventId });
     const duplicate = (inserted.raw as unknown[]).length === 0; // ON CONFLICT DO NOTHING 이면 RETURNING 이 비어 온다(identifiers 는 채워져서 못 씀)
     // 같은 ID 가 켜진 타이머 행이면(끝 시각 없음) 기록으로 돌려줄 수 없다 — 500 이면 sync 큐가 영영 막혀서 400 으로(리뷰 11-02)
-    if (row.endedAt === null) throw apiError('VALIDATION', '켜진 타이머와 같은 ID예요');
+    if (row.endedAt === null) throw apiError('VALIDATION', '켜진 타이머와 같은 ID');
     // 같은 ID 로 다른 챌린지를 보냈어도 저장된 행의 챌린지를 돌려준다
     const rowChallengeId =
       duplicate && row.memberId !== member.id
@@ -203,7 +203,7 @@ export class RecordsService {
         em,
         me.id,
         dto.challengeId ?? curChallengeId,
-        '그 챌린지를 찾을 수 없어요',
+        '그 챌린지를 찾을 수 없음',
       );
 
       const endedAt = dto.endedAt !== undefined ? parseTime(dto.endedAt) : cur.endedAt;
@@ -213,7 +213,7 @@ export class RecordsService {
       if (weekOfEnd !== thisWeek && weekOfEnd !== addDays(thisWeek, -7)) {
         throw apiError(
           'VALIDATION',
-          dto.endedAt !== undefined ? '지난 주까지만 기록할 수 있어요' : '지난 주보다 옛날 기록은 고칠 수 없어요',
+          dto.endedAt !== undefined ? '지난 주까지만 기록할 수 있음' : '지난 주보다 옛날 기록은 고칠 수 없음',
         );
       }
       let startedAt = cur.startedAt;
@@ -221,11 +221,11 @@ export class RecordsService {
       else if (dto.minutes !== undefined) startedAt = new Date(endedAt.getTime() - dto.minutes * 60_000);
       else if (dto.endedAt !== undefined)
         startedAt = new Date(endedAt.getTime() - (cur.endedAt.getTime() - cur.startedAt.getTime())); // 끝만 옮기면 길이 유지
-      if (startedAt.getTime() > endedAt.getTime()) throw apiError('VALIDATION', '시작이 끝보다 뒤예요');
+      if (startedAt.getTime() > endedAt.getTime()) throw apiError('VALIDATION', '시작이 끝보다 뒤');
       if (endedAt.getTime() - startedAt.getTime() > 24 * 3_600_000) throw apiError('TIMER_TOO_LONG');
       const qty = dto.qty ?? cur.qty;
       if (ch.measure === 'time' && !ch.isHabit && qty !== 1)
-        throw apiError('VALIDATION', '시간 챌린지는 개수를 세지 않아요');
+        throw apiError('VALIDATION', '시간 챌린지는 개수 없음');
 
       await this.ensurePeriod(em, ch, member.id, weekOfEnd, now);
       cur.memberId = member.id;
@@ -253,7 +253,7 @@ export class RecordsService {
   async startTimer(me: Requester, dto: StartTimerDto, now = new Date()): Promise<StartTimerResultDto> {
     const { ch, member } = await this.joined(this.db.manager, me.id, dto.challengeId);
     // 타이머는 시간을 재는 챌린지만(시간·횟수+최소). 폰은 버튼을 숨기지만 판단은 서버(11-02 리뷰)
-    if (ch.measure === 'count' || ch.isHabit) throw apiError('VALIDATION', '이 챌린지는 타이머를 쓰지 않아요');
+    if (ch.measure === 'count' || ch.isHabit) throw apiError('VALIDATION', '타이머를 쓰지 않는 챌린지');
     await this.ensurePeriod(this.db.manager, ch, member.id, kstWeekStart(now), now);
     let inserted: unknown[];
     try {
@@ -284,12 +284,12 @@ export class RecordsService {
 
     const endedAt = dto.endedAt ? parseTime(dto.endedAt) : now;
     if (endedAt.getTime() > now.getTime() + FUTURE_SLACK_MS) throw apiError('FUTURE_TIME');
-    if (endedAt.getTime() < cur.startedAt.getTime()) throw apiError('VALIDATION', '끝이 시작보다 앞이에요');
+    if (endedAt.getTime() < cur.startedAt.getTime()) throw apiError('VALIDATION', '끝이 시작보다 앞');
     if (endedAt.getTime() - cur.startedAt.getTime() > 24 * 3_600_000) throw apiError('TIMER_TOO_LONG');
     const weekOfEnd = kstWeekStart(endedAt);
     const thisWeek = kstWeekStart(now);
     if (weekOfEnd !== thisWeek && weekOfEnd !== addDays(thisWeek, -7))
-      throw apiError('VALIDATION', '지난 주까지만 기록할 수 있어요');
+      throw apiError('VALIDATION', '지난 주까지만 기록할 수 있음');
     // 끝낸 챌린지의 타이머도 끌 수는 있게(보관 여부 안 봄)
     const ch = await this.db.getRepository(Challenge).findOneByOrFail({ id: member.challengeId });
     await this.ensurePeriod(this.db.manager, ch, member.id, weekOfEnd, now);

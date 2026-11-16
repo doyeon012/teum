@@ -126,7 +126,7 @@ export class CreateChallengeDto extends TargetFields {
   @Transform(normalize)
   @IsString()
   @Length(NAME.min, NAME.max)
-  @Matches(/^[^\p{C}]+$/u, { message: '보이지 않는 문자는 안 돼요' })
+  @Matches(/^[^\p{C}]+$/u, { message: '보이지 않는 문자 불가' })
   name: string;
 
   @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true, description: '내 카테고리(대·소분류)' })
@@ -175,7 +175,7 @@ export class UpdateChallengeDto {
   @Transform(normalize)
   @IsString()
   @Length(NAME.min, NAME.max)
-  @Matches(/^[^\p{C}]+$/u, { message: '보이지 않는 문자는 안 돼요' })
+  @Matches(/^[^\p{C}]+$/u, { message: '보이지 않는 문자 불가' })
   name?: string;
 
   @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true, description: 'null 이면 카테고리 없음' })

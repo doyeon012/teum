@@ -1,6 +1,7 @@
 // 18 설정 — (#163) 탭이 아니라 홈 오른쪽 위 톱니에서 여는 스택 화면(뒤로 = 홈). (#155 시안 v2) 한 화면, 스크롤 없이: 프로필 카드(나의 한 달) → 묶음 둘(유형 · 시간표 · 카테고리 / 알림 · 화면 · 문의 · 관리자) → 바닥 버전.
 // 줄 = 아이폰 설정식 아이콘 타일 · 이름 · 값 · ›. 화면은 시트(components/look-sheet.tsx). 계정(닉네임 · 순위 · 로그아웃 · 탈퇴)은 프로필 카드를 눌러서.
 import Constants from 'expo-constants';
+import { LegalLinks } from '@/components/legal-links';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -191,6 +192,7 @@ export default function SettingsScreen() {
         <Text kind="xs" color="inkSub" style={styles.footer}>
           {`틈 ${version}`}
         </Text>
+        <LegalLinks />
       </ScrollView>
       <LookSheet open={lookOpen} onClose={() => setLookOpen(false)} />
       <TypesSheet open={typesOpen} onClose={() => setTypesOpen(false)} />

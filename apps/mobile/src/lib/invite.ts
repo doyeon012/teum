@@ -27,7 +27,7 @@ export async function shareInvite(url: string, groupName: string): Promise<'copi
     }
   }
   try {
-    await Share.share({ message: `틈에서 같이 해요 · ${groupName}\n${url}` });
+    await Share.share({ message: `틈 그룹 초대 · ${groupName}\n${url}` });
     return 'shared';
   } catch {
     return 'failed';

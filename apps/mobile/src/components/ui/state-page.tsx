@@ -8,7 +8,7 @@ import { radius, space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 
 type Act = { label: string; onPress: () => void };
-type Props = { mark: string; title: string; body: string; primary: Act; secondary?: Act; footer?: Act };
+type Props = { mark: string; title: string; body?: string; primary: Act; secondary?: Act; footer?: Act };
 
 // 화면 하나를 다 쓰는 상태(#145) — 없는 주소 · 앱 오류. 시안 v2 '기본 화면'.
 // 문구 = 무슨 일(누구 탓) + 기록은 괜찮은지 + 뭘 누를지. 오류 코드는 화면에 안 보인다.
@@ -26,9 +26,11 @@ export function StatePage({ mark, title, body, primary, secondary, footer }: Pro
         <Text kind="title2" style={styles.center} accessibilityRole="header">
           {title}
         </Text>
-        <Text kind="sub" color="inkSub" style={[styles.center, styles.body]}>
-          {body}
-        </Text>
+        {body ? (
+          <Text kind="sub" color="inkSub" style={[styles.center, styles.body]}>
+            {body}
+          </Text>
+        ) : null}
         <Button onPress={primary.onPress} style={styles.full}>
           {primary.label}
         </Button>
@@ -52,7 +54,14 @@ export function StatePage({ mark, title, body, primary, secondary, footer }: Pro
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: 'center', paddingHorizontal: space.xl },
   box: { alignItems: 'center', gap: space.s, width: '100%', maxWidth: 320, alignSelf: 'center' },
-  mark: { width: 72, height: 72, borderRadius: radius.l * 2, alignItems: 'center', justifyContent: 'center', marginBottom: space.s },
+  mark: {
+    width: 72,
+    height: 72,
+    borderRadius: radius.l * 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.s,
+  },
   center: { textAlign: 'center' },
   body: { marginBottom: space.m },
   full: { alignSelf: 'stretch' },

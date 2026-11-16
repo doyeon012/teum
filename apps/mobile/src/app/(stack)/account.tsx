@@ -47,7 +47,7 @@ export default function AccountScreen() {
       leave();
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return leave(); // 토큰이 이미 끊겼으면 나간 것으로
-      setError(e instanceof ApiError ? e.message : '잠시 뒤 다시 해 주세요');
+      setError(e instanceof ApiError ? e.message : '잠시 뒤 다시 시도');
       setBusy(false);
       setConfirm(null);
     }
@@ -62,7 +62,7 @@ export default function AccountScreen() {
           sub={`${me.name ? `${me.name} · ` : ''}${me.email ?? ''}`}
         />
 
-        <Section title="그룹·순위에 보이는 나">
+        <Section title="프로필">
           <NicknameEdit nickname={me.nickname} hideFromRanking={me.hideFromRanking} onSaved={refresh} />
         </Section>
 
@@ -70,7 +70,7 @@ export default function AccountScreen() {
           <ListRow first title="로그아웃" onPress={busy ? undefined : leave} />
           {confirm === 'logoutAll' ? (
             <ConfirmBox
-              text="다른 기기에서도 다 로그아웃돼요"
+              text="모든 기기 로그아웃"
               yes="모든 기기에서 로그아웃"
               busy={busy}
               onYes={() => void run('logoutAll')}
@@ -86,7 +86,7 @@ export default function AccountScreen() {
           {current && count === 1 ? (
             confirm === 'timetable' ? (
               <ConfirmBox
-                text="지우고 새 시간표를 넣어요"
+                text="시간표 삭제"
                 yes="지우고 새로 넣기"
                 busy={busy}
                 onYes={() => void run('timetable')}
@@ -98,7 +98,7 @@ export default function AccountScreen() {
           ) : null}
           {confirm === 'withdraw' ? (
             <ConfirmBox
-              text="이름·이메일, 기록, 시간표, 카테고리가 지워지고 그룹에서도 나가요. 같은 구글 계정으로는 다시 가입할 수 없어요. 지난 주 확정 숫자만 이름 없이 남고, 로그인 기록은 90일 뒤 지워져요"
+              text="기록 · 시간표 · 카테고리 삭제 · 그룹 탈퇴 · 되돌릴 수 없음"
               yes="탈퇴하기"
               busy={busy}
               onYes={() => void run('withdraw')}

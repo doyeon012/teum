@@ -29,7 +29,7 @@ export function cronLine(c: {
   warn: boolean;
 }): string {
   const name = CRON_NAME[c.name] ?? c.name;
-  if (!c.lastRunAt) return `${name} · 아직 안 돌았어요`;
+  if (!c.lastRunAt) return `${name} · 실행 전`;
   const t = new Date(c.lastRunAt);
   const hm = new Intl.DateTimeFormat('ko-KR', {
     timeZone: 'Asia/Seoul',
@@ -37,6 +37,6 @@ export function cronLine(c: {
     minute: '2-digit',
     hour12: false,
   }).format(t);
-  const state = c.lastOk === false ? '실패' : c.warn ? '한 주 넘게 안 돎' : '정상';
+  const state = c.lastOk === false ? '실패' : c.warn ? '1주 넘게 미실행' : '정상';
   return `${name} · ${mdKo(c.lastRunAt)} ${hm} · ${state}`;
 }

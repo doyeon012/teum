@@ -19,7 +19,6 @@ import { FEATURES } from '@/lib/features';
 import { useSession } from '@/lib/session';
 import type { Adjustment } from '@/lib/adjust';
 import { ApiError, getChallenges, getRankings, getWeek } from '@/lib/api';
-import { vsLastWeek } from '@/lib/ranking';
 import { space } from '@/lib/theme';
 import { getRecords, getToday, type RecordItem } from '@/lib/records';
 import { addDaysIso } from '@/lib/review';
@@ -27,7 +26,7 @@ import { kstNowMin } from '@/lib/today-gaps';
 import { useApi } from '@/lib/use-api';
 import { useLook, usePalette } from '@/lib/use-palette';
 import { minutesKo } from '@/lib/time';
-import { dayIndex, leftMinutes } from '@/lib/week-view';
+import { dayIndex } from '@/lib/week-view';
 
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000);
 const md = (d: Date) => `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
@@ -85,8 +84,6 @@ export default function WeekScreen() {
   const filledSum = filled ? filled.reduce((a, b) => a + b, 0) : 0;
   const dates = [0, 1, 2, 3, 4, 5, 6].map((d) => addDays(weekStart, d).getUTCDate());
   const ratio = gap.gapMinutes ? Math.min(1, filledSum / gap.gapMinutes) : 0;
-  const vs =
-    rank.data && !rank.data.me.resting ? vsLastWeek(rank.data.me.filledMinutes, rank.data.me.lastWeekSoFar) : null;
   // 많이 한 것 3개(11-13 시안 3) — 이번 주 시간 챌린지 진행 순
   const top = (t?.challenges ?? [])
     .filter((x) => x.period === 'week' && x.measure === 'time' && x.progress > 0)
@@ -115,31 +112,7 @@ export default function WeekScreen() {
             ratio={ratio}
             cap={weekText(weekStart)}
             big={minutesKo(filledSum)}
-            tail=" 채움"
-            sub={
-              <View>
-                <Text kind="sub" color="inkSub" num>
-                  {`틈 ${minutesKo(gap.gapMinutes)} · 남은 틈 ${minutesKo(leftMinutes(gap.pieces, todayIdx, nowMin))}`}
-                </Text>
-                {vs ? (
-                  <Text kind="sub" color="inkSub" num>
-                    {vs.diffMinutes === 0 ? '지난주 이맘때와 같음' : '지난주 이맘때보다 '}
-                    {vs.diffMinutes !== 0 ? (
-                      <Text
-                        kind="sub"
-                        num
-                        color={vs.diffMinutes > 0 ? 'teum' : 'inkSub'}
-                        style={vs.diffMinutes > 0 ? styles.up : undefined}
-                      >
-                        {`${minutesKo(Math.abs(vs.diffMinutes))} ${vs.diffMinutes > 0 ? '더' : '덜'}`}
-                      </Text>
-                    ) : null}
-                    {/* '채움'(틈 안)과 기준이 달라서 — 순위와 같은 기록 합(틈까지) 비교라 '기록'을 붙임 */}
-                    {vs.diffMinutes !== 0 ? ' 기록' : ''}
-                  </Text>
-                ) : null}
-              </View>
-            }
+            sub={`틈 ${minutesKo(gap.gapMinutes)} 중`}
           />
           <WeekGrid
             pieces={mapPieces}
@@ -285,7 +258,7 @@ export default function WeekScreen() {
           onClose={() => setShiftsOpen(false)}
           onSaved={() => {
             setShiftsOpen(false);
-            setNote('이번 주 근무표를 넣었어요');
+            setNote('이번 주 근무표 저장');
             reloadAll();
             // 틈이 줄었으면 조정 제안(11번) — 일정 저장 뒤와 같게
             getToday()
@@ -300,7 +273,7 @@ export default function WeekScreen() {
           onClose={() => setTtOpen(false)}
           onSaved={() => {
             setTtOpen(false);
-            setNote('이번 주 시간표를 바꿨어요');
+            setNote('이번 주 시간표 변경');
             reloadAll();
           }}
         />
@@ -365,7 +338,6 @@ const styles = StyleSheet.create({
   btn: { flex: 1 },
   link: { alignSelf: 'center', minHeight: 32, justifyContent: 'center' },
   weekCard: { gap: space.l, paddingTop: 18, paddingBottom: 16, paddingHorizontal: 18 },
-  up: { fontWeight: '700' },
   topCard: { gap: 2 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 48 },
   topRank: { width: 14, fontWeight: '700' },

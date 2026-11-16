@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GoogleSignIn } from '@/components/google-sign-in';
+import { LegalLinks } from '@/components/legal-links';
 import { LoginIntro } from '@/components/login-intro';
 import { Button, Loading, Section, Text } from '@/components/ui';
 import { apiBaseUrl, getHealth } from '@/lib/api';
@@ -36,9 +37,7 @@ export default function Index() {
           ) : null}
           {/* 막힌 계정 등 실패는 notice 로 보인다 */}
           <GoogleSignIn onIdToken={(t) => signIn(t).catch(() => undefined)} />
-          <Text kind="xs" color="inkSub" style={styles.center}>
-            처음이면 가입, 이미 있으면 로그인돼요
-          </Text>
+          <LegalLinks signup />
           {health.error ? (
             <Loading error={health.error} onRetry={health.reload} />
           ) : __DEV__ && health.data ? (
@@ -73,7 +72,7 @@ export default function Index() {
               <>
                 {/* 시간표 조회가 잠깐 실패하면 갈 곳을 몰라 여기 멈춤 — 다시 시도(#124) */}
                 <Text kind="xs" color="inkSub">
-                  내 시간표를 불러오지 못했어요
+                  시간표 불러오기 실패
                 </Text>
                 <Button onPress={() => void refresh()}>다시 불러오기</Button>
               </>

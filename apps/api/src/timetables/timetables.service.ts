@@ -13,7 +13,7 @@ const DAY = 1440;
 // 칸끼리 봐야 하는 검사. 겹침은 막지 않는다 — 앱이 막고, 틈 계산이 한 번만 센다(10-21). weeks 미리보기도 같은 검사.
 export function checkBlocks(blocks: BlockInput[]): void {
   const bad = blocks.findIndex((b) => b.endMin <= b.startMin || b.endMin - b.startMin > DAY);
-  if (bad >= 0) throw apiError('VALIDATION', '끝 시각은 시작보다 뒤, 길이는 24시간 이하여야 해요', { index: bad });
+  if (bad >= 0) throw apiError('VALIDATION', '끝 시각은 시작보다 뒤, 길이는 24시간 이하여야 함', { index: bad });
 }
 
 // 비교용 문자열. 순서만 다르면 같은 시간표로 본다. 칸마다 JSON 이라 이름에 어떤 글자가 와도 다른 블록과 섞이지 않는다.
@@ -50,8 +50,8 @@ export class TimetablesService {
   // 근무표가 가리키면 FK(RESTRICT)에 막혀 보관(archived_at)으로 — weeks 표를 읽지 않고 DB 가 판단(모듈 방향 지킴).
   async putShiftCodes(userId: string, list: ShiftCodeInput[]): Promise<ShiftCodeDto[]> {
     const names = list.map((x) => x.code.trim());
-    if (names.some((n) => !n || n.length > 4 || /\p{Cc}/u.test(n))) throw apiError('VALIDATION', '코드는 1~4자예요');
-    if (new Set(names).size !== names.length) throw apiError('VALIDATION', '같은 코드가 두 번 있어요');
+    if (names.some((n) => !n || n.length > 4 || /\p{Cc}/u.test(n))) throw apiError('VALIDATION', '코드는 1~4자');
+    if (new Set(names).size !== names.length) throw apiError('VALIDATION', '코드 중복');
     const rows = list.map((x, i) => checkCode(x, names[i], i));
     await this.db.transaction(async (em) => {
       await lockUser(em, userId);
@@ -216,11 +216,11 @@ function checkCode(x: ShiftCodeInput, code: string, sort: number) {
   const we = x.workEndMin ?? null;
   const ss = x.sleepStartMin ?? null;
   const se = x.sleepEndMin ?? null;
-  if ((ws === null) !== (we === null)) throw apiError('VALIDATION', '근무는 시작·끝을 같이 넣어요');
-  if (ws !== null && ws === we) throw apiError('VALIDATION', '근무 시작과 끝이 같아요');
-  if ((ss === null) !== (se === null)) throw apiError('VALIDATION', '근무 뒤 잠은 시작·끝을 같이 넣어요');
+  if ((ws === null) !== (we === null)) throw apiError('VALIDATION', '근무는 시작·끝 둘 다 입력');
+  if (ws !== null && ws === we) throw apiError('VALIDATION', '근무 시작과 끝이 같음');
+  if ((ss === null) !== (se === null)) throw apiError('VALIDATION', '근무 뒤 잠은 시작·끝 둘 다 입력');
   if (ss !== null && se !== null && ss >= se)
-    throw apiError('VALIDATION', '근무 뒤 잠은 하루 안에서 시작이 끝보다 앞이어야 해요');
+    throw apiError('VALIDATION', '근무 뒤 잠은 하루 안에서 시작이 끝보다 앞이어야 함');
   return {
     id: x.id,
     fields: {

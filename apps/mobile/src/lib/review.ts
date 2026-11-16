@@ -21,7 +21,11 @@ function isCount(ch: Pick<ReviewChallenge, 'measure' | 'isHabit'>): boolean {
 }
 
 // 분 또는 회 → "1시간 30분" / "3회"
-export function amountKo(ch: Pick<ReviewChallenge, 'measure' | 'isHabit'>, n: number, minutesKo: (m: number) => string): string {
+export function amountKo(
+  ch: Pick<ReviewChallenge, 'measure' | 'isHabit'>,
+  n: number,
+  minutesKo: (m: number) => string,
+): string {
   return isCount(ch) ? `${n}회` : minutesKo(n);
 }
 
@@ -35,7 +39,10 @@ export function resultLine(ch: ReviewChallenge, minutesKo: (m: number) => string
 }
 
 // 목표 조정 이력(#33) — "3시간 → 2시간 30분 조정". 조정 안 했으면 null
-export function adjustLine(ch: Pick<ReviewChallenge, 'measure' | 'isHabit' | 'target' | 'originalTarget'>, minutesKo: (m: number) => string): string | null {
+export function adjustLine(
+  ch: Pick<ReviewChallenge, 'measure' | 'isHabit' | 'target' | 'originalTarget'>,
+  minutesKo: (m: number) => string,
+): string | null {
   if (ch.originalTarget == null || ch.originalTarget === ch.target) return null;
   return `${amountKo(ch, ch.originalTarget, minutesKo)} → ${amountKo(ch, ch.target, minutesKo)} 조정`;
 }

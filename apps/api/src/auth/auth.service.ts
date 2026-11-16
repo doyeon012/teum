@@ -33,13 +33,13 @@ export class AuthService {
     } catch (e) {
       this.log.warn(`google token rejected: ${(e as Error).message}`);
       await this.events.record({ userId: null, reason: 'google_token', client });
-      throw apiError('UNAUTHENTICATED', '구글 로그인을 확인하지 못했어요');
+      throw apiError('UNAUTHENTICATED', '구글 로그인 확인 실패');
     }
 
     const user = await this.findOrCreate(profile.sub, profile.email, profile.name);
     if (user.disabledAt || user.deletedAt) {
       await this.events.record({ userId: user.id, reason: user.deletedAt ? 'deleted' : 'disabled', client });
-      throw apiError('LOGIN_BLOCKED', user.deletedAt ? '탈퇴한 계정이에요' : undefined);
+      throw apiError('LOGIN_BLOCKED', user.deletedAt ? '탈퇴한 계정' : undefined);
     }
     const token = await this.tokens.sign(user.id, user.tokenVersion, nowSec());
     await this.events.record({ userId: user.id, reason: null, client }); // 토큰까지 만든 뒤 성공으로
@@ -60,11 +60,11 @@ export class AuthService {
     // 웹 로그인이 90일 상한에 닿았으면 코드도 무효(이어받을 시간이 없음 — 웹에서 구글로 다시 로그인)
     if (!entry || !user || user.tokenVersion !== entry.tokenVersion || entry.authTime + MAX_SINCE_LOGIN - 60 <= nowSec()) {
       await this.events.record({ userId: null, reason: 'link_code', client });
-      throw apiError('UNAUTHENTICATED', '코드가 맞지 않거나 시간이 지났어요');
+      throw apiError('UNAUTHENTICATED', '코드가 틀렸거나 만료됨');
     }
     if (user.disabledAt || user.deletedAt) {
       await this.events.record({ userId: user.id, reason: user.deletedAt ? 'deleted' : 'disabled', client });
-      throw apiError('LOGIN_BLOCKED', user.deletedAt ? '탈퇴한 계정이에요' : undefined);
+      throw apiError('LOGIN_BLOCKED', user.deletedAt ? '탈퇴한 계정' : undefined);
     }
     const token = await this.tokens.sign(user.id, user.tokenVersion, entry.authTime);
     await this.events.record({ userId: user.id, reason: null, client });

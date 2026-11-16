@@ -4,9 +4,9 @@ export type InquiryKind = 'bug' | 'idea' | 'other';
 export type InquiryStatus = 'open' | 'answered' | 'closed';
 
 export const KINDS: { key: InquiryKind; label: string }[] = [
-  { key: 'bug', label: '안 돼요' },
-  { key: 'idea', label: '이런 게 있으면' },
-  { key: 'other', label: '그 외' },
+  { key: 'bug', label: '오류' },
+  { key: 'idea', label: '제안' },
+  { key: 'other', label: '기타' },
 ];
 
 export const kindLabel = (k: InquiryKind) => KINDS.find((x) => x.key === k)?.label ?? k;
@@ -16,8 +16,8 @@ const ISSUE_BODY_MAX = 600;
 
 // 사용자 쪽 상태 한 마디. 답 없이 닫힌 건 '확인했어요'(아직 기다리는 것처럼 보이지 않게, 10-26).
 export function statusKo(i: { status: InquiryStatus; answer?: string | null }): string {
-  if (i.answer) return '답변 왔어요';
-  return i.status === 'closed' ? '확인했어요' : '받았어요';
+  if (i.answer) return '답변 완료';
+  return i.status === 'closed' ? '확인' : '접수';
 }
 
 // "2시간 전" · "3일 전" · 일주일 넘으면 "10/14"
@@ -47,7 +47,15 @@ export function deviceKo(client: string | null | undefined, ua: string | null | 
 
 function browserOf(ua: string): string | null {
   if (!ua) return null;
-  const os = /iPhone|iPad/.test(ua) ? 'iOS' : /Android/.test(ua) ? '안드로이드' : /Mac OS X/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : '';
+  const os = /iPhone|iPad/.test(ua)
+    ? 'iOS'
+    : /Android/.test(ua)
+      ? '안드로이드'
+      : /Mac OS X/.test(ua)
+        ? 'Mac'
+        : /Windows/.test(ua)
+          ? 'Windows'
+          : '';
   const name = /KAKAOTALK/i.test(ua)
     ? '카카오톡'
     : /SamsungBrowser/.test(ua)

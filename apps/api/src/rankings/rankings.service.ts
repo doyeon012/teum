@@ -25,7 +25,7 @@ export class RankingsService {
     const mine = await this.groups.myGroupIds(me.id);
     let groupIds = mine;
     if (scope === 'group') {
-      if (!q.groupId) throw apiError('VALIDATION', '그룹 순위는 groupId 가 필요해요');
+      if (!q.groupId) throw apiError('VALIDATION', '그룹 순위는 groupId 가 필요');
       if (!mine.includes(q.groupId)) throw apiError('NOT_FOUND');
       groupIds = [q.groupId];
     }

@@ -30,7 +30,7 @@ export class WeeksController {
   })
   week(@Req() req: AuthedRequest, @Param('week') raw: string): Promise<WeekDto> {
     const weekStart = parseWeek(raw, new Date());
-    if (!weekStart) throw apiError('VALIDATION', "주는 'current' 또는 지난 52주~다음 주 월요일 날짜예요");
+    if (!weekStart) throw apiError('VALIDATION', "주는 'current' 또는 지난 52주~다음 주 월요일 날짜");
     return this.weeks.get(req.user.id, weekStart, req.user.mealsAsGap);
   }
 
@@ -49,7 +49,7 @@ export class WeeksController {
     const weekStart = parseWeek(raw, now);
     const thisWeek = kstWeekStart(now);
     // 다음 주는 막는다 — 다음 주 행을 지금 시간표로 굳히면 그 뒤 시간표를 고쳐도 다음 주에 안 들어가서(리뷰 11-02)
-    if (!weekStart || weekStart !== thisWeek) throw apiError('VALIDATION', '이번 주만 바꿀 수 있어요');
+    if (!weekStart || weekStart !== thisWeek) throw apiError('VALIDATION', '이번 주만 바꿀 수 있음');
     return this.weeks.putExceptions(req.user.id, weekStart, req.user.mealsAsGap, body.exceptions);
   }
 
@@ -62,7 +62,7 @@ export class WeeksController {
   putShifts(@Req() req: AuthedRequest, @Param('week') raw: string, @Body() body: PutWeekShiftsDto): Promise<WeekDto> {
     const now = new Date();
     const weekStart = parseWeek(raw, now);
-    if (!weekStart || weekStart !== kstWeekStart(now)) throw apiError('VALIDATION', '이번 주만 바꿀 수 있어요');
+    if (!weekStart || weekStart !== kstWeekStart(now)) throw apiError('VALIDATION', '이번 주만 바꿀 수 있음');
     return this.weeks.putShifts(req.user.id, weekStart, req.user.mealsAsGap, body.shifts);
   }
 
@@ -79,7 +79,7 @@ export class WeeksController {
   ): Promise<WeekDto> {
     const now = new Date();
     const weekStart = parseWeek(raw, now);
-    if (!weekStart || weekStart !== kstWeekStart(now)) throw apiError('VALIDATION', '이번 주만 바꿀 수 있어요');
+    if (!weekStart || weekStart !== kstWeekStart(now)) throw apiError('VALIDATION', '이번 주만 바꿀 수 있음');
     return this.weeks.setTimetable(req.user.id, weekStart, req.user.mealsAsGap, body.timetableId);
   }
 
@@ -92,7 +92,7 @@ export class WeeksController {
   putRest(@Req() req: AuthedRequest, @Param('week') raw: string, @Body() body: PutWeekRestDto): Promise<WeekDto> {
     const now = new Date();
     const weekStart = parseWeek(raw, now);
-    if (!weekStart || weekStart !== kstWeekStart(now)) throw apiError('VALIDATION', '이번 주만 쉬어갈 수 있어요');
+    if (!weekStart || weekStart !== kstWeekStart(now)) throw apiError('VALIDATION', '이번 주만 쉬어갈 수 있음');
     return this.weeks.setRest(req.user.id, weekStart, req.user.mealsAsGap, body.on);
   }
 

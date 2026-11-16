@@ -121,7 +121,7 @@ describe('겹침 — 앱에서만 막는다', () => {
 
 describe('basicProblem — 기본 생활 값 자체', () => {
   it('잠드는 시각 = 일어나는 시각', () => {
-    assert.match(basicProblem({ ...DEFAULT_BASIC, sleepStart: 420, wake: 420 }) ?? '', /같아요/);
+    assert.match(basicProblem({ ...DEFAULT_BASIC, sleepStart: 420, wake: 420 }) ?? '', /같음/);
   });
 
   it('식사 끝이 시작보다 앞이거나 같으면', () => {
@@ -150,19 +150,28 @@ describe('쉬는 날 — 요일은 각자(#97)', () => {
     );
   });
   it('저장했다 다시 열어도 같은 모양(쉬기 요일·시각, 쉬는 날)', () => {
-    const basic = { ...DEFAULT_BASIC, rest: { evening: [1260, null, 1260, null, 1260, null, 1080], offDays: [3], offStart: 600, offEnd: 900 } };
+    const basic = {
+      ...DEFAULT_BASIC,
+      rest: { evening: [1260, null, 1260, null, 1260, null, 1080], offDays: [3], offStart: 600, offEnd: 900 },
+    };
     const again = splitTimetable(asTimetable(basicBlocks(basic)));
     assert.deepEqual(again.basic.rest, basic.rest);
     assert.deepEqual(again.fixed, []);
   });
   it('예전 시간표(평일 22:00 · 일 18:00, 쉬는 날 없음)를 그대로 읽는다 — 일요일 18:00 도 쉬기로 보이고 고칠 수 있게(리뷰 11-02)', () => {
-    const old = basicBlocks({ ...DEFAULT_BASIC, rest: { evening: [1320, 1320, 1320, 1320, 1320, null, 1080], offDays: [], offStart: 780, offEnd: 1080 } });
+    const old = basicBlocks({
+      ...DEFAULT_BASIC,
+      rest: { evening: [1320, 1320, 1320, 1320, 1320, null, 1080], offDays: [], offStart: 780, offEnd: 1080 },
+    });
     const { basic, fixed } = splitTimetable(asTimetable(old));
     assert.deepEqual(basic.rest.evening, [1320, 1320, 1320, 1320, 1320, null, 1080]);
     assert.deepEqual(basic.rest.offDays, []);
     assert.deepEqual(fixed, []);
   });
   it('쉬는 날 끝이 시작보다 앞이면 막는다', () => {
-    assert.match(basicProblem({ ...DEFAULT_BASIC, rest: { ...DEFAULT_BASIC.rest, offStart: 900, offEnd: 800 } }) ?? '', /쉬는 날/);
+    assert.match(
+      basicProblem({ ...DEFAULT_BASIC, rest: { ...DEFAULT_BASIC.rest, offStart: 900, offEnd: 800 } }) ?? '',
+      /쉬는 날/,
+    );
   });
 });

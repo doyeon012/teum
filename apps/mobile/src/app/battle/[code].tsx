@@ -33,7 +33,7 @@ export default function BattleInviteScreen() {
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={styles.pad}>
-          <Empty title="끝난 대결 초대예요" body="이미 수락했거나 초대한 팀이 취소했어요" />
+          <Empty title="끝난 대결 초대" />
           <Button kind="secondary" onPress={() => router.replace('/')}>
             틈 열기
           </Button>
@@ -58,9 +58,9 @@ export default function BattleInviteScreen() {
         <View style={styles.pad}>
           <Text kind="hero">틈</Text>
           <View>
-            <Text kind="title2">팀 대결 초대가 왔어요</Text>
+            <Text kind="title2">팀 대결 초대</Text>
             <Text kind="sub" color="inkSub">
-              그룹 주인만 받을 수 있어요
+              그룹 주인만 수락 가능
             </Text>
           </View>
           {notice ? (
@@ -96,7 +96,7 @@ export default function BattleInviteScreen() {
       router.replace('/groups');
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) preview.reload();
-      setErr(e instanceof ApiError ? e.message : '수락하지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '수락 실패');
       setBusy(false);
     }
   };
@@ -106,7 +106,7 @@ export default function BattleInviteScreen() {
       <ScrollView contentContainerStyle={styles.pad}>
         <Text kind="hero">틈</Text>
         <Card style={styles.hero}>
-          <Text kind="title2">‘{p.groupName}’이 팀 대결을 신청했어요</Text>
+          <Text kind="title2">‘{p.groupName}’의 팀 대결 신청</Text>
           <Text kind="sub" color="inkSub" num>
             {p.ownerNickname}님 팀 · {p.memberCount}명 ·{' '}
             {p.mode === 'avg' ? '그룹 챌린지 전부 평균' : `챌린지 ‘${p.challengeName ?? ''}’`}
@@ -118,38 +118,38 @@ export default function BattleInviteScreen() {
 
         {p.myGroups.length === 0 ? (
           <Text kind="sub" color="inkSub">
-            대결은 그룹 주인이 받아요 · 내가 주인인 그룹이 없어요
+            내가 주인인 그룹 없음
           </Text>
         ) : (
           <>
             <Section title="우리 팀">
-            {p.myGroups.map((g, i) => {
-              const on = picked?.id === g.id;
-              return (
-                <Pressable
-                  key={g.id}
-                  onPress={() => (g.blocked ? undefined : (setGroupId(g.id), setChallengeId(null)))}
-                  disabled={!!g.blocked}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: on, disabled: !!g.blocked }}
-                  style={[
-                    styles.item,
-                    i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
-                    g.blocked ? styles.off : null,
-                  ]}
-                >
-                  <Text kind="strong" style={styles.grow} numberOfLines={1}>
-                    {g.name}
-                  </Text>
-                  <Text kind="xs" color="inkSub" num numberOfLines={1} style={styles.shrink}>
-                    {g.blocked ?? `${g.memberCount}명`}
-                  </Text>
-                  <Text kind="strong" color={on ? 'accent' : 'inkSub'} aria-hidden style={styles.check}>
-                    {on ? '✓' : ''}
-                  </Text>
-                </Pressable>
-              );
-            })}
+              {p.myGroups.map((g, i) => {
+                const on = picked?.id === g.id;
+                return (
+                  <Pressable
+                    key={g.id}
+                    onPress={() => (g.blocked ? undefined : (setGroupId(g.id), setChallengeId(null)))}
+                    disabled={!!g.blocked}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on, disabled: !!g.blocked }}
+                    style={[
+                      styles.item,
+                      i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+                      g.blocked ? styles.off : null,
+                    ]}
+                  >
+                    <Text kind="strong" style={styles.grow} numberOfLines={1}>
+                      {g.name}
+                    </Text>
+                    <Text kind="xs" color="inkSub" num numberOfLines={1} style={styles.shrink}>
+                      {g.blocked ?? `${g.memberCount}명`}
+                    </Text>
+                    <Text kind="strong" color={on ? 'accent' : 'inkSub'} aria-hidden style={styles.check}>
+                      {on ? '✓' : ''}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </Section>
             {needChallenge && picked ? (
               picked.challenges.length ? (
@@ -167,7 +167,7 @@ export default function BattleInviteScreen() {
                 </Section>
               ) : (
                 <Text kind="sub" color="inkSub">
-                  그룹 챌린지가 없어요
+                  그룹 챌린지 없음
                 </Text>
               )
             ) : null}

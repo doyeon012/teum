@@ -177,7 +177,7 @@ export class NotificationsService {
 
   // 알림 문구 — 보낼 때 만든다(그 순간의 틈·그룹 숫자). null 이면 보낼 필요 없음(타이머가 이미 꺼짐 등)
   private async messageFor(n: Claimed, now: Date): Promise<{ title: string; body: string; url: string } | null> {
-    if (n.kind === 'sunday_review') return { title: '틈', body: '이번 주 돌아보기가 열렸어요', url: '/review' };
+    if (n.kind === 'sunday_review') return { title: '틈', body: '이번 주 돌아보기 열림', url: '/review' };
     if (n.kind === 'timer_nag') {
       const [r] = (await this.db.query(
         `SELECT c.name, r.started_at FROM records r JOIN challenge_members cm ON cm.id = r.member_id JOIN challenges c ON c.id = cm.challenge_id
@@ -186,7 +186,7 @@ export class NotificationsService {
       )) as { name: string; started_at: Date }[];
       if (!r) return null; // 꺼졌거나 지움
       const h = Math.round((now.getTime() - r.started_at.getTime()) / 3_600_000);
-      return { title: '틈', body: `${r.name} 타이머 ${h}시간째 켜져 있어요`, url: '/today' };
+      return { title: '틈', body: `${r.name} 타이머 ${h}시간째 켜짐`, url: '/today' };
     }
     const [u] = (await this.db.query('SELECT types, meals_as_gap FROM users WHERE id = $1', [n.user_id])) as {
       types: string[] | null;
@@ -195,12 +195,12 @@ export class NotificationsService {
     const weekStart = kstWeekStart(now);
     if (n.kind === 'monday_gap') {
       if (u?.types?.includes('shift'))
-        return { title: '틈', body: '이번 주 근무표가 비어 있어요', url: '/week' };
+        return { title: '틈', body: '이번 주 근무표 비어 있음', url: '/week' };
       try {
         const w = await this.weeks.get(n.user_id, weekStart, u?.meals_as_gap ?? false);
         return { title: '틈', body: `이번 주 틈 ${fmt(w.gap.gapMinutes)}`, url: '/week' };
       } catch {
-        return { title: '틈', body: '이번 주 틈이 나왔어요', url: '/week' };
+        return { title: '틈', body: '이번 주 틈 확인', url: '/week' };
       }
     }
     if (n.kind === 'midweek_nudge') {
@@ -342,7 +342,7 @@ export class NotificationsService {
       subs.map((s) => ({
         to: s.token,
         title: '틈',
-        body: '테스트 알림이에요 · 이렇게 와요',
+        body: '테스트 알림 · 이렇게 와요',
         data: { kind: 'test', url: '/settings' },
       })),
     );
@@ -375,7 +375,7 @@ export class NotificationsService {
       );
       return { before: n.status, after: 'pending' };
     }
-    if (n.status !== 'pending' && n.status !== 'failed') throw apiError('VALIDATION', '대기·실패 알림만 취소해요');
+    if (n.status !== 'pending' && n.status !== 'failed') throw apiError('VALIDATION', '대기·실패 알림만 취소 가능');
     await em.query(`UPDATE notifications SET status = 'canceled', last_error = 'admin' WHERE id = $1`, [id]);
     return { before: n.status, after: 'canceled' };
   }

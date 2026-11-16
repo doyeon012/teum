@@ -1,6 +1,6 @@
 // 17 다음 달 목표(#37) — ?month=YYYY-MM(정할 달, 없으면 이번 달). 한 달 방향을 추상적으로: 문장만 써도 되고 숫자는 선택.
 // 위: 그 달 목표(줄을 누르면 고치기·지우기 시트, '+ 목표') · 지난달 목표 불러오기 · '첫 주 정하기'(8번). 3~5개 권장, 막지는 않음(서버 10개).
-// 아래: 그 전 달 돌아보기(GET /months/{전 달}/review — 목표마다 쌓인 시간·횟수, '끝냈어요'). 사실만.
+// 아래: 그 전 달 돌아보기(GET /months/{전 달}/review — 목표마다 쌓인 시간·횟수, '완료'). 사실만.
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -58,7 +58,7 @@ export default function MonthScreen() {
       await fn();
       reload();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '연결되면 할 수 있어요');
+      setErr(e instanceof ApiError ? e.message : '오프라인');
     } finally {
       setBusy(false);
     }
@@ -82,13 +82,18 @@ export default function MonthScreen() {
                 key={g.id}
                 first={i === 0}
                 title={g.sentence}
-                sub={g.doneAt ? '끝냈어요 ✓' : undefined}
+                sub={g.doneAt ? '완료 ✓' : undefined}
                 right={goalTargetText(g.target, g.unit) ?? undefined}
                 onPress={busy ? undefined : () => setEditing(g)}
                 a11y={`${g.sentence} 고치기`}
               />
             ))}
-            <ListRow first={list.length === 0} title="+ 목표" accent onPress={busy ? undefined : () => setEditing('new')} />
+            <ListRow
+              first={list.length === 0}
+              title="+ 목표"
+              accent
+              onPress={busy ? undefined : () => setEditing('new')}
+            />
           </Card>
           {list.length === 0 ? (
             <Text kind="xs" color="inkSub">
@@ -102,7 +107,11 @@ export default function MonthScreen() {
               </Text>
               <View style={styles.chips}>
                 {importable.map((g) => (
-                  <Chip key={g.id} label={`+ ${g.sentence}`} onPress={() => void run(() => createMonthlyGoal({ month, copyFrom: g.id }))} />
+                  <Chip
+                    key={g.id}
+                    label={`+ ${g.sentence}`}
+                    onPress={() => void run(() => createMonthlyGoal({ month, copyFrom: g.id }))}
+                  />
                 ))}
               </View>
             </View>
@@ -119,7 +128,13 @@ export default function MonthScreen() {
           <Section title={`${monthLabel(prev)} 돌아보기`}>
             <Card style={styles.listCard}>
               {r.goals.map((g, i) => (
-                <View key={g.id} style={[styles.pastRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+                <View
+                  key={g.id}
+                  style={[
+                    styles.pastRow,
+                    i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+                  ]}
+                >
                   <View style={styles.grow}>
                     <Text kind="strong">{g.sentence}</Text>
                     <Text kind="xs" color="inkSub" num>
@@ -128,7 +143,7 @@ export default function MonthScreen() {
                     </Text>
                   </View>
                   <Chip
-                    label={g.doneAt ? '끝냈어요 ✓' : '끝냈어요'}
+                    label={g.doneAt ? '완료 ✓' : '완료'}
                     on={!!g.doneAt}
                     onPress={() => void run(() => patchMonthlyGoal(g.id, { done: !g.doneAt }))}
                   />
@@ -137,14 +152,22 @@ export default function MonthScreen() {
               {r.challenges.map((ch, i) => (
                 <View
                   key={ch.id}
-                  style={[styles.monthCh, (i > 0 || r.goals.length > 0) && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
+                  style={[
+                    styles.monthCh,
+                    (i > 0 || r.goals.length > 0) && {
+                      borderTopWidth: StyleSheet.hairlineWidth,
+                      borderTopColor: c.line,
+                    },
+                  ]}
                 >
                   <View style={styles.rowBetween}>
                     <Text kind="strong" style={styles.grow} numberOfLines={1}>
                       {ch.name}
                     </Text>
                     <Text kind="sub" color="inkSub" num>
-                      {ch.measure === 'time' && !ch.isHabit ? `${minutesKo(ch.progress)} / ${minutesKo(ch.target)}` : `${ch.progress} / ${ch.target}회`}
+                      {ch.measure === 'time' && !ch.isHabit
+                        ? `${minutesKo(ch.progress)} / ${minutesKo(ch.target)}`
+                        : `${ch.progress} / ${ch.target}회`}
                     </Text>
                   </View>
                   {ch.achievedRate !== null ? <ProgressBar ratio={ch.achievedRate} /> : null}
@@ -153,14 +176,16 @@ export default function MonthScreen() {
             </Card>
             {!r.finalized ? (
               <Text kind="xs" color="inkSub" style={styles.foot}>
-                {monthLabel(month)} 1일 낮 12시에 확정돼요
+                {monthLabel(month)} 1일 낮 12시 확정
               </Text>
             ) : null}
           </Section>
         ) : null}
 
         {/* 3 첫 주로 */}
-        <Button onPress={() => router.navigate('/challenges')}>{month === thisMonth ? '이번 주 챌린지 정하기' : `${monthLabel(month)} 첫 주 정하기`}</Button>
+        <Button onPress={() => router.navigate('/challenges')}>
+          {month === thisMonth ? '이번 주 챌린지 정하기' : `${monthLabel(month)} 첫 주 정하기`}
+        </Button>
       </ScrollView>
 
       {editing ? (
@@ -210,12 +235,19 @@ function GoalSheet({
   const c = usePalette();
   const [sentence, setSentence] = useState(goal?.sentence ?? '');
   const [unit, setUnit] = useState<GoalBody['unit']>(goal?.unit ?? null);
-  const [num, setNum] = useState(goal?.target == null ? '' : String(goal.unit === 'minutes' ? Math.round(goal.target / 60) : goal.target));
+  const [num, setNum] = useState(
+    goal?.target == null ? '' : String(goal.unit === 'minutes' ? Math.round(goal.target / 60) : goal.target),
+  );
   const [confirmDelete, setConfirmDelete] = useState(false);
   const n = Number.parseInt(num, 10);
   const numOk = unit === null || (Number.isFinite(n) && n > 0);
   const ok = sentence.trim().length > 0 && numOk;
-  const inputStyle = [styles.input, text.body, styles.inputSize, { color: c.ink, backgroundColor: c.surface, borderColor: c.track }];
+  const inputStyle = [
+    styles.input,
+    text.body,
+    styles.inputSize,
+    { color: c.ink, backgroundColor: c.surface, borderColor: c.track },
+  ];
   return (
     <Sheet
       open
@@ -223,15 +255,23 @@ function GoalSheet({
       title={goal ? '목표 고치기' : '목표 더하기'}
       footer={
         <View style={styles.footer}>
-          <Button onPress={() => onSave({ sentence: sentence.trim(), unit, target: unit === null ? null : unit === 'minutes' ? n * 60 : n })} disabled={!ok} busy={busy}>
+          <Button
+            onPress={() =>
+              onSave({
+                sentence: sentence.trim(),
+                unit,
+                target: unit === null ? null : unit === 'minutes' ? n * 60 : n,
+              })
+            }
+            disabled={!ok}
+            busy={busy}
+          >
             저장
           </Button>
           {onDelete ? (
             confirmDelete ? (
               <View style={styles.rowEnd}>
-                <Text kind="xs" color="inkSub" style={styles.grow}>
-                  지워도 챌린지는 그대로 있어요
-                </Text>
+                <View style={styles.grow} />
                 <Button kind="text" onPress={() => setConfirmDelete(false)} disabled={busy}>
                   취소
                 </Button>
@@ -308,5 +348,11 @@ const styles = StyleSheet.create({
   numRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   num: { width: 96 },
   inputSize: { fontSize: 16 }, // 16 미만이면 iOS 웹에서 확대(mobile-native)
-  input: { borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.s, minHeight: 46 },
+  input: {
+    borderWidth: 1,
+    borderRadius: radius.m,
+    paddingHorizontal: space.m,
+    paddingVertical: space.s,
+    minHeight: 46,
+  },
 });

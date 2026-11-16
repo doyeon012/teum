@@ -9,7 +9,7 @@ import { MonthReviewDto } from './month-review.dto.js';
 import { MonthReviewService } from './month-review.service.js';
 import { currentMonth, isMonthKey, shiftMonth } from '../monthly-goals/month.js';
 
-const WEEK_MSG = "주는 'current' 또는 지난 52주~이번 주 월요일 날짜예요";
+const WEEK_MSG = "주는 'current' 또는 지난 52주~이번 주 월요일 날짜";
 
 // API review 중 주 회고 둘. 월 회고는 아래 MonthReviewController(#37). 경로는 weeks 밑이지만 집계라 review 모듈 소유.
 @ApiTags('review')
@@ -48,7 +48,7 @@ export class MonthReviewController {
   get(@Req() req: AuthedRequest, @Param('month') raw: string): Promise<MonthReviewDto> {
     const cur = currentMonth(new Date());
     const month = raw === 'current' ? cur : raw === 'last' ? shiftMonth(cur, -1) : raw;
-    if (!isMonthKey(month) || month > cur) throw apiError('VALIDATION', "달은 'current' · 'last' · 이번 달까지의 'YYYY-MM'이에요");
+    if (!isMonthKey(month) || month > cur) throw apiError('VALIDATION', "달은 'current' · 'last' · 이번 달까지의 'YYYY-MM'");
     return this.review.get(req.user.id, month);
   }
 }

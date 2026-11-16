@@ -4,7 +4,10 @@ type Page<T> = { items: T[]; nextCursor?: string | null };
 
 // 커서 목록(API 1장) 한 가지 모양: 처음 장 · '더 보기' · 다시 불러오기. deps 가 바뀌면 처음부터.
 // 요청은 한 번에 하나 — 새 요청이 앞 요청을 끊어서 옛 응답이 뒤에 붙지 않게(로그인 기록 리뷰 10-25 와 같은 규칙).
-export function usePaged<T>(fn: (cursor: string | null, signal: AbortSignal) => Promise<Page<T>>, deps: unknown[] = []) {
+export function usePaged<T>(
+  fn: (cursor: string | null, signal: AbortSignal) => Promise<Page<T>>,
+  deps: unknown[] = [],
+) {
   const [items, setItems] = useState<T[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
@@ -56,7 +59,8 @@ export function usePaged<T>(fn: (cursor: string | null, signal: AbortSignal) => 
     more: () => void load(cursor),
     reload: () => void load(null),
     // 한 줄만 바꿀 때(답변 보낸 뒤 등) — 다시 안 불러오고 그 자리에서
-    replace: (fnItem: (it: T) => T | null) => setItems((prev) => (prev ? prev.map(fnItem).filter((x): x is T => x !== null) : prev)),
+    replace: (fnItem: (it: T) => T | null) =>
+      setItems((prev) => (prev ? prev.map(fnItem).filter((x): x is T => x !== null) : prev)),
     // 첫 장을 아직 못 받았으면 붙이지 않고 다시 불러온다 — [새것] 한 줄만 남아 예전 것이 사라진 듯 보이지 않게(리뷰 10-26)
     prepend: (it: T) => (items ? setItems((prev) => [it, ...(prev ?? [])]) : void load(null)),
   };

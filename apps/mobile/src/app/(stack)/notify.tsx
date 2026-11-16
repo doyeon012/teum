@@ -16,9 +16,9 @@ import { usePalette } from '@/lib/use-palette';
 
 const WHY: Record<string, string> = {
   denied: '알림 꺼짐 · 설정 앱 › 틈 › 알림',
-  'no-project': '앱 빌드(TestFlight·설치용)에서 켤 수 있어요 — 지금 쓰는 앱은 알림을 받을 수 없어요',
-  simulator: '시뮬레이터에선 알림이 안 와요',
-  unsupported: '웹은 알림이 안 와요',
+  'no-project': '이 빌드는 알림 미지원',
+  simulator: '시뮬레이터 미지원',
+  unsupported: '앱에서만 가능',
 };
 
 export default function NotifyScreen() {
@@ -53,7 +53,7 @@ export default function NotifyScreen() {
     try {
       await fn();
     } catch (e) {
-      setNote(e instanceof ApiError ? e.message : '연결되면 바꿀 수 있어요');
+      setNote(e instanceof ApiError ? e.message : '오프라인');
     } finally {
       setBusy(null);
     }
@@ -64,9 +64,8 @@ export default function NotifyScreen() {
       readDevice();
       if (r.ok) {
         prefs.reload();
-        setNote('이 폰으로 알림을 받아요');
         if (first) router.replace('/week');
-      } else setNote(WHY[r.reason] ?? `켜지 못했어요 · ${r.message ?? ''}`);
+      } else setNote(WHY[r.reason] ?? `켜기 실패 · ${r.message ?? ''}`);
     });
   const save = (p: NotificationPref, patch: { enabled?: boolean; hour?: number }) =>
     run(p.kind, async () => {
@@ -82,17 +81,13 @@ export default function NotifyScreen() {
   const test = () =>
     run('test', async () => {
       const r = await sendTestPush();
-      setNote(r.sent ? `테스트 알림을 보냈어요(${r.sent}대)` : '알림 켠 기기가 없어요');
+      setNote(r.sent ? `보냄 (${r.sent}대)` : '켠 기기 없음');
     });
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <ScreenHeader
-          title={first ? '알림 5가지' : '알림'}
-          back={first ? undefined : { fallback: '/settings' }}
-          sub="알림은 이 5개만 보내요"
-        />
+        <ScreenHeader title="알림" back={first ? undefined : { fallback: '/settings' }} />
 
         {/* 이 기기 상태 */}
         <Section title="이 기기">
@@ -108,7 +103,7 @@ export default function NotifyScreen() {
             ) : subscribed ? (
               <View style={styles.row}>
                 <Text kind="strong" style={styles.grow}>
-                  이 폰 · 알림 받는 중
+                  이 폰 · 켜짐
                 </Text>
                 <Button kind="text" onPress={() => void test()} busy={busy === 'test'}>
                   테스트 알림

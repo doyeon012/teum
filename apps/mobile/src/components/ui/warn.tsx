@@ -18,6 +18,12 @@ export function Warn({ children }: { children: string }) {
 }
 
 const styles = StyleSheet.create({
-  box: { flexDirection: 'row', gap: space.s, borderRadius: radius.m, paddingHorizontal: space.l, paddingVertical: space.m },
+  box: {
+    flexDirection: 'row',
+    gap: space.s,
+    borderRadius: radius.m,
+    paddingHorizontal: space.l,
+    paddingVertical: space.m,
+  },
   text: { flex: 1 },
 });

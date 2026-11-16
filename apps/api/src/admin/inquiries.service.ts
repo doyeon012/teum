@@ -63,7 +63,7 @@ export class InquiriesService {
   }
 
   async update(admin: User, id: string, body: UpdateInquiryDto): Promise<AdminInquiryDto> {
-    if ((body.answer === undefined) === (body.close === undefined)) throw apiError('VALIDATION', '답변 또는 닫기 하나만 보내 주세요');
+    if ((body.answer === undefined) === (body.close === undefined)) throw apiError('VALIDATION', '답변 또는 닫기 하나만');
     return this.db.transaction(async (em) => {
       const repo = em.getRepository(Inquiry);
       const cur = await repo.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });

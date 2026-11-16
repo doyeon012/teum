@@ -27,7 +27,7 @@ export function BattleSection({ group }: { group: Group }) {
     const r = await shareInvite(url, `${group.name} 팀 대결`);
     setShownUrl(r === 'failed' ? url : null);
     setNote(
-      r === 'copied' ? '대결 링크를 복사했어요' : r === 'failed' ? '복사 실패 · 아래 링크를 길게 눌러 복사' : null,
+      r === 'copied' ? '대결 링크 복사됨' : r === 'failed' ? '복사 실패 · 아래 링크를 길게 눌러 복사' : null,
     );
   };
   const run = async (fn: () => Promise<unknown>, fail: string) => {
@@ -64,7 +64,7 @@ export function BattleSection({ group }: { group: Group }) {
           ) : (
             <View style={styles.form}>
               <Text kind="xs" color="inkSub">
-                평균 달성률로 겨뤄요
+                평균 달성률
               </Text>
               <View style={styles.chips}>
                 <Chip label="그룹 챌린지 전부 평균" on={mode === 'avg'} onPress={() => setMode('avg')} />
@@ -104,7 +104,7 @@ export function BattleSection({ group }: { group: Group }) {
                       setOpen(false);
                       battle.reload();
                       if (made.inviteCode) await copy(made.inviteCode);
-                    }, '대결을 신청하지 못했어요')
+                    }, '신청 실패')
                   }
                 >
                   초대 링크 만들기
@@ -126,7 +126,7 @@ export function BattleSection({ group }: { group: Group }) {
               {b.canStop ? (
                 <Button
                   kind="text"
-                  onPress={() => void run(async () => (await stopBattle(b.id), battle.reload()), '취소하지 못했어요')}
+                  onPress={() => void run(async () => (await stopBattle(b.id), battle.reload()), '취소 실패')}
                   disabled={busy}
                 >
                   초대 취소
@@ -189,7 +189,7 @@ export function BattleSection({ group }: { group: Group }) {
                     onPress={() =>
                       void run(
                         async () => (await stopBattle(b.id), setConfirmStop(false), battle.reload()),
-                        '그만두지 못했어요',
+                        '그만두기 실패',
                       )
                     }
                   >

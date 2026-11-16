@@ -42,7 +42,7 @@ export default function CategoriesScreen() {
       list.reload();
       return true;
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '저장하지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '저장 실패');
       return false;
     } finally {
       setBusy(false);
@@ -53,7 +53,6 @@ export default function CategoriesScreen() {
     dirty: editing !== null && editing.name.trim() !== editing.orig,
     onSave: save,
     canSave: !!editing?.name.trim(),
-    title: '쓰던 이름을 저장할까요?',
   });
 
   if (list.error instanceof ApiError && list.error.status === 401) return <Redirect href="/" />; // 로그아웃 상태로 바로 열면(week 와 같은 규칙)
@@ -76,7 +75,7 @@ export default function CategoriesScreen() {
       await patchCategory(id, { hidden });
       list.reload();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '저장하지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '저장 실패');
     } finally {
       setBusy(false);
     }
@@ -175,12 +174,15 @@ function TopRow({
           </Text>
         ) : null}
         {/* 펼치면 › 가 160ms 동안 아래로 돈다(11-13) */}
-        <Animated.View style={{
+        <Animated.View
+          style={{
             transform: [{ rotate: open ? '90deg' : '0deg' }],
             transitionProperty: 'transform',
             transitionDuration: 160,
             transitionTimingFunction: EASE_OUT_CSS,
-          }} aria-hidden>
+          }}
+          aria-hidden
+        >
           <Text kind="sub" color="inkSub" style={styles.chev}>
             ›
           </Text>

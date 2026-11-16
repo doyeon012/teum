@@ -5,7 +5,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdminHeader } from '@/components/admin-header';
 import { Button, Card, Empty, Loading, Pressable, Section, Text, Warn } from '@/components/ui';
-import { ApiError, getAdminCrons, getAdminUsers, patchAdminUser, withdrawAdminUser, type AdminUserRow, type AdminUsersPage } from '@/lib/api';
+import {
+  ApiError,
+  getAdminCrons,
+  getAdminUsers,
+  patchAdminUser,
+  withdrawAdminUser,
+  type AdminUserRow,
+  type AdminUsersPage,
+} from '@/lib/api';
 import { cronLine, lastSeenKo, mdKo } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 import { radius, space } from '@/lib/theme';
@@ -14,13 +22,16 @@ import { usePaged } from '@/lib/use-paged';
 import { usePalette } from '@/lib/use-palette';
 
 type Action = 'disable' | 'enable' | 'promote' | 'demote' | 'withdraw';
-const ACTION: Record<Action, { label: string; confirm: string; body: { disabled?: boolean; role?: 'user' | 'admin' } }> = {
-  disable: { label: '로그인 막기', confirm: '다음 요청부터 바로 로그아웃돼요. 기록은 그대로고 다시 풀 수 있어요', body: { disabled: true } },
-  enable: { label: '막기 풀기', confirm: '같은 로그인으로 다시 쓸 수 있게 돼요', body: { disabled: false } },
-  promote: { label: '관리자로', confirm: '관리자 화면을 다 볼 수 있게 돼요', body: { role: 'admin' } },
-  demote: { label: '일반으로', confirm: '관리자 화면을 못 보게 돼요', body: { role: 'user' } },
+const ACTION: Record<
+  Action,
+  { label: string; confirm: string; body: { disabled?: boolean; role?: 'user' | 'admin' } }
+> = {
+  disable: { label: '로그인 막기', confirm: '즉시 로그아웃 · 다시 풀 수 있음', body: { disabled: true } },
+  enable: { label: '막기 풀기', confirm: '다시 로그인 가능', body: { disabled: false } },
+  promote: { label: '관리자로', confirm: '관리자 화면 접근', body: { role: 'admin' } },
+  demote: { label: '일반으로', confirm: '관리자 화면 접근 해제', body: { role: 'user' } },
   // 막힌 사람은 로그인이 안 돼 스스로 탈퇴를 못 한다 — 삭제 요청(문의)을 받으면 대신(#124). 되돌릴 수 없음
-  withdraw: { label: '대신 탈퇴', confirm: '이름·이메일·기록을 지우고 되돌릴 수 없어요. 확정 숫자만 남아요', body: {} },
+  withdraw: { label: '대신 탈퇴', confirm: '이름·이메일·기록 삭제 · 되돌릴 수 없음', body: {} },
 };
 const WIDE = 1024;
 
@@ -58,13 +69,13 @@ export default function AdminUsersScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-        <AdminHeader tab="users" title="사용자" sub="숫자만 보여요 · 기록 시각·챌린지 이름은 안 나와요" />
+        <AdminHeader tab="users" title="사용자" />
 
         {/* 요약 3칸 */}
         <Card style={styles.summary}>
           <Cell label="사용자" value={summary?.users} />
           <Cell label="이번 주 기록" value={summary?.recordedThisWeek} />
-          <Cell label="답 안 한 문의" value={summary?.openInquiries} onPress={() => router.replace('/admin/inquiries')} />
+          <Cell label="미답변 문의" value={summary?.openInquiries} onPress={() => router.replace('/admin/inquiries')} />
         </Card>
 
         {/* 크론 — 조용한 것(할 게 없음)과 멈춘 것을 구분 */}
@@ -84,13 +95,13 @@ export default function AdminUsersScreen() {
               </Text>
             ))
           )}
-          {warned ? <Warn>cron-job.org 등록·실패 메일을 확인해 주세요</Warn> : null}
+          {warned ? <Warn>cron-job.org 확인 필요</Warn> : null}
         </Section>
 
         <TextInput
           value={input}
           onChangeText={setInput}
-          placeholder="검색 · 닉네임, 이름 또는 이메일"
+          placeholder="닉네임 · 이름 · 이메일"
           placeholderTextColor={c.inkSub}
           accessibilityLabel="사용자 검색"
           autoCapitalize="none"
@@ -101,7 +112,7 @@ export default function AdminUsersScreen() {
         {!list.items ? (
           <Loading error={list.error} onRetry={list.reload} />
         ) : list.items.length === 0 ? (
-          <Empty title={q ? '맞는 사람이 없어요' : '아직 사용자가 없어요'} />
+          <Empty title={q ? '결과 없음' : '없음'} />
         ) : (
           <View>
             {wide ? <HeadRow /> : null}
@@ -113,7 +124,9 @@ export default function AdminUsersScreen() {
                 wide={wide}
                 self={u.id === me?.id}
                 meUnknown={!me}
-                onChanged={(next) => list.replace((it) => (it.id === next.id ? { ...it, ...next, challengeCount: it.challengeCount } : it))}
+                onChanged={(next) =>
+                  list.replace((it) => (it.id === next.id ? { ...it, ...next, challengeCount: it.challengeCount } : it))
+                }
               />
             ))}
           </View>
@@ -142,7 +155,12 @@ function Cell({ label, value, onPress }: { label: string; value: number | undefi
     </>
   );
   return onPress ? (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label} ${value ?? ''}, 문의 답변 열기`} style={styles.cell}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label} ${value ?? ''}, 문의 답변 열기`}
+      style={styles.cell}
+    >
       {body}
     </Pressable>
   ) : (
@@ -189,7 +207,11 @@ function UserRow({
   const actions: Action[] =
     gone || self || meUnknown || pending
       ? []
-      : [blocked ? 'enable' : 'disable', u.role === 'admin' ? 'demote' : 'promote', ...(blocked ? (['withdraw'] as const) : [])];
+      : [
+          blocked ? 'enable' : 'disable',
+          u.role === 'admin' ? 'demote' : 'promote',
+          ...(blocked ? (['withdraw'] as const) : []),
+        ];
 
   const run = async () => {
     if (!pending || busy) return;
@@ -206,14 +228,14 @@ function UserRow({
       setPending(null);
       setReason('');
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '바꾸지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '변경 실패');
     } finally {
       setBusy(false);
     }
   };
 
-  const who = gone ? '나간 사람' : u.nickname;
-  const state = gone ? `탈퇴 ${mdKo(u.deletedAt!)} · 집계만 남음` : blocked ? `막힘 ${mdKo(u.disabledAt!)}` : null;
+  const who = gone ? '탈퇴자' : u.nickname;
+  const state = gone ? `탈퇴 ${mdKo(u.deletedAt!)}` : blocked ? `막힘 ${mdKo(u.disabledAt!)}` : null;
   const open = () => router.push({ pathname: '/admin/login-events', params: { userId: u.id, name: who } });
   const buttons = actions.map((a) => (
     <Button key={a} kind="text" onPress={() => setPending(a)} disabled={busy}>
@@ -222,10 +244,21 @@ function UserRow({
   ));
 
   return (
-    <View style={[styles.item, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }, (gone || blocked) && styles.faded]}>
+    <View
+      style={[
+        styles.item,
+        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line },
+        (gone || blocked) && styles.faded,
+      ]}
+    >
       {wide ? (
         <View style={styles.tRow}>
-          <Pressable onPress={open} accessibilityRole="link" accessibilityLabel={`${who} 로그인 기록`} style={[COLS[0], styles.nameCell]}>
+          <Pressable
+            onPress={open}
+            accessibilityRole="link"
+            accessibilityLabel={`${who} 로그인 기록`}
+            style={[COLS[0], styles.nameCell]}
+          >
             <Text kind="strong" numberOfLines={1}>
               {who}
               {self ? ' (나)' : ''}
@@ -250,7 +283,12 @@ function UserRow({
         </View>
       ) : (
         <>
-          <Pressable onPress={open} accessibilityRole="link" accessibilityLabel={`${who} 로그인 기록`} style={styles.cardTop}>
+          <Pressable
+            onPress={open}
+            accessibilityRole="link"
+            accessibilityLabel={`${who} 로그인 기록`}
+            style={styles.cardTop}
+          >
             <View style={styles.titleRow}>
               <Text kind="strong" style={styles.grow} numberOfLines={1}>
                 {who}
@@ -261,7 +299,8 @@ function UserRow({
               </Text>
             </View>
             <Text kind="xs" color="inkSub">
-              {state ?? `가입 ${mdKo(u.createdAt)} · 마지막 접속 ${lastSeenKo(u.lastSeenAt)} · 챌린지 ${u.challengeCount}`}
+              {state ??
+                `가입 ${mdKo(u.createdAt)} · 마지막 접속 ${lastSeenKo(u.lastSeenAt)} · 챌린지 ${u.challengeCount}`}
             </Text>
           </Pressable>
           {buttons.length ? <View style={styles.btns}>{buttons}</View> : null}
@@ -275,7 +314,7 @@ function UserRow({
           <TextInput
             value={reason}
             onChangeText={setReason}
-            placeholder="이유 (선택, 기록에만 남아요)"
+            placeholder="이유 (선택)"
             placeholderTextColor={c.inkSub}
             maxLength={200}
             accessibilityLabel="이유"
@@ -298,11 +337,25 @@ function UserRow({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m, maxWidth: 960, width: '100%', alignSelf: 'center' },
+  pad: {
+    paddingHorizontal: space.l,
+    paddingVertical: space.xl,
+    gap: space.m,
+    maxWidth: 960,
+    width: '100%',
+    alignSelf: 'center',
+  },
   summary: { flexDirection: 'row', gap: space.m },
   cell: { flex: 1, gap: 2, minHeight: 40 },
   cron: { paddingVertical: 6 },
-  input: { borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: 6, minHeight: 38, fontSize: 16 },
+  input: {
+    borderWidth: 1,
+    borderRadius: radius.m,
+    paddingHorizontal: space.m,
+    paddingVertical: 6,
+    minHeight: 38,
+    fontSize: 16,
+  },
   item: { paddingVertical: space.s, gap: space.xs },
   faded: { opacity: 0.55 },
   cardTop: { gap: 2, minHeight: 40, justifyContent: 'center' },
@@ -314,4 +367,11 @@ const styles = StyleSheet.create({
   confirm: { borderRadius: radius.m, padding: space.m, gap: space.s },
 });
 // 표 열(PC): 사람 · 역할 · 가입 · 마지막 접속 · 챌린지 · 동작
-const COLS = [{ flex: 1, minWidth: 160 }, { width: 56 }, { width: 48 }, { width: 80 }, { width: 48 }, { width: 220 }] as const;
+const COLS = [
+  { flex: 1, minWidth: 160 },
+  { width: 56 },
+  { width: 48 },
+  { width: 80 },
+  { width: 48 },
+  { width: 220 },
+] as const;

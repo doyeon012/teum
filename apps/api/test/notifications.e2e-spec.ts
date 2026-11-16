@@ -108,7 +108,7 @@ describe('알림 큐 · 발송 크론', () => {
       ['monday_gap', 'pending'], // 월 07:00
     ]);
     expect(await rows('web')).toEqual([]); // 구독 없는 웹 사용자는 안 쌓음
-    const review = push.sent.filter((m) => m.body === '이번 주 돌아보기가 열렸어요').map((m) => m.to);
+    const review = push.sent.filter((m) => m.body === '이번 주 돌아보기 열림').map((m) => m.to);
     expect(review).toEqual(expect.arrayContaining(['ExponentPushToken[ok-gina-phone]', 'ExponentPushToken[gone]']));
     const [{ n }] = (await db.query(
       `SELECT count(*)::int AS n FROM push_subscriptions WHERE token = 'ExponentPushToken[gone]'`,
@@ -117,7 +117,7 @@ describe('알림 큐 · 발송 크론', () => {
     // 같은 시각에 또 불려도(크론 겹침·재시도) 두 번 안 감
     const before = push.sent.length;
     await svc.dispatch(kst('2026-11-08T20:05:30'));
-    expect(push.sent.filter((m) => m.body === '이번 주 돌아보기가 열렸어요' && !m.to.includes('[down]'))).toHaveLength(2); // gina 두 기기 그대로(다시 안 감)
+    expect(push.sent.filter((m) => m.body === '이번 주 돌아보기 열림' && !m.to.includes('[down]'))).toHaveLength(2); // gina 두 기기 그대로(다시 안 감)
     expect(push.sent.length - before).toBeLessThanOrEqual(1); // hank 재시도분만
   });
 
@@ -166,7 +166,7 @@ describe('알림 큐 · 발송 크론', () => {
     const started = new Date(timer.startedAt).getTime();
     expect(nags.map((x) => (x.send_at.getTime() - started) / 3_600_000)).toEqual([2, 4]);
     await svc.dispatch(new Date(started + 2 * 3_600_000 + 5 * 60_000));
-    expect(push.sent.some((m) => m.body === '독서 타이머 2시간째 켜져 있어요')).toBe(true);
+    expect(push.sent.some((m) => m.body === '독서 타이머 2시간째 켜짐')).toBe(true);
     await http().post('/v1/timer/stop').set(auth(t.gina)).send({ recordId: timer.id }).expect(200);
     const left = (await db.query(
       `SELECT status, last_error FROM notifications WHERE kind = 'timer_nag' AND user_id = $1 ORDER BY send_at`,

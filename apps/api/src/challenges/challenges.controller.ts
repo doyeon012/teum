@@ -41,7 +41,7 @@ import {
 import { ChallengesService } from './challenges.service.js';
 
 // API challenges(7) — 목록·만들기·고치기·끝내기·기간 목표·이어하기·참여(#38).
-const WEEK_MSG = "주는 'current' 또는 지난 52주~다음 주 월요일 날짜예요";
+const WEEK_MSG = "주는 'current' 또는 지난 52주~다음 주 월요일 날짜";
 @ApiTags('challenges')
 @ApiBearerAuth()
 @Controller('challenges')
@@ -152,8 +152,8 @@ export class ContinueController {
   ): Promise<void> {
     const now = new Date();
     const weekStart = parseWeek(raw, now);
-    if (!weekStart || weekStart !== kstWeekStart(now)) throw apiError('VALIDATION', '이번 주만 조정할 수 있어요');
-    if (body.action === 'apply' && !body.targets?.length) throw apiError('VALIDATION', '바꿀 목표를 골라 주세요');
+    if (!weekStart || weekStart !== kstWeekStart(now)) throw apiError('VALIDATION', '이번 주만 조정할 수 있음');
+    if (body.action === 'apply' && !body.targets?.length) throw apiError('VALIDATION', '바꿀 목표 선택');
     await this.challenges.adjustWeek(req.user, weekStart, body.action === 'apply' ? (body.targets ?? []) : null);
   }
 }

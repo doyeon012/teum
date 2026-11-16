@@ -38,4 +38,12 @@ const RISE = [0, 1, 2].map(
       animationFillMode: 'backwards',
     }) as const,
 );
+// 목표 달성 축하(11-16 도연 '소박하게') — 링 둘레에서 테두리 하나가 퍼지며 사라진다. 한 번, 600ms
+export const haloOut = {
+  animationName: { from: { opacity: 0.5, transform: [{ scale: 1 }] }, to: { opacity: 0, transform: [{ scale: 1.55 }] } },
+  animationDuration: 600,
+  animationTimingFunction: EASE_OUT_CSS,
+  animationFillMode: 'forwards',
+} as const;
+
 export const riseIn = (i: number) => RISE[Math.min(i, RISE.length - 1)];

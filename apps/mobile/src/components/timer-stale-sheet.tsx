@@ -56,22 +56,22 @@ export function TimerStaleSheet({
     try {
       const out = await stopTimer(timer.id, endIso);
       if (out.kind === 'queued') {
-        onDone(`${timer.challengeName} ${minutesKo(minutes)} 기록했어요 · 연결되면 올라가요`, null);
+        onDone(`${timer.challengeName} ${minutesKo(minutes)} 기록 · 연결되면 올림`, null);
         return;
       }
       const res = out.result;
-      if (res.duplicate) onDone('다른 기기에서 이미 껐어요', null);
+      if (res.duplicate) onDone('다른 기기에서 이미 끔', null);
       else {
         const late = res.warnings.some((w) => w.code === 'LATE_FOR_FINALIZED');
         onDone(
-          `${timer.challengeName} ${minutesKo(res.record.minutes)} 기록했어요${late ? ' · 이미 확정된 기간이라 점수에는 안 들어가요' : ''}`,
+          `${timer.challengeName} ${minutesKo(res.record.minutes)} 기록${late ? ' · 점수 제외' : ''}`,
           res.record.id,
         );
       }
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'NOT_FOUND') onDone('이미 지운 타이머예요', null);
+      if (e instanceof ApiError && e.code === 'NOT_FOUND') onDone('이미 지운 타이머', null);
       else {
-        setErr(e instanceof ApiError ? e.message : '저장하지 못했어요');
+        setErr(e instanceof ApiError ? e.message : '저장 실패');
         setBusy(false);
       }
     }
@@ -81,9 +81,9 @@ export function TimerStaleSheet({
     setBusy(true);
     try {
       await deleteRecord(timer.id);
-      onDone('타이머를 지웠어요', null);
+      onDone('타이머 삭제', null);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '지우지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '삭제 실패');
       setBusy(false);
     }
   };
@@ -92,7 +92,7 @@ export function TimerStaleSheet({
     <Sheet
       open
       onClose={onClose}
-      title={`${timer.challengeName} 타이머가 ${dayWord(startMs, today)} ${clockKo(timer.startedAt)}부터 켜져 있어요`}
+      title={`${timer.challengeName} 타이머가 ${dayWord(startMs, today)} ${clockKo(timer.startedAt)}부터 켜짐`}
       footer={
         <View style={styles.footer}>
           {tooOld ? (
@@ -102,7 +102,7 @@ export function TimerStaleSheet({
           ) : (
             <>
               <Button kind="text" onPress={() => void skip()} disabled={busy}>
-                안 했어요
+                안 함
               </Button>
               <Button onPress={() => void save()} busy={busy} style={styles.grow}>
                 이렇게 저장
@@ -116,7 +116,7 @@ export function TimerStaleSheet({
         {staleText(elapsed)}
       </Text>
       {tooOld ? (
-        <Text kind="strong">지난주보다 오래된 건 기록 안 돼요</Text>
+        <Text kind="strong">지난주보다 오래된 건 기록 안 됨</Text>
       ) : (
         <View>
           <View style={styles.line}>

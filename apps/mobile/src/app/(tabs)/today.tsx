@@ -90,6 +90,12 @@ export default function TodayScreen() {
   );
   const [busy, setBusy] = useState(false);
   const [cheer, setCheer] = useState(0); // 목표를 채운 순간 +1 → 지금 틈 링이 한 번 튐(11-12 손맛)
+  const [doneName, setDoneName] = useState<string | null>(null); // 방금 목표를 채운 챌린지 — 지금 틈 윗줄에 3초(11-16)
+  useEffect(() => {
+    if (!doneName) return;
+    const id = setTimeout(() => setDoneName(null), 3000);
+    return () => clearTimeout(id);
+  }, [doneName, cheer]);
   const [passed, setPassed] = useState<string | null>(null); // 방금 앞지른 친구 — 리그 칸이 잠깐 강조(11-12 손맛)
   const myRank = useRef<number | null>(null);
   const busyRef = useRef(false); // 두 번 탭이 같은 렌더 안에 들어와도 한 번만(리뷰 10-26)
@@ -181,13 +187,13 @@ export default function TodayScreen() {
           <HomeHead date={d.date} />
           {d.empty === 'no_timetable' ? (
             <Empty
-              title="시간표가 없어요"
-              body="시간표가 있어야 오늘 틈이 나와요"
+              title="시간표 없음"
+
               action={{ label: '시간표 넣기', onPress: () => router.push('/timetable') }}
             />
           ) : (
             <Empty
-              title="챌린지가 없어요"
+              title="챌린지 없음"
               body={d.todayGapMinutes !== null ? `오늘 틈 ${minutesKo(d.todayGapMinutes)}` : undefined}
               // 바로 만들기 화면으로(#165 — 전엔 챌린지 탭으로 가서 한 번 더 눌러야 했음)
               action={{ label: '챌린지 만들기', onPress: () => router.push('/challenges/new') }}
@@ -214,7 +220,7 @@ export default function TodayScreen() {
       const out = await createRecord({ challengeId: current.id, ...body });
       if (out.kind === 'queued') {
         setToast({
-          text: `${current.name} 기록했어요 · 연결되면 올라가요`,
+          text: `${current.name} 기록 · 연결되면 올림`,
           recordId: null,
           pendingId: out.clientEventId,
         });
@@ -243,14 +249,15 @@ export default function TodayScreen() {
       if (reached) {
         successFeel();
         setCheer((n) => n + 1);
+        setDoneName(current.name);
       } else tapFeel();
       setToast({
-        text: `${reached ? `${current.name} 이번 주 목표 완료 · ` : ''}${current.name} ${label} 기록했어요${outside ? ' · 틈 밖이라 채움 제외' : ''}${partial ? ` · 틈 안에는 ${minutesKo(inside)}만 들어가요` : ''}${overlap ? ' · 겹친 기록 있음' : ''}${late ? ' · 확정된 주라 점수 제외' : ''}`,
+        text: `${current.name} ${label} 기록${reached ? ' · 목표 완료' : ''}${outside ? ' · 틈 밖' : ''}${partial ? ` · 틈 안 ${minutesKo(inside)}` : ''}${overlap ? ' · 겹침' : ''}${late ? ' · 점수 제외' : ''}`,
         recordId: res.record.id,
       });
       reload();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '기록하지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '기록 실패');
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -265,9 +272,9 @@ export default function TodayScreen() {
       const list = await getRecords('current');
       const item = list.records.find((r) => r.id === id);
       if (item) setEditing(item);
-      else setErr('기록을 찾지 못했어요');
+      else setErr('기록 없음');
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '기록을 찾지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '기록 없음');
     }
   };
   const afterEdit = (text: string) => {
@@ -285,7 +292,7 @@ export default function TodayScreen() {
       await deleteRecord(id ?? { clientEventId: pendingId! });
       reload();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '되돌리지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '되돌리기 실패');
     }
   };
 
@@ -300,10 +307,10 @@ export default function TodayScreen() {
     } catch (e) {
       setErr(
         e instanceof ApiError && e.code === 'TIMER_RUNNING'
-          ? '이미 켜진 타이머가 있어요'
+          ? '이미 켜진 타이머 있음'
           : e instanceof ApiError
             ? e.message
-            : '연결되면 켤 수 있어요', // 타이머 시작만은 온라인에서(코드설계 2-2)
+            : '연결되면 켤 수 있음', // 타이머 시작만은 온라인에서(코드설계 2-2)
       );
     } finally {
       busyRef.current = false;
@@ -328,22 +335,22 @@ export default function TodayScreen() {
       // 1분 안 되게 켰다 끈 건 실수로 보고 지운다(폰만 판단 — 서버는 0분도 받음, 11-02)
       if (elapsed < MIN_KEEP_MS) {
         await deleteRecord(t.id);
-        setToast({ text: '1분 미만은 기록 안 돼요', recordId: null });
+        setToast({ text: '1분 미만은 기록 안 됨', recordId: null });
         return;
       }
       const out = await stopTimer(t.id);
       if (out.kind === 'queued') {
-        setToast({ text: `${t.challengeName} 기록했어요 · 연결되면 올라가요`, recordId: null });
+        setToast({ text: `${t.challengeName} 기록 · 연결되면 올림`, recordId: null });
         reload();
         return;
       }
       const res = out.result;
-      if (res.duplicate) setToast({ text: '다른 기기에서 이미 껐어요', recordId: null });
+      if (res.duplicate) setToast({ text: '다른 기기에서 이미 끔', recordId: null });
       else {
         const overlap = res.warnings.some((w) => w.code === 'OVERLAP');
         const late = res.warnings.some((w) => w.code === 'LATE_FOR_FINALIZED');
         setToast({
-          text: `${t.challengeName} ${minutesKo(res.record.minutes)} 기록했어요${overlap ? ' · 겹친 기록 있음' : ''}${late ? ' · 확정된 주라 점수 제외' : ''}`,
+          text: `${t.challengeName} ${minutesKo(res.record.minutes)} 기록${overlap ? ' · 겹침' : ''}${late ? ' · 점수 제외' : ''}`,
           recordId: res.record.id,
         });
       }
@@ -352,10 +359,10 @@ export default function TodayScreen() {
       else
         setErr(
           e instanceof ApiError && e.code === 'NOT_FOUND'
-            ? '다른 기기에서 지운 타이머예요'
+            ? '다른 기기에서 지운 타이머'
             : e instanceof ApiError
               ? e.message
-              : '타이머를 끄지 못했어요',
+              : '타이머 끄기 실패',
         );
     } finally {
       busyRef.current = false;
@@ -435,7 +442,7 @@ export default function TodayScreen() {
           {d.offline || pending > 0 ? (
             <View style={[styles.offbar, { backgroundColor: c.ink }]} accessibilityLiveRegion="polite">
               <Text kind="xs" style={[styles.grow, { color: c.bg }]} numberOfLines={1}>
-                {d.offline ? '오프라인 · 기록은 연결되면 올라가요' : '올리기 전 기록'}
+                {d.offline ? '오프라인' : '올리기 전'}
               </Text>
               {pending > 0 ? (
                 <Text kind="xs" num style={[styles.offN, { color: c.bg }]}>
@@ -453,6 +460,7 @@ export default function TodayScreen() {
               todayGapMinutes={d.todayGapMinutes ?? 0}
               now={nowPiece}
               pulseKey={cheer}
+              doneName={doneName}
             />
           </Animated.View>
 
@@ -485,7 +493,7 @@ export default function TodayScreen() {
               {league.data && league.data.total >= 2 && !league.data.me.resting ? (
                 <LeagueTile data={league.data} passed={passed} onPress={() => router.navigate('/groups')} />
               ) : (
-                <StreakTile weeks={d.streakWeeks} onPress={() => router.navigate('/week')} />
+                <StreakTile weeks={d.streakWeeks} />
               )}
             </Animated.View>
           ) : null}
@@ -587,7 +595,7 @@ export default function TodayScreen() {
       <Sheet open={todayOpen} onClose={() => setTodayOpen(false)} title="오늘 기록">
         {todayRecs.length === 0 ? (
           <Text kind="sub" color="inkSub">
-            {recs.error ? '기록을 불러오지 못했어요' : '아직 없어요'}
+            {recs.error ? '불러오기 실패' : '없음'}
           </Text>
         ) : (
           latest.map((r, i) => recordLine(r, i === 0, true))
@@ -727,7 +735,7 @@ function RecordsList({
   if (!list.data) {
     return (
       <Text kind="xs" color="inkSub" style={styles.listPad}>
-        {list.error ? '기록을 불러오지 못했어요' : '불러오는 중…'}
+        {list.error ? '불러오기 실패' : '불러오는 중…'}
       </Text>
     );
   }

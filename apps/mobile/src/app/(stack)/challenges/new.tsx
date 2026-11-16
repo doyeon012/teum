@@ -9,7 +9,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, Chip, Loading, Pressable, ScreenHeader, Section, TeumRatio, Text, Warn } from '@/components/ui';
+import { Button, Card, Chip, Loading, Pressable, ScreenHeader, Section, Text, Warn } from '@/components/ui';
 import {
   ApiError,
   archiveChallenge,
@@ -39,7 +39,6 @@ import {
   type Measure,
   type Period,
   PERIOD_LABEL,
-  percentOfGap,
   periodGapEstimate,
   recommendRange,
   timeStep,
@@ -236,8 +235,6 @@ function ChallengeForm({
   const periodGap = weekGap === null ? null : periodGapEstimate(period, weekGap, today);
   const target = measure === 'time' ? minutes : count;
   const use = gapUse(measure, isHabit, target, measure === 'count_min' ? minSession : null);
-  const percent =
-    periodGap === null || (measure === 'count' && !isHabit) || isHabit ? null : percentOfGap(use, periodGap);
   const overGap = periodGap !== null && use > periodGap;
   const range = periodGap === null ? null : recommendRange(periodGap);
   // 초대로 처음 온 사람은 참여 뒤(또는 참여 화면에서 나가도) 유형·시간표부터(1번이 갈래를 나눔, 11-02 결정·리뷰) — 아니면 챌린지 탭
@@ -314,7 +311,7 @@ function ChallengeForm({
       return true;
     } catch (e) {
       setErr(
-        e instanceof ApiError ? e.message : join ? '참여하지 못했어요' : edit ? '저장하지 못했어요' : '만들지 못했어요',
+        e instanceof ApiError ? e.message : join ? '참여 실패' : edit ? '저장 실패' : '만들기 실패',
       );
       return false;
     } finally {
@@ -341,9 +338,9 @@ function ChallengeForm({
   const guard = useLeaveGuard({
     dirty: !done && snap !== snap0,
     onSave: submit,
-    saveLabel: join ? '참여하고 나가기' : edit ? '저장하고 나가기' : '만들고 나가기',
+    saveLabel: join ? '참여' : edit ? '저장' : '만들기',
     canSave: !!name.trim() && !(target === 0 && !isHabit),
-    title: edit ? '고친 내용을 저장할까요?' : join ? '참여하지 않고 나갈까요?' : '만들던 챌린지를 저장할까요?',
+    title: edit ? '저장할까요?' : join ? '참여할까요?' : '만들까요?',
   });
 
   const end = async () => {
@@ -354,7 +351,7 @@ function ChallengeForm({
       await archiveChallenge(initial.id);
       guard.allow(() => router.replace('/challenges'));
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '끝내지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '끝내기 실패');
       setBusy(false);
     }
   };
@@ -362,29 +359,19 @@ function ChallengeForm({
   if (done) {
     const p = done.challenge.myPeriod;
     const doneGroup = done.challenge.groupId ? groups.find((g) => g.id === done.challenge.groupId) : undefined;
-    const donePct =
-      done.gapMinutes && p
-        ? percentOfGap(
-            gapUse(done.challenge.measure, done.challenge.isHabit, p.target, p.minSessionMinutes),
-            done.gapMinutes,
-          )
-        : null;
     return (
       <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
         <View style={[styles.pad, styles.center]}>
           <Card tone="ok" style={styles.doneCard}>
             <Text kind="title2">
-              ‘{done.challenge.name}’ {join ? '같이 해요' : edit ? '저장했어요' : '만들었어요'}
+              ‘{done.challenge.name}’ {join ? '참여 완료' : edit ? '저장 완료' : '만들기 완료'}
             </Text>
             <Text kind="sub" color="inkSub">
               {p
                 ? `${PERIOD_LABEL[done.challenge.period]} 목표 ${targetText(done.challenge.measure, p.target, p.minSessionMinutes)}`
                 : '이미 참여 중이에요'}
             </Text>
-            {donePct !== null && !done.challenge.isHabit && done.challenge.measure !== 'count' ? (
-              <TeumRatio percent={donePct} />
-            ) : null}
-            {done.warnings.some((w) => w.code === 'OVER_GAP') ? <Warn>틈보다 큰 목표예요</Warn> : null}
+            {done.warnings.some((w) => w.code === 'OVER_GAP') ? <Warn>틈보다 큰 목표</Warn> : null}
           </Card>
           {doneGroup && !join ? (
             <>
@@ -393,7 +380,7 @@ function ChallengeForm({
                 onPress={async () => {
                   const url = inviteUrl(doneGroup.inviteCode, done.challenge.id);
                   const r = await shareInvite(url, doneGroup.name);
-                  setShared(r === 'copied' ? '링크를 복사했어요' : r === 'failed' ? url : null);
+                  setShared(r === 'copied' ? '링크 복사됨' : r === 'failed' ? url : null);
                 }}
               >
                 초대 링크 복사
@@ -408,9 +395,6 @@ function ChallengeForm({
           {/* 새로 만들었으면 다음 손짓을 바로(#165 한 바퀴 — '챌린지 탭으로'만 있어서 처음 쓰는 사람이 기록하는 곳을 몰랐음) */}
           {!join && !edit ? (
             <>
-              <Text kind="sub" color="inkSub" style={styles.doneHint}>
-                {`기록은 홈에서 ${done.challenge.measure === 'time' ? '+15분' : '+1회'} 한 번이면 돼요`}
-              </Text>
               <Button onPress={() => router.replace('/today')}>홈에서 기록하기</Button>
               <Button kind="text" onPress={afterDone}>
                 챌린지 탭으로
@@ -435,7 +419,7 @@ function ChallengeForm({
           {/* 못 바꾸는 칸 안내 줄은 뺌(11-12 도연) — 잠긴 칩 모양으로 보인다. 같이 하기 · 남의 그룹 챌린지만 한 줄 */}
           {join || ownerOnly ? (
             <Text kind="sub" color="inkSub">
-              {join ? `${joinTarget.groupName} · 목표는 각자` : '그룹 챌린지 · 내 목표만 바뀌어요'}
+              {join ? `${joinTarget.groupName} · 목표는 각자` : '그룹 챌린지 · 내 목표만 변경'}
             </Text>
           ) : null}
         </View>
@@ -518,34 +502,13 @@ function ChallengeForm({
                 onInc={() => setMinSession((v) => Math.min(1440, timeStep(v, 1)))}
               />
             ) : null}
-            {percent !== null ? (
-              <View style={[styles.ratio, { borderTopColor: c.line }]}>
-                <TeumRatio percent={percent} />
-                <Text kind="xs" color="inkSub" num style={styles.grow}>
-                  {period === 'week' ? '이번 주 틈' : '이번 달 틈(어림)'} {minutesKo(periodGap ?? 0)} 중{' '}
-                  {minutesKo(use)}
-                </Text>
-              </View>
-            ) : isHabit ? (
-              <Text kind="xs" color="inkSub">
-                습관은 틈에서 안 빼요
-              </Text>
-            ) : measure === 'count' ? (
-              <Text kind="xs" color="inkSub">
-                횟수는 틈 % 없음
-              </Text>
-            ) : weekGap === null ? (
-              <Text kind="xs" color="inkSub">
-                시간표가 없어 추천 없음
-              </Text>
-            ) : null}
-            {overGap ? <Warn>틈보다 큰 목표예요</Warn> : null}
+            {overGap ? <Warn>틈보다 큰 목표</Warn> : null}
           </Card>
         </Field>
 
         {/* 누구랑 — 만들 때만 고름(scope 는 못 바꿈). 고친·참여 땐 그룹 이름만 보여 줌 */}
         {!locked ? (
-          <Field title="누구랑" hint={groups.length === 0 ? '그룹이 없어요' : groupId ? '목표는 각자' : undefined}>
+          <Field title="누구랑" hint={groups.length === 0 ? '그룹 없음' : groupId ? '목표는 각자' : undefined}>
             <View style={styles.chips}>
               <Chip label="혼자" on={groupId === null} onPress={() => setGroupId(null)} />
               {groups.map((g) => (
@@ -566,36 +529,6 @@ function ChallengeForm({
             {err}
           </Text>
         ) : null}
-        {/* 미리 보기 — 홈 '이번 주 챌린지' 줄 모양 그대로(11-13 시안 1). 누르지 못함 */}
-        {!edit && !join && name.trim() ? (
-          <View
-            style={styles.preview}
-            accessible
-            accessibilityLabel={`미리 보기, ${name.trim()} ${amountText(measure, 0)} / ${amountText(measure, target)}`}
-          >
-            <Text kind="xs" color="inkSub">
-              미리 보기
-            </Text>
-            <Card style={styles.previewCard}>
-              <View style={styles.previewText}>
-                <View style={styles.previewLine}>
-                  <Text kind="row" numberOfLines={1} style={styles.previewName}>
-                    {name.trim()}
-                  </Text>
-                  <Text kind="xs" color="inkSub" num>
-                    {`${amountText(measure, 0)} / ${amountText(measure, target)}`}
-                  </Text>
-                </View>
-                <View style={[styles.previewTrack, { backgroundColor: c.soft }]} />
-              </View>
-              <View style={[styles.previewPlus, { backgroundColor: c.accent }]}>
-                <Text kind="xs" num style={[styles.previewPlusText, { color: c.onAccent }]}>
-                  {measure === 'time' ? '+15분' : '+1'}
-                </Text>
-              </View>
-            </Card>
-          </View>
-        ) : null}
         <View style={styles.actions}>
           <Button small onPress={() => void submit()} busy={busy} disabled={!name.trim() || (target === 0 && !isHabit)}>
             {join ? '같이 하기' : edit ? '저장' : '만들기'}
@@ -605,8 +538,8 @@ function ChallengeForm({
               <Card>
                 <Text kind="sub">
                   {initial.scope === 'group'
-                    ? '그룹 모두에게서 끝나요 · 기록은 남고 되돌릴 수 없어요'
-                    : '목록에서 빠져요 · 기록은 남고 되돌릴 수 없어요'}
+                    ? '그룹 전체 종료 · 기록 유지 · 되돌릴 수 없음'
+                    : '목록에서 빠짐 · 기록 유지 · 되돌릴 수 없음'}
                 </Text>
                 <View style={styles.rowEnd}>
                   <Button small kind="text" onPress={() => setConfirmEnd(false)} disabled={busy}>
@@ -675,10 +608,6 @@ function perDay(target: number, period: Period, kind: 'time' | 'count'): string 
   return n >= 1 ? `하루 약 ${n}회` : null;
 }
 
-function amountText(measure: Measure, n: number): string {
-  return measure === 'time' ? minutesKo(n) : `${n}회`;
-}
-
 function targetText(measure: Measure, target: number, minSession: number | null): string {
   if (measure === 'time') return minutesKo(target);
   return measure === 'count_min' ? `${target}회 · 1회 ${minutesKo(minSession ?? 0)} 이상` : `${target}회`;
@@ -735,7 +664,6 @@ function Stepper({
 }
 
 const styles = StyleSheet.create({
-  doneHint: { textAlign: 'center' },
   moreRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -761,15 +689,6 @@ const styles = StyleSheet.create({
   inputSize: { fontSize: 16 }, // 16 미만이면 iOS 웹에서 확대(mobile-native)
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.m },
-  ratio: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: space.s,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: space.s,
-    marginTop: space.xs,
-  },
   grow: { flex: 1, minWidth: 140 },
   stepper: { gap: space.xs },
   labelRow: { flexDirection: 'row', alignItems: 'baseline', gap: space.s, flexWrap: 'wrap' },
@@ -777,20 +696,5 @@ const styles = StyleSheet.create({
   value: { minWidth: 96, textAlign: 'center' },
   doneCard: { gap: space.m },
   actions: { gap: space.s },
-  preview: { gap: space.xs },
-  previewCard: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.m },
-  previewText: { flex: 1, minWidth: 0, gap: 6 },
-  previewLine: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
-  previewName: { flex: 1, minWidth: 0 },
-  previewTrack: { height: 4, borderRadius: 2 },
-  previewPlus: {
-    height: 30,
-    minWidth: 56,
-    paddingHorizontal: 10,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  previewPlusText: { fontWeight: '700' },
   rowEnd: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.s },
 });

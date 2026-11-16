@@ -201,9 +201,9 @@ async function write(next: QueueItem[], clientEventId: string): Promise<SyncResu
 function outcome(r: SyncResult | null, clientEventId: string): WriteOutcome {
   if (!r) return { kind: 'queued', clientEventId };
   if (r.status === 'rejected')
-    throw new ApiError(400, r.error?.code ?? 'VALIDATION', r.error?.message ?? '올리지 못했어요');
+    throw new ApiError(400, r.error?.code ?? 'VALIDATION', r.error?.message ?? '올리기 실패');
   if (r.status === 'conflict')
-    throw new ApiError(409, 'RECORD_CONFLICT', '다른 기기에서 먼저 고쳤어요', { record: r.record });
+    throw new ApiError(409, 'RECORD_CONFLICT', '다른 기기에서 먼저 수정됨', { record: r.record });
   if (!r.record) return { kind: 'queued', clientEventId }; // deleted — 돌려줄 행 없음
   return {
     kind: 'saved',

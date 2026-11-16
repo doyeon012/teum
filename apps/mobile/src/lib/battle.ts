@@ -13,8 +13,8 @@ export const pct = (x: number | null) => (x === null ? '—' : `${Math.floor(x *
 export function battleLine(r: BattleResult, myTeam: string): string {
   if (!r.finalized) return `${myTeam} ${pct(r.myScore)} · ${r.opponentName} ${pct(r.theirScore)} · 집계 중`;
   if (r.result === 'win') return `${myTeam} 승! ${pct(r.myScore)} vs ${pct(r.theirScore)}`;
-  if (r.result === 'lose') return `같이 ${pct(r.myScore)} 채웠어요 · ${r.opponentName} ${pct(r.theirScore)}`;
+  if (r.result === 'lose') return `같이 ${pct(r.myScore)} · ${r.opponentName} ${pct(r.theirScore)}`;
   return r.myScore === null && r.theirScore === null
-    ? `${r.opponentName}와 비겼어요`
-    : `비겼어요 · ${pct(r.myScore)} vs ${pct(r.theirScore)}`;
+    ? `${r.opponentName}와 무승부`
+    : `무승부 · ${pct(r.myScore)} vs ${pct(r.theirScore)}`;
 }

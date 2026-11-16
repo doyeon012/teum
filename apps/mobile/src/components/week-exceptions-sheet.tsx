@@ -44,10 +44,14 @@ export function WeekExceptionsSheet({
   const removes = !custom.trim() && FREE.has(label);
   const s = start;
   const e = end;
-  const bad = e <= s ? '끝은 시작보다 뒤여야 해요' : null;
+  const bad = e <= s ? '끝은 시작보다 뒤로' : null;
 
   const same = (a: WeekException, b: WeekException) =>
-    a.date === b.date && a.startMin === b.startMin && a.endMin === b.endMin && a.label === b.label && a.removes === b.removes;
+    a.date === b.date &&
+    a.startMin === b.startMin &&
+    a.endMin === b.endMin &&
+    a.label === b.label &&
+    a.removes === b.removes;
   const changed = list.length !== initial.length || list.some((x, i) => !same(x, initial[i]!));
   const add = () => {
     if (bad) return;
@@ -61,7 +65,7 @@ export function WeekExceptionsSheet({
     try {
       onSaved(await putWeekExceptions(weekStart, list));
     } catch (er) {
-      setErr(er instanceof ApiError ? er.message : '저장하지 못했어요');
+      setErr(er instanceof ApiError ? er.message : '저장 실패');
       setBusy(false);
     }
   };
@@ -95,7 +99,9 @@ export function WeekExceptionsSheet({
               <View style={styles.grow}>
                 <Text kind="strong" num numberOfLines={1}>
                   {DAY_NAMES[dayOf(weekStart, x.date)]}{' '}
-                  {x.startMin === 0 && x.endMin === 1440 ? '하루 종일' : `${clock(x.startMin)}–${x.endMin === 1440 ? '24:00' : clock(x.endMin)}`}
+                  {x.startMin === 0 && x.endMin === 1440
+                    ? '하루 종일'
+                    : `${clock(x.startMin)}–${x.endMin === 1440 ? '24:00' : clock(x.endMin)}`}
                 </Text>
                 <Text kind="xs" color="inkSub" numberOfLines={1}>
                   {x.removes ? `${x.label} · 틈 늘어남` : x.label}
@@ -120,7 +126,14 @@ export function WeekExceptionsSheet({
       <Section title="요일">
         <View style={styles.days}>
           {DAY_NAMES.map((d, i) => (
-            <Chip key={d} label={d} on={day === i} onPress={() => setDay(i)} accessibilityLabel={`${d}요일`} style={styles.day} />
+            <Chip
+              key={d}
+              label={d}
+              on={day === i}
+              onPress={() => setDay(i)}
+              accessibilityLabel={`${d}요일`}
+              style={styles.day}
+            />
           ))}
         </View>
       </Section>
@@ -149,7 +162,12 @@ export function WeekExceptionsSheet({
           autoCorrect={false}
           returnKeyType="done"
           accessibilityLabel="무슨 일 직접 쓰기"
-          style={[styles.input, text.body, styles.inputSize, { borderColor: c.track, color: c.ink, backgroundColor: c.surface }]}
+          style={[
+            styles.input,
+            text.body,
+            styles.inputSize,
+            { borderColor: c.track, color: c.ink, backgroundColor: c.surface },
+          ]}
         />
       </Section>
       <Section title="시간">
@@ -183,7 +201,13 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   del: { minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginBottom: space.s },
-  input: { borderWidth: 1, borderRadius: radius.m, paddingHorizontal: space.m, paddingVertical: space.s, minHeight: 44 },
+  input: {
+    borderWidth: 1,
+    borderRadius: radius.m,
+    paddingHorizontal: space.m,
+    paddingVertical: space.s,
+    minHeight: 44,
+  },
   inputSize: { fontSize: 16 }, // 16 미만이면 iOS 웹에서 확대
   days: { flexDirection: 'row', gap: space.xs },
   day: { flex: 1, paddingHorizontal: 0, alignItems: 'center' },

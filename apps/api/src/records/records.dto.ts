@@ -23,7 +23,7 @@ export class CreateRecordDto {
   })
   @IsOptional()
   @IsISO8601({ strict: true })
-  @Matches(OFFSET, { message: '시각은 시간대(Z 또는 +09:00)가 있어야 해요' })
+  @Matches(OFFSET, { message: '시각은 시간대(Z 또는 +09:00)가 있어야 함' })
   endedAt?: string;
 
   @ApiPropertyOptional({
@@ -32,7 +32,7 @@ export class CreateRecordDto {
   })
   @IsOptional()
   @IsISO8601({ strict: true })
-  @Matches(OFFSET, { message: '시각은 시간대(Z 또는 +09:00)가 있어야 해요' })
+  @Matches(OFFSET, { message: '시각은 시간대(Z 또는 +09:00)가 있어야 함' })
   startedAt?: string;
 
   @ApiPropertyOptional({ minimum: 0, maximum: 1440, description: '+N분. 끝에서 거슬러 시작을 잡는다' })
@@ -97,13 +97,13 @@ export class UpdateRecordDto {
   @ApiPropertyOptional({ format: 'date-time' })
   @IsOptional()
   @IsISO8601({ strict: true })
-  @Matches(OFFSET, { message: '시각은 시간대(Z 또는 +09:00)가 있어야 해요' })
+  @Matches(OFFSET, { message: '시각은 시간대(Z 또는 +09:00)가 있어야 함' })
   endedAt?: string;
 
   @ApiPropertyOptional({ format: 'date-time' })
   @IsOptional()
   @IsISO8601({ strict: true })
-  @Matches(OFFSET, { message: '시각은 시간대(Z 또는 +09:00)가 있어야 해요' })
+  @Matches(OFFSET, { message: '시각은 시간대(Z 또는 +09:00)가 있어야 함' })
   startedAt?: string;
 
   @ApiPropertyOptional({ minimum: 0, maximum: 1440, description: '길이(분). 끝에서 거슬러 시작을 잡는다' })
@@ -215,7 +215,7 @@ export class StopTimerDto {
   })
   @IsOptional()
   @IsISO8601({ strict: true })
-  @Matches(OFFSET, { message: '시각은 시간대(Z 또는 +09:00)가 있어야 해요' })
+  @Matches(OFFSET, { message: '시각은 시간대(Z 또는 +09:00)가 있어야 함' })
   endedAt?: string;
 }
 

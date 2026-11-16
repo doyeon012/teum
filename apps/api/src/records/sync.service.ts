@@ -31,7 +31,7 @@ export class SyncService {
       const ev = await check(SyncEventDto, raw, false);
       // 오프라인 항목은 올린 때가 아니라 누른 때 — 빠지면 몇 시간 뒤 올린 timer_stop 이 24시간을 넘겨 거절되고 타이머가 켜진 채 남는다(리뷰 11-02)
       if ((ev.op === 'create' || ev.op === 'timer_stop') && !ev.endedAt)
-        throw new HttpException({ error: { code: 'VALIDATION', message: '누른 시각(endedAt)이 필요해요' } }, 400);
+        throw new HttpException({ error: { code: 'VALIDATION', message: '누른 시각(endedAt)이 필요' } }, 400);
       switch (ev.op) {
         case 'create': {
           const dto = await check(CreateRecordDto, pick(ev, CREATE_KEYS));
@@ -40,7 +40,7 @@ export class SyncService {
         }
         case 'update': {
           const recordId = await this.target(me, ev);
-          if (!recordId) throw new HttpException({ error: { code: 'NOT_FOUND', message: '찾을 수 없어요' } }, 404);
+          if (!recordId) throw new HttpException({ error: { code: 'NOT_FOUND', message: '찾을 수 없음' } }, 404);
           const dto = await check(UpdateRecordDto, pick(ev, UPDATE_KEYS));
           const r = await this.records.update(me, recordId, dto, now);
           return { ...base, status: 'updated', record: r.record, warnings: r.warnings };
@@ -59,9 +59,9 @@ export class SyncService {
     } catch (e) {
       // 다시 보내도 똑같이 터질 에러(제약·데이터 위반, 행 없음)는 그 항목만 거절 — 요청 전체 500 이면 그 사람 기록 쓰기가 전부 멈춘다(리뷰 11-02).
       // 연결 끊김 같은 일시적 에러만 요청 전체 실패로 남겨 폰이 큐를 그대로 두고 다시 보내게
-      if (e instanceof EntityNotFoundError) return { ...base, status: 'rejected', error: { code: 'NOT_FOUND', message: '찾을 수 없어요' } };
+      if (e instanceof EntityNotFoundError) return { ...base, status: 'rejected', error: { code: 'NOT_FOUND', message: '찾을 수 없음' } };
       if (e instanceof QueryFailedError && /^2[23]/.test(String((e.driverError as { code?: string } | undefined)?.code)))
-        return { ...base, status: 'rejected', error: { code: 'VALIDATION', message: '저장할 수 없는 기록이에요' } };
+        return { ...base, status: 'rejected', error: { code: 'VALIDATION', message: '저장할 수 없는 기록' } };
       if (!(e instanceof HttpException) || e.getStatus() >= 500) throw e;
       const body = e.getResponse() as Partial<ApiErrorBody>;
       const code = body.error?.code ?? 'VALIDATION';
@@ -70,7 +70,7 @@ export class SyncService {
         const record = (body.error?.details as { record?: RecordDto } | undefined)?.record;
         return { ...base, status: 'conflict', ...(record ? { record } : {}) };
       }
-      return { ...base, status: 'rejected', error: { code, message: body.error?.message ?? '올리지 못했어요' } };
+      return { ...base, status: 'rejected', error: { code, message: body.error?.message ?? '올리기 실패' } };
     }
   }
 
@@ -78,7 +78,7 @@ export class SyncService {
   private async target(me: Requester, ev: SyncEventDto): Promise<string | null> {
     if (ev.recordId !== undefined) return checkId(ev.recordId);
     if (ev.targetClientEventId === undefined)
-      throw new HttpException({ error: { code: 'VALIDATION', message: 'recordId 나 targetClientEventId 가 필요해요' } }, 400);
+      throw new HttpException({ error: { code: 'VALIDATION', message: 'recordId 나 targetClientEventId 가 필요' } }, 400);
     return this.records.idByClientEventId(me.id, await checkId(ev.targetClientEventId));
   }
 }
@@ -94,7 +94,7 @@ async function check<T extends object>(cls: new () => T, plain: object, forbid =
   const inst = plainToInstance(cls, plain);
   const errs = await validate(inst, { whitelist: true, forbidNonWhitelisted: forbid });
   if (errs.length) {
-    const msg = errs.flatMap((er) => Object.values(er.constraints ?? {}))[0] ?? '입력을 확인해 주세요';
+    const msg = errs.flatMap((er) => Object.values(er.constraints ?? {}))[0] ?? '입력 오류';
     throw new HttpException({ error: { code: 'VALIDATION', message: msg } }, 400);
   }
   return inst;

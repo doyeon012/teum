@@ -9,8 +9,8 @@ export default function NotFound() {
   return (
     <StatePage
       mark="?"
-      title="이 주소엔 아무것도 없어요"
-      body="링크가 잘못됐거나 지워진 페이지예요"
+      title="없는 주소"
+
       primary={{ label: '홈으로', onPress: () => router.replace('/' as Href) }}
       secondary={canBack ? { label: '이전 화면', onPress: () => router.back() } : undefined}
     />

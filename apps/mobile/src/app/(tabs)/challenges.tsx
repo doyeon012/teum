@@ -120,7 +120,7 @@ export default function ChallengesScreen() {
       week.reload();
       today.reload();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '이어하지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '이어하기 실패');
     } finally {
       setBusy(false);
     }
@@ -171,7 +171,7 @@ export default function ChallengesScreen() {
             </View>
             <View style={styles.emptyText}>
               <Text kind="title2" style={styles.center}>
-                아직 챌린지가 없어요
+                챌린지 없음
               </Text>
               {d.gapMinutes ? (
                 <Text kind="sub" color="inkSub" num style={styles.center}>
@@ -287,7 +287,7 @@ export default function ChallengesScreen() {
             {list.length === 0 ? (
               <Card>
                 <Text kind="sub" color="inkSub" style={styles.center}>
-                  {q.trim() ? `'${q.trim()}' 챌린지가 없어요` : tab === 'full' ? '완료한 챌린지 없음' : '모두 완료'}
+                  {q.trim() ? `'${q.trim()}' 챌린지 없음` : tab === 'full' ? '완료한 챌린지 없음' : '모두 완료'}
                 </Text>
               </Card>
             ) : groups ? (
@@ -358,9 +358,9 @@ export default function ChallengesScreen() {
               담기
             </Button>
             <Pressable
-              onPress={() => void dismissSuggestion(sg.key).then(week.reload, () => setErr('연결되면 넘길 수 있어요'))}
+              onPress={() => void dismissSuggestion(sg.key).then(week.reload, () => setErr('오프라인'))}
               accessibilityRole="button"
-              accessibilityLabel="괜찮아요, 이번 주엔 안 보기"
+              accessibilityLabel="이번 주엔 안 보기"
               hitSlop={8}
               style={styles.close}
             >

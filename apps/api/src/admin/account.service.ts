@@ -58,7 +58,7 @@ export class AccountService {
       if (!u) throw apiError('NOT_FOUND');
       if (u.deleted_at) return;
       if (!u.disabled_at)
-        throw apiError('VALIDATION', '막힌 사람만 대신 탈퇴할 수 있어요 — 다른 사람은 본인이 설정에서');
+        throw apiError('VALIDATION', '막힌 사람만 대신 탈퇴할 수 있음 — 다른 사람은 본인이 설정에서');
       await this.withdrawTx(em, targetId);
       await em.getRepository(AdminAction).insert({
         adminId,

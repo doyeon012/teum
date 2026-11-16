@@ -37,13 +37,13 @@ export class BattlesService {
   ) {}
 
   async create(me: Requester, groupId: string, dto: CreateBattleDto): Promise<BattleDto> {
-    if (dto.mode === 'avg' && dto.challengeId) throw apiError('VALIDATION', '평균 모드에서는 챌린지를 고르지 않아요');
+    if (dto.mode === 'avg' && dto.challengeId) throw apiError('VALIDATION', '평균 모드는 챌린지 선택 없음');
     if (dto.challengeId && !(await this.challenges.groupChallengeName(groupId, dto.challengeId)))
       throw apiError('NOT_FOUND', '그 그룹 챌린지가 아니에요');
     const id = await this.withFreshCode((code) =>
       this.db.transaction(async (em) => {
         const g = await this.ownedTx(em, me.id, groupId);
-        if (g.memberCount < 2) throw apiError('GROUP_TOO_SMALL', '대결은 2명 이상인 그룹부터예요');
+        if (g.memberCount < 2) throw apiError('GROUP_TOO_SMALL', '대결은 2명 이상인 그룹부터');
         await this.assertFree(em, groupId);
         const saved = await em.getRepository(Battle).save({
           groupA: groupId,
@@ -73,7 +73,7 @@ export class BattlesService {
   async preview(me: Requester, rawCode: string): Promise<BattleInvitePreviewDto> {
     const b = await this.invited(rawCode);
     const a = await this.groups.groupInfoTx(this.db.manager, b.groupA);
-    if (!a) throw apiError('NOT_FOUND', '끝난 초대예요');
+    if (!a) throw apiError('NOT_FOUND', '끝난 초대');
     const [{ nickname, deleted_at }] = (await this.db.query('SELECT nickname, deleted_at FROM users WHERE id = $1', [
       a.ownerId,
     ])) as [{ nickname: string; deleted_at: Date | null }];
@@ -89,11 +89,11 @@ export class BattlesService {
         ).length > 0;
       const blocked =
         id === b.groupA
-          ? '초대한 그룹이에요'
+          ? '초대한 그룹'
           : g.memberCount < 2
-            ? '멤버가 2명 이상이어야 해요'
+            ? '멤버가 2명 이상이어야 함'
             : busy
-              ? '이미 대결 중이에요'
+              ? '이미 대결 중'
               : null;
       const chs = (await this.challenges.groupChallenges(me.id, [id])).map((c) => ({ id: c.id, name: c.name }));
       mine.push({ id, name: g.name, memberCount: g.memberCount, blocked, challenges: chs });
@@ -111,10 +111,10 @@ export class BattlesService {
   // 수락 — 내가 주인인 그룹으로. 다음 주 월요일부터. 초대 코드는 지운다(한 번만).
   async accept(me: Requester, rawCode: string, dto: AcceptBattleDto, now = new Date()): Promise<BattleDto> {
     const b0 = await this.invited(rawCode);
-    if (dto.groupId === b0.groupA) throw apiError('VALIDATION', '초대한 그룹끼리는 대결할 수 없어요');
+    if (dto.groupId === b0.groupA) throw apiError('VALIDATION', '초대한 그룹끼리는 대결할 수 없음');
     if (b0.mode === 'challenge' && !dto.challengeId)
-      throw apiError('VALIDATION', '챌린지 대결이라 우리 팀 챌린지를 골라 주세요');
-    if (b0.mode === 'avg' && dto.challengeId) throw apiError('VALIDATION', '평균 대결에서는 챌린지를 고르지 않아요');
+      throw apiError('VALIDATION', '챌린지 대결 · 우리 팀 챌린지 선택');
+    if (b0.mode === 'avg' && dto.challengeId) throw apiError('VALIDATION', '평균 대결은 챌린지 선택 없음');
     if (dto.challengeId && !(await this.challenges.groupChallengeName(dto.groupId, dto.challengeId)))
       throw apiError('NOT_FOUND', '그 그룹 챌린지가 아니에요');
     await this.db.transaction(async (em) => {
@@ -124,18 +124,18 @@ export class BattlesService {
         `SELECT id, group_a FROM battles WHERE id = $1 AND status = 'invited' AND stopped_at IS NULL FOR UPDATE`,
         [b0.id],
       )) as { id: string; group_a: string }[];
-      if (!b) throw apiError('NOT_FOUND', '끝난 초대예요');
+      if (!b) throw apiError('NOT_FOUND', '끝난 초대');
       const a = await this.groups.groupInfoTx(em, b.group_a);
-      if (!a) throw apiError('NOT_FOUND', '끝난 초대예요');
+      if (!a) throw apiError('NOT_FOUND', '끝난 초대');
       // 초대한 뒤 그쪽이 1명으로 줄었거나 지정 챌린지가 끝났으면 성립 안 함 — canContinue 와 같은 조건을 수락 때도(#124)
-      if (a.memberCount < 2) throw apiError('GROUP_TOO_SMALL', '초대한 그룹이 1명이 돼서 대결할 수 없어요');
+      if (a.memberCount < 2) throw apiError('GROUP_TOO_SMALL', '초대한 그룹이 1명이 돼서 대결할 수 없음');
       if (
         b0.mode === 'challenge' &&
         !(b0.challengeA && (await this.challenges.groupChallengeName(b.group_a, b0.challengeA)))
       )
-        throw apiError('NOT_FOUND', '끝난 초대예요');
+        throw apiError('NOT_FOUND', '끝난 초대');
       const g = await this.ownedTx(em, me.id, dto.groupId);
-      if (g.memberCount < 2) throw apiError('GROUP_TOO_SMALL', '대결은 2명 이상인 그룹부터예요');
+      if (g.memberCount < 2) throw apiError('GROUP_TOO_SMALL', '대결은 2명 이상인 그룹부터');
       await this.assertFree(em, dto.groupId);
       await em.query(
         `UPDATE battles SET group_b = $2, challenge_b = $3, week_start = $4::date, status = 'accepted', invite_code = NULL WHERE id = $1`,
@@ -406,9 +406,9 @@ export class BattlesService {
 
   private async invited(rawCode: string): Promise<Battle> {
     const code = rawCode.toUpperCase();
-    if (!/^[A-Z2-7]{12}$/.test(code)) throw apiError('NOT_FOUND', '끝난 초대예요');
+    if (!/^[A-Z2-7]{12}$/.test(code)) throw apiError('NOT_FOUND', '끝난 초대');
     const b = await this.db.getRepository(Battle).findOneBy({ inviteCode: code, status: 'invited' });
-    if (!b || b.stoppedAt) throw apiError('NOT_FOUND', '끝난 초대예요');
+    if (!b || b.stoppedAt) throw apiError('NOT_FOUND', '끝난 초대');
     return b;
   }
 
@@ -416,7 +416,7 @@ export class BattlesService {
   private async ownedTx(em: EntityManager, userId: string, groupId: string) {
     const g = await this.groups.groupInfoTx(em, groupId, true);
     if (!g || !(await this.groups.myGroupIds(userId)).includes(groupId)) throw apiError('NOT_FOUND');
-    if (g.ownerId !== userId) throw apiError('FORBIDDEN', '대결은 그룹 주인이 정해요');
+    if (g.ownerId !== userId) throw apiError('FORBIDDEN', '대결은 그룹 주인만');
     return g;
   }
 

@@ -11,7 +11,15 @@ import { radius, space } from '@/lib/theme';
 import { minutesKo } from '@/lib/time';
 import { usePalette } from '@/lib/use-palette';
 
-export function AdjustSheet({ adjustment: a, onClose, onDone }: { adjustment: Adjustment; onClose: () => void; onDone: (note: string) => void }) {
+export function AdjustSheet({
+  adjustment: a,
+  onClose,
+  onDone,
+}: {
+  adjustment: Adjustment;
+  onClose: () => void;
+  onDone: (note: string) => void;
+}) {
   const c = usePalette();
   const changing = a.items.filter((x) => x.to < x.from);
   const [on, setOn] = useState(() => new Set(changing.map((x) => x.challengeId)));
@@ -25,8 +33,13 @@ export function AdjustSheet({ adjustment: a, onClose, onDone }: { adjustment: Ad
     setErr(null);
     try {
       if (kind === 'apply') {
-        await postAdjustment({ action: 'apply', targets: changing.filter((x) => on.has(x.challengeId)).map((x) => ({ challengeId: x.challengeId, target: x.to })) });
-        onDone('목표를 맞췄어요');
+        await postAdjustment({
+          action: 'apply',
+          targets: changing
+            .filter((x) => on.has(x.challengeId))
+            .map((x) => ({ challengeId: x.challengeId, target: x.to })),
+        });
+        onDone('목표 조정');
       } else if (kind === 'keep') {
         await postAdjustment({ action: 'keep' });
         onDone('목표 그대로');
@@ -35,7 +48,7 @@ export function AdjustSheet({ adjustment: a, onClose, onDone }: { adjustment: Ad
         onDone('이번 주는 쉬어가요');
       }
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '연결되면 바꿀 수 있어요');
+      setErr(e instanceof ApiError ? e.message : '오프라인');
       setBusy(null);
     }
   };
@@ -59,23 +72,36 @@ export function AdjustSheet({ adjustment: a, onClose, onDone }: { adjustment: Ad
               {err}
             </Text>
           ) : null}
-          <Button onPress={() => void run('apply')} busy={busy === 'apply'} disabled={on.size === 0 || (!!busy && busy !== 'apply')}>
+          <Button
+            onPress={() => void run('apply')}
+            busy={busy === 'apply'}
+            disabled={on.size === 0 || (!!busy && busy !== 'apply')}
+          >
             이렇게 맞추기
           </Button>
           <View style={styles.row}>
-            <Button kind="text" style={styles.half} onPress={() => void run('keep')} busy={busy === 'keep'} disabled={!!busy && busy !== 'keep'}>
+            <Button
+              kind="text"
+              style={styles.half}
+              onPress={() => void run('keep')}
+              busy={busy === 'keep'}
+              disabled={!!busy && busy !== 'keep'}
+            >
               그대로 두기
             </Button>
-            <Button kind="text" style={styles.half} onPress={() => void run('rest')} busy={busy === 'rest'} disabled={!!busy && busy !== 'rest'}>
+            <Button
+              kind="text"
+              style={styles.half}
+              onPress={() => void run('rest')}
+              busy={busy === 'rest'}
+              disabled={!!busy && busy !== 'rest'}
+            >
               이번 주 쉬어가기
             </Button>
           </View>
         </View>
       }
     >
-      <Text kind="xs" color="inkSub">
-        고른 목표만 줄여요
-      </Text>
       <View>
         {a.items.map((x, i) => {
           const can = x.to < x.from;
@@ -90,7 +116,15 @@ export function AdjustSheet({ adjustment: a, onClose, onDone }: { adjustment: Ad
               accessibilityLabel={`${x.name} ${can ? `${amount(x.measure, x.from)}에서 ${withRo(amount(x.measure, x.to))}` : `${amount(x.measure, x.from)} 그대로`}`}
               style={[styles.item, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
             >
-              <View style={[styles.check, { backgroundColor: can && picked ? c.accent : 'transparent', borderColor: can ? (picked ? c.accent : c.track) : 'transparent' }]}>
+              <View
+                style={[
+                  styles.check,
+                  {
+                    backgroundColor: can && picked ? c.accent : 'transparent',
+                    borderColor: can ? (picked ? c.accent : c.track) : 'transparent',
+                  },
+                ]}
+              >
                 {can && picked ? (
                   <Text kind="xs" color="onAccent" aria-hidden>
                     ✓
@@ -103,12 +137,14 @@ export function AdjustSheet({ adjustment: a, onClose, onDone }: { adjustment: Ad
                 </Text>
                 {x.isGroup ? (
                   <Text kind="xs" color="inkSub">
-                    그룹 · 내 목표만 바뀌어요
+                    그룹 · 내 목표만 변경
                   </Text>
                 ) : null}
               </View>
               <Text kind="sub" num color={can && picked ? 'ink' : 'inkSub'}>
-                {can ? `${amount(x.measure, x.from)} → ${amount(x.measure, x.to)}` : `${amount(x.measure, x.from)} 그대로`}
+                {can
+                  ? `${amount(x.measure, x.from)} → ${amount(x.measure, x.to)}`
+                  : `${amount(x.measure, x.from)} 그대로`}
               </Text>
             </Pressable>
           );
@@ -132,5 +168,12 @@ const styles = StyleSheet.create({
   half: { flex: 1, paddingHorizontal: space.xs },
   grow: { flex: 1, gap: 2 },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.s, minHeight: 46, paddingVertical: space.s },
-  check: { width: 20, height: 20, borderRadius: radius.s, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  check: {
+    width: 20,
+    height: 20,
+    borderRadius: radius.s,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
