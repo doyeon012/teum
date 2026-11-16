@@ -1,13 +1,16 @@
 // 홈 맨 위 '지금 틈' 카드(#147, 시안 v2) — 홈이 답할 질문 "지금 뭐 하면 되지?" 의 주인공.
 // 링(오늘 채운 비율) + '지금 틈 · 19:30 – 22:00' + 큰 숫자(지금이면 남은 시간, 다음이면 그 조각 길이) + '오늘 X 채움 · 틈 Y' + 오늘 틈 조각 막대.
 // (11-12 도연 시안 A) 시각은 윗줄에 한 번, 큰 숫자는 길이만. '비어요 · 틈 안에서'는 뺌.
+// (11-16 검수) 막대가 이 앱만의 그림이라 두껍게(16) — 조각마다 채운 만큼 초록이 차오른다. 지금 조각은 옅은 초록 바탕.
 // 조각 막대: 시계 축에 놓으면 틈 아닌 시간이 빈칸으로 끼어 헷갈려서, 틈 조각만 길이대로 이어 붙인다(지난 회색 · 지금 강조색 · 남은 연회색).
 // 지금 시각은 서버 시각 기준(타이머와 같은 차이), 1분마다 다시.
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { Card, Hero, Text } from '@/components/ui';
 import { spanShort } from '@/lib/home-picks';
+import { useFillMotion } from '@/lib/motion';
 import { minutesKo } from '@/lib/time';
 import { gapState, hhmm, kstNowMin, kstToday } from '@/lib/today-gaps';
 import { space } from '@/lib/theme';
@@ -43,6 +46,7 @@ export function TodayNow({
   doneName?: string | null; // 방금 목표를 채운 챌린지 — 윗줄이 잠깐 'OO 목표 완료'(11-16)
 }) {
   const c = usePalette();
+  const fill = useFillMotion();
   const { nowMin, stale, cur, next } = now;
   const filled = pieces.reduce((s, p) => s + p.filledMinutes, 0);
 
@@ -102,8 +106,22 @@ export function TodayNow({
             return (
               <View key={p.startMin} style={[styles.hs, { flex: p.endMin - p.startMin }]}>
                 <View
-                  style={[styles.hb, { backgroundColor: st === 'now' ? c.teum : st === 'past' ? c.line : c.soft }]}
-                />
+                  style={[
+                    styles.hb,
+                    { backgroundColor: st === 'now' ? `${c.teum}33` : st === 'past' ? c.line : c.soft },
+                  ]}
+                >
+                  <Animated.View
+                    style={[
+                      styles.hf,
+                      {
+                        width: `${Math.min(1, p.filledMinutes / (p.endMin - p.startMin)) * 100}%`,
+                        backgroundColor: c.teum,
+                      },
+                      fill,
+                    ]}
+                  />
+                </View>
                 <Text
                   kind="xs"
                   color={st === 'now' ? 'teum' : 'inkSub'}
@@ -129,5 +147,6 @@ const styles = StyleSheet.create({
   past: { opacity: 0.6 },
   seg: { flexDirection: 'row', gap: space.xs },
   hs: { minWidth: 0, gap: 6 },
-  hb: { height: 10, borderRadius: 5 },
+  hb: { height: 16, borderRadius: 8, overflow: 'hidden' },
+  hf: { height: '100%', borderRadius: 8 },
 });

@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Card, Hero, Pressable, Text } from '@/components/ui';
+import { Button, Card, Hero, Pressable, Text } from '@/components/ui';
 import { type Ranking } from '@/lib/api';
 import { dday, gapPtMinutes, nextTarget, nobodyFilled, ratePct } from '@/lib/ranking';
 import { minutesKo } from '@/lib/time';
@@ -54,11 +54,13 @@ export function LeagueCard({
   title,
   allHref,
   all,
+  onInvite,
 }: {
   data: Ranking;
   title: string;
   allHref?: string;
   all?: boolean;
+  onInvite?: () => void; // 혼자일 때 '친구 초대'(그룹 탭)
 }) {
   const c = usePalette();
   const [now] = useState(() => Date.now());
@@ -94,8 +96,14 @@ export function LeagueCard({
         }
       />
 
-      {/* 혼자면 머리만(11-12 도연 '초대하면 순위가 생겨요' 같은 안내는 뺌) */}
-      {data.total < 2 ? null : (
+      {/* 혼자면 머리 + 다음 할 일 버튼 하나(11-16 검수 — 빈 링만 있고 할 일이 안 보였음). 안내 문장은 없음 */}
+      {data.total < 2 ? (
+        onInvite ? (
+          <Button kind="secondary" onPress={onInvite}>
+            친구 초대
+          </Button>
+        ) : null
+      ) : (
         <>
           {/* 상위 3명 — 금은동 */}
           <View>
@@ -180,10 +188,10 @@ const styles = StyleSheet.create({
   avText: { fontWeight: '700' },
   bn: { flex: 1, minWidth: 0, gap: 4 },
   meTag: { borderRadius: 5, paddingHorizontal: 5 },
-  meText: { fontSize: 11, lineHeight: 16, fontWeight: '800' },
+  meText: { fontSize: 12, lineHeight: 16, fontWeight: '800' },
   bbar: { height: 3, borderRadius: 2, overflow: 'hidden' },
   bfill: { height: '100%' },
-  bd: { width: 28, textAlign: 'right', fontWeight: '700', fontSize: 11 },
+  bd: { width: 28, textAlign: 'right', fontWeight: '700', fontSize: 12 },
   bp: { minWidth: 44, textAlign: 'right', fontWeight: '800' },
   all: { alignSelf: 'center', minHeight: 32, justifyContent: 'center' },
 });

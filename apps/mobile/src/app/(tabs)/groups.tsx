@@ -48,7 +48,12 @@ export default function GroupsScreen() {
         ) : (
           <>
             {groups.data.length && rank.data ? (
-              <LeagueCard data={rank.data} title="이번 주 친구 리그" allHref="/rankings" />
+              <LeagueCard
+                data={rank.data}
+                title="이번 주 친구 리그"
+                allHref="/rankings"
+                onInvite={() => router.push({ pathname: '/group/[id]', params: { id: groups.data![0].id } })}
+              />
             ) : null}
             {groups.data.length ? (
               <>
@@ -88,16 +93,24 @@ export default function GroupsScreen() {
                             {g.name}
                           </Text>
                           <Text kind="xs" color="inkSub" numberOfLines={1}>
-                            {`${g.members.length}명${g.challenges.length ? ` · 같이 하는 챌린지 ${g.challenges.length}` : ''}${g.cheers.length ? ` · 응원 ${g.cheers.length}` : ''}`}
+                            {`${g.members.length}명${g.challenges.length ? ` · 챌린지 ${g.challenges.length}` : ''}`}
                           </Text>
                         </View>
                         <View style={styles.val}>
-                          <Text kind="row" num>
-                            {avg === null ? '—' : `${avg}%`}
-                          </Text>
-                          <Text kind="xs" color="inkSub">
-                            평균
-                          </Text>
+                          {avg === null ? (
+                            <Text kind="xs" color="inkSub">
+                              기록 없음
+                            </Text>
+                          ) : (
+                            <>
+                              <Text kind="row" num>
+                                {`${avg}%`}
+                              </Text>
+                              <Text kind="xs" color="inkSub">
+                                평균
+                              </Text>
+                            </>
+                          )}
                         </View>
                         <Text kind="sub" color="inkSub" aria-hidden>
                           ›

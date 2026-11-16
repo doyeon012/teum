@@ -5,7 +5,7 @@ export const colors = {
     bg: '#F4F4F2',
     surface: '#FFFFFF',
     ink: '#111111',
-    inkSub: '#767676', // 흰 바탕 4.5:1
+    inkSub: '#6B6B6B', // 화면 바탕 · 회색 칸에서도 4.5:1 넘게(11-16 검수, 전 #767676 은 4.1 · 4.0)
     line: '#E6E6E3',
     accent: '#111111',
     onAccent: '#FFFFFF',

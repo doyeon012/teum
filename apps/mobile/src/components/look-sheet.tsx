@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
   tag: { borderRadius: 5, paddingHorizontal: 5 },
-  tagText: { fontSize: 11, lineHeight: 16, fontWeight: '600' },
+  tagText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   pv: { marginLeft: 'auto' },
   track: { height: 3, borderRadius: 2, overflow: 'hidden' },
   fill: { height: '100%' },

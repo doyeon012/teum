@@ -36,6 +36,7 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={off}
+      hitSlop={2}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: off, busy }}
