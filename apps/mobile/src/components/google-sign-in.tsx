@@ -26,7 +26,7 @@ export function GoogleSignIn(_props: Props) {
     try {
       await signInWithCode(clean);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '서버에 닿지 않아요. 맥과 같은 와이파이인지 봐 주세요');
+      setErr(e instanceof ApiError ? e.message : '서버 연결 실패');
     } finally {
       setBusy(false);
     }

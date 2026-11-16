@@ -69,7 +69,7 @@ export function CreateGroup({
       // 만든 직후 그 그룹 화면으로 — 맨 위 '초대 링크 복사'가 다음 할 일(#165 한 바퀴 — 목록에 머물러 초대가 한 번 더 안쪽이었음)
       router.push(`/group/${g.id}` as Href);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '만들지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '만들기 실패');
     } finally {
       setBusy(false);
     }
@@ -121,7 +121,7 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
     const url = inviteUrl(group.inviteCode);
     const r = await shareInvite(url, group.name);
     setShownUrl(r === 'failed' ? url : null);
-    setNote(r === 'copied' ? '링크를 복사했어요' : r === 'failed' ? '복사 실패 · 아래 링크를 길게 눌러 복사' : null);
+    setNote(r === 'copied' ? '링크 복사됨' : r === 'failed' ? '복사 실패 · 아래 링크를 길게 눌러 복사' : null);
   };
   const regenerate = async () => {
     if (busy) return;
@@ -129,11 +129,11 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
     try {
       await regenerateInviteCode(group.id);
       setConfirmNew(false);
-      setNote('새 링크로 바꿨어요');
+      setNote('새 링크로 변경');
       setShownUrl(null);
       onChanged();
     } catch (e) {
-      setNote(e instanceof ApiError ? e.message : '다시 만들지 못했어요');
+      setNote(e instanceof ApiError ? e.message : '다시 만들기 실패');
     } finally {
       setBusy(false);
     }
@@ -146,7 +146,7 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
       await leaveGroup(group.id);
       onChanged(); // 카드가 목록에서 빠지고, 정하기 카드에서도 그 그룹 챌린지가 빠짐
     } catch (e) {
-      setNote(e instanceof ApiError ? e.message : '나가지 못했어요');
+      setNote(e instanceof ApiError ? e.message : '나가기 실패');
       setBusy(false);
     }
   };
@@ -247,8 +247,8 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
         title="그룹을 나갈까요?"
         body={
           alone
-            ? '그룹이 없어져요 · 기록은 남아요'
-            : `그룹 챌린지에서도 빠져요 · 기록은 남아요${group.isOwner ? ' · 주인은 다음 멤버에게' : ''}`
+            ? '그룹 삭제 · 기록 유지'
+            : `그룹 챌린지에서도 빠짐 · 기록 유지${group.isOwner ? ' · 주인은 다음 멤버에게' : ''}`
         }
         onClose={() => setConfirmLeave(false)}
         actions={[
@@ -404,7 +404,7 @@ export function CheerRow({
         n.delete(e);
         return n;
       });
-      setErr(x instanceof ApiError ? x.message : '연결되면 보낼 수 있어요');
+      setErr(x instanceof ApiError ? x.message : '오프라인');
     }
   };
   return (

@@ -14,6 +14,7 @@ import {
   onGrip,
   pieceAt,
   sameDays,
+  sheetBlocks,
   slotAt,
   slotRange,
   SLOTS,
@@ -118,6 +119,27 @@ describe('sameDays — 고칠 때 잠글 요일', () => {
     const list = [...WORK, fixed(5, 540, 720), fixed(6, 540, 1080, '교회')];
     assert.deepEqual(sameDays(list, 0), [1, 2, 3, 4]);
     assert.deepEqual(sameDays(list, 5), []);
+  });
+});
+
+describe('sheetBlocks — 일정 시트가 넣을 블록', () => {
+  const b = { startMin: 540, endMin: 600, kind: 'fixed' as const, label: '운동' };
+  it('고칠 때 그 요일은 남기고, 같은 일정이 이미 있는 요일은 건너뜀(11-16 원래 블록이 사라지던 버그)', () => {
+    // 수(2)를 고치며 토(5)에도 — 목(3)은 이미 같은 일정
+    assert.deepEqual(
+      sheetBlocks([2, 3, 5], [2, 3], 2, b).map((x) => x.weekday),
+      [2, 5],
+    );
+    assert.deepEqual(
+      sheetBlocks([2], [2], 2, b).map((x) => x.weekday),
+      [2],
+    );
+  });
+  it('새로 넣을 땐 고른 요일 전부', () => {
+    assert.deepEqual(
+      sheetBlocks([0, 1], [], null, b).map((x) => x.weekday),
+      [0, 1],
+    );
   });
 });
 

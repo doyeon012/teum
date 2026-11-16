@@ -5,7 +5,22 @@ import { describe, it } from 'node:test';
 import { addDaysIso, adjustLine, initialChoices, resultLine, streakLine, weekRangeKo } from './review.ts';
 
 const mk = (o: Partial<Parameters<typeof resultLine>[0]>) =>
-  ({ id: 'a', name: '독서', measure: 'time', period: 'week', isHabit: false, target: 180, minSessionMinutes: null, progress: 120, achievedRate: 0.67, shortfall: 60, outcome: null, archived: false, choosable: true, ...o }) as Parameters<typeof resultLine>[0];
+  ({
+    id: 'a',
+    name: '독서',
+    measure: 'time',
+    period: 'week',
+    isHabit: false,
+    target: 180,
+    minSessionMinutes: null,
+    progress: 120,
+    achievedRate: 0.67,
+    shortfall: 60,
+    outcome: null,
+    archived: false,
+    choosable: true,
+    ...o,
+  }) as Parameters<typeof resultLine>[0];
 const ko = (m: number) => `${m}분`;
 
 describe('review 표시', () => {
@@ -24,7 +39,10 @@ describe('review 표시', () => {
   });
 
   it('고르기 첫 값은 고른 것 또는 여기까지, 고를 수 없는 건 빠짐', () => {
-    assert.deepEqual(initialChoices([mk({ id: 'a' }), mk({ id: 'b', outcome: 'carry' }), mk({ id: 'c', choosable: false })]), { a: 'stop', b: 'carry' });
+    assert.deepEqual(
+      initialChoices([mk({ id: 'a' }), mk({ id: 'b', outcome: 'carry' }), mk({ id: 'c', choosable: false })]),
+      { a: 'stop', b: 'carry' },
+    );
   });
 
   it('연속: 첫 주는 시작, 0이면 조용히(최고만), 최고와 같으면 최고 기록', () => {
@@ -37,8 +55,14 @@ describe('review 표시', () => {
 
   it('목표 조정 이력 한 줄 — 조정 안 했으면 없음', () => {
     const km = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? `${m % 60}m` : ''}`;
-    assert.equal(adjustLine({ measure: 'time', isHabit: false, target: 150, originalTarget: 180 }, km), '3h → 2h30m 조정');
-    assert.equal(adjustLine({ measure: 'count_min', isHabit: false, target: 3, originalTarget: 4 }, km), '4회 → 3회 조정');
+    assert.equal(
+      adjustLine({ measure: 'time', isHabit: false, target: 150, originalTarget: 180 }, km),
+      '3h → 2h30m 조정',
+    );
+    assert.equal(
+      adjustLine({ measure: 'count_min', isHabit: false, target: 3, originalTarget: 4 }, km),
+      '4회 → 3회 조정',
+    );
     assert.equal(adjustLine({ measure: 'time', isHabit: false, target: 180, originalTarget: null }, km), null);
   });
 });

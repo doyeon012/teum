@@ -47,7 +47,7 @@ export class BlockInput {
   @Transform(trim)
   @IsString()
   @Length(1, 20)
-  @Matches(/^\P{Cc}+$/u, { message: '이름에 줄바꿈은 쓸 수 없어요' })
+  @Matches(/^\P{Cc}+$/u, { message: '이름에 줄바꿈 불가' })
   label: string;
 }
 

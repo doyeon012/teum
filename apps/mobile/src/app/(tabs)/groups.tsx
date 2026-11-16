@@ -109,10 +109,7 @@ export default function GroupsScreen() {
               </>
             ) : (
               <Card>
-                <Text kind="row">아직 그룹이 없어요</Text>
-                <Text kind="sub" color="inkSub">
-                  링크로 초대 · 목표는 각자
-                </Text>
+                <Text kind="row">그룹 없음</Text>
               </Card>
             )}
           </>

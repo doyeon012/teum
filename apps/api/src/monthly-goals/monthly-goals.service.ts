@@ -31,7 +31,7 @@ export class MonthlyGoalsService {
 
   async create(userId: string, body: CreateMonthlyGoalDto, now = new Date()): Promise<MonthlyGoalDto> {
     const cur = currentMonth(now);
-    if (body.month !== cur && body.month !== shiftMonth(cur, 1)) throw apiError('VALIDATION', '이번 달과 다음 달 목표만 만들 수 있어요');
+    if (body.month !== cur && body.month !== shiftMonth(cur, 1)) throw apiError('VALIDATION', '이번 달과 다음 달 목표만 만들 수 있음');
     let src: MonthlyGoal | null = null;
     if (body.copyFrom) {
       src = await this.db.getRepository(MonthlyGoal).findOneBy({ id: body.copyFrom, userId });
@@ -47,7 +47,7 @@ export class MonthlyGoalsService {
     return this.db.transaction(async (em) => {
       await em.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]); // 개수 상한을 두 기기가 같이 넘지 않게
       const n = await em.getRepository(MonthlyGoal).count({ where: { userId, month: `${body.month}-01` } });
-      if (n >= MAX_PER_MONTH) throw apiError('VALIDATION', `한 달 목표는 ${MAX_PER_MONTH}개까지예요`);
+      if (n >= MAX_PER_MONTH) throw apiError('VALIDATION', `한 달 목표는 ${MAX_PER_MONTH}개까지`);
       const saved = await em.getRepository(MonthlyGoal).save({ userId, month: `${body.month}-01`, ...fields, doneAt: null });
       return toDto(saved);
     });
@@ -84,13 +84,13 @@ export class MonthlyGoalsService {
     if (!g) throw apiError('NOT_FOUND');
     const cur = currentMonth(now);
     const m = g.month.slice(0, 7);
-    if (m < shiftMonth(cur, -1)) throw apiError('VALIDATION', '지난 달 목표는 바꿀 수 없어요');
+    if (m < shiftMonth(cur, -1)) throw apiError('VALIDATION', '지난 달 목표는 바꿀 수 없음');
     return g;
   }
 
   private async check(userId: string, f: { sentence: string; target: number | null; unit: string | null; categoryId: string | null }): Promise<void> {
-    if (!f.sentence || f.sentence.length > 60 || /\p{Cc}/u.test(f.sentence)) throw apiError('VALIDATION', '목표 문장은 1~60자예요');
-    if ((f.target === null) !== (f.unit === null)) throw apiError('VALIDATION', '숫자를 쓰면 시간·횟수 중 하나를 골라 주세요');
+    if (!f.sentence || f.sentence.length > 60 || /\p{Cc}/u.test(f.sentence)) throw apiError('VALIDATION', '목표 문장은 1~60자');
+    if ((f.target === null) !== (f.unit === null)) throw apiError('VALIDATION', '숫자를 쓰면 시간·횟수 중 하나 선택');
     if (f.categoryId && !(await this.categories.isMine(userId, f.categoryId))) throw apiError('NOT_FOUND');
   }
 }

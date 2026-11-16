@@ -13,6 +13,6 @@ export function encodeCursor(c: Cursor): string {
 export function decodeCursor(raw: string | undefined): Cursor | null {
   if (!raw) return null;
   const [createdAt, id] = Buffer.from(raw, 'base64url').toString().split('|');
-  if (!createdAt || Number.isNaN(Date.parse(createdAt)) || !UUID.test(id ?? '')) throw apiError('VALIDATION', '커서가 이상해요');
+  if (!createdAt || Number.isNaN(Date.parse(createdAt)) || !UUID.test(id ?? '')) throw apiError('VALIDATION', '커서 오류');
   return { createdAt, id: id! };
 }

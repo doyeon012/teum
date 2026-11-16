@@ -1,7 +1,13 @@
 // 오늘 비는 구간 표시용(#96) — 계산(구간·채운 분)은 서버 /today 가 하고, 여기선 글자와 '지금/지남'만.
 export type GapState = 'past' | 'now' | 'later';
 
-const BUNDLE_KO: Record<string, string> = { commute: '출퇴근', lunch: '점심', evening: '저녁', weekend: '주말', other: '' };
+const BUNDLE_KO: Record<string, string> = {
+  commute: '출퇴근',
+  lunch: '점심',
+  evening: '저녁',
+  weekend: '주말',
+  other: '',
+};
 
 // 분(그날 0시부터) → "07:30". 1440 은 "24:00"
 export function hhmm(min: number): string {

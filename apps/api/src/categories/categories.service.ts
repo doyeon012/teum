@@ -47,7 +47,7 @@ export class CategoriesService {
     // 2단계까지만: 부모가 내 대분류여야 한다. 없거나 남의 것이면 404(있다는 것도 안 알림), 소분류면 400
     const parent = await repo.findOneBy({ id: body.parentId, userId });
     if (!parent) throw apiError('NOT_FOUND');
-    if (parent.parentId !== null) throw apiError('VALIDATION', '소분류 밑에는 못 만들어요');
+    if (parent.parentId !== null) throw apiError('VALIDATION', '소분류 밑에는 만들 수 없음');
     try {
       const row = await repo.save(repo.create({ userId, parentId: body.parentId, name: body.name }));
       return toDto(row);
@@ -59,11 +59,11 @@ export class CategoriesService {
   }
 
   async update(userId: string, id: string, body: UpdateCategoryDto): Promise<CategoryDto> {
-    if (body.name === undefined && body.hidden === undefined) throw apiError('VALIDATION', '바꿀 칸이 없어요');
+    if (body.name === undefined && body.hidden === undefined) throw apiError('VALIDATION', '바꿀 칸 없음');
     const repo = this.db.getRepository(Category);
     const cur = await repo.findOneBy({ id, userId });
     if (!cur) throw apiError('NOT_FOUND');
-    if (body.name !== undefined && cur.parentId === null) throw apiError('VALIDATION', '대분류 이름은 바꿀 수 없어요');
+    if (body.name !== undefined && cur.parentId === null) throw apiError('VALIDATION', '대분류 이름은 바꿀 수 없음');
     try {
       await repo.update(cur.id, { ...(body.name !== undefined ? { name: body.name } : {}), ...(body.hidden !== undefined ? { hidden: body.hidden } : {}) });
     } catch (e) {

@@ -19,7 +19,11 @@ export function Empty({ title, body, action }: Props) {
             {body}
           </Text>
         ) : null}
-        {action ? <Button kind="secondary" onPress={action.onPress} style={styles.btn}>{action.label}</Button> : null}
+        {action ? (
+          <Button kind="secondary" onPress={action.onPress} style={styles.btn}>
+            {action.label}
+          </Button>
+        ) : null}
       </View>
     </Card>
   );
@@ -29,7 +33,13 @@ export function Loading({ error, onRetry }: { error?: Error | null; onRetry?: ()
   if (error) {
     // 원인별 문구(#145) — 인터넷 · 서버 · 권한 · 없음. 다시 해도 안 되는 것(403·404)엔 버튼을 안 단다
     const t = errorText(error);
-    return <Empty title={t.title} body={t.body} action={onRetry && t.retry ? { label: '다시 시도', onPress: onRetry } : undefined} />;
+    return (
+      <Empty
+        title={t.title}
+        body={t.body}
+        action={onRetry && t.retry ? { label: '다시 시도', onPress: onRetry } : undefined}
+      />
+    );
   }
   return <Empty title="서버 깨우는 중…" body="최대 1분 걸려요" />;
 }

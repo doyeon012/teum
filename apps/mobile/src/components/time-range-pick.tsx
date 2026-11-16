@@ -88,7 +88,9 @@ export function TimeRangePick({
           slots={slots}
           cur={open === 's' ? start : end}
           text={(m) => (open === 'e' ? endText(m, dayEnd) : clock(m))}
-          a11y={(m) => `${open === 'e' ? endText(m, dayEnd) : clock(m)}${open === 'e' && nextDay(m, dayEnd) ? ' 다음 날' : ''}`}
+          a11y={(m) =>
+            `${open === 'e' ? endText(m, dayEnd) : clock(m)}${open === 'e' && nextDay(m, dayEnd) ? ' 다음 날' : ''}`
+          }
           onPick={pick}
         />
       ) : null}

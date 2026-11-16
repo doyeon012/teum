@@ -15,9 +15,18 @@ describe('목표 조정 시트 표시', () => {
   });
 
   it('제목 한 줄', () => {
-    assert.equal(headline({ reason: 'gap_cut', label: '야근', moreLabels: false, cutMinutes: 180 }), '야근으로 이번 주 틈이 3시간 줄었어요');
-    assert.equal(headline({ reason: 'gap_cut', label: '야근', moreLabels: true, cutMinutes: 90 }), '야근 등으로 이번 주 틈이 1시간 30분 줄었어요');
-    assert.equal(headline({ reason: 'behind', label: null, moreLabels: false, cutMinutes: 0 }), '남은 목표가 이번 주 남은 틈보다 많아요');
+    assert.equal(
+      headline({ reason: 'gap_cut', label: '야근', moreLabels: false, cutMinutes: 180 }),
+      '야근으로 이번 주 틈이 3시간 줄어듦',
+    );
+    assert.equal(
+      headline({ reason: 'gap_cut', label: '야근', moreLabels: true, cutMinutes: 90 }),
+      '야근 등으로 이번 주 틈이 1시간 30분 줄어듦',
+    );
+    assert.equal(
+      headline({ reason: 'behind', label: null, moreLabels: false, cutMinutes: 0 }),
+      '남은 목표가 남은 틈보다 많음',
+    );
   });
 
   it('목표 표기와 남은 틈 여유(켠 것만 제안 목표)', () => {

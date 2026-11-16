@@ -32,14 +32,19 @@ export function goalTargetText(target: number | null, unit: 'minutes' | 'count' 
   return unit === 'minutes' ? minutesKo(target) : `${target}회`;
 }
 
-// 쌓인 것 한 줄 — '11시간 · 헬스 6회'처럼 분·회를 있는 것만. 둘 다 0 이면 '아직 쌓인 기록 없음'
+// 쌓인 것 한 줄 — '11시간 · 헬스 6회'처럼 분·회를 있는 것만. 둘 다 0 이면 '기록 없음'
 export function stackedText(minutes: number, count: number): string {
   const parts = [minutes > 0 ? minutesKo(minutes) : null, count > 0 ? `${count}회` : null].filter(Boolean);
-  return parts.length ? parts.join(' · ') : '아직 쌓인 기록 없음';
+  return parts.length ? parts.join(' · ') : '기록 없음';
 }
 
 // 월 회고 목표 한 줄 — 숫자 목표가 있으면 그 단위로 '30분 / 10시간'(다른 단위 기록은 ' · 3회'로 덧붙임), 없으면 쌓인 것만
-export function goalProgressText(minutes: number, count: number, target: number | null, unit: 'minutes' | 'count' | null): string {
+export function goalProgressText(
+  minutes: number,
+  count: number,
+  target: number | null,
+  unit: 'minutes' | 'count' | null,
+): string {
   const goal = goalTargetText(target, unit);
   if (!goal) return stackedText(minutes, count);
   const main = unit === 'minutes' ? minutesKo(minutes) : `${count}회`;

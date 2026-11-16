@@ -25,16 +25,16 @@ const KIND: Record<string, string> = {
   monday_gap: '월요일 틈',
   timer_nag: '타이머',
   sunday_group: '그룹 요약',
-  midweek_nudge: '주중 재촉',
+  midweek_nudge: '주중 알림',
 };
 const WHY: Record<string, string> = {
-  DeviceNotRegistered: '기기에서 앱이 지워짐(구독 삭제됨)',
-  no_device: '받을 기기 없음',
+  DeviceNotRegistered: '앱 삭제됨',
+  no_device: '기기 없음',
   expired: '만료',
   timer_stopped: '타이머 꺼짐',
-  not_needed: '보낼 필요 없음',
+  not_needed: '불필요',
   admin: '관리자 취소',
-  timeout: '시간 초과(다시 보내면 돼요)',
+  timeout: '시간 초과',
 };
 const when = (iso: string) => {
   const d = new Date(new Date(iso).getTime() + 9 * 3_600_000);
@@ -56,10 +56,10 @@ export default function AdminNotificationsScreen() {
     setNote(null);
     try {
       await changeAdminNotification(id, action);
-      setNote(action === 'resend' ? '다시 보낼게요(다음 크론)' : '취소했어요');
+      setNote(action === 'resend' ? '재발송 대기' : '취소됨');
       list.reload();
     } catch (e) {
-      setNote(e instanceof ApiError ? e.message : '바꾸지 못했어요');
+      setNote(e instanceof ApiError ? e.message : '변경 실패');
     } finally {
       setBusy(null);
     }
@@ -68,7 +68,7 @@ export default function AdminNotificationsScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <AdminHeader tab="notifications" title="알림 큐" sub="종류·시각만 보여요 · 보낸 건 30일 뒤 지워져요" />
+        <AdminHeader tab="notifications" title="알림 큐" />
         {!list.data ? (
           <Loading error={list.error} onRetry={list.reload} />
         ) : (
@@ -94,48 +94,48 @@ export default function AdminNotificationsScreen() {
               </Text>
             ) : null}
             {list.data.items.length === 0 ? (
-              <Empty
-                title="없어요"
-                body={status === 'pending' ? '보낼 알림이 아직 없어요' : '이 상태의 알림이 없어요'}
-              />
+              <Empty title="없음" />
             ) : (
               <View>
-              {list.data.items.map((n, i) => (
-                <View key={n.id} style={[styles.item, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
-                  <View style={styles.row}>
-                    <Text kind="strong" style={styles.grow}>
-                      {KIND[n.kind] ?? n.kind}
-                    </Text>
-                    <Text kind="sub" color="inkSub">
-                      {n.nickname}
-                    </Text>
-                  </View>
-                  <Text kind="xs" color="inkSub" num>
-                    {when(n.sendAt as unknown as string)} 예정 · {n.attempts}번 시도
-                    {n.sentAt ? ` · ${when(n.sentAt as unknown as string)} 보냄` : ''}
-                    {n.expired ? ' · 만료' : ''}
-                  </Text>
-                  {n.lastError ? (
-                    <Text kind="xs" color="inkSub">
-                      {WHY[n.lastError] ?? n.lastError}
-                    </Text>
-                  ) : null}
-                  {n.status === 'failed' || n.status === 'canceled' || n.status === 'pending' ? (
-                    <View style={styles.rowEnd}>
-                      {(n.status === 'failed' || n.status === 'canceled') && !n.expired ? (
-                        <Button kind="text" onPress={() => void act(n.id, 'resend')} busy={busy === n.id}>
-                          다시 보내기
-                        </Button>
-                      ) : null}
-                      {n.status !== 'canceled' ? (
-                        <Button kind="text" onPress={() => void act(n.id, 'cancel')} busy={busy === n.id}>
-                          취소
-                        </Button>
-                      ) : null}
+                {list.data.items.map((n, i) => (
+                  <View
+                    key={n.id}
+                    style={[styles.item, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
+                  >
+                    <View style={styles.row}>
+                      <Text kind="strong" style={styles.grow}>
+                        {KIND[n.kind] ?? n.kind}
+                      </Text>
+                      <Text kind="sub" color="inkSub">
+                        {n.nickname}
+                      </Text>
                     </View>
-                  ) : null}
-                </View>
-              ))}
+                    <Text kind="xs" color="inkSub" num>
+                      {when(n.sendAt as unknown as string)} 예정 · 시도 {n.attempts}
+                      {n.sentAt ? ` · ${when(n.sentAt as unknown as string)} 보냄` : ''}
+                      {n.expired ? ' · 만료' : ''}
+                    </Text>
+                    {n.lastError ? (
+                      <Text kind="xs" color="inkSub">
+                        {WHY[n.lastError] ?? n.lastError}
+                      </Text>
+                    ) : null}
+                    {n.status === 'failed' || n.status === 'canceled' || n.status === 'pending' ? (
+                      <View style={styles.rowEnd}>
+                        {(n.status === 'failed' || n.status === 'canceled') && !n.expired ? (
+                          <Button kind="text" onPress={() => void act(n.id, 'resend')} busy={busy === n.id}>
+                            다시 보내기
+                          </Button>
+                        ) : null}
+                        {n.status !== 'canceled' ? (
+                          <Button kind="text" onPress={() => void act(n.id, 'cancel')} busy={busy === n.id}>
+                            취소
+                          </Button>
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </View>
+                ))}
               </View>
             )}
           </>

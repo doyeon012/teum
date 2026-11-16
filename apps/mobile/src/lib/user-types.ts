@@ -66,5 +66,5 @@ export function typeBlocks(types: readonly string[]): BlockInput[] {
 }
 
 export const PREVIEW_NOTE: Partial<Record<UserType, string>> = {
-  shift: '근무 시각은 시간표의 "근무 코드"(D·E·N·OFF)로, 매주 근무표는 이번 주에서 넣어요', // #31
+  shift: '근무 시각은 근무 코드(D·E·N·OFF)로', // #31
 };

@@ -128,6 +128,13 @@ const styles = StyleSheet.create({
   pv: { marginLeft: 'auto' },
   track: { height: 3, borderRadius: 2, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: 2 },
-  plus: { minWidth: 48, height: 26, paddingHorizontal: 8, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  plus: {
+    minWidth: 48,
+    height: 26,
+    paddingHorizontal: 8,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   plusText: { fontWeight: '700' },
 });

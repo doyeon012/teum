@@ -2,7 +2,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { daysInMonthOf, gapUse, kstMondayOf, monthStartOfWeek, percentOfGap, periodGapEstimate, recommendRange, timeStep } from './challenge-draft.ts';
+import {
+  daysInMonthOf,
+  gapUse,
+  kstMondayOf,
+  monthStartOfWeek,
+  percentOfGap,
+  periodGapEstimate,
+  recommendRange,
+  timeStep,
+} from './challenge-draft.ts';
 
 describe('recommendRange', () => {
   it('틈 26시간 → 2시간 30분 ~ 4시간 (10%~15%, 30분 반올림)', () => {

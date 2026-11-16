@@ -54,7 +54,7 @@ export class RecordsController {
     @Query('challengeId', new ParseUUIDPipe({ optional: true })) challengeId?: string,
   ): Promise<RecordListDto> {
     const weekStart = parseWeek(raw ?? 'current', new Date());
-    if (!weekStart) throw apiError('VALIDATION', "주는 'current' 또는 지난 52주~다음 주 월요일 날짜예요");
+    if (!weekStart) throw apiError('VALIDATION', "주는 'current' 또는 지난 52주~다음 주 월요일 날짜");
     return this.records.list(req.user, weekStart, challengeId);
   }
 

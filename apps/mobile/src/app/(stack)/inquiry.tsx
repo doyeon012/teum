@@ -33,10 +33,10 @@ export default function InquiryScreen() {
       list.prepend(sent);
       setKind(null);
       setBody('');
-      setToast('받았어요');
+      setToast('보냄');
       return true;
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '연결되면 보낼 수 있어요');
+      setErr(e instanceof ApiError ? e.message : '오프라인');
       return false;
     } finally {
       setBusy(false);
@@ -46,10 +46,9 @@ export default function InquiryScreen() {
   const guard = useLeaveGuard({
     dirty: body.trim().length > 0,
     onSave: send,
-    saveLabel: '보내고 나가기',
+    saveLabel: '보내기',
     canSave: ready,
-    title: '쓰던 문의를 보낼까요?',
-    dropLabel: '안 보내고 나가기',
+    title: '보낼까요?',
   });
 
   if (list.error instanceof ApiError && list.error.status === 401) return <Redirect href="/" />;
@@ -57,11 +56,7 @@ export default function InquiryScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-        <ScreenHeader
-          title="문의하기"
-          back={{ fallback: '/settings', label: '설정으로' }}
-          sub="안 되는 것 · 있었으면 하는 것"
-        />
+        <ScreenHeader title="문의하기" back={{ fallback: '/settings', label: '설정으로' }} />
 
         <Section title="종류">
           <View style={styles.chips} accessibilityRole="radiogroup">
@@ -76,7 +71,7 @@ export default function InquiryScreen() {
             <TextInput
               value={body}
               onChangeText={setBody}
-              placeholder="어떤 화면에서 무엇을 했더니 어떻게 됐는지"
+              placeholder="내용"
               placeholderTextColor={c.inkSub}
               multiline
               maxLength={BODY_MAX}
@@ -85,7 +80,7 @@ export default function InquiryScreen() {
             />
             <View style={styles.meta}>
               <Text kind="xs" color="inkSub" style={styles.grow}>
-                앱 버전 · 기기 정보 함께 전송
+                기기 정보 포함
               </Text>
               <Text kind="xs" color="inkSub" num>
                 {body.length} / {BODY_MAX}
@@ -105,7 +100,7 @@ export default function InquiryScreen() {
             <Loading error={list.error} onRetry={list.reload} />
           ) : list.items.length === 0 ? (
             <Text kind="sub" color="inkSub" style={styles.empty}>
-              아직 보낸 문의가 없어요
+              없음
             </Text>
           ) : (
             list.items.map((i, idx) => {
@@ -160,7 +155,15 @@ export default function InquiryScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.xl, maxWidth: 640, width: '100%', alignSelf: 'center' },
+  pad: {
+    paddingHorizontal: space.l,
+    paddingTop: space.xl,
+    paddingBottom: space.xl,
+    gap: space.xl,
+    maxWidth: 640,
+    width: '100%',
+    alignSelf: 'center',
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, paddingTop: space.xs },
   form: { gap: space.s, paddingTop: space.xs },
   input: {

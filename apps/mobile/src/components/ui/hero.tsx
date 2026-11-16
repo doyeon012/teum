@@ -14,7 +14,7 @@ import Animated, {
 import Svg, { Circle } from 'react-native-svg';
 
 import { Text } from './text';
-import { tickIn } from '@/lib/motion';
+import { haloOut, tickIn } from '@/lib/motion';
 import { space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 
@@ -49,6 +49,13 @@ export function Ring({
   const prog = useSharedValue(shown);
   const scale = useSharedValue(1);
   const prev = useRef(v);
+  // 튈 때마다 테두리 하나가 퍼짐(key 로 다시 그림) — 렌더 중에 앞 값과 견줘 센다(effect 안 setState 금지)
+  const [mark, setMark] = useState({ full: v >= 1, key: pulseKey, halo: 0 });
+  if (mark.full !== v >= 1 || mark.key !== pulseKey) {
+    const hit = (!mark.full && v >= 1) || (!!pulseKey && mark.key !== pulseKey);
+    setMark({ full: v >= 1, key: pulseKey, halo: mark.halo + (hit ? 1 : 0) });
+  }
+  const halo = reduced ? 0 : mark.halo;
   useEffect(() => {
     prog.set(reduced ? shown : withTiming(shown, { duration: 400, easing: EASE_OUT }));
   }, [shown, reduced, prog]);
@@ -79,6 +86,13 @@ export function Ring({
       accessibilityValue={{ min: 0, max: 100, now: Math.round(v * 100) }}
       style={[styles.ring, { width: size, height: size }, pop]}
     >
+      {halo > 0 ? (
+        <Animated.View
+          key={halo}
+          pointerEvents="none"
+          style={[styles.halo, { borderColor: c.teum, borderRadius: size / 2 }, haloOut]}
+        />
+      ) : null}
       <Svg width={size} height={size} viewBox="0 0 56 56" style={StyleSheet.absoluteFill}>
         <Circle cx={28} cy={28} r={R} fill="none" stroke={c.soft} strokeWidth={6} />
         <AnimatedCircle
@@ -157,6 +171,7 @@ export function Hero({
 
 const styles = StyleSheet.create({
   ring: { alignItems: 'center', justifyContent: 'center' },
+  halo: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderWidth: 2 },
   pct: { fontWeight: '700' },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.l },
   text: { flex: 1, minWidth: 0, gap: 2 },

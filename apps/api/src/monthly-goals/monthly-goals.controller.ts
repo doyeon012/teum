@@ -19,7 +19,7 @@ export class MonthlyGoalsController {
   list(@Req() req: AuthedRequest, @Query('month') raw?: string): Promise<MonthlyGoalsDto> {
     const cur = currentMonth(new Date());
     const month = !raw || raw === 'current' ? cur : raw === 'next' ? shiftMonth(cur, 1) : raw;
-    if (!isMonthKey(month)) throw apiError('VALIDATION', "달은 'current' · 'next' · 'YYYY-MM'이에요");
+    if (!isMonthKey(month)) throw apiError('VALIDATION', "달은 'current' · 'next' · 'YYYY-MM'");
     return this.goals.list(req.user.id, month);
   }
 

@@ -2,11 +2,11 @@
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 
 export const KIND_TEXT: Record<string, { title: string; example: string }> = {
-  sunday_review: { title: '일요일 회고', example: '"이번 주 돌아보기가 열렸어요"' },
+  sunday_review: { title: '일요일 회고', example: '"이번 주 돌아보기 열림"' },
   monday_gap: { title: '월요일 틈', example: '"이번 주 틈 26시간"' },
-  timer_nag: { title: '타이머', example: '"독서 타이머 2시간째 켜져 있어요" · 4시간에 한 번 더' },
+  timer_nag: { title: '타이머', example: '"독서 타이머 2시간째 켜짐" · 4시간에 한 번 더' },
   sunday_group: { title: '그룹 요약', example: '아침반 "4명 중 3명 이번 주 기록" · 그룹이 있을 때만' },
-  midweek_nudge: { title: '주중 재촉', example: '"이번 주 남은 틈 14시간" · 기본 꺼짐' },
+  midweek_nudge: { title: '주중 알림', example: '"이번 주 남은 틈 14시간" · 기본 꺼짐' },
 };
 
 // '일 20시' — 시각 없는 타이머는 null
@@ -29,7 +29,7 @@ export function prefsSummary(
           monday_gap: '틈',
           timer_nag: '타이머',
           sunday_group: '그룹 요약',
-          midweek_nudge: '재촉',
+          midweek_nudge: '주중',
         }[p.kind] ?? p.kind;
       const w = whenText(p.weekday, p.hour);
       return w ? `${w} ${short}` : short;

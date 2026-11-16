@@ -27,14 +27,14 @@ function loadScript(): Promise<Gsi> {
     el.src = SCRIPT;
     el.async = true;
     el.onload = () => (w.google ? resolve(w.google) : reject(new Error('google 없음')));
-    el.onerror = () => reject(new Error('구글 로그인 스크립트를 못 불러왔어요'));
+    el.onerror = () => reject(new Error('구글 로그인 불러오기 실패'));
     document.head.appendChild(el);
   });
 }
 
 export function GoogleSignIn({ onIdToken }: Props) {
   const boxId = `gsi-${useId().replace(/:/g, '')}`;
-  const [error, setError] = useState<string | null>(CLIENT_ID ? null : 'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID 가 없어요');
+  const [error, setError] = useState<string | null>(CLIENT_ID ? null : 'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID 없음');
   const callback = useRef(onIdToken);
   // 버튼 색 · 폭(#165 첫인상) — 라이트는 검정으로 진하게(흰 테두리는 약했음), 다크는 테두리. 폭은 칸에 맞춰(구글 최대 400)
   const { scheme } = useTheme();

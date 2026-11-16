@@ -29,7 +29,7 @@ export class CreateCategoryDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.normalize('NFC').trim() : value))
   @IsString()
   @Length(NAME.min, NAME.max)
-  @Matches(/^[^\p{C}]+$/u, { message: '보이지 않는 문자는 안 돼요' })
+  @Matches(/^[^\p{C}]+$/u, { message: '보이지 않는 문자 불가' })
   name: string;
 }
 
@@ -40,7 +40,7 @@ export class UpdateCategoryDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.normalize('NFC').trim() : value))
   @IsString()
   @Length(NAME.min, NAME.max)
-  @Matches(/^[^\p{C}]+$/u, { message: '보이지 않는 문자는 안 돼요' })
+  @Matches(/^[^\p{C}]+$/u, { message: '보이지 않는 문자 불가' })
   name?: string;
 
   @ApiPropertyOptional()

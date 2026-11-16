@@ -40,7 +40,7 @@ export class WeeksService {
       row = await repo.findOneByOrFail({ userId, weekStart });
     }
     const t = await this.timetables.getById(row.timetableId);
-    if (!t) throw apiError('INTERNAL', '그 주 시간표를 찾을 수 없어요');
+    if (!t) throw apiError('INTERNAL', '그 주 시간표를 찾을 수 없음');
     const exceptions = await this.exceptionsOf(userId, row.weekStart);
     const shifts = await this.shiftsOf(userId, row.weekStart); // 근무표(#31) — 근무·근무 뒤 잠을 바빠요 구간으로
     const gap = computeGap(t.blocks ?? [], row.mealsAsGap, [...toGap(exceptions, row.weekStart), ...shifts.ex]);
@@ -91,10 +91,10 @@ export class WeeksService {
     for (const x of list) {
       // 없는 날짜(11-31)는 정규식을 통과해 DB 에서 500 이 나서 직접 확인, 이름은 다듬은 뒤 길이·제어 문자(리뷰 11-02)
       if (addDays(x.date, 0) !== x.date || x.date < weekStart || x.date > addDays(weekStart, 6))
-        throw apiError('VALIDATION', '그 주 날짜만 넣을 수 있어요');
-      if (x.endMin <= x.startMin) throw apiError('VALIDATION', '끝은 시작보다 뒤여야 해요');
+        throw apiError('VALIDATION', '그 주 날짜만 넣을 수 있음');
+      if (x.endMin <= x.startMin) throw apiError('VALIDATION', '끝은 시작보다 뒤여야 함');
       x.label = x.label.trim();
-      if (!x.label || x.label.length > 20 || /\p{Cc}/u.test(x.label)) throw apiError('VALIDATION', '이름은 1~20자예요');
+      if (!x.label || x.label.length > 20 || /\p{Cc}/u.test(x.label)) throw apiError('VALIDATION', '이름은 1~20자');
     }
     const shiftEx = (await this.shiftsOf(userId, weekStart)).ex;
     await this.db.transaction(async (em) => {
@@ -168,11 +168,11 @@ export class WeeksService {
   ): Promise<WeekDto> {
     for (const x of list) {
       if (addDays(x.date, 0) !== x.date || x.date < weekStart || x.date > addDays(weekStart, 6))
-        throw apiError('VALIDATION', '그 주 날짜만 넣을 수 있어요');
+        throw apiError('VALIDATION', '그 주 날짜만 넣을 수 있음');
     }
-    if (new Set(list.map((x) => x.date)).size !== list.length) throw apiError('VALIDATION', '하루에 코드 하나예요');
+    if (new Set(list.map((x) => x.date)).size !== list.length) throw apiError('VALIDATION', '하루에 코드 하나');
     const active = new Set((await this.timetables.shiftCodes(userId)).map((c) => c.id));
-    if (list.some((x) => !active.has(x.codeId))) throw apiError('NOT_FOUND', '근무 코드를 찾을 수 없어요');
+    if (list.some((x) => !active.has(x.codeId))) throw apiError('NOT_FOUND', '근무 코드를 찾을 수 없음');
     await this.get(userId, weekStart, mealsAsGap); // 행이 없으면 먼저(시간표 없으면 409)
     await this.db.transaction(async (em) => {
       await em.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);
@@ -201,7 +201,7 @@ export class WeeksService {
   // 식사 설정은 그 주 행의 스냅샷 그대로. 같은 사람 동시 쓰기는 users 행 잠금.
   async setTimetable(userId: string, weekStart: string, mealsAsGap: boolean, timetableId: string): Promise<WeekDto> {
     const t = await this.timetables.getMineActive(userId, timetableId);
-    if (!t) throw apiError('NOT_FOUND', '시간표를 찾을 수 없어요');
+    if (!t) throw apiError('NOT_FOUND', '시간표를 찾을 수 없음');
     await this.get(userId, weekStart, mealsAsGap);
     await this.db.transaction(async (em) => {
       await em.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [userId]);

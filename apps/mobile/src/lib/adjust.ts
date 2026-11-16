@@ -14,9 +14,9 @@ export function withRo(word: string): string {
 }
 
 export function headline(a: Pick<Adjustment, 'reason' | 'label' | 'moreLabels' | 'cutMinutes'>): string {
-  if (a.reason === 'behind') return '남은 목표가 이번 주 남은 틈보다 많아요';
+  if (a.reason === 'behind') return '남은 목표가 남은 틈보다 많음';
   const why = a.label ? withRo(a.moreLabels ? `${a.label} 등` : a.label) : '일정이 바뀌어';
-  return `${why} 이번 주 틈이 ${minutesKo(a.cutMinutes)} 줄었어요`;
+  return `${why} 이번 주 틈이 ${minutesKo(a.cutMinutes)} 줄어듦`;
 }
 
 // 목표 한 칸 표기: 시간은 '2시간 30분', 횟수는 '3회'

@@ -1,5 +1,5 @@
 // 이번 주 근무표(#31, 7번 '이번 주 근무표') — 요일마다 눌러서 코드를 돌린다(D → E → N → OFF → 비움). 1분이면 끝.
-// 저장하면 서버가 근무·근무 뒤 잠을 바쁜 시간으로 넣어 이번 주 틈을 다시 계산(weeks/shifts.ts). 비운 날은 시간표대로.
+// 저장하면 서버가 근무·근무 뒤 잠을 바쁜 시간으로 넣어 이번 주 틈을 다시 계산(weeks/shifts.ts). .
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -42,7 +42,7 @@ export function WeekShiftsSheet({
       const shifts = days.flatMap((d) => (byDate[d] ? [{ date: d, codeId: byDate[d] as string }] : []));
       onSaved(await putWeekShifts('current', shifts));
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '저장하지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '저장 실패');
       setBusy(false);
     }
   };
@@ -72,7 +72,7 @@ export function WeekShiftsSheet({
       ) : list.length === 0 ? (
         <View style={styles.empty}>
           <Text kind="sub" color="inkSub">
-            근무 코드가 없어요
+            근무 코드 없음
           </Text>
           <Button
             kind="secondary"
@@ -86,9 +86,6 @@ export function WeekShiftsSheet({
         </View>
       ) : (
         <>
-          <Text kind="xs" color="inkSub">
-            비운 날은 시간표대로
-          </Text>
           <View style={styles.week}>
             {days.map((d, i) => {
               const cur = byDate[d];
@@ -117,7 +114,10 @@ export function WeekShiftsSheet({
           </View>
           <View>
             {list.map((x, i) => (
-              <View key={x.id} style={[styles.legend, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+              <View
+                key={x.id}
+                style={[styles.legend, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
+              >
                 <Text kind="strong" style={styles.code} numberOfLines={1}>
                   {x.code}
                 </Text>

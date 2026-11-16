@@ -16,7 +16,12 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'success', label: '성공' },
   { key: 'fail', label: '실패' },
 ];
-const REASON: Record<string, string> = { google_token: '구글 토큰 불량', link_code: '연결 코드 틀림', disabled: '막힌 계정', deleted: '탈퇴한 계정' };
+const REASON: Record<string, string> = {
+  google_token: '구글 토큰 불량',
+  link_code: '연결 코드 틀림',
+  disabled: '막힌 계정',
+  deleted: '탈퇴한 계정',
+};
 const CLIENT: Record<string, string> = { ios: 'iOS 앱', android: '안드로이드 앱', web: '웹' };
 
 // 29 관리자 · 로그인 기록. 관리자 위 탭 '로그인', 또는 26번 사용자 줄에서 ?userId=&name= 으로(그 사람 것만). role 이 admin 아니면 서버가 404 → 설정으로 돌려보냄.
@@ -69,12 +74,12 @@ export default function LoginEventsScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <AdminHeader tab="logins" title="로그인 기록" sub="성공·실패 한 줄씩 · 90일만 남아요" />
+        <AdminHeader tab="logins" title="로그인 기록" />
         {userId ? (
           <View style={styles.who}>
-            <Text kind="sub">{name ?? '이 사람'} 것만</Text>
+            <Text kind="sub">{name ?? '선택한 사람'}</Text>
             <Button kind="text" onPress={() => router.setParams({ userId: undefined, name: undefined })}>
-              전부 보기
+              전체
             </Button>
           </View>
         ) : null}
@@ -88,7 +93,7 @@ export default function LoginEventsScreen() {
         {!items ? (
           <Loading error={error} onRetry={() => void load(filter, null, userId)} />
         ) : items.length === 0 ? (
-          <Empty title="아직 기록이 없어요" />
+          <Empty title="없음" />
         ) : (
           <View>
             {/* 폰 폭에선 표만 가로로 넘긴다(칸을 줄이면 결과가 잘림). PC 폭에선 그냥 다 보임 */}
@@ -106,14 +111,16 @@ export default function LoginEventsScreen() {
               </Text>
             ) : null}
             {cursor ? (
-              <Button kind="secondary" onPress={() => void load(filter, cursor, userId)} busy={busy} disabled={busy} style={styles.more}>
+              <Button
+                kind="secondary"
+                onPress={() => void load(filter, cursor, userId)}
+                busy={busy}
+                disabled={busy}
+                style={styles.more}
+              >
                 더 보기
               </Button>
-            ) : (
-              <Text kind="xs" color="inkSub" style={styles.end}>
-                끝이에요
-              </Text>
-            )}
+            ) : null}
           </View>
         )}
       </ScrollView>
@@ -153,7 +160,7 @@ function EventRow({ e }: { e: LoginEvent }) {
         {fmtWhen(e.createdAt)}
       </Text>
       <Text kind="sub" style={styles.cWho} numberOfLines={1}>
-        {e.nickname ?? '(모름)'}
+        {e.nickname ?? '—'}
       </Text>
       <Text kind="sub" color="inkSub" style={styles.cClient} numberOfLines={1}>
         {fmtClient(e.client ?? null)}
@@ -182,12 +189,25 @@ function fmtClient(client: string | null): string {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m, maxWidth: 960, width: '100%', alignSelf: 'center' },
+  pad: {
+    paddingHorizontal: space.l,
+    paddingVertical: space.xl,
+    gap: space.m,
+    maxWidth: 960,
+    width: '100%',
+    alignSelf: 'center',
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   who: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   tableInner: { minWidth: '100%' },
   tableBody: { flex: 1, minWidth: 560 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   headRow: { paddingTop: 0 },
   cWhen: { width: 88 },
   cWho: { flex: 1, minWidth: 72 },
@@ -195,5 +215,4 @@ const styles = StyleSheet.create({
   cIp: { width: 96 },
   cResult: { width: 140 },
   more: { marginTop: space.m },
-  end: { textAlign: 'center', paddingTop: space.m },
 });

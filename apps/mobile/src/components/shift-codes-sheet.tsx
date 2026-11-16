@@ -39,7 +39,7 @@ export function ShiftCodesSheet({
         await putShiftCodes(list.map((x) => ({ ...x, code: x.code.trim(), sleepDayOffset: x.sleepDayOffset ? 1 : 0 }))),
       );
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '저장하지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '저장 실패');
       setBusy(false);
     }
   };
@@ -53,7 +53,7 @@ export function ShiftCodesSheet({
         <View style={styles.footer}>
           {dup || err ? (
             <Text kind="xs" accessibilityLiveRegion="polite">
-              {dup ? '같은 코드가 두 번 있어요' : err}
+              {dup ? '코드 중복' : err}
             </Text>
           ) : null}
           <Button onPress={() => void save()} busy={busy} disabled={dup || empty}>
@@ -62,118 +62,122 @@ export function ShiftCodesSheet({
         </View>
       }
     >
-      <Text kind="xs" color="inkSub">
-        코드마다 근무 시간과 근무 뒤 잠을 넣어요
-      </Text>
       <View>
-      {list.map((x, i) => (
-        <View key={x.id ?? `new-${i}`} style={i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}>
-          <Pressable
-            onPress={() => setOpen(open === i ? null : i)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: open === i }}
-            style={styles.row}
+        {list.map((x, i) => (
+          <View
+            key={x.id ?? `new-${i}`}
+            style={i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}
           >
-            <Text kind="strong" style={styles.code}>
-              {x.code || '?'}
-            </Text>
-            <Text kind="sub" color="inkSub" style={styles.grow} num numberOfLines={1}>
-              {codeSummary(x)}
-            </Text>
-            <Text kind="sub" color="inkSub">
-              {open === i ? '접기' : '고치기'}
-            </Text>
-          </Pressable>
-          {open === i ? (
-            <View style={styles.edit}>
-              <TextInput
-                value={x.code}
-                onChangeText={(t) => set(i, { code: t.slice(0, 4) })}
-                maxLength={4}
-                autoCapitalize="characters"
-                accessibilityLabel="코드 이름"
-                placeholder="예: D"
-                placeholderTextColor={c.inkSub}
-                style={[styles.input, text.body, styles.inputSize, { color: c.ink, backgroundColor: c.soft }]}
-              />
-              <View style={styles.chips}>
-                <Chip
-                  label="근무 있음"
-                  on={x.workStartMin !== null}
-                  onPress={() =>
-                    set(i, { workStartMin: x.workStartMin ?? 9 * 60, workEndMin: x.workEndMin ?? 18 * 60 })
-                  }
+            <Pressable
+              onPress={() => setOpen(open === i ? null : i)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open === i }}
+              style={styles.row}
+            >
+              <Text kind="strong" style={styles.code}>
+                {x.code || '?'}
+              </Text>
+              <Text kind="sub" color="inkSub" style={styles.grow} num numberOfLines={1}>
+                {codeSummary(x)}
+              </Text>
+              <Text kind="sub" color="inkSub">
+                {open === i ? '접기' : '고치기'}
+              </Text>
+            </Pressable>
+            {open === i ? (
+              <View style={styles.edit}>
+                <TextInput
+                  value={x.code}
+                  onChangeText={(t) => set(i, { code: t.slice(0, 4) })}
+                  maxLength={4}
+                  autoCapitalize="characters"
+                  accessibilityLabel="코드 이름"
+                  placeholder="예: D"
+                  placeholderTextColor={c.inkSub}
+                  style={[styles.input, text.body, styles.inputSize, { color: c.ink, backgroundColor: c.soft }]}
                 />
-                <Chip
-                  label="쉬는 날"
-                  on={x.workStartMin === null}
-                  onPress={() =>
-                    set(i, { workStartMin: null, workEndMin: null, sleepStartMin: null, sleepEndMin: null })
-                  }
-                />
-              </View>
-              {x.workStartMin !== null && x.workEndMin !== null ? (
-                <>
-                  <TimeStepper label="근무 시작" value={x.workStartMin} onChange={(v) => set(i, { workStartMin: v })} />
-                  <TimeStepper
-                    label="근무 끝"
-                    value={x.workEndMin % 1440}
-                    onChange={(v) => set(i, { workEndMin: v })}
-                    hint={x.workEndMin <= x.workStartMin ? '다음 날 끝나요' : undefined}
+                <View style={styles.chips}>
+                  <Chip
+                    label="근무 있음"
+                    on={x.workStartMin !== null}
+                    onPress={() =>
+                      set(i, { workStartMin: x.workStartMin ?? 9 * 60, workEndMin: x.workEndMin ?? 18 * 60 })
+                    }
                   />
-                  <View style={styles.chips}>
-                    <Chip
-                      label="근무 뒤 잠 없음"
-                      on={x.sleepStartMin === null}
-                      onPress={() => set(i, { sleepStartMin: null, sleepEndMin: null, sleepDayOffset: 0 })}
+                  <Chip
+                    label="쉬는 날"
+                    on={x.workStartMin === null}
+                    onPress={() =>
+                      set(i, { workStartMin: null, workEndMin: null, sleepStartMin: null, sleepEndMin: null })
+                    }
+                  />
+                </View>
+                {x.workStartMin !== null && x.workEndMin !== null ? (
+                  <>
+                    <TimeStepper
+                      label="근무 시작"
+                      value={x.workStartMin}
+                      onChange={(v) => set(i, { workStartMin: v })}
                     />
-                    <Chip
-                      label="그날 잠"
-                      on={x.sleepStartMin !== null && x.sleepDayOffset === 0}
-                      onPress={() =>
-                        set(i, {
-                          sleepStartMin: x.sleepStartMin ?? 8 * 60,
-                          sleepEndMin: x.sleepEndMin ?? 15 * 60,
-                          sleepDayOffset: 0,
-                        })
-                      }
+                    <TimeStepper
+                      label="근무 끝"
+                      value={x.workEndMin % 1440}
+                      onChange={(v) => set(i, { workEndMin: v })}
+                      hint={x.workEndMin <= x.workStartMin ? '다음 날 끝나요' : undefined}
                     />
-                    <Chip
-                      label="다음 날 잠"
-                      on={x.sleepStartMin !== null && x.sleepDayOffset === 1}
-                      onPress={() =>
-                        set(i, {
-                          sleepStartMin: x.sleepStartMin ?? 8 * 60,
-                          sleepEndMin: x.sleepEndMin ?? 15 * 60,
-                          sleepDayOffset: 1,
-                        })
-                      }
-                    />
-                  </View>
-                  {x.sleepStartMin !== null && x.sleepEndMin !== null ? (
-                    <>
-                      <TimeStepper
-                        label="잠 시작"
-                        value={x.sleepStartMin}
-                        onChange={(v) => set(i, { sleepStartMin: v })}
+                    <View style={styles.chips}>
+                      <Chip
+                        label="근무 뒤 잠 없음"
+                        on={x.sleepStartMin === null}
+                        onPress={() => set(i, { sleepStartMin: null, sleepEndMin: null, sleepDayOffset: 0 })}
                       />
-                      <TimeStepper
-                        label="잠 끝"
-                        value={x.sleepEndMin % 1440}
-                        onChange={(v) => set(i, { sleepEndMin: v === 0 ? 1440 : v })}
-                        hint={x.sleepEndMin <= x.sleepStartMin ? '시작보다 뒤여야 해요' : undefined}
+                      <Chip
+                        label="그날 잠"
+                        on={x.sleepStartMin !== null && x.sleepDayOffset === 0}
+                        onPress={() =>
+                          set(i, {
+                            sleepStartMin: x.sleepStartMin ?? 8 * 60,
+                            sleepEndMin: x.sleepEndMin ?? 15 * 60,
+                            sleepDayOffset: 0,
+                          })
+                        }
                       />
-                    </>
-                  ) : null}
-                </>
-              ) : null}
-              <Button kind="text" onPress={() => (setList((l) => l.filter((_, j) => j !== i)), setOpen(null))}>
-                이 코드 빼기
-              </Button>
-            </View>
-          ) : null}
-        </View>
-      ))}
+                      <Chip
+                        label="다음 날 잠"
+                        on={x.sleepStartMin !== null && x.sleepDayOffset === 1}
+                        onPress={() =>
+                          set(i, {
+                            sleepStartMin: x.sleepStartMin ?? 8 * 60,
+                            sleepEndMin: x.sleepEndMin ?? 15 * 60,
+                            sleepDayOffset: 1,
+                          })
+                        }
+                      />
+                    </View>
+                    {x.sleepStartMin !== null && x.sleepEndMin !== null ? (
+                      <>
+                        <TimeStepper
+                          label="잠 시작"
+                          value={x.sleepStartMin}
+                          onChange={(v) => set(i, { sleepStartMin: v })}
+                        />
+                        <TimeStepper
+                          label="잠 끝"
+                          value={x.sleepEndMin % 1440}
+                          onChange={(v) => set(i, { sleepEndMin: v === 0 ? 1440 : v })}
+                          hint={x.sleepEndMin <= x.sleepStartMin ? '시작보다 뒤로' : undefined}
+                        />
+                      </>
+                    ) : null}
+                  </>
+                ) : null}
+                <Button kind="text" onPress={() => (setList((l) => l.filter((_, j) => j !== i)), setOpen(null))}>
+                  이 코드 빼기
+                </Button>
+              </View>
+            ) : null}
+          </View>
+        ))}
       </View>
       {list.length < 10 ? (
         <Button

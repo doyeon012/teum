@@ -61,7 +61,7 @@ export class GroupsService {
   // 초대 링크 다시 만들기 — 주인만(멤버가 아니면 404, 멤버인데 주인이 아니면 403). 옛 코드는 바로 막힌다.
   async regenerateCode(me: Requester, groupId: string): Promise<{ inviteCode: string }> {
     const g = await this.activeGroupOf(this.db.manager, me.id, groupId);
-    if (g.owner_id !== me.id) throw apiError('FORBIDDEN', '초대 링크는 그룹 주인만 다시 만들어요');
+    if (g.owner_id !== me.id) throw apiError('FORBIDDEN', '초대 링크는 그룹 주인만 재발급');
     const inviteCode = await this.withFreshCode(async (code) => {
       await this.db.query(`UPDATE groups SET invite_code = $2 WHERE id = $1`, [groupId, code]);
       return code;
@@ -78,7 +78,7 @@ export class GroupsService {
         WHERE g.invite_code = $1 AND g.closed_at IS NULL`,
       [code],
     )) as { id: string; name: string; nickname: string; deleted_at: Date | null; n: number }[];
-    if (rows.length === 0) throw apiError('NOT_FOUND', '끝난 초대예요');
+    if (rows.length === 0) throw apiError('NOT_FOUND', '끝난 초대');
     const g = rows[0];
     const name = challengeId ? await this.challenges.groupChallengeName(g.id, challengeId) : null;
     return {
@@ -101,7 +101,7 @@ export class GroupsService {
     const [found] = (await this.db.query(`SELECT id FROM groups WHERE invite_code = $1 AND closed_at IS NULL`, [
       code,
     ])) as { id: string }[];
-    if (!found) throw apiError('NOT_FOUND', '끝난 초대예요');
+    if (!found) throw apiError('NOT_FOUND', '끝난 초대');
     const plan =
       dto.challengeId === undefined
         ? null
@@ -118,7 +118,7 @@ export class GroupsService {
         `SELECT id FROM groups WHERE id = $1 AND invite_code = $2 AND closed_at IS NULL FOR UPDATE`,
         [found.id, code],
       )) as { id: string }[];
-      if (!g) throw apiError('NOT_FOUND', '끝난 초대예요');
+      if (!g) throw apiError('NOT_FOUND', '끝난 초대');
       const [cur] = (await em.query(`SELECT left_at FROM group_members WHERE group_id = $1 AND user_id = $2`, [
         g.id,
         me.id,

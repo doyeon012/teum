@@ -33,7 +33,7 @@ export default function RankingsScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <ScreenHeader title="순위" back={{ fallback: '/groups' }} sub="틈 채운 비율로 순위" />
+        <ScreenHeader title="순위" back={{ fallback: '/groups' }} />
 
         <View style={styles.filters}>
           <View style={styles.chips}>
@@ -55,10 +55,10 @@ export default function RankingsScreen() {
             {/* 내 자리 */}
             <Card>
               {r.data.me.resting ? (
-                <Text kind="strong">쉬어가는 중 · 이번 주는 순위에서 빠져요</Text>
+                <Text kind="strong">쉬는 중 · 순위 제외</Text>
               ) : r.data.me.rank === null ? (
                 <Text kind="sub" color="inkSub">
-                  이번 {period === 'week' ? '주' : '달'} 틈이 아직 없어요
+                  이번 {period === 'week' ? '주' : '달'} 틈 없음
                 </Text>
               ) : (
                 <View style={styles.me}>
@@ -95,7 +95,10 @@ export default function RankingsScreen() {
             ) : (
               <Section title={period === 'week' ? '이번 주' : '이번 달 누적'}>
                 {r.data.items.map((it, i) => (
-                  <View key={it.userId} style={i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}>
+                  <View
+                    key={it.userId}
+                    style={i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}
+                  >
                     <Pressable
                       onPress={() => (it.isMe ? undefined : setOpen(open === it.userId ? null : it.userId))}
                       accessibilityRole="button"

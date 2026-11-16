@@ -86,10 +86,10 @@ describe('팀 대결 초대 · 수락 · 그만두기', () => {
     expect(p.myGroups).toEqual([{ id: g.b, name: '저녁반', memberCount: 2, blocked: null, challenges: [] }]);
     expect(
       (await http().get(`/v1/battles/invite/${g.code}`).set(auth(t.oa)).expect(200)).body.myGroups[0].blocked,
-    ).toBe('초대한 그룹이에요');
+    ).toBe('초대한 그룹');
     expect(
       (await http().get(`/v1/battles/invite/${g.code}`).set(auth(t.oc)).expect(200)).body.myGroups[0].blocked,
-    ).toBe('멤버가 2명 이상이어야 해요');
+    ).toBe('멤버가 2명 이상이어야 함');
 
     await http().post(`/v1/battles/invite/${g.code}/accept`).set(auth(t.mb)).send({ groupId: g.b }).expect(403); // 멤버는 못 수락
     await http().post(`/v1/battles/invite/${g.code}/accept`).set(auth(t.oa)).send({ groupId: g.a }).expect(400); // 같은 그룹

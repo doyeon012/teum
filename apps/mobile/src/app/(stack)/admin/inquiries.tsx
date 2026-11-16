@@ -13,9 +13,9 @@ import { usePaged } from '@/lib/use-paged';
 import { usePalette } from '@/lib/use-palette';
 
 const TABS: { key: InquiryStatus; label: string }[] = [
-  { key: 'open', label: '답 안 함' },
-  { key: 'answered', label: '답함' },
-  { key: 'closed', label: '닫음' },
+  { key: 'open', label: '미답변' },
+  { key: 'answered', label: '답변 완료' },
+  { key: 'closed', label: '종료' },
 ];
 
 // 27 관리자 · 문의 답변. 관리자 위 탭 '문의', 또는 26번 '답 안 한 문의'. 답변 보내기 → 사용자 25번에 '답변 왔어요'. 닫기는 답 없이 끝낼 때.
@@ -31,12 +31,13 @@ export default function AdminInquiriesScreen() {
   if (list.error instanceof ApiError && list.error.status === 401) return <Redirect href="/" />;
 
   // 상태가 바뀐 줄은 지금 탭에서 빠진다(답함 탭에서 답을 고치면 그대로 남음)
-  const changed = (next: AdminInquiry) => list.replace((it) => (it.id !== next.id ? it : next.status === tab ? next : null));
+  const changed = (next: AdminInquiry) =>
+    list.replace((it) => (it.id !== next.id ? it : next.status === tab ? next : null));
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad} keyboardShouldPersistTaps="handled">
-        <AdminHeader tab="inquiries" title="문의 답변" sub="보낸 답은 그 사람 문의 목록에 보여요 · 알림은 안 가요" />
+        <AdminHeader tab="inquiries" title="문의 답변" />
 
         <View style={styles.chips} accessibilityRole="radiogroup">
           {TABS.map((t) => (
@@ -47,7 +48,7 @@ export default function AdminInquiriesScreen() {
         {!list.items ? (
           <Loading error={list.error} onRetry={list.reload} />
         ) : list.items.length === 0 ? (
-          <Empty title={tab === 'open' ? '답할 문의가 없어요' : '아직 없어요'} />
+          <Empty title={'없음'} />
         ) : (
           <View>
             {list.items.map((i, n) => (
@@ -66,7 +67,15 @@ export default function AdminInquiriesScreen() {
   );
 }
 
-function InquiryCard({ i, first, onChanged }: { i: AdminInquiry; first: boolean; onChanged: (next: AdminInquiry) => void }) {
+function InquiryCard({
+  i,
+  first,
+  onChanged,
+}: {
+  i: AdminInquiry;
+  first: boolean;
+  onChanged: (next: AdminInquiry) => void;
+}) {
   const c = usePalette();
   const [draft, setDraft] = useState(i.answer ?? '');
   const [busy, setBusy] = useState(false);
@@ -81,7 +90,7 @@ function InquiryCard({ i, first, onChanged }: { i: AdminInquiry; first: boolean;
     try {
       onChanged(await updateInquiry(i.id, body));
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '보내지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '전송 실패');
     } finally {
       setBusy(false);
     }
@@ -119,12 +128,12 @@ function InquiryCard({ i, first, onChanged }: { i: AdminInquiry; first: boolean;
           </Button>
         ) : null}
         <Button onPress={() => void run({ answer: text })} disabled={!canSend || busy} busy={busy} style={styles.grow}>
-          {i.answer ? '답변 고쳐 보내기' : '답변 보내기'}
+          {i.answer ? '답변 수정' : '답변 보내기'}
         </Button>
       </View>
       {i.kind === 'bug' ? (
         <Button kind="text" onPress={() => void Linking.openURL(githubIssueUrl(i))}>
-          GitHub 이슈로 옮기기 ↗
+          GitHub 이슈 ↗
         </Button>
       ) : null}
     </View>
@@ -133,7 +142,14 @@ function InquiryCard({ i, first, onChanged }: { i: AdminInquiry; first: boolean;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  pad: {
+    paddingHorizontal: space.l,
+    paddingVertical: space.xl,
+    gap: space.m,
+    maxWidth: 720,
+    width: '100%',
+    alignSelf: 'center',
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   item: { paddingVertical: space.m, gap: space.s },
   top: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },

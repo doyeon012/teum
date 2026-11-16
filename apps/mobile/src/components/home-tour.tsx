@@ -32,7 +32,7 @@ const STEPS: { key: Target; title: string; body: string }[] = [
   {
     key: 'gear',
     title: '설정',
-    body: '시간표 · 알림 · 화면 · 이 튜토리얼 다시 보기',
+    body: '시간표 · 알림 · 화면',
   },
 ];
 

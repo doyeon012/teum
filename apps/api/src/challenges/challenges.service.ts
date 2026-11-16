@@ -64,7 +64,7 @@ export type JoinPlan = {
   range: PeriodRange;
   gap: number | null;
 };
-const JOIN_NOT_FOUND = '그 챌린지를 찾을 수 없어요'; // 없음·끝남·혼자·남의 그룹 — 어느 경우인지 알리지 않게 한 문구
+const JOIN_NOT_FOUND = '그 챌린지를 찾을 수 없음'; // 없음·끝남·혼자·남의 그룹 — 어느 경우인지 알리지 않게 한 문구
 
 // 측정 방식에 맞는 목표인지. 횟수+최소만 1회 최소를 받고, 나머지는 받지 않는다(조용히 버리지 않고 400 — 폰 버그를 바로 드러내게).
 function checkTarget(
@@ -73,14 +73,14 @@ function checkTarget(
   target: number,
   minSessionMinutes: number | null | undefined,
 ): number | null {
-  if (target < 1 && !isHabit) throw apiError('VALIDATION', '목표는 1 이상이어야 해요'); // 0 은 습관만(틈 0분)
+  if (target < 1 && !isHabit) throw apiError('VALIDATION', '목표는 1 이상이어야 함'); // 0 은 습관만(틈 0분)
   if (measure === 'count_min') {
-    if (minSessionMinutes == null) throw apiError('VALIDATION', '횟수+최소는 1회 최소 시간이 필요해요');
+    if (minSessionMinutes == null) throw apiError('VALIDATION', '횟수+최소는 1회 최소 시간이 필요');
   } else if (minSessionMinutes != null) {
     throw apiError('VALIDATION', '1회 최소 시간은 횟수+최소에서만 써요');
   }
   if (measure !== 'time' && target > TARGET_MAX.count)
-    throw apiError('VALIDATION', `횟수는 ${TARGET_MAX.count}회까지예요`);
+    throw apiError('VALIDATION', `횟수는 ${TARGET_MAX.count}회까지`);
   return measure === 'count_min' ? (minSessionMinutes as number) : null;
 }
 
@@ -98,7 +98,7 @@ export class ChallengesService {
   async create(me: Requester, dto: CreateChallengeDto, now = new Date()): Promise<ChallengeResultDto> {
     const minSession = checkTarget(dto.measure, dto.isHabit ?? false, dto.target, dto.minSessionMinutes);
     const scope = dto.scope ?? 'solo';
-    if (scope === 'group' && !dto.groupId) throw apiError('VALIDATION', '그룹 챌린지는 groupId 가 필요해요');
+    if (scope === 'group' && !dto.groupId) throw apiError('VALIDATION', '그룹 챌린지는 groupId 가 필요');
     if (scope === 'solo' && dto.groupId) throw apiError('VALIDATION', 'groupId 는 그룹 챌린지에서만 써요');
     if (dto.groupId) await this.checkGroupMember(this.db.manager, me.id, dto.groupId);
     await this.checkCategory(me.id, dto.categoryId ?? null);
@@ -324,7 +324,7 @@ export class ChallengesService {
 
   // 이어하기: 대기 중인 것을 지난 목표 그대로 그 기간에 깐다. 멱등(UNIQUE 가 받침). 응답은 week() 와 같음.
   async continueWeek(me: Requester, weekStart: string, now = new Date()): Promise<ChallengesWeekDto> {
-    if (!isCurrentOrNextWeek(weekStart, now)) throw apiError('VALIDATION', '이어하기는 이번 주·다음 주만 할 수 있어요'); // 지난 주에 깔면 확정 안 된 기간이 생김
+    if (!isCurrentOrNextWeek(weekStart, now)) throw apiError('VALIDATION', '이어하기는 이번 주·다음 주만 할 수 있음'); // 지난 주에 깔면 확정 안 된 기간이 생김
     const cur = await this.week(me, weekStart, now);
     if (cur.pending.length) {
       await this.db.transaction(async (em) => {
@@ -388,7 +388,7 @@ export class ChallengesService {
       const picked = new Map(choices.map((x) => [x.challengeId, x.outcome]));
       const known = new Set(rows.map((r) => r.challenge_id));
       if ([...picked.keys()].some((id) => !known.has(id)))
-        throw apiError('VALIDATION', '그 주에 고를 수 없는 챌린지가 있어요'); // 조용히 버리지 않고 400
+        throw apiError('VALIDATION', '그 주에 고를 수 없는 챌린지 포함'); // 조용히 버리지 않고 400
       const repo = em.getRepository(MemberPeriod);
       for (const r of rows) {
         const outcome = picked.get(r.challenge_id) ?? 'stop';
@@ -424,7 +424,7 @@ export class ChallengesService {
       dto.repeats === undefined &&
       dto.measure === undefined
     ) {
-      throw apiError('VALIDATION', '바꿀 칸이 없어요');
+      throw apiError('VALIDATION', '바꿀 칸 없음');
     }
     // 목표만은 여기서 안 바꾼다(PUT …/target). 재는 법을 바꿀 때만 새 단위의 목표로 같이 온다
     if (dto.measure === undefined && (dto.target !== undefined || dto.minSessionMinutes !== undefined))
@@ -433,11 +433,11 @@ export class ChallengesService {
     if (dto.categoryId !== undefined) await this.checkCategory(me.id, dto.categoryId);
     const measure = dto.measure !== undefined && dto.measure !== cur.measure ? dto.measure : null;
     if (dto.measure !== undefined && !measure && (dto.target !== undefined || dto.minSessionMinutes !== undefined))
-      throw apiError('VALIDATION', '재는 법이 그대로예요 · 목표는 기간 목표에서 바꿔요');
+      throw apiError('VALIDATION', '재는 법이 그대로 · 목표는 기간 목표에서 변경');
     let minSession: number | null = null;
     if (measure) {
       if (cur.scope === 'group') throw apiError('VALIDATION', '그룹 챌린지는 재는 법을 못 바꿔요');
-      if (dto.target === undefined) throw apiError('VALIDATION', '재는 법을 바꾸면 목표도 같이 정해 주세요');
+      if (dto.target === undefined) throw apiError('VALIDATION', '재는 법을 바꾸면 목표도 같이 입력');
       minSession = checkTarget(measure, cur.isHabit, dto.target, dto.minSessionMinutes);
     }
     if (dto.name !== undefined) cur.name = dto.name;
@@ -731,7 +731,7 @@ export class ChallengesService {
     em: EntityManager,
     userId: string,
     groupId: string,
-    message = '그 그룹을 찾을 수 없어요',
+    message = '그 그룹을 찾을 수 없음',
     lock = false,
   ): Promise<void> {
     const rows = (await em.query(
@@ -744,7 +744,7 @@ export class ChallengesService {
 
   private async checkCategory(userId: string, categoryId: string | null): Promise<void> {
     if (categoryId !== null && !(await this.categories.isMine(userId, categoryId)))
-      throw apiError('NOT_FOUND', '그 카테고리를 찾을 수 없어요');
+      throw apiError('NOT_FOUND', '그 카테고리를 찾을 수 없음');
   }
 
   private async myPeriod(
@@ -769,7 +769,7 @@ export class ChallengesService {
     const month = await this.monthlyGoals.monthOfMine(userId, goalId);
     if (!month) throw apiError('NOT_FOUND');
     if (month !== periodMonth(period, periodStart))
-      throw apiError('VALIDATION', '그 기간이 속한 달의 목표만 연결할 수 있어요');
+      throw apiError('VALIDATION', '그 기간이 속한 달의 목표만 연결할 수 있음');
   }
 
   // 목표 조정(#33). targets 가 null 이면 '그대로'. 그룹 챌린지도 내 기간 행만 바뀌고 아무에게도 안 알린다.
@@ -787,7 +787,7 @@ export class ChallengesService {
       return;
     }
     if (new Set(targets.map((t) => t.challengeId)).size !== targets.length)
-      throw apiError('VALIDATION', '같은 챌린지가 두 번 있어요');
+      throw apiError('VALIDATION', '챌린지 중복');
     await this.db.transaction(async (em) => {
       await em.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [me.id]);
       for (const t of targets) {
@@ -798,9 +798,9 @@ export class ChallengesService {
             WHERE m.challenge_id = $2 AND p.period_start = $3`,
           [me.id, t.challengeId, weekStart],
         )) as { id: string; target: number; finalized_at: Date | null }[];
-        if (!p) throw apiError('NOT_FOUND', '이번 주 목표가 없는 챌린지예요');
+        if (!p) throw apiError('NOT_FOUND', '이번 주 목표가 없는 챌린지');
         if (p.finalized_at) throw apiError('PERIOD_FINALIZED');
-        if (t.target > p.target) throw apiError('VALIDATION', '조정은 목표를 줄이기만 해요');
+        if (t.target > p.target) throw apiError('VALIDATION', '조정은 목표 줄이기만 가능');
         await em.query(
           `UPDATE member_periods SET original_target = COALESCE(original_target, target), target = $2, adjusted_at = $3, gap_at_adjust = $4 WHERE id = $1 AND finalized_at IS NULL`,
           [p.id, t.target, now, week.gap.gapMinutes],

@@ -19,7 +19,7 @@ function useRest(onChanged: () => void) {
       await putWeekRest('current', on);
       onChanged();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '연결되면 바꿀 수 있어요'); // fetch 자체 실패 = 오프라인
+      setErr(e instanceof ApiError ? e.message : '오프라인'); // fetch 자체 실패 = 오프라인
     } finally {
       setBusy(false);
     }

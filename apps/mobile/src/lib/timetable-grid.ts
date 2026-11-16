@@ -68,6 +68,17 @@ export function pieceAt(pieces: Piece[], day: number, min: number, right: boolea
 }
 
 // 고칠 때 '이미 있음'으로 잠글 요일 — 같은 이름·시각 블록이 있는 다른 요일(grill 10-21 Q13).
+// 일정 시트가 넣을 블록 — 고른 요일마다 하나. 이미 같은 일정이 있는 요일(locked)엔 또 넣지 않지만,
+// 고치는 그 요일(editDay)은 넣는다 — 빼면 고치기 · '다른 요일에도 넣기'를 누를 때 원래 블록이 사라졌다(11-16 도연 버그).
+export function sheetBlocks(
+  days: number[],
+  locked: number[],
+  editDay: number | null,
+  b: Omit<BlockInput, 'weekday'>,
+): BlockInput[] {
+  return days.filter((d) => d === editDay || !locked.includes(d)).map((weekday) => ({ ...b, weekday }));
+}
+
 export function sameDays(fixed: BlockInput[], index: number): number[] {
   const b = fixed[index];
   return fixed

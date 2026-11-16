@@ -100,14 +100,14 @@ export function RecordEditSheet({
         ...(isCount && qty !== base.qty ? { qty } : {}),
       });
       if (out.kind === 'queued') {
-        onSaved(`${ch.name} 고쳤어요 · 연결되면 올라가요`);
+        onSaved(`${ch.name} 고침 · 연결되면 올림`);
         return;
       }
       const res = out.result;
       const label = isCount ? `${res.record.qty}회` : minutesKo(res.record.minutes);
       const overlap = res.warnings.some((w) => w.code === 'OVERLAP');
       const late = res.warnings.some((w) => w.code === 'LATE_FOR_FINALIZED');
-      onSaved(`${ch.name} ${label}로 고쳤어요${overlap ? ' · 겹친 기록 있음' : ''}${late ? ' · 확정된 주라 점수 제외' : ''}`);
+      onSaved(`${ch.name} ${label}로 수정${overlap ? ' · 겹침' : ''}${late ? ' · 점수 제외' : ''}`);
     } catch (e) {
       if (e instanceof ApiError && e.code === 'RECORD_CONFLICT') {
         // 서버본으로 바꿔 보여 주고, 다시 저장하면 그 rev 로 간다. 목록도 다시 불러오게
@@ -122,14 +122,14 @@ export function RecordEditSheet({
           setQty(next.qty);
         }
         onConflict();
-        setErr('다른 기기에서 먼저 고쳤어요');
+        setErr('다른 기기에서 먼저 수정됨');
       } else
         setErr(
           e instanceof ApiError && e.code === 'FUTURE_TIME'
-            ? '끝 시각은 지금보다 뒤로 옮길 수 없어요'
+            ? '끝 시각은 지금까지만'
             : e instanceof ApiError
               ? e.message
-              : '저장하지 못했어요',
+              : '저장 실패',
         );
     } finally {
       setBusy(false);
@@ -140,9 +140,9 @@ export function RecordEditSheet({
     setBusy(true);
     try {
       await deleteRecord(base.id);
-      onSaved('기록을 지웠어요');
+      onSaved('기록 삭제');
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '지우지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '삭제 실패');
       setBusy(false);
     }
   };
@@ -168,7 +168,12 @@ export function RecordEditSheet({
               <Button kind="text" onPress={() => setConfirmDel(true)} disabled={busy}>
                 삭제
               </Button>
-              <Button onPress={() => void save()} busy={busy} disabled={!ch || future || (showLength && len <= 0)} style={styles.grow}>
+              <Button
+                onPress={() => void save()}
+                busy={busy}
+                disabled={!ch || future || (showLength && len <= 0)}
+                style={styles.grow}
+              >
                 저장
               </Button>
             </>
@@ -215,19 +220,19 @@ export function RecordEditSheet({
       )}
       {future ? (
         <Text kind="xs" accessibilityLiveRegion="polite">
-          끝 시각은 지금보다 뒤로 옮길 수 없어요
+          끝 시각은 지금까지만
         </Text>
       ) : null}
       <View>
         {isCount ? (
-          <Stepper label="개수" text={`${qty}회`} onDec={() => setQty((v) => Math.max(1, v - 1))} onInc={() => setQty((v) => Math.min(99, v + 1))} />
+          <Stepper
+            label="개수"
+            text={`${qty}회`}
+            onDec={() => setQty((v) => Math.max(1, v - 1))}
+            onInc={() => setQty((v) => Math.min(99, v + 1))}
+          />
         ) : null}
       </View>
-      {ch ? (
-        <Text kind="xs" color="inkSub" num>
-          {ch.period === 'week' ? '이번 주' : '이번 달'} {ch.name}에 {isCount ? `${qty}회` : minutesKo(len)} 더해져요
-        </Text>
-      ) : null}
 
       {/* 3 겹침 — 막지 않음 */}
       {overlap ? (
@@ -245,10 +250,25 @@ export function RecordEditSheet({
 }
 
 // 이름 왼쪽 · − 값 + 오른쪽 한 줄(타이머 24번도 같이 씀)
-export function Stepper({ label, text, onDec, onInc }: { label: string; text: string; onDec: () => void; onInc: () => void }) {
+export function Stepper({
+  label,
+  text,
+  onDec,
+  onInc,
+}: {
+  label: string;
+  text: string;
+  onDec: () => void;
+  onInc: () => void;
+}) {
   const c = usePalette();
   const btn = (sign: string, onPress: () => void, a11y: string) => (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={a11y} style={[styles.pm, { backgroundColor: c.soft }]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      style={[styles.pm, { backgroundColor: c.soft }]}
+    >
       <Text kind="strong" color="accent">
         {sign}
       </Text>

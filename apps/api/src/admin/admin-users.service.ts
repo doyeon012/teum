@@ -79,7 +79,7 @@ export class AdminUsersService {
   // 막기/풀기·role 바꾸기. 대상 행을 잠그고 바꾼 뒤 같은 트랜잭션에서 admin_actions(전·후·이유).
   // 막힘은 가드가 요청마다 users 를 읽어 다음 요청부터 바로 403 — token_version 은 건드리지 않는다(풀면 그대로 다시 쓰게).
   async update(admin: User, targetId: string, body: UpdateAdminUserDto): Promise<AdminUserDto> {
-    if (body.disabled === undefined && body.role === undefined) throw apiError('VALIDATION', '바꿀 칸이 없어요');
+    if (body.disabled === undefined && body.role === undefined) throw apiError('VALIDATION', '바꿀 칸 없음');
 
     return this.db.transaction(async (em) => {
       const users = em.getRepository(User);

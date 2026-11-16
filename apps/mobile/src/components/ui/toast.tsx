@@ -6,7 +6,7 @@ import { Text } from './text';
 import { radius, space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 
-// 기록 토스트(UI방향 10-21): "독서 15분 기록했어요 · 되돌리기". 아래서 위 200ms / 사라짐 150ms, 5초 뒤 자동으로. 버튼 44.
+// 기록 토스트(UI방향 10-21): "독서 15분 기록 · 되돌리기". 아래서 위 200ms / 사라짐 150ms, 5초 뒤 자동으로. 버튼 44.
 // 화면 안에 absolute 로 둔다(라이브러리 없음). 부모가 message 를 null 로 바꾸면 사라진다.
 export function Toast({
   message,

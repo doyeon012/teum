@@ -38,14 +38,20 @@ export function TimetableListSheet({
     try {
       await fn();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '연결되면 할 수 있어요');
+      setErr(e instanceof ApiError ? e.message : '오프라인');
     } finally {
       setBusy(false);
     }
   };
   const copy = () =>
     run(async () => {
-      const blocks = (current?.blocks ?? []).map(({ weekday, startMin, endMin, kind, label }) => ({ weekday, startMin, endMin, kind, label }));
+      const blocks = (current?.blocks ?? []).map(({ weekday, startMin, endMin, kind, label }) => ({
+        weekday,
+        startMin,
+        endMin,
+        kind,
+        label,
+      }));
       const made = await createTimetable({ name: trimmed, blocks });
       setName('');
       onChanged(made.id);
@@ -93,12 +99,22 @@ export function TimetableListSheet({
                 </Pressable>
                 {!t.isDefault && confirmDelete !== t.id ? (
                   <>
-                    <Pressable onPress={() => void makeDefault(t.id)} disabled={busy} accessibilityRole="button" style={styles.act}>
+                    <Pressable
+                      onPress={() => void makeDefault(t.id)}
+                      disabled={busy}
+                      accessibilityRole="button"
+                      style={styles.act}
+                    >
                       <Text kind="sub" color="inkSub">
                         기본으로
                       </Text>
                     </Pressable>
-                    <Pressable onPress={() => setConfirmDelete(t.id)} disabled={busy} accessibilityRole="button" style={styles.act}>
+                    <Pressable
+                      onPress={() => setConfirmDelete(t.id)}
+                      disabled={busy}
+                      accessibilityRole="button"
+                      style={styles.act}
+                    >
                       <Text kind="sub" color="inkSub">
                         지우기
                       </Text>
@@ -111,12 +127,23 @@ export function TimetableListSheet({
                   <Text kind="xs" color="inkSub" style={styles.grow}>
                     다음 주부터 빠져요 · 지난 기록은 그대로
                   </Text>
-                  <Pressable onPress={() => setConfirmDelete(null)} disabled={busy} accessibilityRole="button" style={styles.act}>
+                  <Pressable
+                    onPress={() => setConfirmDelete(null)}
+                    disabled={busy}
+                    accessibilityRole="button"
+                    style={styles.act}
+                  >
                     <Text kind="sub" color="inkSub">
                       취소
                     </Text>
                   </Pressable>
-                  <Pressable onPress={() => void remove(t.id)} disabled={busy} accessibilityRole="button" accessibilityState={{ busy }} style={styles.act}>
+                  <Pressable
+                    onPress={() => void remove(t.id)}
+                    disabled={busy}
+                    accessibilityRole="button"
+                    accessibilityState={{ busy }}
+                    style={styles.act}
+                  >
                     <Text kind="strong">{busy ? '지우는 중…' : '지우기'}</Text>
                   </Pressable>
                 </View>
@@ -148,7 +175,7 @@ export function TimetableListSheet({
           </Button>
         </View>
         <Text kind="xs" color="inkSub">
-          {taken ? '같은 이름이 있어요' : current ? `'${current.name}' 복사해서 만들어요` : '빈 시간표로 만들어요'}
+          {taken ? '같은 이름 있음' : current ? `'${current.name}' 복사` : '빈 시간표'}
         </Text>
       </View>
       {err ? (

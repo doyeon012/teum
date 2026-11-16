@@ -34,25 +34,29 @@ export function TodayNow({
   todayGapMinutes,
   now,
   pulseKey,
+  doneName,
 }: {
   pieces: Piece[];
   todayGapMinutes: number;
   now: ReturnType<typeof useNowPiece>;
   pulseKey?: number; // 챌린지 목표를 채운 순간 링이 한 번 튐(11-12 손맛)
+  doneName?: string | null; // 방금 목표를 채운 챌린지 — 윗줄이 잠깐 'OO 목표 완료'(11-16)
 }) {
   const c = usePalette();
   const { nowMin, stale, cur, next } = now;
   const filled = pieces.reduce((s, p) => s + p.filledMinutes, 0);
 
-  const cap = stale
-    ? '날짜가 바뀌었어요'
+  const cap = doneName
+    ? `${doneName} 목표 완료`
+    : stale
+    ? '날짜 바뀜'
     : cur
       ? `지금 틈 · ${hhmm(cur.startMin)} – ${hhmm(cur.endMin)}`
       : next
         ? `다음 틈 · ${hhmm(next.startMin)} – ${hhmm(next.endMin)}`
         : todayGapMinutes > 0
-          ? '오늘 틈은 끝났어요'
-          : '오늘은 틈이 없어요';
+          ? '오늘 틈 끝'
+          : '오늘 틈 없음';
   const big = stale
     ? null
     : cur

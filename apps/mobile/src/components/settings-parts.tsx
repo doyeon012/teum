@@ -38,7 +38,7 @@ export function NicknameEdit({
       setOpen(false);
       return true;
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '저장하지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '저장 실패');
       return false;
     } finally {
       setBusy(false);
@@ -49,7 +49,6 @@ export function NicknameEdit({
     dirty: open && trimmed !== nickname,
     onSave: () => save({ nickname: trimmed }),
     canSave: valid,
-    title: '바꾼 닉네임을 저장할까요?',
   });
 
   if (!open) {
@@ -136,7 +135,7 @@ export function LinkCodeRow() {
         until: `${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`,
       });
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '코드를 만들지 못했어요');
+      setErr(e instanceof ApiError ? e.message : '코드 만들기 실패');
     } finally {
       setBusy(false);
     }
@@ -150,7 +149,7 @@ export function LinkCodeRow() {
             {link.code}
           </Text>
           <Text kind="xs" color="inkSub">
-            {link.until}까지 폰 앱 첫 화면에 넣어 주세요. 한 번만 돼요
+            {link.until}까지 폰 앱 첫 화면에 입력 · 1회용
           </Text>
         </View>
       ) : null}

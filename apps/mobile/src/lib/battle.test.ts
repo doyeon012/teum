@@ -19,12 +19,12 @@ describe('팀 대결 문구', () => {
     );
     assert.equal(
       battleLine({ ...base, myScore: 0.76, theirScore: 0.82, result: 'lose', finalized: true }, '이직 준비 팀'),
-      '같이 76% 채웠어요 · 토익 팀 82%',
+      '같이 76% · 토익 팀 82%',
     );
     assert.equal(battleLine({ ...base, result: 'win', finalized: false }, '우리'), '우리 82% · 토익 팀 76% · 집계 중');
     assert.equal(
       battleLine({ ...base, myScore: null, theirScore: null, result: 'draw', finalized: true }, '우리'),
-      '토익 팀와 비겼어요',
+      '토익 팀와 무승부',
     );
   });
 });

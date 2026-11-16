@@ -40,14 +40,27 @@ describe('기록 큐 합치기', () => {
     let q = markSent(enqueueCreate([], create('A')), new Set(['A']));
     q = enqueueUpdate(q, { clientEventId: 'A' }, 0, { minutes: 20 }, 'u1');
     assert.equal(q.length, 2);
-    assert.deepEqual(toEvent(q[1]!), { op: 'update', clientEventId: 'u1', baseRev: 0, targetClientEventId: 'A', minutes: 20 });
+    assert.deepEqual(toEvent(q[1]!), {
+      op: 'update',
+      clientEventId: 'u1',
+      baseRev: 0,
+      targetClientEventId: 'A',
+      minutes: 20,
+    });
   });
 
   it('같은 서버 기록을 두 번 고치면 update 하나로 — 처음 baseRev 유지, 바꾼 칸은 최신', () => {
     let q = enqueueUpdate([], { recordId: 'R' }, 3, { minutes: 10 }, 'u1');
     q = enqueueUpdate(q, { recordId: 'R' }, 4, { minutes: 25, qty: 1 }, 'u2');
     assert.equal(q.length, 1);
-    assert.deepEqual(toEvent(q[0]!), { op: 'update', clientEventId: 'u1', baseRev: 3, recordId: 'R', minutes: 25, qty: 1 });
+    assert.deepEqual(toEvent(q[0]!), {
+      op: 'update',
+      clientEventId: 'u1',
+      baseRev: 3,
+      recordId: 'R',
+      minutes: 25,
+      qty: 1,
+    });
   });
 
   it('보낸 update 뒤의 수정은 합치지 않는다(서버에 들어갔을 수 있음)', () => {
@@ -87,7 +100,15 @@ describe('기록 큐 합치기', () => {
 });
 
 describe('진행률 바로 반영(근사)', () => {
-  const card = (over: object) => ({ id: 'ch', measure: 'time', isHabit: false, progress: 30, estimateMinutes: 40, minSessionMinutes: null, ...over });
+  const card = (over: object) => ({
+    id: 'ch',
+    measure: 'time',
+    isHabit: false,
+    progress: 30,
+    estimateMinutes: 40,
+    minSessionMinutes: null,
+    ...over,
+  });
   it('시간은 분, 방금 끝(분 없음)은 추정 길이', () => {
     const [c] = withPending([card({})], [create('A'), create('B', { minutes: undefined })]);
     assert.equal(c!.progress, 30 + 15 + 40);
@@ -104,23 +125,50 @@ describe('리뷰 11-02 반영', () => {
   it('서버에 닿지 못한 실패면 보냄 표시를 되돌려 합치기가 된다(원래 보냄이던 건 그대로)', () => {
     let q = markSent([create('A'), create('B', { sent: true })], new Set(['A', 'B']));
     q = unmarkSent(q, new Set(['A', 'B']), new Set(['B']));
-    assert.deepEqual(q.map((x) => !!x.sent), [false, true]);
+    assert.deepEqual(
+      q.map((x) => !!x.sent),
+      [false, true],
+    );
     q = enqueueDelete(q, { clientEventId: 'A' }, 'd1');
-    assert.deepEqual(q.map((x) => x.clientEventId), ['B']);
+    assert.deepEqual(
+      q.map((x) => x.clientEventId),
+      ['B'],
+    );
   });
 
   it('진행 근사·⏳: 올라가는 중인 것과 되돌린 create(+그 delete)는 안 셈', () => {
-    const card = { id: 'ch', measure: 'time', isHabit: false, progress: 0, estimateMinutes: 30, minSessionMinutes: null };
-    const q = [create('A', { sent: true }), { op: 'delete' as const, clientEventId: 'd1', targetClientEventId: 'A' }, create('B'), create('C')];
+    const card = {
+      id: 'ch',
+      measure: 'time',
+      isHabit: false,
+      progress: 0,
+      estimateMinutes: 30,
+      minSessionMinutes: null,
+    };
+    const q = [
+      create('A', { sent: true }),
+      { op: 'delete' as const, clientEventId: 'd1', targetClientEventId: 'A' },
+      create('B'),
+      create('C'),
+    ];
     assert.equal(withPending([card], q, new Set(['C']))[0]!.progress, 15);
     assert.equal(pendingCount(q, new Set(['C'])), 1);
   });
 
   it('뒤에서 온 conflict 가 내 수정 그대로면(응답만 못 받음) 조용히', () => {
-    const server = { challengeId: 'ch', startedAt: '2026-11-02T02:40:00.000Z', endedAt: '2026-11-02T03:00:00.000Z', qty: 1, minutes: 20 };
+    const server = {
+      challengeId: 'ch',
+      startedAt: '2026-11-02T02:40:00.000Z',
+      endedAt: '2026-11-02T03:00:00.000Z',
+      qty: 1,
+      minutes: 20,
+    };
     assert.equal(sameAsSent({ op: 'update', clientEventId: 'u', recordId: 'R', minutes: 20 }, server), true);
     assert.equal(sameAsSent({ op: 'update', clientEventId: 'u', recordId: 'R', minutes: 25 }, server), false);
-    assert.equal(sameAsSent({ op: 'update', clientEventId: 'u', recordId: 'R', endedAt: '2026-11-02T12:00:00+09:00' }, server), true);
+    assert.equal(
+      sameAsSent({ op: 'update', clientEventId: 'u', recordId: 'R', endedAt: '2026-11-02T12:00:00+09:00' }, server),
+      true,
+    );
   });
 });
 
