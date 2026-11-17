@@ -44,6 +44,7 @@ export class BattlesService {
       this.db.transaction(async (em) => {
         const g = await this.ownedTx(em, me.id, groupId);
         if (g.memberCount < 2) throw apiError('GROUP_TOO_SMALL', '대결은 2명 이상인 그룹부터');
+        if (dto.mode === 'avg' && !(await this.hasWeekChallenge(me.id, groupId))) throw apiError('NO_GROUP_CHALLENGE');
         await this.assertFree(em, groupId);
         const saved = await em.getRepository(Battle).save({
           groupA: groupId,
@@ -94,7 +95,9 @@ export class BattlesService {
             ? '멤버가 2명 이상이어야 함'
             : busy
               ? '이미 대결 중'
-              : null;
+              : b.mode === 'avg' && !(await this.hasWeekChallenge(me.id, id))
+                ? '그룹 챌린지 없음'
+                : null;
       const chs = (await this.challenges.groupChallenges(me.id, [id])).map((c) => ({ id: c.id, name: c.name }));
       mine.push({ id, name: g.name, memberCount: g.memberCount, blocked, challenges: chs });
     }
@@ -112,8 +115,7 @@ export class BattlesService {
   async accept(me: Requester, rawCode: string, dto: AcceptBattleDto, now = new Date()): Promise<BattleDto> {
     const b0 = await this.invited(rawCode);
     if (dto.groupId === b0.groupA) throw apiError('VALIDATION', '초대한 그룹끼리는 대결할 수 없음');
-    if (b0.mode === 'challenge' && !dto.challengeId)
-      throw apiError('VALIDATION', '챌린지 대결 · 우리 팀 챌린지 선택');
+    if (b0.mode === 'challenge' && !dto.challengeId) throw apiError('VALIDATION', '챌린지 대결 · 우리 팀 챌린지 선택');
     if (b0.mode === 'avg' && dto.challengeId) throw apiError('VALIDATION', '평균 대결은 챌린지 선택 없음');
     if (dto.challengeId && !(await this.challenges.groupChallengeName(dto.groupId, dto.challengeId)))
       throw apiError('NOT_FOUND', '그 그룹 챌린지가 아니에요');
@@ -136,6 +138,10 @@ export class BattlesService {
         throw apiError('NOT_FOUND', '끝난 초대');
       const g = await this.ownedTx(em, me.id, dto.groupId);
       if (g.memberCount < 2) throw apiError('GROUP_TOO_SMALL', '대결은 2명 이상인 그룹부터');
+      // 평균 대결 점수는 주 그룹 챌린지로만 — 한쪽이라도 없으면 매주 비김이라 성립 안 함(11-17 #165)
+      if (b0.mode === 'avg' && !(await this.hasWeekChallenge(me.id, dto.groupId))) throw apiError('NO_GROUP_CHALLENGE');
+      if (b0.mode === 'avg' && !(await this.hasWeekChallenge(me.id, b.group_a)))
+        throw apiError('NO_GROUP_CHALLENGE', '초대한 그룹에 주 그룹 챌린지가 없어 대결할 수 없음');
       await this.assertFree(em, dto.groupId);
       await em.query(
         `UPDATE battles SET group_b = $2, challenge_b = $3, week_start = $4::date, status = 'accepted', invite_code = NULL WHERE id = $1`,
@@ -143,6 +149,11 @@ export class BattlesService {
       );
     });
     return this.dtoFor(me.id, b0.id, dto.groupId);
+  }
+
+  // 평균 대결 점수 재료(#43 finalize 는 c.period = 'week' 만 셈) — 끝내지 않은 주 그룹 챌린지가 하나라도 있는지(11-17 #165)
+  private async hasWeekChallenge(userId: string, groupId: string): Promise<boolean> {
+    return (await this.challenges.groupChallenges(userId, [groupId])).some((c) => c.period === 'week');
   }
 
   // 그만두기 — 양쪽 그룹 주인 누구나. 이번 주까지(다음 주 줄은 #43 크론이 안 만듦). 초대 중이면 초대가 끝남. 멱등.

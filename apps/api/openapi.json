@@ -7075,6 +7075,22 @@
           "rankChange"
         ]
       },
+      "UnrankedDto": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nickname": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "nickname"
+        ]
+      },
       "RankingDto": {
         "type": "object",
         "properties": {
@@ -7119,6 +7135,13 @@
           "total": {
             "type": "number",
             "description": "목록 인원(나 포함, 숨긴 사람 뺌) — 1명이면 앱은 지난주 나와 비교"
+          },
+          "unranked": {
+            "description": "순위에 없는 사람(주 행 없음 · 쉼 · 틈 0) — 나 · 숨긴 사람 빼고 이름순. 앱은 아래 '—' 줄(11-17 #165)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnrankedDto"
+            }
           }
         },
         "required": [
@@ -7129,7 +7152,8 @@
           "finalized",
           "me",
           "items",
-          "total"
+          "total",
+          "unranked"
         ]
       },
       "HealthDto": {

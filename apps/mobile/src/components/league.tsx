@@ -65,6 +65,11 @@ export function LeagueCard({
   const c = usePalette();
   const [now] = useState(() => Date.now());
   const top = all ? data.items : data.items.slice(0, 3);
+  // 순위에 없는 사람(이번 주 앱을 안 열었거나 쉼) — 아래 '—' 줄. 3명 그룹이 '혼자'로 보이지 않게(11-17 #165)
+  const unranked = data.unranked ?? [];
+  const rest = all ? unranked : unranked.slice(0, Math.max(0, 3 - top.length));
+  const people = data.total + unranked.length + (data.me.rank !== null && !data.me.hidden ? 0 : 1);
+  const alone = people < 2;
   const next = nextTarget(data.items, data.me);
   const nobody = nobodyFilled(data.items); // 모두 1% 미만이면 순위 · 메달 대신 안내(#165)
   const me = data.me;
@@ -82,7 +87,7 @@ export function LeagueCard({
         sub={
           me.resting
             ? '순위 제외'
-            : data.total < 2
+            : alone
               ? '혼자'
               : next
                 ? `${next.rank}위 ${next.nickname}까지 ${next.gapPt}%p${nextMin ? ` · 약 ${minutesKo(nextMin)}` : ''}`
@@ -92,12 +97,12 @@ export function LeagueCard({
                     ? '기록 없음'
                     : nobody
                       ? '모두 1% 미만'
-                      : `${data.total}명`
+                      : `${people}명`
         }
       />
 
       {/* 혼자면 머리 + 다음 할 일 버튼 하나(11-16 검수 — 빈 링만 있고 할 일이 안 보였음). 안내 문장은 없음 */}
-      {data.total < 2 ? (
+      {alone ? (
         onInvite ? (
           <Button kind="secondary" onPress={onInvite}>
             친구 초대
@@ -151,6 +156,31 @@ export function LeagueCard({
                 </View>
               );
             })}
+            {rest.map((x) => (
+              <View
+                key={x.userId}
+                style={styles.brow}
+                accessible
+                accessibilityLabel={`${x.nickname}, 이번 주 순위 없음`}
+              >
+                <View style={styles.rkb}>
+                  <Text kind="xs" num style={[styles.rkText, { color: c.inkSub }]}>
+                    –
+                  </Text>
+                </View>
+                <Avatar name={x.nickname} size={30} />
+                <View style={styles.bn}>
+                  <Text kind="row" color="inkSub" numberOfLines={1} style={styles.shrink}>
+                    {x.nickname}
+                  </Text>
+                  <View style={[styles.bbar, { backgroundColor: c.soft }]} />
+                </View>
+                <Change n={null} />
+                <Text kind="strong" num color="inkSub" style={styles.bp}>
+                  —
+                </Text>
+              </View>
+            ))}
           </View>
           {allHref && !all ? (
             <Pressable
@@ -160,7 +190,7 @@ export function LeagueCard({
               style={styles.all}
             >
               <Text kind="sub" color="inkSub">
-                {`전체 ${data.total}명 보기 ›`}
+                {`전체 ${people}명 보기 ›`}
               </Text>
             </Pressable>
           ) : null}

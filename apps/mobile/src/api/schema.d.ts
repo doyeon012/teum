@@ -2379,6 +2379,11 @@ export interface components {
             /** @description 지난주 대비 순위 변화(주만, 양수 = 올라감). 지난주 순위가 없었거나 달이면 null(#153) */
             rankChange: number | null;
         };
+        UnrankedDto: {
+            /** Format: uuid */
+            userId: string;
+            nickname: string;
+        };
         RankingDto: {
             /** @enum {string} */
             scope: "friends" | "group";
@@ -2401,6 +2406,8 @@ export interface components {
             items: components["schemas"]["RankItemDto"][];
             /** @description 목록 인원(나 포함, 숨긴 사람 뺌) — 1명이면 앱은 지난주 나와 비교 */
             total: number;
+            /** @description 순위에 없는 사람(주 행 없음 · 쉼 · 틈 0) — 나 · 숨긴 사람 빼고 이름순. 앱은 아래 '—' 줄(11-17 #165) */
+            unranked: components["schemas"]["UnrankedDto"][];
         };
         HealthDto: {
             /** @example true */

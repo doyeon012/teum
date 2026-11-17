@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rankChange, rankEntries, rankMap, type Entry } from './rank.js';
+import { rankChange, rankEntries, rankMap, unrankedOf, type Entry } from './rank.js';
 
 const e = (userId: string, filled: number, gap: number, more: Partial<Entry> = {}): Entry => ({
   userId,
@@ -39,6 +39,17 @@ describe('rankEntries — 채움률 순위(#124)', () => {
     ]);
     expect(r.items.map((x) => x.nickname)).toEqual(['d']);
     expect(r.me.rank).toBe(2);
+  });
+
+  it('순위에 없는 사람(11-17 #165) — 주 행 없음(틈 0) · 쉼은 이름순으로, 나 · 숨긴 사람은 빼고', () => {
+    const list = [
+      e('하늘', 0, 0),
+      e('나', 0, 0, { isMe: true }),
+      e('가람', 300, 600, { resting: true }),
+      e('숨김', 0, 0, { hidden: true }),
+      e('지은', 300, 600),
+    ];
+    expect(unrankedOf(list).map((x) => x.nickname)).toEqual(['가람', '하늘']);
   });
 
   it('내가 쉬면 내 자리 없음', () => {

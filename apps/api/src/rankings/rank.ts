@@ -30,6 +30,14 @@ export function rankEntries(entries: Entry[]): { items: Ranked[]; me: { rank: nu
   return { items, me: mine ? { rank: rankOf(mine.rate), rate: mine.rate } : { rank: null, rate: null } };
 }
 
+// 순위에 없는 사람(11-17 #165) — 주 행 없음 · 쉼 · 틈 0. 나 · 숨긴 사람 빼고 이름순(3명 그룹이 '혼자'로 보이지 않게)
+export function unrankedOf(entries: Entry[]): { userId: string; nickname: string }[] {
+  return entries
+    .filter((e) => !e.isMe && !e.hidden && (e.resting || e.gap <= 0))
+    .map((e) => ({ userId: e.userId, nickname: e.nickname }))
+    .sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'));
+}
+
 // 지난주 대비 순위 변화(#153) — 양수 = 올라감. 지난주에 순위가 없었으면(새로 옴 · 쉬었음 · 틈 0) null.
 export function rankChange(rank: number | null, prevRank: number | undefined | null): number | null {
   if (rank === null || prevRank === null || prevRank === undefined) return null;
