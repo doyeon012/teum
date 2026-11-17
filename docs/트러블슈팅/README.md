@@ -11,3 +11,4 @@
 | 2026-10-20 | [Vercel 이 모노레포 루트를 `apps/api` 로 잡음](2026-10-20_vercel-root-autodetect.md) | Vercel | #11 |
 | 2026-10-20 | [헬스체크 경로가 `/health` 가 아니라 `/v1/health`](2026-10-20_health-path-versioning.md) | NestJS · Render | #11 |
 | 2026-10-20 | [GitHub Actions 가 billing issue 로 잠김 (보류)](2026-10-20_github-actions-billing-lock.md) | GitHub | #11 |
+| 2026-11-17 | [폴더 이름을 바꾸니 빈 DB 컨테이너가 하나 더 생김](2026-11-17_폴더-이름-바꾸니-빈-DB-컨테이너.md) | Docker | #165 |

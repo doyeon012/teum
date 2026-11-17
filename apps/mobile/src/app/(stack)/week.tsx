@@ -240,6 +240,7 @@ export default function WeekScreen() {
       {exOpen ? (
         <WeekExceptionsSheet
           weekStart={week.data.weekStart}
+          todayIdx={todayIdx}
           initial={week.data.exceptions ?? []}
           onClose={() => setExOpen(false)}
           onSaved={() => {

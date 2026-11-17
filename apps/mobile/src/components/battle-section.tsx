@@ -12,7 +12,8 @@ import { useApi } from '@/lib/use-api';
 
 const MD = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 
-export function BattleSection({ group }: { group: Group }) {
+// onGrow = 신청 칸이 펼쳐져 길어졌을 때 — 그룹 화면이 맨 아래로 내려 버튼이 화면 밖에 잘리지 않게(11-17 QA)
+export function BattleSection({ group, onGrow }: { group: Group; onGrow?: () => void }) {
   const battle = useApi((signal) => getGroupBattle(group.id, signal), [group]); // 그룹 묶음을 다시 불러오면(탭 포커스 등) 대결 칸도 — 상대 수락·주 바뀜(#124)
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'avg' | 'challenge'>('avg');
@@ -58,7 +59,14 @@ export function BattleSection({ group }: { group: Group }) {
       <Card style={styles.box}>
         {!b ? (
           !open ? (
-            <Button kind="text" onPress={() => setOpen(true)} style={styles.textBtn}>
+            <Button
+              kind="text"
+              onPress={() => {
+                setOpen(true);
+                onGrow?.();
+              }}
+              style={styles.textBtn}
+            >
               다른 그룹에 대결 신청
             </Button>
           ) : (
@@ -71,7 +79,10 @@ export function BattleSection({ group }: { group: Group }) {
                 <Chip
                   label="챌린지 하나로"
                   on={mode === 'challenge'}
-                  onPress={() => setMode('challenge')}
+                  onPress={() => {
+                    setMode('challenge');
+                    onGrow?.();
+                  }}
                   disabled={group.challenges.length === 0}
                 />
               </View>

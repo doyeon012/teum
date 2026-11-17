@@ -21,18 +21,20 @@ const dayOf = (weekStart: string, date: string) =>
 
 export function WeekExceptionsSheet({
   weekStart,
+  todayIdx,
   initial,
   onClose,
   onSaved,
 }: {
   weekStart: string;
+  todayIdx: number | null; // 처음 고른 요일 = 오늘(11-17 QA — 화요일에 열어도 지나간 월요일이 골라져 있었다)
   initial: WeekException[];
   onClose: () => void;
   onSaved: (w: Week) => void;
 }) {
   const c = usePalette();
   const [list, setList] = useState<WeekException[]>(initial);
-  const [day, setDay] = useState(0);
+  const [day, setDay] = useState(todayIdx ?? 0);
   const [custom, setCustom] = useState(''); // 직접 쓴 이름(칩 대신)
   const [start, setStart] = useState(19 * 60);
   const [end, setEnd] = useState(22 * 60);
