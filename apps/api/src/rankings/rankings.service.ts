@@ -7,7 +7,7 @@ import { addDays, kstWeekStart } from '../common/kst.js';
 import { GroupsService } from '../groups/groups.service.js';
 import { currentMonth, monthRange } from '../monthly-goals/month.js';
 import { mergedMinutes, msRange, type Rec, weeksOfMonth } from '../review/aggregate.js';
-import { type Entry, rankChange, rankEntries, rankMap } from './rank.js';
+import { type Entry, rankChange, rankEntries, rankMap, unrankedOf } from './rank.js';
 import type { RankingDto, RankingQueryDto } from './rankings.dto.js';
 
 // 개인 순위(#124, 화면 30). 집계 모듈(코드설계 2-1) — user_weeks·records·users·group_members 를 읽기 전용 SQL 로. 쓰기 없음.
@@ -70,6 +70,7 @@ export class RankingsService {
       },
       items: ranked.items.map((x) => ({ ...x, rankChange: change(x.userId, x.rank) })),
       total: entries.filter((e) => !e.hidden && !e.resting && e.gap > 0).length,
+      unranked: unrankedOf(entries),
     };
   }
 

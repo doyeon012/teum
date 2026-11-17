@@ -39,6 +39,15 @@ describe('팀 대결 초대 · 수락 · 그만두기', () => {
     if (member) await http().post(`/v1/invites/${made.inviteCode}/accept`).set(auth(t[member])).send({}).expect(200);
     return made.id as string;
   };
+  // 주 그룹 챌린지 — 평균 대결은 이게 있어야(11-17 #165 NO_GROUP_CHALLENGE)
+  const cid = async (owner: string, groupId: string, name: string) =>
+    (
+      await http()
+        .post('/v1/challenges')
+        .set(auth(t[owner]))
+        .send({ name, measure: 'time', period: 'week', repeats: true, target: 60, scope: 'group', groupId })
+        .expect(201)
+    ).body.challenge.id as string;
 
   beforeAll(async () => {
     const moduleFixture = await Test.createTestingModule({ imports: [AppModule] })
@@ -68,6 +77,11 @@ describe('팀 대결 초대 · 수락 · 그만두기', () => {
         .code,
     ).toBe('GROUP_TOO_SMALL');
     await http().post(`/v1/groups/${g.a}/battles`).set(auth(t.oa)).send({ mode: 'challenge' }).expect(400); // 챌린지 없이
+    expect(
+      (await http().post(`/v1/groups/${g.a}/battles`).set(auth(t.oa)).send({ mode: 'avg' }).expect(409)).body.error
+        .code,
+    ).toBe('NO_GROUP_CHALLENGE'); // 주 그룹 챌린지 없으면 평균 대결은 매주 비김 — 막음
+    g.ca = await cid('oa', g.a, '같이 걷기');
     const b = (await http().post(`/v1/groups/${g.a}/battles`).set(auth(t.oa)).send({ mode: 'avg' }).expect(201)).body;
     expect(b).toMatchObject({ status: 'invited', mode: 'avg', weekStart: null, opponent: null, canStop: true });
     expect(b.inviteCode).toMatch(/^[A-Z2-7]{12}$/);
@@ -81,9 +95,18 @@ describe('팀 대결 초대 · 수락 · 그만두기', () => {
   });
 
   it('미리보기 — 내가 주인인 그룹과 수락 가능 여부, 수락하면 다음 주 월요일부터 묶임', async () => {
+    const p0 = (await http().get(`/v1/battles/invite/${g.code}`).set(auth(t.ob)).expect(200)).body;
+    expect(p0.myGroups[0].blocked).toBe('그룹 챌린지 없음');
+    expect(
+      (await http().post(`/v1/battles/invite/${g.code}/accept`).set(auth(t.ob)).send({ groupId: g.b }).expect(409)).body
+        .error.code,
+    ).toBe('NO_GROUP_CHALLENGE');
+    g.cb = await cid('ob', g.b, '같이 읽기');
     const p = (await http().get(`/v1/battles/invite/${g.code}`).set(auth(t.ob)).expect(200)).body;
     expect(p).toMatchObject({ groupName: '아침반', memberCount: 2, mode: 'avg', challengeName: null });
-    expect(p.myGroups).toEqual([{ id: g.b, name: '저녁반', memberCount: 2, blocked: null, challenges: [] }]);
+    expect(p.myGroups).toEqual([
+      { id: g.b, name: '저녁반', memberCount: 2, blocked: null, challenges: [{ id: g.cb, name: '같이 읽기' }] },
+    ]);
     expect(
       (await http().get(`/v1/battles/invite/${g.code}`).set(auth(t.oa)).expect(200)).body.myGroups[0].blocked,
     ).toBe('초대한 그룹');
@@ -122,18 +145,10 @@ describe('팀 대결 초대 · 수락 · 그만두기', () => {
   });
 
   it('챌린지 모드 — 양쪽 다 자기 그룹 챌린지를 하나씩, 이름이 보임', async () => {
-    const cid = async (owner: string, groupId: string, name: string) =>
-      (
-        await http()
-          .post('/v1/challenges')
-          .set(auth(t[owner]))
-          .send({ name, measure: 'time', period: 'week', repeats: true, target: 60, scope: 'group', groupId })
-          .expect(201)
-      ).body.challenge.id as string;
     const live = await battleOf('oa', g.a);
     await http().post(`/v1/battles/${live.id}/stop`).set(auth(t.oa)).expect(204); // 위에서 연 평균 초대 닫기
-    const ca = await cid('oa', g.a, '같이 걷기');
-    const cb = await cid('ob', g.b, '같이 읽기');
+    const ca = g.ca;
+    const cb = g.cb;
     // 저녁반은 위 대결을 그만뒀지만 그 주(다음 주)가 아직이라 '이번 주까지'로 보일 뿐 — 살아 있지 않아 새 대결 가능
     await http()
       .post(`/v1/groups/${g.a}/battles`)
@@ -168,6 +183,7 @@ describe('팀 대결 초대 · 수락 · 그만두기', () => {
 
   it('한쪽 그룹이 닫히면 남은 그룹은 새 대결을 열 수 있다', async () => {
     const solo = await groupWith('x', 'oc', '둘반');
+    await cid('x', solo, '둘반 챌린지');
     const code = (await http().post(`/v1/groups/${solo}/battles`).set(auth(t.x)).send({ mode: 'avg' }).expect(201)).body
       .inviteCode as string;
     await http().delete(`/v1/groups/${solo}/members/me`).set(auth(t.oc)).expect(204);
@@ -182,6 +198,7 @@ describe('팀 대결 초대 · 수락 · 그만두기', () => {
     t.me2 = await tokenOf('bt-me2');
     const d = await groupWith('od', 'md', '줄어든반');
     const e = await groupWith('oe', 'me2', '받는반');
+    await cid('od', d, '줄어든반 챌린지');
     const code = (await http().post(`/v1/groups/${d}/battles`).set(auth(t.od)).send({ mode: 'avg' }).expect(201)).body
       .inviteCode as string;
     await http().delete(`/v1/groups/${d}/members/me`).set(auth(t.md)).expect(204); // 초대한 쪽이 1명

@@ -48,6 +48,9 @@ export function BattleSection({ group, onGrow }: { group: Group; onGrow?: () => 
   const b: Battle | null = battle.data.battle;
   const season = battle.data.season;
   const canStart = group.isOwner && group.members.length >= 2;
+  // 대결 점수는 주 그룹 챌린지로만 셈 — 없으면 평균 대결은 매주 비김이라 막음(11-17 #165, 서버 NO_GROUP_CHALLENGE)
+  const weekChallenges = group.challenges.filter((ch) => ch.period === 'week');
+  const noWeek = weekChallenges.length === 0;
 
   // 대결이 없고 내가 신청할 수도 없으면(주인 아님 · 혼자) 칸째 숨김 — '대결 신청은 그룹 주인만' 같은 안내 줄은 뺌(11-12 도연)
   if (!b && !canStart) return null;
@@ -75,20 +78,30 @@ export function BattleSection({ group, onGrow }: { group: Group; onGrow?: () => 
                 평균 달성률
               </Text>
               <View style={styles.chips}>
-                <Chip label="그룹 챌린지 전부 평균" on={mode === 'avg'} onPress={() => setMode('avg')} />
+                <Chip
+                  label="그룹 챌린지 전부 평균"
+                  on={mode === 'avg' && !noWeek}
+                  onPress={() => setMode('avg')}
+                  disabled={noWeek}
+                />
                 <Chip
                   label="챌린지 하나로"
-                  on={mode === 'challenge'}
+                  on={mode === 'challenge' && !noWeek}
                   onPress={() => {
                     setMode('challenge');
                     onGrow?.();
                   }}
-                  disabled={group.challenges.length === 0}
+                  disabled={noWeek}
                 />
               </View>
-              {mode === 'challenge' ? (
+              {noWeek ? (
+                <Text kind="xs" color="inkSub">
+                  주 그룹 챌린지 있어야 대결
+                </Text>
+              ) : null}
+              {mode === 'challenge' && !noWeek ? (
                 <View style={styles.chips}>
-                  {group.challenges.map((ch) => (
+                  {weekChallenges.map((ch) => (
                     <Chip
                       key={ch.id}
                       label={ch.name}
@@ -105,7 +118,7 @@ export function BattleSection({ group, onGrow }: { group: Group; onGrow?: () => 
                 <Button
                   kind="secondary"
                   busy={busy}
-                  disabled={mode === 'challenge' && !challengeId}
+                  disabled={noWeek || (mode === 'challenge' && !challengeId)}
                   onPress={() =>
                     void run(async () => {
                       const made = await createBattle(

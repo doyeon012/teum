@@ -16,6 +16,7 @@ export const ERRORS = {
   GROUP_FULL: { status: 409, message: '그룹 정원 초과' },
   GROUP_TOO_SMALL: { status: 409, message: '멤버 부족' },
   BATTLE_ACTIVE: { status: 409, message: '이미 대결 중인 그룹' },
+  NO_GROUP_CHALLENGE: { status: 409, message: '주 그룹 챌린지 있어야 평균 대결' },
   NOTIFICATION_EXPIRED: { status: 409, message: '지난 알림' },
   PERIOD_FINALIZED: { status: 409, message: '이미 확정된 기간' },
   RECORD_CONFLICT: { status: 409, message: '다른 기기에서 먼저 수정됨' },

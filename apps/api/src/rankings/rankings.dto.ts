@@ -39,6 +39,11 @@ export class RankItemDto {
   rankChange: number | null;
 }
 
+export class UnrankedDto {
+  @ApiProperty({ format: 'uuid' }) userId: string;
+  @ApiProperty() nickname: string;
+}
+
 export class LastWeekSoFarDto {
   @ApiProperty({ description: '지난주 같은 요일 · 같은 시각까지 채운 시간(분, 틈까지)' }) filledMinutes: number;
   @ApiProperty({ description: '그 채운 시간 ÷ 지난주 틈(0~1)' }) rate: number;
@@ -71,4 +76,9 @@ export class RankingDto {
   @ApiProperty({ type: [RankItemDto], description: '숨긴 사람 빼고, 순위 → 이름순' }) items: RankItemDto[];
   @ApiProperty({ description: '목록 인원(나 포함, 숨긴 사람 뺌) — 1명이면 앱은 지난주 나와 비교' })
   total: number;
+  @ApiProperty({
+    type: [UnrankedDto],
+    description: "순위에 없는 사람(주 행 없음 · 쉼 · 틈 0) — 나 · 숨긴 사람 빼고 이름순. 앱은 아래 '—' 줄(11-17 #165)",
+  })
+  unranked: UnrankedDto[];
 }

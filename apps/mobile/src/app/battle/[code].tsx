@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GoogleSignIn } from '@/components/google-sign-in';
-import { Button, Card, Chip, Empty, Loading, Pressable, Section, Text } from '@/components/ui';
+import { Button, Card, Chip, Empty, Loading, Pressable, ScreenHeader, Section, Text } from '@/components/ui';
 import { acceptBattle, ApiError, getBattleInvite } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { space } from '@/lib/theme';
@@ -104,7 +104,8 @@ export default function BattleInviteScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <Text kind="hero">틈</Text>
+        {/* 닫기 → 홈(11-17 #165 — 링크로 들어와 받지 않고 나갈 길이 없었음) */}
+        <ScreenHeader title="팀 대결 초대" back={{ label: '닫기', onPress: () => router.replace('/') }} />
         <Card style={styles.hero}>
           <Text kind="title2">‘{p.groupName}’의 팀 대결 신청</Text>
           <Text kind="sub" color="inkSub" num>

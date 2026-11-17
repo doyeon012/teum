@@ -178,6 +178,7 @@ describe('GET /v1/rankings · 순위에서 응원', () => {
     await db.query(`UPDATE user_weeks SET is_rest = true WHERE user_id = $1 AND week_start = $2`, [uid.minsu, week]);
     const r = (await http().get(`/v1/rankings?scope=group&groupId=${groupId}`).set(auth('me')).expect(200)).body;
     expect(r.items.map((x: { nickname: string }) => x.nickname)).toEqual(['jieun', 'me']);
+    expect(r.unranked.map((x: { nickname: string }) => x.nickname)).toEqual(['minsu']); // 쉬는 사람은 '—' 줄로(11-17 #165)
     await http().get(`/v1/rankings?scope=group&groupId=${groupId}`).set(auth('out')).expect(404);
     await http().get('/v1/rankings?scope=group').set(auth('me')).expect(400);
     const m = (await http().get('/v1/rankings?period=month').set(auth('me')).expect(200)).body;
