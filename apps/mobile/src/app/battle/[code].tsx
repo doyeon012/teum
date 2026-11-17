@@ -93,7 +93,7 @@ export default function BattleInviteScreen() {
     setErr(null);
     try {
       await acceptBattle(code, { groupId: picked.id, ...(needChallenge && challengeId ? { challengeId } : {}) });
-      router.replace('/groups');
+      router.replace(`/group/${picked.id}`); // 받은 그룹 화면으로 — 목록엔 대결이 안 보여 받았는지 알 수 없었다(11-17 QA)
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) preview.reload();
       setErr(e instanceof ApiError ? e.message : '수락 실패');
@@ -112,7 +112,7 @@ export default function BattleInviteScreen() {
             {p.mode === 'avg' ? '그룹 챌린지 전부 평균' : `챌린지 ‘${p.challengeName ?? ''}’`}
           </Text>
           <Text kind="xs" color="inkSub">
-            평균 달성률로 겨뤄요 · 다음 주 월요일부터 매주
+            평균 달성률 대결 · 다음 주 월요일부터 매주
           </Text>
         </Card>
 

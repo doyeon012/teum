@@ -108,7 +108,15 @@ export function CreateGroup({
   );
 }
 
-export function GroupCard({ group, onChanged }: { group: Group; onChanged: () => void }) {
+export function GroupCard({
+  group,
+  onChanged,
+  onGrow,
+}: {
+  group: Group;
+  onChanged: () => void;
+  onGrow?: () => void; // 대결 신청 칸이 펼쳐짐 — 화면이 아래로 내린다
+}) {
   const c = usePalette();
   const [note, setNote] = useState<string | null>(null); // 복사 결과 한 줄
   const [shownUrl, setShownUrl] = useState<string | null>(null); // 복사 실패 땐 링크 글자를 보여 줌
@@ -224,7 +232,7 @@ export function GroupCard({ group, onChanged }: { group: Group; onChanged: () =>
         </Card>
       </View>
 
-      <BattleSection group={group} />
+      <BattleSection group={group} onGrow={onGrow} />
 
       {/* 맨 아래 글자 버튼 — 누르면 확인 창(11-12 도연 '나가시겠습니까? 이것도 있어야지') */}
       <View style={styles.rowCenter}>

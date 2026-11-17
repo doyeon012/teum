@@ -135,7 +135,7 @@ export function TimePick({
   );
 }
 
-// 15분 칸 가로 줄 — 펼칠 때 고른 칸(칸에 안 맞으면 바로 뒤 칸)이 가운데 오게
+// 15분 칸 가로 줄 — 펼칠 때 · 고를 때 고른 칸(칸에 안 맞으면 바로 뒤 칸)이 가운데 오게
 function SlotStrip({
   slots,
   cur,
@@ -151,13 +151,17 @@ function SlotStrip({
 }) {
   const c = usePalette();
   const strip = useRef<ComponentRef<typeof ScrollView>>(null);
+  const first = useRef(true);
+  // 펼친 순간엔 바로, 그 뒤 고를 때는 부드럽게 — 끝에 걸린 칸을 고르면 고른 칸이 반쯤 잘린 채 남던 것(11-17 QA)
   useEffect(() => {
     const at = slots.findIndex((m) => m >= cur);
     const i = at < 0 ? slots.length - 1 : at;
-    const t = setTimeout(() => strip.current?.scrollTo({ x: Math.max(0, i * (CELL + GAP) - 120), animated: false }), 0);
+    const animated = !first.current;
+    first.current = false;
+    const t = setTimeout(() => strip.current?.scrollTo({ x: Math.max(0, i * (CELL + GAP) - 120), animated }), 0);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 펼친 순간에만(key 로 다시 만든다)
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 칸 목록은 펼친 동안 그대로(key 로 다시 만든다)
+  }, [cur]);
   return (
     <ScrollView
       ref={strip}

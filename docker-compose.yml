@@ -1,4 +1,5 @@
 # 로컬 개발용 Postgres (docs/인프라.md 3장). 운영은 Neon.
+name: teum # 폴더 이름(teum.nosync)이 바뀌어도 컨테이너 · 볼륨은 teum-db-1 · teum_teum-db 하나만
 services:
   db:
     image: postgres:16
