@@ -1,10 +1,14 @@
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { Button } from './button';
 import { Card } from './card';
 import { Text } from './text';
 import { errorText } from '@/lib/error-text';
-import { space } from '@/lib/theme';
+import { breathe } from '@/lib/motion';
+import { radius, space } from '@/lib/theme';
+import { usePalette } from '@/lib/use-palette';
 
 type Props = { title: string; body?: string; action?: { label: string; onPress: () => void } };
 
@@ -41,7 +45,40 @@ export function Loading({ error, onRetry }: { error?: Error | null; onRetry?: ()
       />
     );
   }
-  return <Empty title="서버 깨우는 중…" body="최대 1분 걸려요" />;
+  return <Skeleton />;
+}
+
+// 불러오는 동안 화면 자리(11-16 도연 '스켈레톤 같은 기본 처리') — 카드 모양 회색 칸 셋이 숨쉬듯. 글자는 3초 넘게 걸릴 때만
+// (무료 서버가 잠들어 있으면 최대 1분). 줄인 움직임이면 멈춘 칸.
+export function Skeleton() {
+  const c = usePalette();
+  const reduced = useReducedMotion();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 3000);
+    return () => clearTimeout(t);
+  }, []);
+  const bar = (w: `${number}%`, h: number) => <View style={[styles.bar, { width: w, height: h, backgroundColor: c.soft }]} />;
+  return (
+    <Animated.View style={[styles.skel, reduced ? null : breathe]} accessibilityRole="progressbar" accessibilityLabel="불러오는 중">
+      <Card style={styles.skCard}>
+        {bar('40%', 12)}
+        {bar('60%', 28)}
+        {bar('100%', 16)}
+      </Card>
+      <Card style={styles.skCard}>
+        {bar('30%', 12)}
+        {bar('100%', 14)}
+        {bar('100%', 14)}
+        {bar('70%', 14)}
+      </Card>
+      {slow ? (
+        <Text kind="xs" color="inkSub" style={styles.body}>
+          서버 깨우는 중 · 최대 1분
+        </Text>
+      ) : null}
+    </Animated.View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -49,4 +86,7 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: space.s },
   body: { textAlign: 'center' },
   btn: { marginTop: space.xs },
+  skel: { gap: space.m },
+  skCard: { gap: space.m, paddingVertical: space.l },
+  bar: { borderRadius: radius.m },
 });

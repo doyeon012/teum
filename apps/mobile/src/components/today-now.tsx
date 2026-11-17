@@ -81,20 +81,18 @@ export function TodayNow({
         cap={cap}
         big={big?.n}
         tail={big?.tail}
-        sub={
-          todayGapMinutes > 0 && ended ? (
-            `오늘 틈 ${minutesKo(todayGapMinutes)} 중`
-          ) : todayGapMinutes > 0 ? (
-            <Text kind="sub" color="inkSub" num>
-              오늘{' '}
-              <Text kind="sub" style={styles.b} num>
-                {minutesKo(filled)}
-              </Text>
-              {` 채움 · 틈 ${minutesKo(todayGapMinutes)}`}
-            </Text>
-          ) : undefined
-        }
       />
+      {/* (11-16 도연 '세 줄이 번잡 · 08–12 가 무슨 시간?') 머리는 두 줄만, 숫자는 띠 위 한 줄로 — 띠가 '오늘 틈'임을 이름으로 */}
+      {pieces.length > 0 && !stale ? (
+        <View style={styles.segHead}>
+          <Text kind="xs" style={styles.b}>
+            오늘 틈
+          </Text>
+          <Text kind="xs" color="inkSub" num>
+            {ended ? minutesKo(todayGapMinutes) : `${minutesKo(filled)} 채움 / ${minutesKo(todayGapMinutes)}`}
+          </Text>
+        </View>
+      ) : null}
       {pieces.length > 0 && !stale ? (
         <View
           style={styles.seg}
@@ -145,6 +143,7 @@ const styles = StyleSheet.create({
   card: { gap: space.l, paddingTop: 18, paddingBottom: 16, paddingHorizontal: 18 },
   b: { fontWeight: '700' },
   past: { opacity: 0.6 },
+  segHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: -space.s },
   seg: { flexDirection: 'row', gap: space.xs },
   hs: { minWidth: 0, gap: 6 },
   hb: { height: 16, borderRadius: 8, overflow: 'hidden' },

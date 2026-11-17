@@ -46,4 +46,13 @@ export const haloOut = {
   animationFillMode: 'forwards',
 } as const;
 
+// 기다림 · 진행 중 — 천천히 숨쉬듯(스켈레톤 · 켜진 타이머 점). 줄인 움직임이면 쓰는 쪽이 안 붙인다
+export const breathe = {
+  animationName: { from: { opacity: 1 }, to: { opacity: 0.45 } },
+  animationDuration: 900,
+  animationIterationCount: 'infinite',
+  animationDirection: 'alternate',
+  animationTimingFunction: 'ease-in-out',
+} as const;
+
 export const riseIn = (i: number) => RISE[Math.min(i, RISE.length - 1)];

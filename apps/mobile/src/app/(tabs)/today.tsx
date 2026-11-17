@@ -263,20 +263,6 @@ export default function TodayScreen() {
       setBusy(false);
     }
   };
-  // 토스트 '고치기': 방금 저장한 기록을 목록에서 찾아 시트로
-  const editLast = async () => {
-    const id = toast?.recordId;
-    setToast(null);
-    if (!id) return;
-    try {
-      const list = await getRecords('current');
-      const item = list.records.find((r) => r.id === id);
-      if (item) setEditing(item);
-      else setErr('기록 없음');
-    } catch (e) {
-      setErr(e instanceof ApiError ? e.message : '기록 없음');
-    }
-  };
   const afterEdit = (text: string) => {
     setEditing(null);
     setToast({ text, recordId: null });
@@ -453,6 +439,23 @@ export default function TodayScreen() {
           ) : null}
           <HomeHead date={d.date} />
 
+          {/* 알림 하나 — 돌아보기 먼저, 없으면 목표 맞추기. 날짜 바로 아래(11-16 도연 '맨 아래 말고 따로' — 기한이 있는 일이라 먼저 보이게) */}
+          {notice ? (
+            <Pressable
+              onPress={notice.go}
+              hitSlop={{ top: 2, bottom: 2 }}
+              accessibilityRole="button"
+              style={[styles.notice, { backgroundColor: soft(c.teum) }]}
+            >
+              <Text kind="sub" style={[styles.grow, styles.bold]}>
+                {notice.text}
+              </Text>
+              <Text kind="xs">
+                {notice.tail}
+              </Text>
+            </Pressable>
+          ) : null}
+
           {/* 1 지금 틈 — 주인공 */}
           <Animated.View ref={nowRef} collapsable={false} style={rise(0)}>
             <TodayNow
@@ -549,30 +552,12 @@ export default function TodayScreen() {
             </>
           ) : null}
 
-          {/* 4 알림 하나 — 돌아보기 먼저, 없으면 목표 맞추기. 할 일은 맨 아래(지금 틈 → 할 것 사이를 끊지 않게) */}
-          {notice ? (
-            <Pressable
-              onPress={notice.go}
-              hitSlop={{ top: 2, bottom: 2 }}
-              accessibilityRole="button"
-              style={[styles.notice, { backgroundColor: soft(c.teum) }]}
-            >
-              <Text kind="sub" style={[styles.grow, styles.bold]}>
-                {notice.text}
-              </Text>
-              <Text kind="xs">
-                {notice.tail}
-              </Text>
-            </Pressable>
-          ) : null}
         </ScrollView>
         <Toast
           message={toast?.text ?? null}
           nonce={toast?.recordId ?? toast?.pendingId ?? null}
           action={toast?.recordId || toast?.pendingId ? '되돌리기' : undefined}
           onAction={() => void undo()}
-          action2={toast?.recordId ? '고치기' : undefined}
-          onAction2={() => void editLast()}
           onDismiss={() => setToast(null)}
         />
       </View>
