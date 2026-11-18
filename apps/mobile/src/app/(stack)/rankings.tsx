@@ -1,17 +1,16 @@
-// 30 순위(#124) — 채움률(채운 시간 ÷ 틈, 100%에서 멈춤). 범위: 친구(지금 같은 그룹 전부, 기본) · 그룹 하나. 이번 주(메인) · 이번 달 누적.
-// 위: 내 자리(몇 위 · % · 채운 시간/틈) — 숨겨도 나에게는 보임. 아래: 닉네임·%만, 같은 %면 같은 순위. 줄을 누르면 응원 4개(사람에게).
-// 확정 전엔 '집계 중'(월요일 낮 12시 확정). 쉬는 주면 '쉬어가는 중', 나뿐이면 순위 숫자 대신 내 채움만 + 초대 안내(#165 2차 — 혼자 '1위'는 뜻이 없어서). 기록 시각·챌린지는 안 보임.
+// 30 순위(#124 → 11-18 시안) — 채움률(채운 시간 ÷ 틈, 100%에서 멈춤). 범위: 친구 전체(지금 같은 그룹 전부, 기본) · 그룹 하나. 이번 주(메인) · 이번 달 누적.
+// 머리 오른쪽 작은 '주 · 달' 전환, 그 아래 밑줄 탭(친구 전체 · 그룹 이름 — 칩 상자가 커서 바꿈, 도연 '박스가 넘 커').
+// 본문은 그룹 탭 리그와 같은 카드 하나: 큰 숫자 = 내 순위('2위 / 3명') · 아래 한 줄 = 윗사람까지 몇 %p · 전원 줄(남의 줄을 누르면 응원 4개).
+// 순위 없는 사람은 맨 아래 회색 '기록 없음'. 확정 전엔 '집계 중'(월요일 낮 12시 확정). 기록 시각 · 챌린지는 안 보임.
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CheerRow } from '@/components/group-section';
-import { Card, Chip, ListRow, Loading, Pressable, ScreenHeader, Section, Text } from '@/components/ui';
+import { LeagueCard } from '@/components/league';
+import { Loading, Pressable, ScreenHeader, Text } from '@/components/ui';
 import { ApiError, getGroups, getRankings } from '@/lib/api';
-import { ratePct } from '@/lib/ranking';
 import { space } from '@/lib/theme';
-import { minutesKo } from '@/lib/time';
 import { useApi } from '@/lib/use-api';
 import { usePalette } from '@/lib/use-palette';
 
@@ -20,7 +19,6 @@ export default function RankingsScreen() {
   const params = useLocalSearchParams<{ groupId?: string }>();
   const [groupId, setGroupId] = useState<string | null>(typeof params.groupId === 'string' ? params.groupId : null);
   const [period, setPeriod] = useState<'week' | 'month'>('week');
-  const [open, setOpen] = useState<string | null>(null);
   const groups = useApi((signal) => getGroups(signal));
   const r = useApi(
     (signal) => getRankings(groupId ? { scope: 'group', groupId, period } : { scope: 'friends', period }, signal),
@@ -28,102 +26,81 @@ export default function RankingsScreen() {
   );
 
   if (r.error instanceof ApiError && r.error.status === 401) return <Redirect href="/" />;
-  const list = groups.data ?? [];
+  const scopes = [{ id: null as string | null, name: '친구 전체' }, ...(groups.data ?? [])];
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView contentContainerStyle={styles.pad}>
-        <ScreenHeader title="순위" back={{ fallback: '/groups' }} />
+        <ScreenHeader
+          title="순위"
+          back={{ fallback: '/groups' }}
+          right={
+            <View style={[styles.toggle, { backgroundColor: c.surface }]} accessibilityRole="radiogroup">
+              {(['week', 'month'] as const).map((p) => {
+                const on = period === p;
+                return (
+                  <Pressable
+                    key={p}
+                    onPress={() => setPeriod(p)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    aria-checked={on}
+                    accessibilityLabel={p === 'week' ? '이번 주' : '이번 달 누적'}
+                    hitSlop={8}
+                    style={[styles.toggleCell, on && { backgroundColor: c.track }]}
+                  >
+                    <Text kind="sub" color={on ? 'ink' : 'inkSub'} style={on && styles.bold}>
+                      {p === 'week' ? '주' : '달'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          }
+        />
 
-        <View style={styles.filters}>
-          <View style={styles.chips}>
-            <Chip label="친구" on={groupId === null} onPress={() => setGroupId(null)} />
-            {list.map((g) => (
-              <Chip key={g.id} label={g.name} on={groupId === g.id} onPress={() => setGroupId(g.id)} />
-            ))}
-          </View>
-          <View style={styles.chips}>
-            <Chip label="이번 주" on={period === 'week'} onPress={() => setPeriod('week')} />
-            <Chip label="이번 달 누적" on={period === 'month'} onPress={() => setPeriod('month')} />
-          </View>
-        </View>
+        {/* 범위 밑줄 탭 — 가로로 넘기기 */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={[styles.tabs, { borderBottomColor: c.line }]}
+          contentContainerStyle={styles.tabsIn}
+          accessibilityRole="tablist"
+        >
+          {scopes.map((g) => {
+            const on = groupId === g.id;
+            return (
+              <Pressable
+                key={g.id ?? 'friends'}
+                onPress={() => setGroupId(g.id)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                style={[styles.tab, { borderBottomColor: on ? c.ink : 'transparent' }]}
+              >
+                <Text kind="sub" color={on ? 'ink' : 'inkSub'} style={on && styles.bold} numberOfLines={1}>
+                  {g.name}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
         {!r.data ? (
           <Loading error={r.error} onRetry={r.reload} />
         ) : (
           <>
-            {/* 내 자리 */}
-            <Card>
-              {r.data.me.resting ? (
-                <Text kind="strong">쉬는 중 · 순위 제외</Text>
-              ) : r.data.me.rank === null ? (
-                <Text kind="sub" color="inkSub">
-                  이번 {period === 'week' ? '주' : '달'} 틈 없음
-                </Text>
-              ) : (
-                <View style={styles.me}>
-                  <View style={styles.grow}>
-                    <Text kind="sub" color="inkSub">
-                      {r.data.total < 2 ? '내 채움' : '내 순위'}
-                    </Text>
-                    {r.data.total < 2 ? null : (
-                      <Text kind="title2" num>
-                        {r.data.me.rank}위
-                      </Text>
-                    )}
-                  </View>
-                  <Text kind="title2" color="teum" num>
-                    {ratePct(r.data.me.rate)}
-                  </Text>
-                </View>
-              )}
-              {r.data.me.rank !== null && !r.data.me.resting ? (
-                <Text kind="xs" color="inkSub" num>
-                  틈 {minutesKo(r.data.me.gapMinutes)} 중 {minutesKo(r.data.me.filledMinutes)} 채움
-                  {r.data.me.hidden ? ' · 순위엔 안 나와요' : ''}
-                </Text>
-              ) : null}
-              <Text kind="xs" color="inkSub">
-                {r.data.finalized ? '확정' : '집계 중 · 월요일 낮 12시 확정'}
-              </Text>
-            </Card>
-
-            {r.data.total < 2 ? (
-              <Section>
-                <ListRow first title="그룹에서 초대 링크 보내기" onPress={() => router.push('/groups')} />
-              </Section>
-            ) : (
-              <Section title={period === 'week' ? '이번 주' : '이번 달 누적'}>
-                {r.data.items.map((it, i) => (
-                  <View
-                    key={it.userId}
-                    style={i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }}
-                  >
-                    <Pressable
-                      onPress={() => (it.isMe ? undefined : setOpen(open === it.userId ? null : it.userId))}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${it.rank}위 ${it.nickname} ${ratePct(it.rate)}${it.isMe ? ', 나' : ', 눌러서 응원'}`}
-                      style={styles.row}
-                    >
-                      <Text kind="strong" num style={styles.rank}>
-                        {it.rank}
-                      </Text>
-                      <Text kind="strong" numberOfLines={1} style={styles.grow}>
-                        {it.isMe ? `${it.nickname}(나)` : it.nickname}
-                      </Text>
-                      <Text kind="sub" num>
-                        {ratePct(it.rate)}
-                      </Text>
-                    </Pressable>
-                    {open === it.userId ? (
-                      <View style={styles.cheer}>
-                        <CheerRow toUserId={it.userId} nickname={it.nickname} sentToday={[]} />
-                      </View>
-                    ) : null}
-                  </View>
-                ))}
-              </Section>
-            )}
+            <LeagueCard
+              data={r.data}
+              title="이번 주"
+              cap={period === 'month' ? '이번 달 누적' : undefined}
+              all
+              cheer
+              onInvite={() => router.push('/groups')}
+            />
+            <Text kind="xs" color="inkSub" style={styles.foot}>
+              {r.data.finalized ? '확정' : '집계 중 · 월요일 낮 12시 확정'}
+              {r.data.me.hidden ? ' · 내 순위 숨김' : ''}
+            </Text>
           </>
         )}
       </ScrollView>
@@ -133,12 +110,12 @@ export default function RankingsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingTop: space.xl, paddingBottom: space.xl, gap: space.xl },
-  filters: { gap: space.s },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
-  me: { flexDirection: 'row', alignItems: 'flex-end', gap: space.s },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 44 },
-  rank: { width: 24 },
-  grow: { flex: 1 },
-  cheer: { paddingBottom: space.s },
+  pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.m },
+  toggle: { flexDirection: 'row', padding: 3, borderRadius: 8 },
+  toggleCell: { height: 28, paddingHorizontal: 12, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  tabs: { borderBottomWidth: StyleSheet.hairlineWidth, flexGrow: 0 },
+  tabsIn: { gap: 18 },
+  tab: { height: 38, justifyContent: 'center', borderBottomWidth: 2, maxWidth: 160 },
+  bold: { fontWeight: '700' },
+  foot: { textAlign: 'center' },
 });

@@ -23,13 +23,6 @@ export function hoursShort(min: number): string {
   return r === 0 ? `${h}시간` : `${h}시간\n${r}분`;
 }
 
-// 한 주 지도(#168) — 세로 축 범위. 틈 조각이 든 시간만 보이게: 기본 7~24시, 조각이 더 이르면 그 정시부터.
-export function mapHours(pieces: { startMin: number; endMin: number }[]): { from: number; to: number } {
-  const first = pieces.reduce((m, p) => Math.min(m, p.startMin), 7 * 60);
-  const last = pieces.reduce((m, p) => Math.max(m, p.endMin), 22 * 60);
-  return { from: Math.floor(first / 60), to: Math.min(24, Math.ceil(last / 60)) };
-}
-
 type Piece = { weekday: number; startMin: number; endMin: number };
 
 // 남은 틈(#165 시안 R3 세 칸) — 지금 뒤에 남은 조각 길이 합. 오늘 조각은 지금부터, 주가 아직 안 왔으면 전부.
@@ -42,14 +35,47 @@ export function leftMinutes(pieces: Piece[], todayIdx: number | null, nowMin: nu
   }, 0);
 }
 
-// 다음 틈 — 지금 든 조각이면 '지금', 오늘 뒤면 '18:00', 다른 날이면 '목 08:00', 이번 주에 더 없으면 '–'
-export function nextGapText(pieces: Piece[], todayIdx: number | null, nowMin: number): string {
+// 시간표 탭(11-18 시안 — 에브리타임식 주 그리드)의 회색 일정 칸. 내 일정(고정 · 출퇴근) + 이번 주만 다른 일정.
+// 잠 · 식사 · 준비 · 쉬기는 안 그린다(빈 회색이면 충분). 자정을 넘는 일정은 다음 날 아침 조각으로 나눈다(일요일 밤은 버림).
+export type TableBlock = { weekday: number; startMin: number; endMin: number; label: string };
+type SrcBlock = { weekday: number; startMin: number; endMin: number; kind: string; label: string };
+export function tableBlocks(
+  blocks: SrcBlock[],
+  exceptions: { date: string; startMin: number; endMin: number; label: string }[],
+  weekStart: string,
+): TableBlock[] {
+  const out: TableBlock[] = [];
+  for (const b of blocks) {
+    if (b.kind === 'commute' || (b.kind === 'fixed' && b.label !== '준비')) {
+      out.push({ weekday: b.weekday, startMin: b.startMin, endMin: Math.min(b.endMin, 1440), label: b.label });
+      if (b.endMin > 1440 && b.weekday < 6)
+        out.push({ weekday: b.weekday + 1, startMin: 0, endMin: b.endMin - 1440, label: b.label });
+    }
+  }
+  for (const e of exceptions) {
+    const d = dayIndex(weekStart, e.date);
+    if (d >= 0 && d <= 6) out.push({ weekday: d, startMin: e.startMin, endMin: e.endMin, label: e.label });
+  }
+  return out.sort((a, b) => a.weekday - b.weekday || a.startMin - b.startMin);
+}
+
+// 그리드 세로 범위(정시) — 틈 조각 · 일정이 든 시간만. 기본 8~24시, 더 이르면 그 정시부터.
+export function tableHours(items: { startMin: number; endMin: number }[]): { from: number; to: number } {
+  const first = items.reduce((m, p) => (p.endMin > 0 ? Math.min(m, p.startMin) : m), 8 * 60);
+  const last = items.reduce((m, p) => Math.max(m, p.endMin), 22 * 60);
+  return { from: Math.max(0, Math.floor(first / 60)), to: Math.min(24, Math.ceil(last / 60)) };
+}
+
+// 오늘 다음 틈(시간표 탭 아래 칸) — 지금 든 조각이면 now, 오늘 뒤 조각, 오늘 더 없으면 이번 주 다음 날 조각. 없으면 null
+export function nextGap<T extends Piece>(
+  pieces: T[],
+  todayIdx: number | null,
+  nowMin: number,
+): { piece: T; now: boolean; today: boolean } | null {
   const t = todayIdx === null || todayIdx < 0 ? -1 : todayIdx;
-  const next = [...pieces]
+  const piece = [...pieces]
     .sort((a, b) => a.weekday - b.weekday || a.startMin - b.startMin)
     .find((p) => p.weekday > t || (p.weekday === t && p.endMin > nowMin));
-  if (!next) return '–';
-  const hm = `${String(Math.floor(next.startMin / 60)).padStart(2, '0')}:${String(next.startMin % 60).padStart(2, '0')}`;
-  if (next.weekday !== t) return `${NAMES[next.weekday]} ${hm}`;
-  return next.startMin <= nowMin ? '지금' : hm;
+  if (!piece) return null;
+  return { piece, today: piece.weekday === t, now: piece.weekday === t && piece.startMin <= nowMin };
 }

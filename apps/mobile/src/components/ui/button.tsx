@@ -14,6 +14,7 @@ type Props = {
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
   small?: boolean; // 한 단계 작게(챌린지 고치기 저장 · 끝내기, 11-12 도연 '글자가 좀 크다')
+  tiny?: boolean; // 줄 · 머리 오른쪽 작은 버튼(높이 32, 누르는 영역은 hitSlop 으로 44 — 11-18 도연 '폰에서 버튼이 너무 커')
 };
 
 // 주 56 / 보조 48 / 텍스트 44. 비활성 = line 바탕 + inkSub 글자. 빨강 없음.
@@ -26,6 +27,7 @@ export function Button({
   style,
   accessibilityLabel,
   small,
+  tiny,
 }: Props) {
   const c = usePalette();
   const k = useLook(); // 글자 · 모서리 · 간격(#156)
@@ -36,7 +38,7 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={off}
-      hitSlop={2}
+      hitSlop={tiny ? 6 : 2}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: off, busy }}
@@ -44,6 +46,7 @@ export function Button({
         styles.base,
         styles[kind],
         small && kind !== 'text' && styles.small,
+        tiny && styles.tiny,
         { backgroundColor: disabled ? c.line : bg, borderRadius: k.radiusCtl },
         style,
       ]}
@@ -52,9 +55,9 @@ export function Button({
         <ActivityIndicator color={c[fg]} />
       ) : (
         <Text
-          kind={small ? (kind === 'text' ? 'sub' : 'strong') : kind === 'primary' ? 'body2' : 'strong'}
+          kind={tiny ? 'sub' : small ? (kind === 'text' ? 'sub' : 'strong') : kind === 'primary' ? 'body2' : 'strong'}
           color={disabled ? 'inkSub' : fg}
-          style={kind === 'primary' && styles.primaryText}
+          style={(kind === 'primary' || tiny) && styles.primaryText}
         >
           {children}
         </Text>
@@ -69,5 +72,6 @@ const styles = StyleSheet.create({
   secondary: { height: 42 },
   text: { height: 40, paddingHorizontal: space.m },
   small: { height: 44 },
+  tiny: { height: 32, paddingHorizontal: space.m, alignSelf: 'auto' },
   primaryText: { fontWeight: '700' },
 });

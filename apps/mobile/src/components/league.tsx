@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { CheerRow } from '@/components/cheer-row';
 import { Button, Card, Hero, Pressable, Text } from '@/components/ui';
 import { type Ranking } from '@/lib/api';
 import { dday, gapPtMinutes, nextTarget, nobodyFilled, ratePct } from '@/lib/ranking';
@@ -38,13 +39,118 @@ export function Avatar({ name, size = 28, ring }: { name: string; size?: number;
   );
 }
 
+// 지난주보다 오르내린 계단 — 변동이 없으면 아무것도 안 그린다(11-18 도연 "'–' 이거 꼭 필요하니?")
 function Change({ n }: { n: number | null | undefined }) {
   const c = usePalette();
-  const up = (n ?? 0) > 0;
+  if (!n) return null;
+  const up = n > 0;
   return (
     <Text kind="xs" num style={[styles.bd, { color: up ? c.teum : c.inkSub }]}>
-      {n === null || n === undefined || n === 0 ? '–' : up ? `▲${n}` : `▼${-n}`}
+      {up ? `▲${n}` : `▼${-n}`}
     </Text>
+  );
+}
+
+// 순위에 없는 사람까지 센 사람 수 — 3명 그룹이 '혼자'로 보이지 않게(11-17 #165)
+export const peopleOf = (data: Ranking) =>
+  data.total + (data.unranked ?? []).length + (data.me.rank !== null && !data.me.hidden ? 0 : 1);
+
+// 순위 줄 — 리그 카드(상위 3명) · 그룹 화면 순위 칸 · 순위 화면(전원)이 같이 쓴다.
+// 1위만 포인트색 동그라미(금은동 대신, 색 셋 규칙). 순위 없는 사람(이번 주 앱을 안 열었거나 쉼)은 맨 아래 회색 '기록 없음'.
+// cheer 면 남의 줄을 누르면 아래에 응원 이모지 4개가 펼쳐진다(사람에게, #124).
+export function LeagueRows({ data, all, cheer }: { data: Ranking; all?: boolean; cheer?: boolean }) {
+  const c = usePalette();
+  const [open, setOpen] = useState<string | null>(null);
+  const top = all ? data.items : data.items.slice(0, 3);
+  const unranked = data.unranked ?? [];
+  const rest = all ? unranked : unranked.slice(0, Math.max(0, 3 - top.length));
+  const nobody = nobodyFilled(data.items); // 모두 1% 미만이면 순위 숫자 대신 빈칸(#165)
+  return (
+    <View>
+      {top.map((x) => {
+        const medal = !nobody && x.rank === 1 ? c.teum : null;
+        const can = cheer && !x.isMe;
+        const label = `${nobody ? '' : `${x.rank}위 `}${x.nickname}${x.isMe ? '(나)' : ''} ${ratePct(x.rate)}${x.rankChange ? `, 지난주보다 ${Math.abs(x.rankChange)}계단 ${x.rankChange > 0 ? '올라감' : '내려감'}` : ''}${can ? ', 눌러서 응원' : ''}`;
+        const body = (
+          <>
+            {nobody ? null : (
+              <View style={[styles.rkb, medal ? { backgroundColor: medal } : null]}>
+                <Text kind="xs" num style={[styles.rkText, { color: medal ? c.onAccent : c.inkSub }]}>
+                  {x.rank}
+                </Text>
+              </View>
+            )}
+            <Avatar name={x.nickname} size={30} />
+            <View style={styles.bn}>
+              <View style={styles.row}>
+                <Text kind="row" numberOfLines={1} style={styles.shrink}>
+                  {x.nickname}
+                </Text>
+                {x.isMe ? (
+                  <View style={[styles.meTag, { backgroundColor: c.teum }]}>
+                    <Text kind="xs" style={[styles.meText, { color: c.onAccent }]}>
+                      나
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+              <View style={[styles.bbar, { backgroundColor: c.soft }]}>
+                <View
+                  style={[
+                    styles.bfill,
+                    { width: `${x.rate * 100}%`, backgroundColor: c.teum, opacity: x.isMe ? 1 : 0.5 },
+                  ]}
+                />
+              </View>
+            </View>
+            <Change n={nobody ? null : x.rankChange} />
+            <Text kind="strong" num color={x.isMe ? 'teum' : 'ink'} style={styles.bp}>
+              {ratePct(x.rate)}
+            </Text>
+          </>
+        );
+        return (
+          <View key={x.userId}>
+            {can ? (
+              <Pressable
+                onPress={() => setOpen(open === x.userId ? null : x.userId)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: open === x.userId }}
+                accessibilityLabel={label}
+                style={styles.brow}
+              >
+                {body}
+              </Pressable>
+            ) : (
+              <View
+                style={[styles.brow, x.isMe && { backgroundColor: soft(c.teum) }]}
+                accessible
+                accessibilityLabel={label}
+              >
+                {body}
+              </View>
+            )}
+            {can && open === x.userId ? (
+              <View style={styles.cheer}>
+                <CheerRow toUserId={x.userId} nickname={x.nickname} sentToday={[]} />
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+      {rest.map((x) => (
+        <View key={x.userId} style={styles.brow} accessible accessibilityLabel={`${x.nickname}, 이번 주 기록 없음`}>
+          {nobody ? null : <View style={styles.rkb} />}
+          <Avatar name={x.nickname} size={30} />
+          <Text kind="row" color="inkSub" numberOfLines={1} style={styles.bn}>
+            {x.nickname}
+          </Text>
+          <Text kind="xs" color="inkSub">
+            기록 없음
+          </Text>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -54,21 +160,20 @@ export function LeagueCard({
   title,
   allHref,
   all,
+  cheer,
+  cap,
   onInvite,
 }: {
   data: Ranking;
   title: string;
   allHref?: string;
   all?: boolean;
+  cheer?: boolean; // 남의 줄을 누르면 응원(순위 화면 · 그룹 화면)
+  cap?: string; // 윗줄 글자를 통째로(이번 달 누적 — D-day 없음)
   onInvite?: () => void; // 혼자일 때 '친구 초대'(그룹 탭)
 }) {
-  const c = usePalette();
   const [now] = useState(() => Date.now());
-  const top = all ? data.items : data.items.slice(0, 3);
-  // 순위에 없는 사람(이번 주 앱을 안 열었거나 쉼) — 아래 '—' 줄. 3명 그룹이 '혼자'로 보이지 않게(11-17 #165)
-  const unranked = data.unranked ?? [];
-  const rest = all ? unranked : unranked.slice(0, Math.max(0, 3 - top.length));
-  const people = data.total + unranked.length + (data.me.rank !== null && !data.me.hidden ? 0 : 1);
+  const people = peopleOf(data);
   const alone = people < 2;
   const next = nextTarget(data.items, data.me);
   const nobody = nobodyFilled(data.items); // 모두 1% 미만이면 순위 · 메달 대신 안내(#165)
@@ -81,7 +186,7 @@ export function LeagueCard({
       <Hero
         ratio={me.rate ?? 0}
         pct={me.resting || ranked}
-        cap={`${title} · ${dday(data.weekStart, kstToday(now))}`}
+        cap={cap ?? `${title} · ${dday(data.weekStart, kstToday(now))}`}
         big={me.resting ? '쉬는 중' : ranked ? `${me.rank}위` : ratePct(me.rate ?? 0)}
         tail={!me.resting && ranked ? ` / ${data.total}명` : ''}
         sub={
@@ -92,7 +197,7 @@ export function LeagueCard({
               : next
                 ? `${next.rank}위 ${next.nickname}까지 ${next.gapPt}%p${nextMin ? ` · 약 ${minutesKo(nextMin)}` : ''}`
                 : ranked
-                  ? `내 채움 ${ratePct(me.rate)}`
+                  ? `틈 ${minutesKo(me.gapMinutes)} 중 ${minutesKo(me.filledMinutes)}`
                   : nobody === 'none'
                     ? '기록 없음'
                     : nobody
@@ -110,78 +215,7 @@ export function LeagueCard({
         ) : null
       ) : (
         <>
-          {/* 상위 3명 — 금은동 */}
-          <View>
-            {top.map((x) => {
-              const medal = !nobody && x.rank === 1 ? c.teum : null; // 1위만 포인트색(금은동 대신, 색 셋 규칙)
-              return (
-                <View
-                  key={x.userId}
-                  style={[styles.brow, x.isMe && { backgroundColor: soft(c.teum) }]}
-                  accessible
-                  accessibilityLabel={`${nobody ? '' : `${x.rank}위 `}${x.nickname}${x.isMe ? '(나)' : ''} ${ratePct(x.rate)}${x.rankChange ? `, 지난주보다 ${Math.abs(x.rankChange)}계단 ${x.rankChange > 0 ? '올라감' : '내려감'}` : ''}`}
-                >
-                  <View style={[styles.rkb, medal ? { backgroundColor: medal } : null]}>
-                    <Text kind="xs" num style={[styles.rkText, { color: medal ? c.onAccent : c.inkSub }]}>
-                      {nobody ? '–' : x.rank}
-                    </Text>
-                  </View>
-                  <Avatar name={x.nickname} size={30} />
-                  <View style={styles.bn}>
-                    <View style={styles.row}>
-                      <Text kind="row" numberOfLines={1} style={styles.shrink}>
-                        {x.nickname}
-                      </Text>
-                      {x.isMe ? (
-                        <View style={[styles.meTag, { backgroundColor: c.teum }]}>
-                          <Text kind="xs" style={[styles.meText, { color: c.onAccent }]}>
-                            나
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-                    <View style={[styles.bbar, { backgroundColor: c.soft }]}>
-                      <View
-                        style={[
-                          styles.bfill,
-                          { width: `${x.rate * 100}%`, backgroundColor: c.teum, opacity: x.isMe ? 1 : 0.5 },
-                        ]}
-                      />
-                    </View>
-                  </View>
-                  <Change n={nobody ? null : x.rankChange} />
-                  <Text kind="strong" num color={x.isMe ? 'teum' : 'ink'} style={styles.bp}>
-                    {ratePct(x.rate)}
-                  </Text>
-                </View>
-              );
-            })}
-            {rest.map((x) => (
-              <View
-                key={x.userId}
-                style={styles.brow}
-                accessible
-                accessibilityLabel={`${x.nickname}, 이번 주 순위 없음`}
-              >
-                <View style={styles.rkb}>
-                  <Text kind="xs" num style={[styles.rkText, { color: c.inkSub }]}>
-                    –
-                  </Text>
-                </View>
-                <Avatar name={x.nickname} size={30} />
-                <View style={styles.bn}>
-                  <Text kind="row" color="inkSub" numberOfLines={1} style={styles.shrink}>
-                    {x.nickname}
-                  </Text>
-                  <View style={[styles.bbar, { backgroundColor: c.soft }]} />
-                </View>
-                <Change n={null} />
-                <Text kind="strong" num color="inkSub" style={styles.bp}>
-                  —
-                </Text>
-              </View>
-            ))}
-          </View>
+          <LeagueRows data={data} all={all} cheer={cheer} />
           {allHref && !all ? (
             <Pressable
               onPress={() => router.push(allHref as never)}
@@ -224,4 +258,5 @@ const styles = StyleSheet.create({
   bd: { width: 28, textAlign: 'right', fontWeight: '700', fontSize: 12 },
   bp: { minWidth: 44, textAlign: 'right', fontWeight: '800' },
   all: { alignSelf: 'center', minHeight: 32, justifyContent: 'center' },
+  cheer: { paddingLeft: 74, paddingBottom: space.s },
 });
