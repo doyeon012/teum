@@ -1,12 +1,11 @@
-// 그룹 화면(#131, #153 위에 그룹 안 리그 보드) — 그룹 탭 목록에서 한 그룹을 누르면 여기. 카드 내용은 components/group-section.tsx GroupCard 그대로
-// (초대 링크 · 받은 응원 · 같이 하는 챌린지(남들 진행) · 다른 그룹과 대결 · 링크 다시 만들기 · 나가기).
+// 그룹 화면(#131 → 11-18 시안) — 그룹 탭 목록에서 한 그룹을 누르면 여기. 본문은 components/group-section.tsx GroupCard:
+// 머리(이름 · 초대 · ⋯) → 큰 숫자(그룹 챌린지 평균) → 받은 응원 한 줄 → 세 칸(순위 · 챌린지 · 대결) 중 하나.
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useRef } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GroupCard } from '@/components/group-section';
-import { LeagueCard } from '@/components/league';
 import { Loading, ScreenHeader } from '@/components/ui';
 import { ApiError, getGroups, getRankings } from '@/lib/api';
 import { space } from '@/lib/theme';
@@ -29,13 +28,13 @@ export default function GroupScreen() {
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: c.bg }]}>
       <ScrollView ref={scroll} contentContainerStyle={styles.pad}>
-        <ScreenHeader title={group?.name ?? '그룹'} back={{ fallback: '/groups' }} />
-        {/* 리그 — 2명 이상이면 전원 순위, 혼자면 '지난주 나'(LeagueCard 안에서 갈림, 11-13) */}
-        {group && rank.data ? <LeagueCard data={rank.data} title="이번 주 리그" all /> : null}
         {group ? (
-          <GroupCard group={group} onChanged={groups.reload} onGrow={toEnd} />
+          <GroupCard group={group} rank={rank.data ?? null} onChanged={groups.reload} onGrow={toEnd} />
         ) : (
-          <Loading error={groups.error} onRetry={groups.reload} />
+          <>
+            <ScreenHeader title="그룹" back={{ fallback: '/groups' }} />
+            <Loading error={groups.error} onRetry={groups.reload} />
+          </>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -44,5 +43,5 @@ export default function GroupScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingVertical: space.xl, gap: space.m },
+  pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.xl, gap: space.m },
 });

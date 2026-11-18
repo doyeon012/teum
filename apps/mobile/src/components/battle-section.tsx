@@ -1,5 +1,6 @@
-// 그룹 카드의 '팀 대결' 칸(#42). 팀 단위만 — 개인 순위 없음. 점수·결과는 #43.
-// 없으면 주인에게 '다른 그룹에 대결 신청'(평균 · 챌린지 하나 → 초대 링크), 초대 중이면 링크 복사·취소, 수락됐으면 상대·시작 주·그만두기(주인).
+// 그룹 화면 '대결' 칸(#42 → 11-18 시안: 순위 · 챌린지 · 대결 세 칸 중 하나). 팀 단위만 — 개인 순위 없음. 점수·결과는 #43.
+// 없으면 주인에게 '대결 신청'(평균 · 챌린지 하나 → 초대 링크), 초대 중이면 링크 복사·취소,
+// 수락됐으면 큰 숫자 둘(우리 41% : 상대 38%) + 지금까지 몇 승 몇 패 + 점수 방식 줄, 맨 아래 작은 글자 '대결 끝내기'(주인).
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -8,12 +9,14 @@ import { ApiError, type Battle, createBattle, getGroupBattle, type Group, stopBa
 import { battleLine, pct } from '@/lib/battle';
 import { battleUrl, shareInvite } from '@/lib/invite';
 import { space } from '@/lib/theme';
+import { usePalette } from '@/lib/use-palette';
 import { useApi } from '@/lib/use-api';
 
 const MD = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 
 // onGrow = 신청 칸이 펼쳐져 길어졌을 때 — 그룹 화면이 맨 아래로 내려 버튼이 화면 밖에 잘리지 않게(11-17 QA)
 export function BattleSection({ group, onGrow }: { group: Group; onGrow?: () => void }) {
+  const c = usePalette();
   const battle = useApi((signal) => getGroupBattle(group.id, signal), [group]); // 그룹 묶음을 다시 불러오면(탭 포커스 등) 대결 칸도 — 상대 수락·주 바뀜(#124)
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<'avg' | 'challenge'>('avg');
@@ -52,31 +55,38 @@ export function BattleSection({ group, onGrow }: { group: Group; onGrow?: () => 
   const weekChallenges = group.challenges.filter((ch) => ch.period === 'week');
   const noWeek = weekChallenges.length === 0;
 
-  // 대결이 없고 내가 신청할 수도 없으면(주인 아님 · 혼자) 칸째 숨김 — '대결 신청은 그룹 주인만' 같은 안내 줄은 뺌(11-12 도연)
-  if (!b && !canStart) return null;
+  // 대결이 없고 내가 신청할 수도 없으면(주인 아님 · 혼자) 사실 한 줄만
+  if (!b && !canStart)
+    return (
+      <Card>
+        <Text kind="sub" color="inkSub">
+          {group.members.length < 2 ? '대결은 2명부터' : '진행 중인 대결 없음'}
+        </Text>
+      </Card>
+    );
+  const mine = season?.teams.find((t) => t.isMine);
   return (
     <View style={styles.sec}>
-      <Text kind="strong" accessibilityRole="header">
-        다른 그룹과 대결
-      </Text>
       <Card style={styles.box}>
         {!b ? (
           !open ? (
-            <Button
-              kind="text"
-              onPress={() => {
-                setOpen(true);
-                onGrow?.();
-              }}
-              style={styles.textBtn}
-            >
-              다른 그룹에 대결 신청
-            </Button>
+            <View style={styles.startRow}>
+              <Text kind="sub" color="inkSub" style={styles.grow}>
+                다른 그룹과 매주 평균 달성률 대결
+              </Text>
+              <Button
+                kind="secondary"
+                tiny
+                onPress={() => {
+                  setOpen(true);
+                  onGrow?.();
+                }}
+              >
+                대결 신청
+              </Button>
+            </View>
           ) : (
             <View style={styles.form}>
-              <Text kind="xs" color="inkSub">
-                평균 달성률
-              </Text>
               <View style={styles.chips}>
                 <Chip
                   label="그룹 챌린지 전부 평균"
@@ -160,69 +170,100 @@ export function BattleSection({ group, onGrow }: { group: Group; onGrow?: () => 
           </>
         ) : (
           <>
-            <Text kind="strong">
-              vs {b.opponent?.name ?? '상대 팀'}
-              <Text kind="xs" color="inkSub">
-                {`  ${b.opponent?.memberCount ?? 0}명`}
-              </Text>
+            <Text kind="sub" color="inkSub">
+              {`vs ${b.opponent?.name ?? '상대 팀'} · ${b.opponent?.memberCount ?? 0}명`}
             </Text>
-            <Text kind="xs" color="inkSub">
-              {b.weekStart ? `${MD(b.weekStart)} 주부터` : ''}
-              {b.mode === 'avg'
-                ? ' · 그룹 챌린지 평균'
-                : ` · 우리 ‘${b.myChallengeName ?? ''}’ vs ‘${b.theirChallengeName ?? ''}’`}
-              {b.stopped ? ` · ${b.weekStart ? MD(b.weekStart) : '이번'} 주까지만` : ' · 매주'}
-            </Text>
-            {/* 그 주가 왔으면 집계 중 점수 + 우리 팀원(이름순 — 팀 안에서 줄 세우지 않음). 상대 팀은 점수·인원만(#43) */}
+            {/* 큰 숫자 둘 — 우리(포인트색) : 상대. 그 주가 아직 안 왔으면 시작 주만 */}
             {b.live ? (
-              <View style={styles.live}>
-                <Text kind="strong" num>
-                  {`우리 ${pct(b.live.myScore)} · ${b.opponent?.name ?? '상대'} ${pct(b.live.theirScore)}`}
-                  <Text kind="xs" color="inkSub">
-                    {'  집계 중'}
+              <View
+                style={styles.score}
+                accessible
+                accessibilityLabel={`우리 ${pct(b.live.myScore)}, 상대 ${pct(b.live.theirScore)}, 집계 중`}
+              >
+                <View>
+                  <Text kind="xs" color="teum" style={styles.bold}>
+                    우리
                   </Text>
+                  <Text num color="teum" style={styles.big}>
+                    {pct(b.live.myScore)}
+                  </Text>
+                </View>
+                <Text color="inkSub" style={styles.colon} aria-hidden>
+                  :
                 </Text>
-                {b.live.members.map((m, i) => (
-                  <View key={`${i}-${m.nickname}`} style={styles.memberRow}>
-                    <Text kind="xs" style={styles.grow} numberOfLines={1}>
-                      {m.isMe ? `${m.nickname}(나)` : m.nickname}
-                    </Text>
-                    <Text kind="xs" color="inkSub" num>
-                      {m.state === 'rest'
-                        ? '쉬는 중 · 평균에서 빠짐'
-                        : m.state === 'noTarget'
-                          ? '목표 전'
-                          : pct(m.rate)}
-                    </Text>
-                  </View>
-                ))}
+                <View style={styles.right}>
+                  <Text kind="xs" color="inkSub" style={styles.bold}>
+                    상대
+                  </Text>
+                  <Text num style={styles.big}>
+                    {pct(b.live.theirScore)}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <Text kind="title2" num>
+                {b.weekStart ? `${MD(b.weekStart)} 주 시작` : '시작 전'}
+              </Text>
+            )}
+            <View style={[styles.rule, { backgroundColor: c.line }]} />
+            {mine ? (
+              <View style={styles.fact}>
+                <Text kind="sub" color="inkSub">
+                  {`${Number(season?.month.slice(5, 7))}월 전적`}
+                </Text>
+                <Text kind="sub" num style={styles.bold}>
+                  {`${mine.wins}승 ${mine.losses}패${mine.draws ? ` ${mine.draws}무` : ''}`}
+                </Text>
               </View>
             ) : null}
+            <View style={styles.fact}>
+              <Text kind="sub" color="inkSub">
+                점수
+              </Text>
+              <Text kind="sub" numberOfLines={1} style={[styles.bold, styles.factVal]}>
+                {b.mode === 'avg'
+                  ? '그룹 챌린지 평균'
+                  : `‘${b.myChallengeName ?? ''}’ vs ‘${b.theirChallengeName ?? ''}’`}
+                {b.stopped ? ' · 이번 주까지' : ' · 매주'}
+              </Text>
+            </View>
+            {/* 우리 팀원(이름순 — 팀 안에서 줄 세우지 않음). 상대 팀은 점수·인원만(#43) */}
+            {b.live?.members.map((m, i) => (
+              <View key={`${i}-${m.nickname}`} style={styles.fact}>
+                <Text kind="sub" color="inkSub" style={styles.grow} numberOfLines={1}>
+                  {m.isMe ? `${m.nickname}(나)` : m.nickname}
+                </Text>
+                <Text kind="sub" color={m.state === 'ok' ? 'ink' : 'inkSub'} num>
+                  {m.state === 'rest' ? '쉬는 중' : m.state === 'noTarget' ? '목표 안 정함' : pct(m.rate)}
+                </Text>
+              </View>
+            ))}
             {b.canStop ? (
               confirmStop ? (
                 <View style={styles.rowEnd}>
                   <Text kind="xs" color="inkSub" style={styles.grow}>
-                    이번 주까지만 하고 끝나요
+                    이번 주 결과까지 나오고 끝
                   </Text>
-                  <Button kind="text" onPress={() => setConfirmStop(false)} disabled={busy}>
+                  <Button kind="text" tiny onPress={() => setConfirmStop(false)} disabled={busy}>
                     취소
                   </Button>
                   <Button
                     kind="secondary"
+                    tiny
                     busy={busy}
                     onPress={() =>
                       void run(
                         async () => (await stopBattle(b.id), setConfirmStop(false), battle.reload()),
-                        '그만두기 실패',
+                        '끝내기 실패',
                       )
                     }
                   >
-                    그만두기
+                    끝내기
                   </Button>
                 </View>
               ) : (
-                <Button kind="text" onPress={() => setConfirmStop(true)} style={styles.textBtn}>
-                  대결 그만두기
+                <Button kind="text" tiny onPress={() => setConfirmStop(true)} style={styles.center}>
+                  대결 끝내기
                 </Button>
               )
             ) : null}
@@ -274,14 +315,22 @@ export function BattleSection({ group, onGrow }: { group: Group; onGrow?: () => 
 
 const styles = StyleSheet.create({
   sec: { gap: space.s },
-  box: { gap: space.xs },
-  textBtn: { alignSelf: 'flex-start', paddingHorizontal: 0, height: 36 },
+  box: { gap: space.s },
+  startRow: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  score: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  big: { fontSize: 34, lineHeight: 40, fontWeight: '800' },
+  colon: { fontSize: 20, lineHeight: 34 },
+  right: { alignItems: 'flex-end' },
+  rule: { height: StyleSheet.hairlineWidth },
+  fact: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.m },
+  factVal: { flexShrink: 1 },
+  bold: { fontWeight: '700' },
+  center: { alignSelf: 'center' },
   form: { gap: space.s },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   rowEnd: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.s, flexWrap: 'wrap' },
   rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   grow: { flex: 1 },
-  live: { gap: 2 },
   season: { gap: 2, paddingTop: space.xs },
   mine: { fontWeight: '700' },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },

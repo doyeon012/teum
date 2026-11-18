@@ -18,20 +18,20 @@ describe('요일 묶음(#164)', () => {
 });
 
 describe('시각 칸(#164)', () => {
-  it('시작은 15분 칸 96개, 끝은 시작 뒤 15분~12시간', () => {
-    assert.equal(startSlots().length, 96);
+  it('시작은 10분 칸 144개, 끝은 시작 뒤 10분~12시간', () => {
+    assert.equal(startSlots().length, 144);
     const e = endSlots(23 * 60);
-    assert.equal(e[0], 23 * 60 + 15);
+    assert.equal(e[0], 23 * 60 + 10);
     assert.equal(e.at(-1), 35 * 60); // 다음 날 11:00
   });
   it('칸에 안 맞는 시작은 다음 칸부터, until 은 자르고 칸에 안 맞으면 끝 칸으로 붙인다(#165 2차)', () => {
-    assert.equal(endSlots(18 * 60 + 7)[0], 18 * 60 + 15);
+    assert.equal(endSlots(18 * 60 + 7)[0], 18 * 60 + 10);
     const now = 19 * 60 + 23;
     const e = endSlots(18 * 60, 24 * 60, now);
-    assert.equal(e.at(-2), 19 * 60 + 15);
+    assert.equal(e.at(-2), 19 * 60 + 20);
     assert.equal(e.at(-1), now);
     assert.equal(endSlots(22 * 60, 12 * 60, 1440).at(-1), 1440); // 이번 주만 다른 일정 — 24:00 까지
-    assert.deepEqual(startSlots(60), [0, 15, 30, 45]);
+    assert.deepEqual(startSlots(60), [0, 10, 20, 30, 40, 50]);
   });
 });
 

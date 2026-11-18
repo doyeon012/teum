@@ -23,7 +23,7 @@ import {
 } from '@/lib/api';
 import { FEATURES } from '@/lib/features';
 import { useSession } from '@/lib/session';
-import { radius, space, text } from '@/lib/theme';
+import { radius, space } from '@/lib/theme';
 import {
   ALL_DAYS,
   type BasicLife,
@@ -435,8 +435,11 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
   );
 }
 
-// 고정 일정 하나 넣기·고치기(#164 시간표 v3) — 많이 하는 결정 순서대로: 최근에 넣은 것 → 요일(묶음 칩 + 7개) → 시간(시작·끝 → 15분 칸) → 이름(안 써도 됨).
-// 고칠 땐 시간 → 이름 → 접힌 '다른 요일에도 넣기'(11-12, 켜면 거기에도 넣는다 = 복사). 칸마다 붙던 설명 줄은 뺌. 지우기는 2단계("한 번 더 눌러 지우기", UI방향 Sheet).
+// 일정 하나 넣기·고치기(#164 시간표 v3 → 11-18 시안): 머리 = 취소 · 제목 · '넣기' 글자 버튼(아래 큰 버튼 뺌, 도연 '넣기 버튼 넘 커').
+// 넣기 순서 = 이름(큰 밑줄 칸 + 작은 칩: 최근에 넣은 것 · 자주 쓰는 이름) → 요일 동그라미 7개 → 시각(큰 글자 + 10분 칸).
+// '매일 · 평일' 묶음 칩은 뺌(도연 '공간만 차지') — 동그라미를 바로 누른다. 칸 이름(요일 · 시간)도 뺌, 보면 안다.
+// 고칠 땐 시간 → 이름 → 접힌 '다른 요일에도 넣기'(11-12, 켜면 거기에도 넣는다 = 복사). 지우기는 2단계("한 번 더 눌러 지우기").
+const NAME_PICKS = ['근무', '수업', '운동', '약속'];
 function BlockSheet({
   seed,
   others,
@@ -459,9 +462,9 @@ function BlockSheet({
   const [moreDays, setMoreDays] = useState(false); // 고치기: 다른 요일에도 넣기 펼침
   const editing = seed.index !== undefined;
   const locked = seed.locked ?? [];
-  const mustOn = editing ? [seed.days[0], ...locked] : []; // 고칠 때 끌 수 없는 요일
+  const commute = seed.kind === 'commute';
 
-  const name = label.trim() || (seed.kind === 'commute' ? seed.label : DEFAULT_LABEL);
+  const name = label.trim() || (commute ? seed.label : DEFAULT_LABEL);
   const blocks = sheetBlocks(days, locked, editing ? seed.days[0] : null, {
     startMin: start,
     endMin: end,
@@ -474,47 +477,84 @@ function BlockSheet({
     : RESERVED_LABELS.includes(name)
       ? `'${name}'은 기본 생활 이름 · 다른 이름으로`
       : null;
-  const noDays = days.length === 0; // 경고 대신 버튼 글자로 — 열자마자 혼내지 않게
+  const noDays = days.length === 0; // 경고 대신 머리 버튼을 끈다 — 열자마자 혼내지 않게
   const toggleDay = (d: number) => setDays((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d].sort()));
-  const pickPreset = (pd: number[]) => setDays([...new Set([...pd, ...mustOn])].sort());
-  const preset = presetOf(days);
-  const recents = editing ? [] : recent;
-  // 고치기는 시간 → 이름이 먼저, 넣기는 요일 다음(11-12)
+  // 이름 칩: 최근에 넣은 것(누르면 요일 · 시각까지) 먼저, 남는 자리는 자주 쓰는 이름(이름만). 출퇴근은 이름이 정해져 있어 없음
+  const recents = editing || commute ? [] : recent;
+  const picks = editing || commute ? [] : NAME_PICKS.filter((n) => !recents.some((r) => r.label === n));
+  const chips = [
+    ...recents.map((r) => ({ key: `r${r.label}${r.days.join('')}${r.start}`, label: r.label, recent: r })),
+    ...picks.map((n) => ({ key: `n${n}`, label: n, recent: null as Recent | null })),
+  ].slice(0, 5);
+
   const timeField = (
-    <View style={styles.field}>
-      <Text kind="strong">시간</Text>
-      <TimeRangePick
-        start={start}
-        end={end}
-        onChange={(s2, e2) => {
-          setStart(s2);
-          setEnd(e2);
-        }}
-      />
-    </View>
+    <TimeRangePick
+      start={start}
+      end={end}
+      onChange={(s2, e2) => {
+        setStart(s2);
+        setEnd(e2);
+      }}
+    />
   );
   const nameField = (
     <View style={styles.field}>
-      <Text kind="strong" nativeID="block-label">
-        이름
-      </Text>
       <TextInput
         value={label}
         onChangeText={setLabel}
-        placeholder={seed.kind === 'commute' ? seed.label : DEFAULT_LABEL}
+        placeholder={commute ? seed.label : '이름 (예: 근무, 수업)'}
         placeholderTextColor={c.inkSub}
         maxLength={20}
         autoComplete="off"
         autoCorrect={false}
         returnKeyType="done"
-        accessibilityLabelledBy="block-label"
-        style={[
-          styles.input,
-          text.body,
-          styles.inputSize,
-          { color: c.ink, backgroundColor: c.surface, borderColor: c.track },
-        ]}
+        accessibilityLabel="이름"
+        style={[styles.nameInput, { color: c.ink, borderBottomColor: c.line }]}
       />
+      {chips.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recent}>
+          {chips.map((x) => (
+            <Chip
+              key={x.key}
+              small
+              label={x.label}
+              on={label.trim() === x.label}
+              onPress={() => {
+                setLabel(x.label === DEFAULT_LABEL ? '' : x.label);
+                if (!x.recent) return;
+                setDays([...x.recent.days].sort());
+                setStart(x.recent.start);
+                setEnd(x.recent.end);
+              }}
+            />
+          ))}
+        </ScrollView>
+      ) : null}
+    </View>
+  );
+  // 요일 동그라미 7개 — 고치는 요일 · 잠긴 요일은 켜진 채 못 누름
+  const dayCircles = (
+    <View style={styles.dayRow}>
+      {ALL_DAYS.map((d) => {
+        const fixedOn = (editing && d === seed.days[0]) || locked.includes(d);
+        const on = fixedOn || days.includes(d);
+        return (
+          <Pressable
+            key={d}
+            onPress={fixedOn ? undefined : () => toggleDay(d)}
+            disabled={fixedOn}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: on, disabled: fixedOn }}
+            aria-checked={on}
+            accessibilityLabel={`${DAY_NAMES[d]}요일`}
+            style={[styles.dayCircle, { backgroundColor: on ? c.ink : c.soft }, fixedOn && styles.dimDay]}
+          >
+            <Text kind="strong" color={on ? 'onAccent' : 'inkSub'} style={styles.strong}>
+              {DAY_NAMES[d]}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 
@@ -522,142 +562,62 @@ function BlockSheet({
     <Sheet
       open
       onClose={onClose}
-      title={
-        editing
-          ? `${DAY_NAMES[seed.days[0]]}요일 일정 고치기`
-          : seed.kind === 'commute'
-            ? '출퇴근 넣기'
-            : '고정 일정 넣기'
-      }
+      title={editing ? `${DAY_NAMES[seed.days[0]]}요일 일정` : commute ? '출퇴근 넣기' : '일정 넣기'}
+      action={{
+        label: editing ? '저장' : '넣기',
+        onPress: () => onApply(blocks),
+        disabled: !!problem || noDays,
+      }}
       footer={
-        <View style={styles.footer}>
-          {/* 경고는 버튼 바로 위 — 내용이 길어 스크롤돼도 왜 버튼이 꺼졌는지 보이게(10-21 ego-lite) */}
-          <View accessibilityLiveRegion="polite" aria-live="polite">
-            {problem ? <Warn>{problem}</Warn> : null}
-          </View>
-          <View style={styles.sheetActions}>
+        problem || editing ? (
+          <View style={styles.footer}>
+            {/* 경고는 아래 — 내용이 길어 스크롤돼도 왜 '넣기'가 꺼졌는지 보이게(10-21 ego-lite) */}
+            <View accessibilityLiveRegion="polite" aria-live="polite">
+              {problem ? <Warn>{problem}</Warn> : null}
+            </View>
             {editing ? (
-              <Button kind="text" onPress={() => (confirmDelete ? onApply([]) : setConfirmDelete(true))}>
+              <Button
+                kind="text"
+                small
+                onPress={() => (confirmDelete ? onApply([]) : setConfirmDelete(true))}
+                style={styles.center}
+              >
                 {confirmDelete ? '한 번 더 눌러 지우기' : '지우기'}
               </Button>
             ) : null}
-            <Button onPress={() => onApply(blocks)} disabled={!!problem || noDays} style={styles.grow}>
-              {noDays
-                ? '요일 선택'
-                : editing
-                  ? '고치기'
-                  : days.length > 1
-                    ? `${days.length}개 요일에 넣기`
-                    : '넣기'}
-            </Button>
           </View>
-        </View>
+        ) : undefined
       }
     >
-      {recents.length ? (
-        <View style={styles.field}>
-          <Text kind="strong">최근에 넣은 것</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recent}>
-            {recents.map((r) => (
-              <Pressable
-                key={`${r.label}${r.days.join('')}${r.start}${r.end}`}
-                onPress={() => {
-                  setLabel(r.label === DEFAULT_LABEL ? '' : r.label);
-                  setDays([...r.days].sort());
-                  setStart(r.start);
-                  setEnd(r.end);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`${r.label} ${r.days.map((d) => DAY_NAMES[d]).join('')} ${span(r.start, r.end)}, 채우기`}
-                style={[styles.recentItem, { backgroundColor: c.soft }]}
-              >
-                <Text kind="sub" numberOfLines={1} style={styles.strong}>
-                  {r.label}
-                </Text>
-                <Text kind="xs" color="inkSub" num numberOfLines={1}>
-                  {`${r.days.map((d) => DAY_NAMES[d]).join('')} · ${clock(r.start)}–${clock(r.end)}`}
-                </Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-      ) : null}
-
       {editing ? (
         <>
           {timeField}
           {nameField}
+          {/* 고치기는 그 요일 하나가 기본 — 다른 요일에 복사는 접어 둔다(11-12 도연 '너무 많은 내용을 와다다') */}
+          <View style={styles.field}>
+            <Pressable
+              onPress={() => setMoreDays((v) => !v)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: moreDays }}
+              style={styles.fieldHead}
+            >
+              <Text kind="sub" color="inkSub">
+                다른 요일에도 넣기
+              </Text>
+              <Text kind="sub" color="inkSub" aria-hidden>
+                {moreDays ? '▴' : '▾'}
+              </Text>
+            </Pressable>
+            {moreDays ? dayCircles : null}
+          </View>
         </>
-      ) : null}
-      {editing ? (
-        // 고치기는 그 요일 하나가 기본 — 다른 요일에 복사는 접어 둔다(11-12 도연 '너무 많은 내용을 와다다')
-        <View style={styles.field}>
-          <Pressable
-            onPress={() => setMoreDays((v) => !v)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: moreDays }}
-            style={styles.fieldHead}
-          >
-            <Text kind="strong">다른 요일에도 넣기</Text>
-            <Text kind="sub" color="inkSub" aria-hidden>
-              {moreDays ? '▴' : '▾'}
-            </Text>
-          </Pressable>
-          {moreDays ? (
-            <View style={styles.days}>
-              {ALL_DAYS.map((d) =>
-                editing && d === seed.days[0] ? (
-                  // 고치는 요일 — 켜진 채 고정(끄면 지우기와 헷갈림, 지우기는 아래 버튼)
-                  <Chip key={d} label={DAY_NAMES[d]} on fixed style={styles.day} />
-                ) : locked.includes(d) ? (
-                  <Chip key={d} label={DAY_NAMES[d]} on disabled style={styles.day} />
-                ) : (
-                  <Chip
-                    key={d}
-                    label={DAY_NAMES[d]}
-                    on={days.includes(d)}
-                    onPress={() => toggleDay(d)}
-                    style={styles.day}
-                  />
-                ),
-              )}
-            </View>
-          ) : null}
-        </View>
       ) : (
-        <View style={styles.field}>
-          <Text kind="strong">요일</Text>
-          <View style={styles.presets}>
-            {DAY_PRESETS.map((p) => (
-              <Chip key={p.key} label={p.label} on={preset === p.key} onPress={() => pickPreset(p.days)} />
-            ))}
-          </View>
-          <View style={styles.days}>
-            {ALL_DAYS.map((d) =>
-              editing && d === seed.days[0] ? (
-                // 고치는 요일 — 켜진 채 고정(끄면 지우기와 헷갈림, 지우기는 아래 버튼)
-                <Chip key={d} label={DAY_NAMES[d]} on fixed style={styles.day} />
-              ) : locked.includes(d) ? (
-                <Chip key={d} label={DAY_NAMES[d]} on disabled style={styles.day} />
-              ) : (
-                <Chip
-                  key={d}
-                  label={DAY_NAMES[d]}
-                  on={days.includes(d)}
-                  onPress={() => toggleDay(d)}
-                  style={styles.day}
-                />
-              ),
-            )}
-          </View>
-        </View>
-      )}
-      {!editing ? (
         <>
-          {timeField}
           {nameField}
+          {dayCircles}
+          {timeField}
         </>
-      ) : null}
+      )}
       {seed.hint ? (
         <Text kind="sub" color="inkSub">
           {seed.hint}
@@ -700,8 +660,9 @@ function DayCopySheet({
       open
       onClose={onClose}
       title={`${DAY_NAMES[from]}요일 복사`}
+      action={{ label: '복사', onPress: () => onApply(next), disabled: !!problem || targets.length === 0 }}
       footer={
-        <View style={styles.footer}>
+        problem || lost > 0 ? (
           <View accessibilityLiveRegion="polite" aria-live="polite">
             {problem ? <Warn>{problem}</Warn> : null}
             {!problem && lost > 0 ? (
@@ -710,10 +671,7 @@ function DayCopySheet({
               </Text>
             ) : null}
           </View>
-          <Button onPress={() => onApply(next)} disabled={!!problem || targets.length === 0} style={styles.sheetButton}>
-            {targets.length ? `${targets.map((d) => DAY_NAMES[d]).join(' ')}에 복사` : '요일 선택'}
-          </Button>
-        </View>
+        ) : undefined
       }
     >
       <View style={styles.field}>
@@ -762,8 +720,7 @@ function BasicSheet({
   // 끼니 줄은 늘 세 개. 안 먹는 끼는 b.meals 에서 빠지고, 다시 켜면 기본 시각으로(이슈 '시간표 다듬기')
   const [open, setOpen] = useState<string | null>(null);
   const pair = basicProblem(b) ? null : firstOverlap([...basicBlocks(b), ...fixed]);
-  const problem =
-    basicProblem(b) ?? (pair ? `겹침: ${blockText(pair[0])} · ${blockText(pair[1])}` : null);
+  const problem = basicProblem(b) ?? (pair ? `겹침: ${blockText(pair[0])} · ${blockText(pair[1])}` : null);
   const setMeal = (label: string, patch: Partial<Meal>) =>
     setB((p) => ({ ...p, meals: p.meals.map((m) => (m.label === label ? { ...m, ...patch } : m)) }));
   const toggleMeal = (d: Meal) =>
@@ -782,15 +739,13 @@ function BasicSheet({
       open
       onClose={onClose}
       title="기본 생활"
+      action={{ label: '적용', onPress: () => onApply(b, gap), disabled: !!problem }}
       footer={
-        <View style={styles.footer}>
+        problem ? (
           <View accessibilityLiveRegion="polite" aria-live="polite">
-            {problem ? <Warn>{problem}</Warn> : null}
+            <Warn>{problem}</Warn>
           </View>
-          <Button onPress={() => onApply(b, gap)} disabled={!!problem} style={styles.sheetButton}>
-            적용
-          </Button>
-        </View>
+        ) : undefined
       }
     >
       {/* 시각 버튼 8줄이 한꺼번에 보여 길고 복잡했다 → 한 줄씩, 누른 줄만 펼침 */}
@@ -999,28 +954,14 @@ const styles = StyleSheet.create({
   field: { gap: space.s },
   fieldHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.s },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
-  recent: { gap: space.s },
-  recentItem: {
-    borderRadius: radius.m,
-    paddingHorizontal: space.m,
-    paddingVertical: space.s,
-    minWidth: 112,
-    maxWidth: 180,
-    gap: 2,
-  },
-  // 16 미만이면 iOS 웹에서 입력칸 누를 때 화면이 확대된다 (mobile-native)
-  inputSize: { fontSize: 16 },
-  input: {
-    borderWidth: 1,
-    borderRadius: radius.m,
-    paddingHorizontal: space.l,
-    paddingVertical: space.m,
-    minHeight: 48,
-  },
+  recent: { gap: space.xs },
+  nameInput: { fontSize: 20, fontWeight: '700', minHeight: 48, borderBottomWidth: 1, paddingVertical: space.s },
+  dayRow: { flexDirection: 'row', gap: 6 },
+  dayCircle: { flex: 1, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  dimDay: { opacity: 0.6 },
+  center: { alignSelf: 'center' },
   actions: { paddingHorizontal: space.l, paddingTop: space.s, paddingBottom: space.m, gap: space.xs },
   footer: { gap: space.s },
-  sheetActions: { flexDirection: 'row', alignItems: 'center', gap: space.m },
-  sheetButton: { alignSelf: 'stretch' },
   lifeRow: { borderBottomWidth: StyleSheet.hairlineWidth },
   lifeLabel: { width: 44 },
   lifeBtn: { paddingRight: space.s }, // 웹 시트 스크롤 막대가 '고치기'를 덮던 것(320 ego-lite)

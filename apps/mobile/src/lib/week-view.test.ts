@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { dayIndex, dayLabel, hoursShort, leftMinutes, mapHours, nextGapText } from './week-view.ts';
+import { dayIndex, dayLabel, hoursShort, leftMinutes, nextGap, tableBlocks, tableHours } from './week-view.ts';
 
 describe('이번 주 고른 날(#149)', () => {
   it('주 안 칸', () => {
@@ -22,14 +22,6 @@ describe('이번 주 고른 날(#149)', () => {
   });
 });
 
-describe('한 주 지도(#168)', () => {
-  it('세로 축은 기본 7~22시, 조각이 넘치면 넓힌다', () => {
-    assert.deepEqual(mapHours([]), { from: 7, to: 22 });
-    assert.deepEqual(mapHours([{ startMin: 330, endMin: 400 }]), { from: 5, to: 22 });
-    assert.deepEqual(mapHours([{ startMin: 1170, endMin: 1410 }]), { from: 7, to: 24 });
-  });
-});
-
 describe('이번 주 세 칸(#165 시안 R3)', () => {
   const wk = (d: number) => [
     { weekday: d, startMin: 480, endMin: 540 },
@@ -43,11 +35,48 @@ describe('이번 주 세 칸(#165 시안 R3)', () => {
     assert.equal(leftMinutes(pieces, null, 0), 270 * 4);
     assert.equal(leftMinutes(pieces, 6, 0), 0);
   });
-  it('다음 틈: 지금 · 오늘 시각 · 다른 날 요일', () => {
-    assert.equal(nextGapText(pieces, 2, 900), '18:00');
-    assert.equal(nextGapText(pieces, 2, 1100), '지금');
-    assert.equal(nextGapText(pieces, 2, 1320), '목 08:00');
-    assert.equal(nextGapText(pieces, 3, 1400), '–');
-    assert.equal(nextGapText(pieces, null, 0), '월 08:00');
+});
+
+describe('시간표 탭(11-18)', () => {
+  const blk = (weekday: number, startMin: number, endMin: number, kind: string, label: string) => ({
+    weekday,
+    startMin,
+    endMin,
+    kind,
+    label,
+  });
+  it('내 일정 · 출퇴근 · 이번 주만 다른 일정만, 자정 넘으면 다음 날 아침으로 나눈다', () => {
+    const out = tableBlocks(
+      [
+        blk(0, 540, 1080, 'fixed', '근무'),
+        blk(0, 1380, 1860, 'sleep', '잠'),
+        blk(0, 420, 450, 'fixed', '준비'),
+        blk(1, 720, 780, 'meal', '점심'),
+        blk(2, 1320, 1560, 'fixed', '야간'),
+        blk(6, 1320, 1560, 'fixed', '야간'),
+        blk(3, 480, 540, 'commute', '출근'),
+      ],
+      [{ date: '2026-11-21', startMin: 600, endMin: 720, label: '운동' }],
+      '2026-11-16',
+    );
+    assert.deepEqual(
+      out.map((b) => `${b.weekday} ${b.label} ${b.startMin}-${b.endMin}`),
+      ['0 근무 540-1080', '2 야간 1320-1440', '3 야간 0-120', '3 출근 480-540', '5 운동 600-720', '6 야간 1320-1440'],
+    );
+  });
+  it('세로 범위: 기본 8~22, 더 이르거나 늦으면 그 정시', () => {
+    assert.deepEqual(tableHours([]), { from: 8, to: 22 });
+    assert.deepEqual(tableHours([{ startMin: 410, endMin: 1430 }]), { from: 6, to: 24 });
+    assert.deepEqual(tableHours([{ startMin: 0, endMin: 0 }]), { from: 8, to: 22 }); // 길이 0 은 무시
+  });
+  it('다음 틈: 지금 든 조각 → 오늘 뒤 → 다음 날, 없으면 null', () => {
+    const p = [
+      { weekday: 1, startMin: 1140, endMin: 1380 },
+      { weekday: 3, startMin: 480, endMin: 540 },
+    ];
+    assert.deepEqual(nextGap(p, 1, 1200), { piece: p[0], now: true, today: true });
+    assert.deepEqual(nextGap(p, 1, 600), { piece: p[0], now: false, today: true });
+    assert.deepEqual(nextGap(p, 1, 1390), { piece: p[1], now: false, today: false });
+    assert.equal(nextGap(p, 4, 0), null);
   });
 });

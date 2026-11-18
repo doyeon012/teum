@@ -45,25 +45,34 @@ export function Toast({
   if (!message) return null;
   return (
     <Animated.View style={[styles.wrap, { bottom, transform: [{ translateY: y }] }]} pointerEvents="box-none">
-      <View
-        style={[styles.box, action2 ? styles.stack : null, { backgroundColor: c.toastBg }]}
-        accessibilityLiveRegion="polite"
-      >
-        <Text kind="sub" color="toastInk" style={action2 ? null : styles.msg}>
+      <View style={[styles.box, { backgroundColor: c.toastBg }]} accessibilityLiveRegion="polite">
+        <Text kind="sub" color="toastInk" style={styles.msg}>
           {message}
         </Text>
-        {/* 버튼이 둘이면 글 아래 한 줄로(320 폭에서 글이 4줄로 접히지 않게, 리뷰 10-26) */}
+        {/* 버튼은 글 오른쪽에 작은 글자로 — 둘이어도 한 줄(11-18 도연 '옮김 아래 버튼이 너무 커'). 누르는 영역은 hitSlop */}
         <View style={styles.actions}>
           {action && onAction ? (
-            <Pressable onPress={onAction} accessibilityRole="button" accessibilityLabel={action} style={styles.btn}>
-              <Text kind="strong" color="toastInk" style={styles.act}>
+            <Pressable
+              onPress={onAction}
+              accessibilityRole="button"
+              accessibilityLabel={action}
+              hitSlop={8}
+              style={styles.btn}
+            >
+              <Text kind="sub" color="toastInk" style={styles.act}>
                 {action}
               </Text>
             </Pressable>
           ) : null}
           {action2 && onAction2 ? (
-            <Pressable onPress={onAction2} accessibilityRole="button" accessibilityLabel={action2} style={styles.btn}>
-              <Text kind="strong" color="toastInk" style={styles.act}>
+            <Pressable
+              onPress={onAction2}
+              accessibilityRole="button"
+              accessibilityLabel={action2}
+              hitSlop={8}
+              style={styles.btn}
+            >
+              <Text kind="sub" color="toastInk" style={styles.act}>
                 {action2}
               </Text>
             </Pressable>
@@ -84,10 +93,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.m,
     paddingHorizontal: space.l,
     paddingVertical: space.s,
-    minHeight: 52,
+    minHeight: 48,
   },
   msg: { flex: 1 },
-  stack: { flexDirection: 'column', alignItems: 'stretch', gap: 0, paddingVertical: space.m },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end' },
-  btn: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: space.s },
+  actions: { flexDirection: 'row', gap: space.m },
+  btn: { minHeight: 32, justifyContent: 'center', alignItems: 'center' },
 });
