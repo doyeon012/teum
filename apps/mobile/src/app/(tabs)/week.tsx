@@ -1,6 +1,6 @@
 // 시간표 탭(11-18 시안 — 도연 '에브리타임처럼 결국 이번 주 · 오늘 시간표가 메인'). 예전 6 이번 주 화면((stack)/week)이 탭으로.
 // GET /v1/weeks/current(틈 조각 · 이번 주만 다른 일정) + GET /today(조각별 채운 분 · 오늘 · 서버 시각) + GET /timetables(그 주 시간표 블록).
-// 한 화면, 스크롤 없이: 머리(이번 주 채운 시간 큰 숫자 + '바꾸기') → 주 그리드(일정 회색 · 틈 포인트색 테두리 · 채운 만큼 칠함)
+// 한 화면, 스크롤 없이: 머리(제목 · '바꾸기' + 날짜 · 채움 / 틈 한 줄) → 주 그리드(일정 회색 · 틈 포인트색 테두리 · 채운 만큼 칠함)
 // → 오늘 다음 틈 한 칸(기록 → 홈) → 작은 글자 링크 둘(이번 주 기록 · 지난주 돌아보기).
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
@@ -10,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdjustSheet } from '@/components/adjust-sheet';
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { RestBanner, RestToggle } from '@/components/rest-week';
-import { Button, Card, ListRow, Loading, Pressable, Sheet, Text } from '@/components/ui';
+import { Button, Card, ListRow, Loading, Pressable, ScreenHeader, Sheet, Text } from '@/components/ui';
 import { WeekExceptionsSheet } from '@/components/week-exceptions-sheet';
 import { WeekRecords } from '@/components/week-records';
 import { WeekTable } from '@/components/week-table';
@@ -31,6 +31,13 @@ import { DAY_NAMES } from '@/lib/timetable-draft';
 import { dayIndex, nextGap, tableBlocks, tableHours } from '@/lib/week-view';
 
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000);
+const md = (d: Date) => `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
+// '11월 16일 – 22일'
+function weekText(weekStart: string): string {
+  const s = addDays(weekStart, 0);
+  const e = addDays(weekStart, 6);
+  return s.getUTCMonth() === e.getUTCMonth() ? `${md(s)} – ${e.getUTCDate()}일` : `${md(s)} – ${md(e)}`;
+}
 
 export default function WeekScreen() {
   const c = usePalette();
@@ -75,34 +82,27 @@ export default function WeekScreen() {
     : gap.pieces.map((p) => ({ weekday: p.weekday, startMin: p.startMin, endMin: p.endMin, filledMinutes: 0 }));
   const filledSum = t?.weekFilledMinutes ? t.weekFilledMinutes.reduce((a, b) => a + b, 0) : 0;
   const dates = [0, 1, 2, 3, 4, 5, 6].map((d) => addDays(weekStart, d).getUTCDate());
-  const pct = gap.gapMinutes ? Math.round((filledSum / gap.gapMinutes) * 100) : 0;
   const tt = tts.data?.find((x) => x.id === week.data?.timetableId) ?? tts.data?.find((x) => x.isDefault);
   const blocks = tableBlocks(tt?.blocks ?? [], week.data.exceptions ?? [], weekStart);
   const next = t ? nextGap(pieces, todayIdx, nowMin) : null;
-  // 한 시간 높이 — 머리 · 다음 틈 · 탭 바를 뺀 나머지에 그리드가 꼭 맞게(390×844 에서 약 28). 아주 낮은 폰은 14 아래로 안 줄이고 스크롤
+  // 한 시간 높이 — 머리 · 다음 틈 · 탭 바를 뺀 나머지에 그리드가 꼭 맞게(390×844 에서 약 27). 아주 낮은 폰은 14 아래로 안 줄이고 스크롤
   const { from, to } = tableHours([...blocks, ...pieces]);
-  const hourH = Math.max(14, Math.min(34, Math.floor((height - 370) / Math.max(1, to - from))));
+  const hourH = Math.max(14, Math.min(34, Math.floor((height - 400) / Math.max(1, to - from))));
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: c.bg }]}>
-      <ScrollView contentContainerStyle={[styles.pad, { paddingHorizontal: look.gutter, gap: space.m }]}>
-        {/* 머리 — 큰 숫자 하나(토스식) + 오른쪽 작은 '바꾸기'(이번 주만 다른 일정 · 근무표 · 쉬어가기 · 시간표 고치기) */}
-        <View style={styles.head}>
-          <View style={styles.grow}>
-            <Text kind="sub" color="inkSub">
-              이번 주 채운 시간
-            </Text>
-            <Text kind="hero" num accessibilityRole="header">
-              {minutesKo(filledSum)}
-            </Text>
-            <Text kind="sub" color="inkSub" num>
-              {`틈 ${minutesKo(gap.gapMinutes)} 중 · ${pct}%`}
-            </Text>
-          </View>
-          <Button kind="secondary" tiny onPress={() => setChangeOpen(true)} accessibilityLabel="일정 바꾸기">
-            {week.data.isRest ? '쉬는 중' : '바꾸기'}
-          </Button>
-        </View>
+      <ScrollView contentContainerStyle={[styles.pad, { paddingHorizontal: Math.max(look.gutter, 20), gap: space.l }]}>
+        {/* 머리 한 줄(다른 탭과 같은 ScreenHeader) — 제목 · 오른쪽 작은 '바꾸기', 아래 회색 한 줄 = 날짜 · 채움 / 틈.
+            큰 숫자는 뺐다(11-18 도연 '위에 낑겨 놓은 것 같아') — 그리드가 그만큼 크다 */}
+        <ScreenHeader
+          title="시간표"
+          right={
+            <Button kind="secondary" tiny onPress={() => setChangeOpen(true)} accessibilityLabel="일정 바꾸기">
+              {week.data.isRest ? '쉬는 중' : '바꾸기'}
+            </Button>
+          }
+          sub={`${weekText(weekStart)} · ${minutesKo(filledSum)} 채움 / 틈 ${minutesKo(gap.gapMinutes)}`}
+        />
         {week.data.isRest ? <RestBanner onChanged={reloadAll} /> : null}
         {note ? (
           <Text kind="sub" color="accent" accessibilityLiveRegion="polite">
@@ -314,12 +314,11 @@ function Timeline() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pad: { paddingHorizontal: space.l, paddingTop: space.m, paddingBottom: space.l },
+  pad: { paddingHorizontal: space.l, paddingTop: space.l, paddingBottom: space.xl },
   grow: { flex: 1 },
   bold: { fontWeight: '700' },
-  head: { flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
-  tableCard: { paddingHorizontal: 8, paddingVertical: 8 },
-  nextCard: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: 12 },
+  tableCard: { paddingHorizontal: 12, paddingTop: 14, paddingBottom: 16 }, // 숨 쉴 여백(11-18 도연 '되게 좁아 보여')
+  nextCard: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: 14, paddingHorizontal: 18 },
   links: { flexDirection: 'row', justifyContent: 'center', gap: space.xl },
   link: { minHeight: 32, justifyContent: 'center' },
 });

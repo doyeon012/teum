@@ -59,11 +59,10 @@ export function tableBlocks(
   return out.sort((a, b) => a.weekday - b.weekday || a.startMin - b.startMin);
 }
 
-// 그리드 세로 범위(정시) — 틈 조각 · 일정이 든 시간만. 기본 8~24시, 더 이르면 그 정시부터.
+// 그리드 세로 범위(정시) — 끝은 늘 24시(11-18 도연 '22시 이후엔 스크롤해야 해?'), 시작은 8시 · 더 이른 틈 · 일정이 있으면 그 정시.
 export function tableHours(items: { startMin: number; endMin: number }[]): { from: number; to: number } {
   const first = items.reduce((m, p) => (p.endMin > 0 ? Math.min(m, p.startMin) : m), 8 * 60);
-  const last = items.reduce((m, p) => Math.max(m, p.endMin), 22 * 60);
-  return { from: Math.max(0, Math.floor(first / 60)), to: Math.min(24, Math.ceil(last / 60)) };
+  return { from: Math.max(0, Math.floor(first / 60)), to: 24 };
 }
 
 // 오늘 다음 틈(시간표 탭 아래 칸) — 지금 든 조각이면 now, 오늘 뒤 조각, 오늘 더 없으면 이번 주 다음 날 조각. 없으면 null
