@@ -1,5 +1,6 @@
 // 시간표 탭의 한 주 그리드(11-18 시안 — 에브리타임처럼 이번 주 · 오늘 시간표가 메인).
-// 요일 7칸 × 시각. 내 일정(근무 · 수업 · 이번 주만 다른 일정)은 회색 칸 + 이름, 틈은 포인트색 테두리 칸, 채운 만큼 위에서부터 포인트색.
+// 요일 7칸 × 시각(8~24시). 내 일정(근무 · 수업 · 이번 주만 다른 일정)은 회색 칸 + 이름, 틈은 연한 포인트색 칸(테두리 없음 — 11-18 도연 '겉에 초록 이상해'),
+// 채운 만큼 위에서부터 진한 포인트색.
 // 오늘 요일 머리는 글자색 바탕, 오늘 칸에 지금 시각 선. 색은 배경 · 글자 · 포인트 셋(11-12).
 // 한 시간 높이(hourH)는 화면이 정한다 — 스크롤 없이 한 화면에 들어오게(11-18 도연 '스크롤은 최대한 없게').
 import { StyleSheet, View } from 'react-native';
@@ -12,8 +13,11 @@ import { usePalette } from '@/lib/use-palette';
 
 export type TablePiece = { weekday: number; startMin: number; endMin: number; filledMinutes: number };
 
-const AXIS = 20; // 왼쪽 시각 글자 칸
-const COL_GAP = 3;
+// 연한 포인트색 — 틈 색을 사용자가 바꿔도(설정 › 화면) 같은 비율로
+const tint = (hex: string) => (/^#[0-9a-f]{6}$/i.test(hex) ? `${hex}38` : hex);
+
+const AXIS = 22; // 왼쪽 시각 글자 칸
+const COL_GAP = 4;
 
 // 채운 분 짧게 — 칸 안 글자(좁아서): 90 → '1.5h' 대신 '1시간 30분'은 안 들어가 '1h30'
 function short(min: number): string {
@@ -121,7 +125,7 @@ export function WeekTable({
                 return (
                   <View
                     key={`p${p.startMin}`}
-                    style={[styles.cell, styles.gap, { top, height: h - 1, borderColor: c.teum }]}
+                    style={[styles.cell, { top, height: h - 1, backgroundColor: tint(c.teum) }]}
                   >
                     {ratio > 0 ? (
                       <View style={[styles.fill, { height: `${ratio * 100}%`, backgroundColor: c.teum }]}>
@@ -146,7 +150,7 @@ export function WeekTable({
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', paddingBottom: 4, gap: COL_GAP },
+  head: { flexDirection: 'row', paddingBottom: 8, gap: COL_GAP },
   col: { flex: 1, alignItems: 'center', minWidth: 0 },
   dayBox: { alignItems: 'center', borderRadius: 8, paddingVertical: 2, width: '100%', maxWidth: 38 },
   body: { flexDirection: 'row', gap: COL_GAP },
@@ -154,9 +158,8 @@ const styles = StyleSheet.create({
   tick: { position: 'absolute', left: 0, right: 4, textAlign: 'right', fontSize: 12, lineHeight: 14 },
   line: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
   cell: { position: 'absolute', left: 0, right: 0, borderRadius: 4, overflow: 'hidden' },
-  gap: { borderWidth: 1.5, backgroundColor: 'transparent' },
   fill: { position: 'absolute', left: 0, right: 0, top: 0 },
-  label: { paddingHorizontal: 3, paddingTop: 2, fontSize: 12, lineHeight: 15 },
+  label: { paddingHorizontal: 4, paddingTop: 3, fontSize: 12, lineHeight: 15 },
   now: { position: 'absolute', left: -2, right: -2, height: 2, marginTop: -1 },
   bold: { fontWeight: '700' },
 });

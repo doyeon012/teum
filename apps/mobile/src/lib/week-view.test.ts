@@ -64,10 +64,10 @@ describe('시간표 탭(11-18)', () => {
       ['0 근무 540-1080', '2 야간 1320-1440', '3 야간 0-120', '3 출근 480-540', '5 운동 600-720', '6 야간 1320-1440'],
     );
   });
-  it('세로 범위: 기본 8~22, 더 이르거나 늦으면 그 정시', () => {
-    assert.deepEqual(tableHours([]), { from: 8, to: 22 });
+  it('세로 범위: 8~24시, 더 이른 게 있으면 그 정시부터', () => {
+    assert.deepEqual(tableHours([]), { from: 8, to: 24 });
     assert.deepEqual(tableHours([{ startMin: 410, endMin: 1430 }]), { from: 6, to: 24 });
-    assert.deepEqual(tableHours([{ startMin: 0, endMin: 0 }]), { from: 8, to: 22 }); // 길이 0 은 무시
+    assert.deepEqual(tableHours([{ startMin: 0, endMin: 0 }]), { from: 8, to: 24 }); // 길이 0 은 무시
   });
   it('다음 틈: 지금 든 조각 → 오늘 뒤 → 다음 날, 없으면 null', () => {
     const p = [

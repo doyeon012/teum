@@ -12,6 +12,7 @@ import { space } from '@/lib/theme';
 import { usePalette } from '@/lib/use-palette';
 import { useApi } from '@/lib/use-api';
 
+const RESULT = { win: '승', lose: '패', draw: '무' } as const;
 const MD = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 
 // onGrow = 신청 칸이 펼쳐져 길어졌을 때 — 그룹 화면이 맨 아래로 내려 버튼이 화면 밖에 잘리지 않게(11-17 QA)
@@ -238,6 +239,46 @@ export function BattleSection({ group, onGrow }: { group: Group; onGrow?: () => 
                 </Text>
               </View>
             ))}
+          </>
+        )}
+        {/* 지난 대결 — 사실 한 줄(우리 : 상대 · 승패) */}
+        {b?.lastResult && b.lastResult.weekStart !== b.weekStart ? (
+          <View style={styles.fact} accessible accessibilityLabel={`지난 대결 ${battleLine(b.lastResult, group.name)}`}>
+            <Text kind="sub" color="inkSub">
+              지난 대결
+            </Text>
+            <Text kind="sub" num style={styles.bold}>
+              {`${pct(b.lastResult.myScore)} : ${pct(b.lastResult.theirScore)} · ${RESULT[b.lastResult.result]}`}
+            </Text>
+          </View>
+        ) : null}
+        {/* 이번 달 팀 순위(#44) — 팀 단위만, 개인 순위 없음. 우리 팀 줄만 굵게 */}
+        {season && season.teams.length > 1 ? (
+          <>
+            <View style={[styles.rule, { backgroundColor: c.line }]} />
+            <Text kind="sub" color="inkSub">
+              {`${Number(season.month.slice(5, 7))}월 팀 순위`}
+            </Text>
+            {season.teams.map((t, i) => (
+              <View key={`${i}-${t.name}`} style={styles.fact}>
+                <Text
+                  kind="sub"
+                  color={t.isMine ? 'ink' : 'inkSub'}
+                  style={[styles.grow, t.isMine && styles.bold]}
+                  numberOfLines={1}
+                >
+                  {`${t.rank}  ${t.name}${t.isMine ? ' (우리)' : ''}`}
+                </Text>
+                <Text kind="sub" color={t.isMine ? 'ink' : 'inkSub'} num style={t.isMine && styles.bold}>
+                  {`${t.wins}승 ${t.losses}패${t.draws ? ` ${t.draws}무` : ''}`}
+                </Text>
+              </View>
+            ))}
+          </>
+        ) : null}
+        {/* 맨 아래 작은 글자 '대결 끝내기'(주인) */}
+        {b && b.status !== 'invited' ? (
+          <>
             {b.canStop ? (
               confirmStop ? (
                 <View style={styles.rowEnd}>
@@ -268,35 +309,6 @@ export function BattleSection({ group, onGrow }: { group: Group; onGrow?: () => 
               )
             ) : null}
           </>
-        )}
-        {/* 지난 대결 — 이겼든 졌든 사실만, 진 팀에도 '같이 ○% 채웠어요' */}
-        {b?.lastResult && b.lastResult.weekStart !== b.weekStart ? (
-          <Text kind="xs" color="accent">
-            지난 대결 · {battleLine(b.lastResult, group.name)}
-          </Text>
-        ) : null}
-        {/* 이번 달 팀 순위(#44) — 팀 단위만, 개인 순위 없음 */}
-        {season ? (
-          <View style={styles.season}>
-            <Text kind="xs" color="inkSub">
-              {Number(season.month.slice(5, 7))}월 팀 순위
-            </Text>
-            {season.teams.map((t, i) => (
-              <View key={`${i}-${t.name}`} style={styles.memberRow}>
-                <Text
-                  kind="xs"
-                  color={t.isMine ? 'accent' : 'ink'}
-                  style={[styles.grow, t.isMine && styles.mine]}
-                  numberOfLines={1}
-                >
-                  {`${t.rank} · ${t.name}`}
-                </Text>
-                <Text kind="xs" color="inkSub" num>
-                  {`${t.wins}승 ${t.losses}패${t.draws ? ` ${t.draws}무` : ''}`}
-                </Text>
-              </View>
-            ))}
-          </View>
         ) : null}
         {note ? (
           <Text kind="xs" color="inkSub" accessibilityLiveRegion="polite">
@@ -331,7 +343,4 @@ const styles = StyleSheet.create({
   rowEnd: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.s, flexWrap: 'wrap' },
   rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   grow: { flex: 1 },
-  season: { gap: 2, paddingTop: space.xs },
-  mine: { fontWeight: '700' },
-  memberRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
 });
