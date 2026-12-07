@@ -11,6 +11,7 @@ import { WeekException } from '../weeks/week-exception.entity.js';
 import { Group } from '../groups/group.entity.js';
 import { GroupMember } from '../groups/group-member.entity.js';
 import { Record } from '../records/record.entity.js';
+import { Plan } from '../records/plan.entity.js';
 import { LoginEvent } from '../auth/login-event.entity.js';
 import { TimetableBlock } from '../timetables/timetable-block.entity.js';
 import { Timetable } from '../timetables/timetable.entity.js';
@@ -64,6 +65,7 @@ export function dbOptions(url: string): DataSourceOptions {
       NotificationPref,
       PushSubscription,
       Notification,
+      Plan,
     ],
     migrations: [`${here}../migrations/*.js`],
     migrationsTableName: 'typeorm_migrations',

@@ -38,7 +38,7 @@ API 타입: `apps/api`에서 `npm run openapi` → `apps/mobile`에서 `npm run 
 |---|---|
 | [기획노트](docs/기획노트.md) | 정체성·킥·MVP·기술·비용 (지금 규칙만) |
 | [스토리보드](docs/스토리보드.html) | 30화면(관리자 4개 포함) + 화면 이동표 + 정책 13개 ([아티팩트로 보기](https://claude.ai/artifact/BQ9iKup8sw4czfwhefjJYY)) |
-| [ERD](docs/ERD.md) | 테이블 25개, 제약·규칙 |
+| [ERD](docs/ERD.md) | 테이블 26개, 제약·규칙 |
 | [API](docs/API.md) | 엔드포인트 72개, 인증(Bearer JWT), 핵심 흐름 |
 | [화면별데이터](docs/화면별데이터.md) | 30화면 ↔ API ↔ 칼럼 |
 | [인프라](docs/인프라.md) | 0원 배포 구성도·환경 변수·크론·보안 체크리스트 |

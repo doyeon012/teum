@@ -1,20 +1,25 @@
 // 시간표 탭의 한 주 그리드(11-18 시안 — 에브리타임처럼 이번 주 · 오늘 시간표가 메인).
 // 요일 7칸 × 시각(8~24시). 내 일정(근무 · 수업 · 이번 주만 다른 일정)은 회색 칸 + 이름, 틈은 연한 포인트색 칸(테두리 없음 — 11-18 도연 '겉에 초록 이상해'),
 // 채운 만큼 위에서부터 진한 포인트색.
+// (12-04 #207) 틈에 넣은 계획은 조금 더 진한 포인트색 칸 + 챌린지 이름. 틈 칸을 누르면 계획 넣기, 계획 칸을 누르면 고치기(onPiece · onPlan 을 줄 때만).
 // 오늘 요일 머리는 글자색 바탕, 오늘 칸에 지금 시각 선. 색은 배경 · 글자 · 포인트 셋(11-12).
 // 한 시간 높이(hourH)는 화면이 정한다 — 스크롤 없이 한 화면에 들어오게(11-18 도연 '스크롤은 최대한 없게').
 import { StyleSheet, View } from 'react-native';
 
-import { Text } from '@/components/ui';
+import { Pressable, Text } from '@/components/ui';
 import { minutesKo } from '@/lib/time';
+import { hhmm } from '@/lib/today-gaps';
 import { DAY_NAMES } from '@/lib/timetable-draft';
 import { type TableBlock, tableHours } from '@/lib/week-view';
 import { usePalette } from '@/lib/use-palette';
 
 export type TablePiece = { weekday: number; startMin: number; endMin: number; filledMinutes: number };
+export type TablePlan = { id: string; weekday: number; startMin: number; endMin: number; challengeName: string; done: boolean };
 
 // 연한 포인트색 — 틈 색을 사용자가 바꿔도(설정 › 화면) 같은 비율로
 const tint = (hex: string) => (/^#[0-9a-f]{6}$/i.test(hex) ? `${hex}38` : hex);
+// 계획 칸 — 빈 틈보다 진하고 채움(꽉 찬 색)보다 옅게
+const planTint = (hex: string) => (/^#[0-9a-f]{6}$/i.test(hex) ? `${hex}80` : hex);
 
 const AXIS = 22; // 왼쪽 시각 글자 칸
 const COL_GAP = 4;
@@ -34,6 +39,10 @@ export function WeekTable({
   todayIdx,
   nowMin,
   hourH,
+  plans = [],
+  pieceOpen,
+  onPiece,
+  onPlan,
 }: {
   blocks: TableBlock[];
   pieces: TablePiece[];
@@ -41,6 +50,10 @@ export function WeekTable({
   todayIdx: number | null;
   nowMin: number | null;
   hourH: number;
+  plans?: TablePlan[];
+  pieceOpen?: (piece: TablePiece) => boolean; // 누를 수 있는 틈(지난 틈은 그림만)
+  onPiece?: (piece: TablePiece) => void;
+  onPlan?: (plan: TablePlan) => void;
 }) {
   const c = usePalette();
   const { from, to } = tableHours([...blocks, ...pieces]);
@@ -52,7 +65,7 @@ export function WeekTable({
 
   return (
     <View
-      accessible
+      accessible={!onPiece && !onPlan} // 칸을 누를 수 있으면 통째로 한 덩어리로 읽히지 않게
       accessibilityLabel={DAY_NAMES.map((d, i) => {
         const f = filledOf(i);
         return `${d}요일 ${f ? `${minutesKo(f)} 채움` : '기록 없음'}`;
@@ -122,9 +135,18 @@ export function WeekTable({
                 const top = y(p.startMin);
                 const h = Math.max(4, y(p.endMin) - top);
                 const ratio = Math.min(1, p.filledMinutes / len);
+                const open = !!onPiece && (pieceOpen ? pieceOpen(p) : true);
+                const Cell = open ? Pressable : View;
                 return (
-                  <View
+                  <Cell
                     key={`p${p.startMin}`}
+                    {...(open && onPiece
+                      ? {
+                          onPress: () => onPiece(p),
+                          accessibilityRole: 'button' as const,
+                          accessibilityLabel: `${d}요일 ${hhmm(p.startMin)}부터 ${hhmm(p.endMin)}까지 틈, 계획 넣기`,
+                        }
+                      : {})}
                     style={[styles.cell, { top, height: h - 1, backgroundColor: tint(c.teum) }]}
                   >
                     {ratio > 0 ? (
@@ -136,7 +158,37 @@ export function WeekTable({
                         ) : null}
                       </View>
                     ) : null}
-                  </View>
+                  </Cell>
+                );
+              })}
+            {plans
+              .filter((p) => p.weekday === i && p.endMin > from * 60 && p.startMin < to * 60)
+              .map((p) => {
+                const top = y(p.startMin);
+                const h = Math.max(4, y(p.endMin) - top);
+                const Cell = onPlan ? Pressable : View;
+                return (
+                  <Cell
+                    key={`n${p.id}`}
+                    {...(onPlan
+                      ? {
+                          onPress: () => onPlan(p),
+                          accessibilityRole: 'button' as const,
+                          accessibilityLabel: `${d}요일 ${hhmm(p.startMin)} ${p.challengeName} 계획${p.done ? ', 함' : ''}, 고치기`,
+                        }
+                      : {})}
+                    style={[styles.cell, { top, height: h - 1, backgroundColor: planTint(c.teum) }]}
+                  >
+                    {h >= 18 ? (
+                      <Text
+                        kind="xs"
+                        numberOfLines={Math.max(1, Math.floor(h / 15))}
+                        style={[styles.label, styles.bold, p.done && styles.done]}
+                      >
+                        {p.challengeName}
+                      </Text>
+                    ) : null}
+                  </Cell>
                 );
               })}
             {i === todayIdx && nowMin !== null && nowMin > from * 60 && nowMin < to * 60 ? (
@@ -162,4 +214,5 @@ const styles = StyleSheet.create({
   label: { paddingHorizontal: 4, paddingTop: 3, fontSize: 12, lineHeight: 15 },
   now: { position: 'absolute', left: -2, right: -2, height: 2, marginTop: -1 },
   bold: { fontWeight: '700' },
+  done: { textDecorationLine: 'line-through', opacity: 0.6 },
 });
