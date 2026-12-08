@@ -1,6 +1,7 @@
 // 8 내 챌린지 — 챌린지 탭(#151 시안 v2). 혼자든 그룹이든 '내 목표'는 여기, 남들 진행은 그룹 탭.
 // 머리('챌린지' · + 추가 — 정함 · 틈 줄은 뺌, 11-12) → 요약 카드(링 · 채움 · 완료 · 남은 · 카테고리 띠) → 진행 중 / 완료 → 목록.
 // 목록 줄 = 아이콘 · 이름(그룹 태그) · 한/목표 · % · 얇은 바, 누르면 13번 고치기. 6개 넘으면 검색 · 정렬 · 카테고리 묶음.
+// (12-04 #207) 계획이 있는 챌린지는 줄 아래 '계획 · 오늘 19:40' 한 줄(GET /plans). 기록은 홈에서 — 여기는 목표 · 진행만.
 // 진행은 /today(progress · target — 달 챌린지는 쉰 주만큼 줄인 목표), 카드는 /challenges. 계산은 서버 값 그대로(lib/challenge-list.ts 는 고르고 늘어놓기만).
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -16,6 +17,8 @@ import {
   dismissSuggestion,
   getChallenges,
   getMonthlyGoals,
+  getPlans,
+  type Plan,
 } from '@/lib/api';
 import { Trio } from '@/components/week-ring';
 import { iconFor } from '@/lib/challenge-icon';
@@ -23,6 +26,9 @@ import { arrange, groupByCategory, type Item, MANY, mergeItems, type Sort, categ
 import { PERIOD_LABEL } from '@/lib/challenge-draft';
 import { FEATURES } from '@/lib/features';
 import { monthLabel } from '@/lib/month';
+import { nextPlanByChallenge, planWhen } from '@/lib/plans';
+import { kstNowMin } from '@/lib/today-gaps';
+import { dayIndex } from '@/lib/week-view';
 import { getToday } from '@/lib/records';
 import { useSession } from '@/lib/session';
 import { minutesKo } from '@/lib/time';
@@ -41,6 +47,8 @@ export default function ChallengesScreen() {
   const week = useApi((signal) => getChallenges('current', signal));
   const today = useApi((signal) => getToday(signal)); // 진행
   const goals = useApi((signal) => getMonthlyGoals('current', signal)); // 이번 달 목표(#37) — 실패하면 줄만 숨김
+  const plans = useApi((signal) => getPlans('current', signal)); // 틈에 넣은 계획(#207) — 실패하면 줄만 숨김
+  const [openedAt] = useState(() => Date.now());
   const [tab, setTab] = useState<'ing' | 'full'>('ing');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<Sort>('left');
@@ -53,15 +61,17 @@ export default function ChallengesScreen() {
   const { reload: r1 } = week;
   const { reload: r2 } = today;
   const { reload: r3 } = goals;
+  const { reload: r4 } = plans;
   useFocusEffect(
     useCallback(() => {
       if (focused.current) {
         r1();
         r2();
         r3();
+        r4();
       }
       focused.current = true;
-    }, [r1, r2, r3]),
+    }, [r1, r2, r3, r4]),
   );
 
   if (week.error instanceof ApiError && week.error.status === 401) return <Redirect href="/" />;
@@ -77,6 +87,17 @@ export default function ChallengesScreen() {
   const d = week.data;
   const prog = today.data && !today.data.offline ? today.data.challenges : (today.data?.challenges ?? []);
   const items = mergeItems(d.challenges, prog);
+  // 챌린지마다 다음 계획 하나 — 오늘 화면(/today)과 같은 주일 때만
+  const td = today.data;
+  const todayIdx = td && td.weekStart === d.weekStart ? dayIndex(td.weekStart, td.date) : null;
+  const planOf =
+    todayIdx !== null && td && plans.data && plans.data.weekStart === d.weekStart
+      ? nextPlanByChallenge(plans.data.plans, todayIdx, kstNowMin(openedAt, td.offsetMs))
+      : new Map<string, Plan>();
+  const planText = (id: string) => {
+    const p = planOf.get(id);
+    return p ? `계획 · ${planWhen(p, todayIdx)}` : null;
+  };
   const ing = items.filter((x) => !x.full);
   const done = items.filter((x) => x.full);
   const tabItems = tab === 'ing' ? ing : done;
@@ -315,14 +336,14 @@ export default function ChallengesScreen() {
                         {open ? '▴' : '▾'}
                       </Text>
                     </Pressable>
-                    {open ? g.items.map((x) => <Row key={x.card.id} x={x} line />) : null}
+                    {open ? g.items.map((x) => <Row key={x.card.id} x={x} line plan={planText(x.card.id)} />) : null}
                   </Card>
                 );
               })
             ) : (
               <Card style={styles.listCard}>
                 {list.map((x, i) => (
-                  <Row key={x.card.id} x={x} line={i > 0} />
+                  <Row key={x.card.id} x={x} line={i > 0} plan={planText(x.card.id)} />
                 ))}
               </Card>
             )}
@@ -393,7 +414,7 @@ export default function ChallengesScreen() {
 }
 
 // 줄: 아이콘 · 이름(그룹 태그) · 한/목표 · % (다 채우면 초록 '완료') · 얇은 바. 목표 없으면 '목표 정하기'
-function Row({ x, line }: { x: Item<ChallengeCard>; line: boolean }) {
+function Row({ x, line, plan }: { x: Item<ChallengeCard>; line: boolean; plan: string | null }) {
   const c = usePalette();
   const ch = x.card;
   const r = x.target ? Math.min(1, x.progress / x.target) : 0;
@@ -408,7 +429,7 @@ function Row({ x, line }: { x: Item<ChallengeCard>; line: boolean }) {
     <Pressable
       onPress={() => router.push({ pathname: '/challenges/new', params: { id: ch.id } })}
       accessibilityRole="button"
-      accessibilityLabel={`${ch.name}${ch.groupName ? ` (${ch.groupName})` : ''} ${meta}${x.full ? ' 완료' : x.target ? ` ${Math.round(r * 100)}%` : ' 목표 없음'}, 고치기`}
+      accessibilityLabel={`${ch.name}${ch.groupName ? ` (${ch.groupName})` : ''} ${meta}${x.full ? ' 완료' : x.target ? ` ${Math.round(r * 100)}%` : ' 목표 없음'}${plan ? `, ${plan}` : ''}, 고치기`}
       style={[styles.row, line && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}
     >
       <IconTile icon={iconFor(ch.name, ch.categoryName)} size={34} />
@@ -435,6 +456,11 @@ function Row({ x, line }: { x: Item<ChallengeCard>; line: boolean }) {
           <View style={[styles.track, { backgroundColor: c.soft }]}>
             <View style={[styles.fill, { width: `${r * 100}%`, backgroundColor: c.teum }]} />
           </View>
+        ) : null}
+        {plan ? (
+          <Text kind="xs" color="teum" num>
+            {plan}
+          </Text>
         ) : null}
       </View>
     </Pressable>

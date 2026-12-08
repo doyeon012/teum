@@ -4,6 +4,8 @@
 // 빈 상태(19번): 시간표 없음 → 3번, 챌린지 없음 → 챌린지 탭. 고치기(10번 시트)는 토스트 '고치기' 또는 진행 카드 → 이번 주 기록 목록 → 한 줄.
 // 타이머: 기록 카드 맨 아래 줄(▶ 타이머 / 진행 중 · 끝), 6시간 넘게 켜져 있으면 24번 시트. 켜져 있어도 +N분은 막지 않는다(10-26).
 // 목표 조정(11번, #33): /today 의 adjustment 가 있으면 그 제안마다 한 번 시트가 뜨고, 닫으면 '목표 맞춰볼까요?' 카드로 남는다.
+// 계획(#207, 12-04): 오늘 계획이 있으면 '지금 틈' 카드 자리에 그 계획(챌린지 이름 · 기록 · 타이머) + 이번 주 계획 목록, 챌린지 목록은 '다른 챌린지 기록 ›' 시트로.
+// 계획이 없으면 지금 틈 카드 + '계획 넣기' + 남은 목표 목록. 이번 주 목표가 없고 지난주 것이 있으면 맨 위에 '같은 목표로 이어하기'.
 // 쉬어가는 주(#34): 진행 카드 맨 위에 '이번 주는 쉬어가요 · 다시 시작', 주 챌린지 진행은 숨김(달 챌린지는 줄인 목표로 그대로). 기록은 그대로.
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -19,11 +21,14 @@ import { minutesInPiece } from '@/lib/today-gaps';
 import { RestBanner } from '@/components/rest-week';
 import { TimerRow } from '@/components/timer-row';
 import { HomeNowList, isCountCh, soft } from '@/components/home-now-list';
+import { PlanHero, PlanList } from '@/components/home-plan';
+import { PlanSheet, type PlanTarget } from '@/components/plan-sheet';
 import { TodayNow, useNowPiece } from '@/components/today-now';
 import { TimerStaleSheet } from '@/components/timer-stale-sheet';
 import { HomeTour, tourSeen, useTourTarget } from '@/components/home-tour';
-import { Button, Empty, Loading, Pressable, ScreenHeader, Sheet, Text, Toast } from '@/components/ui';
-import { ApiError, getRankings } from '@/lib/api';
+import { Button, Card, Empty, ListRow, Loading, Pressable, ScreenHeader, Sheet, Text, Toast } from '@/components/ui';
+import { ApiError, continueWeek, getChallenges, getPlans, getRankings } from '@/lib/api';
+import { freeSpan, progressText, todayPlan } from '@/lib/plans';
 import { LeagueTile, StreakTile, WeekTile } from '@/components/home-tiles';
 import { dayIndex } from '@/lib/week-view';
 import { successFeel, tapFeel } from '@/lib/haptics';
@@ -116,6 +121,10 @@ export default function TodayScreen() {
   const nowPiece = useNowPiece(today.data?.todayPieces ?? [], today.data?.date ?? '', today.data?.offsetMs ?? 0);
   // 오늘 기록 한 줄(#147) — /today 를 다시 읽을 때마다 같이
   const recs = useApi((signal) => getRecords('current', undefined, signal), [listKey, today.data?.fetchedAt]);
+  const plans = useApi((signal) => getPlans('current', signal), [today.data?.fetchedAt]); // 틈에 넣은 계획(#207)
+  const chw = useApi((signal) => getChallenges('current', signal), [today.data?.fetchedAt]); // 이어하기 대기(지난주 목표)
+  const [planTarget, setPlanTarget] = useState<PlanTarget | null>(null);
+  const [othersOpen, setOthersOpen] = useState(false); // 계획 있는 날 '다른 챌린지 기록'
   const league = useApi((signal) => getRankings({ scope: 'friends', period: 'week' }, signal), [today.data?.fetchedAt]); // 홈 친구 리그 한 줄(11-12)
   // 친구를 앞지르면(순위가 올라가면) 앞지른 사람 이름을 5초 동안 리그 칸에(11-12 손맛). 첫 로드는 비교만 저장
   useEffect(() => {
@@ -379,6 +388,41 @@ export default function TodayScreen() {
   const quickFor = (ch: TodayChallenge) =>
     isCountCh(ch) ? (ch.isHabit ? COUNT_OPTIONS.slice(0, 1) : COUNT_OPTIONS) : timeOptions(quickValues);
   const picks = homePicks(shown, nowPiece.cur?.bundle ?? null);
+  // 계획(#207) — 이 화면이 보는 주 것만. 오늘 아직 안 했고 안 끝난 계획이 있으면 그게 홈 주인공
+  const todayIdx = dayIndex(d.weekStart, d.date);
+  const planList = plans.data && plans.data.weekStart === d.weekStart ? plans.data.plans : [];
+  const mine = nowPiece.stale ? null : todayPlan(planList, todayIdx, nowPiece.nowMin);
+  const mineCh = mine ? d.challenges.find((x) => x.id === mine.plan.challengeId) : undefined;
+  // '계획 넣기' 자리 = 지금 틈(지금부터, 10분 단위 올림) 또는 오늘 다음 틈. 없으면 시간표 탭으로
+  const planSpot = () => {
+    const piece = nowPiece.stale ? undefined : (nowPiece.cur ?? nowPiece.next);
+    if (!piece) return null;
+    const from = Math.max(piece.startMin, Math.ceil(nowPiece.nowMin / 10) * 10);
+    if (from >= piece.endMin) return null;
+    return freeSpan({ weekday: todayIdx, startMin: from, endMin: piece.endMin }, planList);
+  };
+  const addPlan = () => {
+    const spot = planSpot();
+    if (spot) setPlanTarget({ kind: 'new', weekday: todayIdx, ...spot });
+    else router.navigate('/week');
+  };
+  const pendingGoals = !d.offline && chw.data && chw.data.weekStart === d.weekStart ? chw.data.pending : [];
+  const doContinue = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setErr(null);
+    try {
+      await continueWeek('current');
+      setToast({ text: '이번 주 목표 정함', recordId: null });
+      reload();
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : '이어하기 실패');
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
   const nameOf = new Map(d.challenges.map((x) => [x.id, x.name]));
   const todayRecs = (recs.data?.records ?? []).filter((r) => kstDate(r.endedAt) === d.date);
   const todayMin = todayRecs.reduce((s, r) => s + r.minutes, 0);
@@ -457,15 +501,52 @@ export default function TodayScreen() {
           ) : null}
 
           {/* 1 지금 틈 — 주인공 */}
+          {/* 이번 주 목표가 없고 지난주 것이 있으면 — 빈 숫자 대신 다음 할 일 하나(#207 시안 5) */}
+          {pendingGoals.length ? (
+            <Card>
+              <Text kind="row">이번 주 목표 없음</Text>
+              <Text kind="sub" color="inkSub" num numberOfLines={2}>
+                {`지난주 · ${pendingGoals
+                  .map((p) => {
+                    const m = d.challenges.find((x) => x.id === p.id)?.measure;
+                    return `${p.name} ${m === 'time' ? minutesKo(p.lastTarget) : `${p.lastTarget}회`}`;
+                  })
+                  .join(' · ')}`}
+              </Text>
+              <Button onPress={() => void doContinue()} busy={busy}>
+                같은 목표로 이어하기
+              </Button>
+            </Card>
+          ) : null}
+
           <Animated.View ref={nowRef} collapsable={false} style={rise(0)}>
-            <TodayNow
-              pieces={d.todayPieces ?? []}
-              todayGapMinutes={d.todayGapMinutes ?? 0}
-              now={nowPiece}
-              pulseKey={cheer}
-              doneName={doneName}
-            />
+            {mine ? (
+              <PlanHero
+                plan={mine.plan}
+                now={mine.now}
+                nowMin={nowPiece.nowMin}
+                challenge={mineCh}
+                timerOn={!!d.timer}
+                busy={busy}
+                onRecord={() => (mineCh ? setOpenCh(mineCh) : undefined)}
+                onTimer={() => (mineCh ? void start(mineCh) : undefined)}
+              />
+            ) : (
+              <TodayNow
+                pieces={d.todayPieces ?? []}
+                todayGapMinutes={d.todayGapMinutes ?? 0}
+                now={nowPiece}
+                pulseKey={cheer}
+                doneName={doneName}
+              />
+            )}
           </Animated.View>
+          {/* 계획 없는 날 — 지금 · 다음 틈에 계획 넣기(오늘 틈이 없으면 시간표 탭). 챌린지가 있어야 고를 게 있다 */}
+          {!mine && !d.offline && shown.length > 0 ? (
+            <Button kind="secondary" onPress={addPlan} disabled={busy}>
+              계획 넣기
+            </Button>
+          ) : null}
 
           {/* 켜진 타이머 — 아래 기록 바가 없어져서(11-12) 지금 틈 카드 바로 밑에 한 줄 */}
           {d.timer ? (
@@ -502,7 +583,24 @@ export default function TodayScreen() {
           ) : null}
 
           {/* 3 이번 주 챌린지 — 제목은 카드 안 머리(시안 A). 진행 중 4줄, 지금 틈에 맞는 것 먼저 · 다 채운 건 빼고. 줄 오른쪽 +15분 = 바로 기록, 줄 누르면 기록 시트 */}
-          <Animated.View ref={pickRef} collapsable={false} style={rise(2)}>
+          <Animated.View ref={pickRef} collapsable={false} style={[styles.planCol, { gap: look.gap }, rise(2)]}>
+            <PlanList
+              plans={planList}
+              todayIdx={todayIdx}
+              onOpen={(p) => {
+                const ch = d.challenges.find((x) => x.id === p.challengeId);
+                if (ch) setOpenCh(ch);
+              }}
+            />
+            {mine ? (
+              <View style={styles.others}>
+                <Pressable onPress={() => setOthersOpen(true)} accessibilityRole="button" hitSlop={13}>
+                  <Text kind="sub" color="inkSub">
+                    다른 챌린지 기록 ›
+                  </Text>
+                </Pressable>
+              </View>
+            ) : (
             <HomeNowList
               picks={picks}
               quick={quickValues[0]}
@@ -510,7 +608,7 @@ export default function TodayScreen() {
               head={
                 <View style={styles.cardHead}>
                   <Text kind="strong" style={styles.grow} accessibilityRole="header">
-                    이번 주 챌린지
+                    남은 목표
                   </Text>
                   <Pressable onPress={() => router.navigate('/challenges')} accessibilityRole="button" hitSlop={13}>
                     <Text kind="sub" color="inkSub">
@@ -524,6 +622,7 @@ export default function TodayScreen() {
               onAdd={(ch) => void record(isCountCh(ch) ? { qty: 1 } : { minutes: quickValues[0] }, ch)}
               onOpen={setOpenCh}
             />
+            )}
           </Animated.View>
 
           {/* 3 오늘 기록 — 최근 3줄(줄 누르면 10번), 넘치면 '전체 ›' 시트. 제목은 '지금 하기 좋은 것'처럼 카드 밖.
@@ -576,6 +675,38 @@ export default function TodayScreen() {
           }}
         />
       ) : null}
+
+      {planTarget ? (
+        <PlanSheet
+          target={planTarget}
+          challenges={shown}
+          todayIdx={todayIdx}
+          onClose={() => setPlanTarget(null)}
+          onSaved={(text) => {
+            setPlanTarget(null);
+            setToast({ text, recordId: null });
+            plans.reload();
+          }}
+        />
+      ) : null}
+
+      {/* 계획 있는 날 — 계획 밖 챌린지를 기록하는 길(챌린지 목록은 홈에서 빠져서) */}
+      <Sheet open={othersOpen} onClose={() => setOthersOpen(false)} title="기록">
+        <View>
+          {shown.map((ch, i) => (
+            <ListRow
+              key={ch.id}
+              first={i === 0}
+              title={ch.name}
+              right={progressText({ target: ch.target, progress: ch.progress, count: isCountCh(ch) })}
+              onPress={() => {
+                setOthersOpen(false);
+                setOpenCh(ch);
+              }}
+            />
+          ))}
+        </View>
+      </Sheet>
 
       {/* 오늘 기록 시트 — 줄 누르면 10번 */}
       <Sheet open={todayOpen} onClose={() => setTodayOpen(false)} title="오늘 기록">
@@ -801,6 +932,8 @@ function GearIcon({ color }: { color: string }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  planCol: { gap: space.m },
+  others: { alignItems: 'center', minHeight: 32, justifyContent: 'center' },
   pad: { paddingHorizontal: space.l, paddingTop: space.m, gap: space.m, paddingBottom: space.xl },
   body: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: 40 }, // 탭 제목 줄 높이 40 — 네 탭 같게

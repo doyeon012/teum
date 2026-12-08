@@ -1635,6 +1635,153 @@
         ]
       }
     },
+    "/v1/plans": {
+      "get": {
+        "operationId": "PlansController_list_v1",
+        "parameters": [
+          {
+            "name": "week",
+            "required": false,
+            "in": "query",
+            "description": "'current'(기본) 또는 KST 월요일",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "그 주 계획(매주 + 그 주만), 요일 · 시작 시각 순",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "plans"
+        ]
+      },
+      "post": {
+        "operationId": "PlansController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PLAN_OVERLAP — 같은 요일 내 다른 계획과 겹침"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/v1/plans/{id}": {
+      "put": {
+        "operationId": "PlansController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PLAN_OVERLAP"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "plans"
+        ]
+      },
+      "delete": {
+        "operationId": "PlansController_remove_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "plans"
+        ]
+      }
+    },
     "/v1/groups": {
       "post": {
         "operationId": "GroupsController_create_v1",
@@ -5711,6 +5858,132 @@
         "required": [
           "recordId"
         ]
+      },
+      "PlanDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "challengeName": {
+            "type": "string"
+          },
+          "weekday": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 6,
+            "description": "0=월 … 6=일"
+          },
+          "date": {
+            "type": "string",
+            "description": "그 주의 그 요일 날짜 'YYYY-MM-DD'(KST)"
+          },
+          "startMin": {
+            "type": "number"
+          },
+          "endMin": {
+            "type": "number",
+            "description": "그날 안에서 끝(최대 1440)"
+          },
+          "repeats": {
+            "type": "boolean",
+            "description": "true 매주 · false 그 주만"
+          },
+          "done": {
+            "type": "boolean",
+            "description": "그 날(KST) 그 챌린지의 끝난 기록이 있음"
+          }
+        },
+        "required": [
+          "id",
+          "challengeId",
+          "challengeName",
+          "weekday",
+          "date",
+          "startMin",
+          "endMin",
+          "repeats",
+          "done"
+        ]
+      },
+      "PlanListDto": {
+        "type": "object",
+        "properties": {
+          "weekStart": {
+            "type": "string",
+            "description": "KST 월요일"
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanDto"
+            }
+          }
+        },
+        "required": [
+          "weekStart",
+          "plans"
+        ]
+      },
+      "CreatePlanDto": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "weekday": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 6,
+            "description": "0=월 … 6=일"
+          },
+          "startMin": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "endMin": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "repeats": {
+            "type": "boolean",
+            "description": "true 매주 · false 이번 주만"
+          }
+        },
+        "required": [
+          "challengeId",
+          "weekday",
+          "startMin",
+          "endMin",
+          "repeats"
+        ]
+      },
+      "UpdatePlanDto": {
+        "type": "object",
+        "properties": {
+          "challengeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startMin": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "endMin": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1440
+          }
+        }
       },
       "CreateGroupDto": {
         "type": "object",

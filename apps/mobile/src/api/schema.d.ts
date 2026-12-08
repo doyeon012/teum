@@ -532,6 +532,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PlansController_list_v1"];
+        put?: never;
+        post: operations["PlansController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["PlansController_update_v1"];
+        post?: never;
+        delete: operations["PlansController_remove_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups": {
         parameters: {
             query?: never;
@@ -1931,6 +1963,45 @@ export interface components {
              * @description 끝난 시각. 없으면 서버 지금. 24번 시트에서 고친 시각. 24시간 넘으면 422 TIMER_TOO_LONG
              */
             endedAt?: string;
+        };
+        PlanDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            challengeId: string;
+            challengeName: string;
+            /** @description 0=월 … 6=일 */
+            weekday: number;
+            /** @description 그 주의 그 요일 날짜 'YYYY-MM-DD'(KST) */
+            date: string;
+            startMin: number;
+            /** @description 그날 안에서 끝(최대 1440) */
+            endMin: number;
+            /** @description true 매주 · false 그 주만 */
+            repeats: boolean;
+            /** @description 그 날(KST) 그 챌린지의 끝난 기록이 있음 */
+            done: boolean;
+        };
+        PlanListDto: {
+            /** @description KST 월요일 */
+            weekStart: string;
+            plans: components["schemas"]["PlanDto"][];
+        };
+        CreatePlanDto: {
+            /** Format: uuid */
+            challengeId: string;
+            /** @description 0=월 … 6=일 */
+            weekday: number;
+            startMin: number;
+            endMin: number;
+            /** @description true 매주 · false 이번 주만 */
+            repeats: boolean;
+        };
+        UpdatePlanDto: {
+            /** Format: uuid */
+            challengeId?: string;
+            startMin?: number;
+            endMin?: number;
         };
         CreateGroupDto: {
             name: string;
@@ -3749,6 +3820,110 @@ export interface operations {
             };
             /** @description TIMER_TOO_LONG — 24시간 넘음(24번 시트에서 끝 시각을 고쳐 다시) · FUTURE_TIME */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlansController_list_v1: {
+        parameters: {
+            query?: {
+                /** @description 'current'(기본) 또는 KST 월요일 */
+                week?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 그 주 계획(매주 + 그 주만), 요일 · 시작 시각 순 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanListDto"];
+                };
+            };
+        };
+    };
+    PlansController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlanDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDto"];
+                };
+            };
+            /** @description PLAN_OVERLAP — 같은 요일 내 다른 계획과 겹침 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlansController_update_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlanDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDto"];
+                };
+            };
+            /** @description PLAN_OVERLAP */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlansController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

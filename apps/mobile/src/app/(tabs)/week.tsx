@@ -2,12 +2,14 @@
 // GET /v1/weeks/current(틈 조각 · 이번 주만 다른 일정) + GET /today(조각별 채운 분 · 오늘 · 서버 시각) + GET /timetables(그 주 시간표 블록).
 // 한 화면, 스크롤 없이: 머리(제목 · '바꾸기' + 날짜 · 채움 / 틈 한 줄) → 주 그리드(일정 회색 · 틈 포인트색 테두리 · 채운 만큼 칠함)
 // → 오늘 다음 틈 한 칸(기록 → 홈) → 작은 글자 링크 둘(이번 주 기록 · 지난주 돌아보기).
+// (12-04 #207) GET /plans — 틈 칸에 계획(챌린지 이름). 틈 칸을 누르면 계획 넣기, 계획 칸을 누르면 고치기(components/plan-sheet.tsx).
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AdjustSheet } from '@/components/adjust-sheet';
+import { PlanSheet, type PlanTarget } from '@/components/plan-sheet';
 import { RecordEditSheet } from '@/components/record-edit-sheet';
 import { RestBanner, RestToggle } from '@/components/rest-week';
 import { Button, Card, ListRow, Loading, Pressable, ScreenHeader, Sheet, Text } from '@/components/ui';
@@ -19,7 +21,8 @@ import { WeekShiftsSheet } from '@/components/week-shifts-sheet';
 import { FEATURES } from '@/lib/features';
 import { useSession } from '@/lib/session';
 import type { Adjustment } from '@/lib/adjust';
-import { ApiError, getChallenges, getTimetables, getWeek } from '@/lib/api';
+import { ApiError, getChallenges, getPlans, getTimetables, getWeek } from '@/lib/api';
+import { freeSpan, todayPlan } from '@/lib/plans';
 import { space } from '@/lib/theme';
 import { getRecords, getToday, type RecordItem } from '@/lib/records';
 import { addDaysIso } from '@/lib/review';
@@ -47,6 +50,8 @@ export default function WeekScreen() {
   const today = useApi((signal) => getToday(signal)); // 요일별 채운 틈 · 오늘 칸 · 서버 시각(#149)
   const tts = useApi((signal) => getTimetables(signal)); // 그 주 시간표의 일정 블록(회색 칸 이름)
   const chs = useApi((signal) => getChallenges('current', signal)); // 첫 주면 '지난주 돌아보기' 줄을 숨긴다
+  const plans = useApi((signal) => getPlans('current', signal)); // 틈에 넣은 계획(#207)
+  const [planTarget, setPlanTarget] = useState<PlanTarget | null>(null);
   const [openedAt] = useState(() => Date.now()); // 지금 시각(다음 틈 · 지금 선) — 열 때 기준
   const [timeline, setTimeline] = useState(false); // 기록 타임라인(16번, #36)
   const [exOpen, setExOpen] = useState(false); // 7 이번 주만 다른 일정(#30)
@@ -59,6 +64,7 @@ export default function WeekScreen() {
   const reloadAll = () => {
     week.reload();
     today.reload();
+    plans.reload();
   };
 
   // 웹에서 로그아웃 상태로 /week 를 바로 열거나(401), 시간표가 없어졌으면(409) 분기 화면으로(리뷰 10-23)
@@ -85,6 +91,11 @@ export default function WeekScreen() {
   const tt = tts.data?.find((x) => x.id === week.data?.timetableId) ?? tts.data?.find((x) => x.isDefault);
   const blocks = tableBlocks(tt?.blocks ?? [], week.data.exceptions ?? [], weekStart);
   const next = t ? nextGap(pieces, todayIdx, nowMin) : null;
+  // 계획은 이 화면이 보는 주(이번 주) 것만 — 다른 주 응답이 섞이지 않게
+  const planList = plans.data && plans.data.weekStart === weekStart ? plans.data.plans : [];
+  const planSum = planList.reduce((a, p) => a + p.endMin - p.startMin, 0);
+  const myPlan = t && todayIdx !== null ? todayPlan(planList, todayIdx, nowMin) : null;
+  const canPlan = !!t && !t.offline && !week.data.finalizedAt; // 챌린지 목록(/today)이 있어야 고를 수 있다
   // 한 시간 높이 — 머리 · 다음 틈 · 탭 바를 뺀 나머지에 그리드가 꼭 맞게(390×844 에서 약 27). 아주 낮은 폰은 14 아래로 안 줄이고 스크롤
   const { from, to } = tableHours([...blocks, ...pieces]);
   const hourH = Math.max(14, Math.min(34, Math.floor((height - 400) / Math.max(1, to - from))));
@@ -101,7 +112,7 @@ export default function WeekScreen() {
               {week.data.isRest ? '쉬는 중' : '바꾸기'}
             </Button>
           }
-          sub={`${weekText(weekStart)} · ${minutesKo(filledSum)} 채움 / 틈 ${minutesKo(gap.gapMinutes)}`}
+          sub={`${weekText(weekStart)} · ${minutesKo(filledSum)} 채움 / 틈 ${minutesKo(gap.gapMinutes)}${planSum ? ` · 계획 ${minutesKo(planSum)}` : ''}`}
         />
         {week.data.isRest ? <RestBanner onChanged={reloadAll} /> : null}
         {note ? (
@@ -118,11 +129,56 @@ export default function WeekScreen() {
             todayIdx={todayIdx}
             nowMin={t ? nowMin : null}
             hourH={hourH}
+            plans={planList}
+            pieceOpen={(piece) => piece.weekday > (todayIdx ?? -1) || (piece.weekday === todayIdx && piece.endMin > nowMin)}
+            onPiece={
+              canPlan
+                ? (piece) => {
+                    // 지난 틈엔 안 넣는다. 오늘 지금 든 틈은 지금부터(10분 단위 올림)
+                    const ti = todayIdx ?? -1;
+                    if (piece.weekday < ti) return;
+                    const from = piece.weekday === ti ? Math.max(piece.startMin, Math.ceil(nowMin / 10) * 10) : piece.startMin;
+                    if (from >= piece.endMin) return;
+                    const free = freeSpan({ weekday: piece.weekday, startMin: from, endMin: piece.endMin }, planList);
+                    if (free) setPlanTarget({ kind: 'new', weekday: piece.weekday, ...free });
+                  }
+                : undefined
+            }
+            onPlan={
+              canPlan
+                ? (hit) => {
+                    const plan = planList.find((x) => x.id === hit.id);
+                    if (!plan) return;
+                    // 늘릴 수 있는 끝 = 그 계획이 든 틈 조각 끝과 같은 요일 다음 계획 시작 중 이른 쪽
+                    const pieceEnd =
+                      pieces.find((x) => x.weekday === plan.weekday && x.startMin <= plan.startMin && plan.startMin < x.endMin)
+                        ?.endMin ?? plan.endMin;
+                    const nextStart = planList
+                      .filter((x) => x.weekday === plan.weekday && x.startMin >= plan.endMin)
+                      .reduce((m, x) => Math.min(m, x.startMin), 1440);
+                    setPlanTarget({ kind: 'edit', plan, maxEnd: Math.max(plan.endMin, Math.min(pieceEnd, nextStart)) });
+                  }
+                : undefined
+            }
           />
         </Card>
 
         {/* 오늘 다음 틈 한 칸 — 기록은 홈에서(지금 틈 · 챌린지 줄이 거기 있다) */}
-        {next ? (
+        {myPlan ? (
+          <Card style={styles.nextCard}>
+            <View style={styles.grow}>
+              <Text kind="xs" color="teum" num style={styles.bold}>
+                {`${myPlan.now ? '지금 계획' : '오늘 계획'} · ${hhmm(myPlan.plan.startMin)} – ${hhmm(myPlan.plan.endMin)}`}
+              </Text>
+              <Text kind="title2" numberOfLines={1}>
+                {myPlan.plan.challengeName}
+              </Text>
+            </View>
+            <Button kind="secondary" tiny onPress={() => router.navigate('/today')}>
+              기록
+            </Button>
+          </Card>
+        ) : next ? (
           <Card style={styles.nextCard}>
             <View style={styles.grow}>
               <Text kind="xs" color="teum" style={styles.bold}>
@@ -257,6 +313,19 @@ export default function WeekScreen() {
             setTtOpen(false);
             setNote('이번 주 시간표 변경');
             reloadAll();
+          }}
+        />
+      ) : null}
+      {planTarget && t ? (
+        <PlanSheet
+          target={planTarget}
+          challenges={t.challenges}
+          todayIdx={todayIdx}
+          onClose={() => setPlanTarget(null)}
+          onSaved={(text) => {
+            setPlanTarget(null);
+            setNote(text);
+            plans.reload();
           }}
         />
       ) : null}

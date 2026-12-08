@@ -3,7 +3,7 @@
 > Postgres 15+. 스토리보드 30화면 + 정책 기준. 지금 규칙만 적는다 — v1 이후 바뀐 과정과 논쟁 기록은 git 기록(`git log -p docs/ERD.md`).
 > 원칙: **그 주(그 달)의 숫자는 그때 확정해서 남긴다** — 나중에 시간표·목표·기록을 고쳐도 지난 회고와 팀 점수가 바뀌지 않게.
 
-## 테이블 25개 — 만드는 순서대로
+## 테이블 26개 — 만드는 순서대로
 
 | 단계 | 테이블 | 개수 |
 |---|---|---|
@@ -13,6 +13,7 @@
 | ④ 틈 변화·월간 | shift_codes, week_shifts, monthly_goals, suggestion_dismissals (week_exceptions 는 11-02 6-1 #30 에서 먼저) | 4 |
 | ⑤ 그룹 | groups, group_members, cheers | 3 |
 | ⑥ 팀 대결 | battles | 1 |
+| 틈 계획 (12-04 #207) | plans | 1 |
 
 뒤 단계 테이블은 그 단계에서 빈 테이블로 추가한다. ①의 13개는 나중에 넣으면 과거 데이터(목표·확정 숫자·로그인 기록)를 되살릴 수 없어서 ① 안에서 전부 넣는다(11-02 기준 13개 전부 들어감).
 
@@ -39,6 +40,8 @@ erDiagram
   users ||--o{ shift_codes : ""
   users ||--o{ week_shifts : ""
   users ||--o{ week_exceptions : ""
+  users ||--o{ plans : ""
+  challenges ||--o{ plans : "틈에 넣은 할 일"
   users ||--o{ monthly_goals : ""
   users ||--o{ suggestion_dismissals : ""
   users ||--o{ push_subscriptions : ""
@@ -221,6 +224,16 @@ erDiagram
     bool removes "false 바빠요(틈 줄어듦) · true 비어요(틈 늘어남, 잠은 안 뺌)"
     timestamptz created_at
   }
+  plans {
+    uuid id PK
+    uuid user_id FK "CASCADE"
+    uuid challenge_id FK "CASCADE — 챌린지를 지우면 계획도"
+    smallint weekday "0=월 … 6=일 (ck_plans_weekday)"
+    smallint start_min "0 ≤ start < end ≤ 1440 (ck_plans_range)"
+    smallint end_min
+    date week_start "null = 매주 · 날짜 = 그 주(KST 월요일)만"
+    timestamptz created_at
+  }
   monthly_goals {
     uuid id PK
     uuid user_id FK
@@ -346,7 +359,7 @@ erDiagram
 | `monthly_goals`: `ck_monthly_goals_month`(1일) · `ck_monthly_goals_sentence`(1~60자) · `ck_monthly_goals_target`(`target`·`unit` 둘 다 null 또는 `target > 0` + unit 있음) · `ck_monthly_goals_unit`(minutes·count·null) · `idx_monthly_goals_user_id_month` | 달 = 1일, 숫자는 단위와 짝 (11-04 #124) |
 | `groups`: `ck_groups_name`(1~20자) · `uq_groups_invite_code` / `group_members`: `idx_group_members_user_id` | 그룹 이름 길이, 초대 코드 겹침 없음 (11-04 #124) |
 | `suggestion_dismissals`: `ck_suggestion_dismissals_key`(1~80자) | 제안 키 길이 (11-04 #124) |
-| FK 지울 때 (ON DELETE) | **CASCADE**: 사람(`users`)을 가리키는 `user_id` FK 전부(timetables·categories·challenge_members·records·user_weeks·week_exceptions·shift_codes·week_shifts·monthly_goals·suggestion_dismissals·group_members·push_subscriptions·notification_prefs·notifications·inquiries), `challenges.owner_id`, `cheers.from_user`·`to_user`. 위 행 따라: timetable_blocks(시간표)·challenge_members(챌린지)·member_periods(참여)·records(참여, 복합 FK)·group_members(그룹)·`cheers.to_member`(참여)·`battles.group_a`·`group_b`(그룹)·`notifications.record_id`(기록). **SET NULL**: `challenges.category_id`·`monthly_goals.category_id`(카테고리가 없어져도 남음) · `member_periods.monthly_goal_id`(월 목표를 지워도 기간은 남음) · `battles.challenge_a`·`challenge_b`. **RESTRICT**: `week_shifts.shift_code_id`(근무표가 가리키는 코드는 보관만). **NO ACTION**: `groups.owner_id`(주인 넘기기 #41) · `challenges.group_id` · `admin_actions.admin_id`·`inquiries.answered_by`(관리자 기록은 지우지 않음) · `user_weeks.timetable_id` · `fk_categories_user_id_parent_id`. FK 없음: `login_events.user_id`. 탈퇴는 users 행을 안 지우고 `deleted_at`(아래 '탈퇴') (11-04 #124) |
+| FK 지울 때 (ON DELETE) | **CASCADE**: 사람(`users`)을 가리키는 `user_id` FK 전부(timetables·categories·challenge_members·records·plans·user_weeks·week_exceptions·shift_codes·week_shifts·monthly_goals·suggestion_dismissals·group_members·push_subscriptions·notification_prefs·notifications·inquiries), `challenges.owner_id`, `cheers.from_user`·`to_user`. 위 행 따라: timetable_blocks(시간표)·challenge_members(챌린지)·member_periods(참여)·records(참여, 복합 FK)·group_members(그룹)·`cheers.to_member`(참여)·`battles.group_a`·`group_b`(그룹)·`notifications.record_id`(기록). **SET NULL**: `challenges.category_id`·`monthly_goals.category_id`(카테고리가 없어져도 남음) · `member_periods.monthly_goal_id`(월 목표를 지워도 기간은 남음) · `battles.challenge_a`·`challenge_b`. **RESTRICT**: `week_shifts.shift_code_id`(근무표가 가리키는 코드는 보관만). **NO ACTION**: `groups.owner_id`(주인 넘기기 #41) · `challenges.group_id` · `admin_actions.admin_id`·`inquiries.answered_by`(관리자 기록은 지우지 않음) · `user_weeks.timetable_id` · `fk_categories_user_id_parent_id`. FK 없음: `login_events.user_id`. 탈퇴는 users 행을 안 지우고 `deleted_at`(아래 '탈퇴') (11-04 #124) |
 
 나머지 조회용 인덱스는 그 테이블 때 붙인다(예: notifications 는 부분 인덱스가 아니라 `idx_notifications_status_send_at (status, send_at)` 전체 인덱스, 11-04 #124).
 
@@ -360,6 +373,7 @@ erDiagram
 | 유니크 | `uq_<테이블>_<칼럼들>` 또는 뜻이 드러나는 이름 | `uq_records_user_id_client_event_id`, `uq_records_running_timer` |
 | 인덱스 | `idx_<테이블>_<칼럼들>` | `idx_records_member_id_started_at` |
 | CHECK | `ck_<테이블>_<뜻>` | `ck_records_range` |
+| plans | `ck_plans_range` CHECK (start_min >= 0 AND start_min < end_min AND end_min <= 1440), `ck_plans_weekday` CHECK (weekday BETWEEN 0 AND 6), `idx_plans_user_id_week_start`, `fk_plans_user_id` · `fk_plans_challenge_id` ON DELETE CASCADE (12-04 #207). records 모듈 소유. 틈 · 채움 · 확정 숫자에는 안 들어감 — 겹침은 서버가 저장 때 본다(409 `PLAN_OVERLAP`) |
 | week_exceptions | `ck_week_exceptions_range` CHECK (start_min >= 0 AND start_min < end_min AND end_min <= 1440), `ck_week_exceptions_label` CHECK (char_length(label) BETWEEN 1 AND 20), `idx_week_exceptions_user_id_on_date`, `fk_week_exceptions_user_id` ON DELETE CASCADE (11-02 #30) |
 
 - 에러 로그의 제약 이름만 보고 어떤 규칙에 걸렸는지 안다. 서버는 이 이름으로 DB 에러를 API 에러 코드로 바꾼다(예: `uq_records_running_timer` → `TIMER_RUNNING`).
@@ -421,5 +435,5 @@ erDiagram
 - `login_events`는 90일 뒤 정리(들어감, 0.5GB 아끼기). 보낸·취소·실패 알림 30일도 정리(11-04 #29). 지운 기록(`deleted_at`)은 30일 뒤 정리 크론이 실제로 지운다(11-04 #124). 같은 clientEventId 가 그 뒤 다시 와도 '지난 주보다 옛날'이라 400.
 
 **탈퇴**
-- `DELETE /me` → admin `AccountService.withdraw` 한 트랜잭션(#90): users 행 잠금 → `token_version` +1(접속 차단) · `name`·`email`·`types`·`custom_type` 비움 · 닉네임 `'나간 사람 {id}'`(unique 라 id 를 붙임, 화면엔 "나간 사람") · `deleted_at` → 그룹 나가기(그룹 챌린지 참여 끊기, 주인이면 남은 사람 `joined_at` 첫 사람에게, 없으면 `closed_at`) → records 전부 DELETE(켜진 타이머 포함, 타이머 알림은 FK 따라) → suggestion_dismissals DELETE, 혼자 챌린지·닫힌 그룹 챌린지는 이름 '(탈퇴)'·`category_id` null·보관 → monthly_goals DELETE(기간 연결은 SET NULL) → notifications·push_subscriptions·notification_prefs DELETE → categories DELETE → week_exceptions·week_shifts DELETE → timetable_blocks DELETE · timetables 이름 가림('(탈퇴 id 앞 8자)') · shift_codes DELETE → 문의 본문 '(탈퇴)'·`client`·`user_agent` null(답변은 남김). 남는 것: users 행(이름 없음), user_weeks·member_periods 확정 숫자, 열린 그룹의 그룹 챌린지 이름, login_events(90일 정리) (11-04 #124)
+- `DELETE /me` → admin `AccountService.withdraw` 한 트랜잭션(#90): users 행 잠금 → `token_version` +1(접속 차단) · `name`·`email`·`types`·`custom_type` 비움 · 닉네임 `'나간 사람 {id}'`(unique 라 id 를 붙임, 화면엔 "나간 사람") · `deleted_at` → 그룹 나가기(그룹 챌린지 참여 끊기, 주인이면 남은 사람 `joined_at` 첫 사람에게, 없으면 `closed_at`) → records 전부 DELETE(켜진 타이머 포함, 타이머 알림은 FK 따라) · plans DELETE(#207) → suggestion_dismissals DELETE, 혼자 챌린지·닫힌 그룹 챌린지는 이름 '(탈퇴)'·`category_id` null·보관 → monthly_goals DELETE(기간 연결은 SET NULL) → notifications·push_subscriptions·notification_prefs DELETE → categories DELETE → week_exceptions·week_shifts DELETE → timetable_blocks DELETE · timetables 이름 가림('(탈퇴 id 앞 8자)') · shift_codes DELETE → 문의 본문 '(탈퇴)'·`client`·`user_agent` null(답변은 남김). 남는 것: users 행(이름 없음), user_weeks·member_periods 확정 숫자, 열린 그룹의 그룹 챌린지 이름, login_events(90일 정리) (11-04 #124)
 - 일부러 비움: 카테고리 순서 바꾸기(`sort` = 만든 순서), 알림 요일 바꾸기(`weekday` 고정값) — MVP 화면 없음, 칸은 나중을 위해 유지.

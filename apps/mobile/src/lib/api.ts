@@ -499,3 +499,19 @@ export function changeAdminNotification(id: string, action: 'resend' | 'cancel')
 export function getAdminCrons(signal?: AbortSignal): Promise<CronStatus[]> {
   return call<CronStatus[]>('/v1/admin/crons', { signal });
 }
+
+// 틈 계획(#207) — 틈에 넣은 할 일. 숫자(틈 · 채움)와 무관, 보여 주기만
+export type Plan = components['schemas']['PlanDto'];
+export type PlanList = components['schemas']['PlanListDto'];
+export function getPlans(week: string, signal?: AbortSignal): Promise<PlanList> {
+  return call<PlanList>(`/v1/plans?week=${week}`, { signal });
+}
+export function createPlan(body: components['schemas']['CreatePlanDto']): Promise<Plan> {
+  return call<Plan>('/v1/plans', { method: 'POST', body: JSON.stringify(body) });
+}
+export function updatePlan(id: string, body: components['schemas']['UpdatePlanDto']): Promise<Plan> {
+  return call<Plan>(`/v1/plans/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+}
+export function deletePlan(id: string): Promise<void> {
+  return call<void>(`/v1/plans/${id}`, { method: 'DELETE' });
+}

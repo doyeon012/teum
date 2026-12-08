@@ -19,6 +19,7 @@ export const ERRORS = {
   NO_GROUP_CHALLENGE: { status: 409, message: '주 그룹 챌린지 있어야 평균 대결' },
   NOTIFICATION_EXPIRED: { status: 409, message: '지난 알림' },
   PERIOD_FINALIZED: { status: 409, message: '이미 확정된 기간' },
+  PLAN_OVERLAP: { status: 409, message: '그 시간에 다른 계획 있음' },
   RECORD_CONFLICT: { status: 409, message: '다른 기기에서 먼저 수정됨' },
   PUSH_TOKEN_TAKEN: {
     status: 409,

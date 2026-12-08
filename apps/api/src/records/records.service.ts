@@ -642,6 +642,7 @@ export class RecordsService {
 
   async purgeForWithdraw(em: EntityManager, userId: string): Promise<void> {
     await em.query(`DELETE FROM records WHERE user_id = $1`, [userId]); // 켜진 타이머 포함. 확정 숫자는 user_weeks·member_periods 에 이미 있음
+    await em.query(`DELETE FROM plans WHERE user_id = $1`, [userId]); // 틈 계획(#207)
   }
 }
 
