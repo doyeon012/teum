@@ -3,7 +3,17 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { BlockInput } from './api.ts';
-import { copyDay, endSlots, lostBy, parseRecent, presetOf, pushRecent, startSlots } from './timetable-quick.ts';
+import {
+  copyDay,
+  endSlots,
+  isMove,
+  lostBy,
+  moveKind,
+  parseRecent,
+  presetOf,
+  pushRecent,
+  startSlots,
+} from './timetable-quick.ts';
 
 const b = (weekday: number, label: string, startMin: number, endMin: number, kind: BlockInput['kind'] = 'fixed') =>
   ({ weekday, label, startMin, endMin, kind }) as BlockInput;
@@ -75,5 +85,20 @@ describe('최근에 넣은 것(#164)', () => {
   it('깨진 값은 빈 목록', () => {
     assert.deepEqual(parseRecent('{'), []);
     assert.deepEqual(parseRecent('[{"label":1}]'), []);
+  });
+});
+
+describe('이동 칸(#209)', () => {
+  it('출근 · 퇴근 이름이거나 예전 commute 칸이면 이동 칸', () => {
+    assert.equal(isMove('출근'), true);
+    assert.equal(isMove(' 퇴근 '), true);
+    assert.equal(isMove('근무'), false);
+    assert.equal(isMove('지하철', 'commute'), true);
+  });
+  it('기본은 고정, 켠 칸만 commute — 이동 칸이 아니면 켜도 고정', () => {
+    assert.equal(moveKind('출근', false), 'fixed');
+    assert.equal(moveKind('출근', true), 'commute');
+    assert.equal(moveKind('근무', true), 'fixed');
+    assert.equal(moveKind('지하철', false, 'commute'), 'fixed');
   });
 });

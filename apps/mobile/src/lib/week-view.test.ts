@@ -69,6 +69,21 @@ describe('시간표 탭(11-18)', () => {
     assert.deepEqual(tableHours([{ startMin: 410, endMin: 1430 }]), { from: 6, to: 24 });
     assert.deepEqual(tableHours([{ startMin: 0, endMin: 0 }]), { from: 8, to: 24 }); // 길이 0 은 무시
   });
+  it('쉬기 · 쉬는 날은 rest 칸으로, 같은 요일에선 일정보다 먼저(아래에 깔림)', () => {
+    const out = tableBlocks(
+      [
+        blk(6, 630, 1020, 'fixed', '교회'),
+        blk(6, 780, 1080, 'rest', '쉬는 날'),
+        blk(0, 1320, 1500, 'rest', '쉬기'),
+      ],
+      [],
+      '2026-11-16',
+    );
+    assert.deepEqual(
+      out.map((b) => `${b.weekday} ${b.label} ${b.startMin}-${b.endMin}${b.rest ? ' rest' : ''}`),
+      ['0 쉬기 1320-1440 rest', '1 쉬기 0-60 rest', '6 쉬는 날 780-1080 rest', '6 교회 630-1020'],
+    );
+  });
   it('다음 틈: 지금 든 조각 → 오늘 뒤 → 다음 날, 없으면 null', () => {
     const p = [
       { weekday: 1, startMin: 1140, endMin: 1380 },

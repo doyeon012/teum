@@ -1,5 +1,5 @@
 // 시간표 탭의 한 주 그리드(11-18 시안 — 에브리타임처럼 이번 주 · 오늘 시간표가 메인).
-// 요일 7칸 × 시각(8~24시). 내 일정(근무 · 수업 · 이번 주만 다른 일정)은 회색 칸 + 이름, 틈은 연한 포인트색 칸(테두리 없음 — 11-18 도연 '겉에 초록 이상해'),
+// 요일 7칸 × 시각(8~24시). 내 일정(근무 · 수업 · 이번 주만 다른 일정)은 회색 칸 + 이름, 쉬기 · 쉬는 날은 더 옅은 칸 + 이름(12-08 #209), 틈은 연한 포인트색 칸(테두리 없음 — 11-18 도연 '겉에 초록 이상해'),
 // 채운 만큼 위에서부터 진한 포인트색.
 // (12-04 #207) 틈에 넣은 계획은 조금 더 진한 포인트색 칸 + 챌린지 이름. 틈 칸을 누르면 계획 넣기, 계획 칸을 누르면 고치기(onPiece · onPlan 을 줄 때만).
 // 오늘 요일 머리는 글자색 바탕, 오늘 칸에 지금 시각 선. 색은 배경 · 글자 · 포인트 셋(11-12).
@@ -20,6 +20,9 @@ export type TablePlan = { id: string; weekday: number; startMin: number; endMin:
 const tint = (hex: string) => (/^#[0-9a-f]{6}$/i.test(hex) ? `${hex}38` : hex);
 // 계획 칸 — 빈 틈보다 진하고 채움(꽉 찬 색)보다 옅게
 const planTint = (hex: string) => (/^#[0-9a-f]{6}$/i.test(hex) ? `${hex}80` : hex);
+
+// 쉬기 · 쉬는 날 칸 — 일정보다 옅은 바탕(글자는 그대로 — 대비 #199)
+const faint = (hex: string) => (/^#[0-9a-f]{6}$/i.test(hex) ? `${hex}8c` : hex);
 
 const AXIS = 22; // 왼쪽 시각 글자 칸
 const COL_GAP = 4;
@@ -113,7 +116,7 @@ export function WeekTable({
                 return (
                   <View
                     key={`b${b.startMin}${b.label}`}
-                    style={[styles.cell, { top, height: h - 1, backgroundColor: c.soft }]}
+                    style={[styles.cell, { top, height: h - 1, backgroundColor: b.rest ? faint(c.soft) : c.soft }]}
                   >
                     {h >= 18 ? (
                       <Text

@@ -91,7 +91,7 @@ erDiagram
     smallint weekday "0=월…6=일"
     smallint start_min "0~1439 (KST 분)"
     smallint end_min "start_min+1~2880, 자정 넘으면 다음 날 분 그대로(1행)"
-    text kind "sleep·meal·fixed·commute·rest (commute 는 틈으로 셈, rest 는 쉬기 = 틈에서 뺌, 10-23)"
+    text kind "sleep·meal·fixed·commute·rest (commute 는 틈으로 셈 — 앱에서 '이동 중 틈으로 쓰기'를 켠 출근 · 퇴근 칸만(12-08 #209), rest 는 쉬기 = 틈에서 뺌, 10-23)"
     text label
   }
   categories {
