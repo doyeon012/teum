@@ -36,8 +36,9 @@ export function leftMinutes(pieces: Piece[], todayIdx: number | null, nowMin: nu
 }
 
 // 시간표 탭(11-18 시안 — 에브리타임식 주 그리드)의 회색 일정 칸. 내 일정(고정 · 출퇴근) + 이번 주만 다른 일정.
-// 잠 · 식사 · 준비 · 쉬기는 안 그린다(빈 회색이면 충분). 자정을 넘는 일정은 다음 날 아침 조각으로 나눈다(일요일 밤은 버림).
-export type TableBlock = { weekday: number; startMin: number; endMin: number; label: string };
+// 잠 · 식사 · 준비는 안 그린다(빈 회색이면 충분). 쉬기 · 쉬는 날은 옅은 칸 + 이름(rest) — 빈 자리면 왜 틈이 아닌지 안 보인다(12-08 #209).
+// 자정을 넘는 일정은 다음 날 아침 조각으로 나눈다(일요일 밤은 버림).
+export type TableBlock = { weekday: number; startMin: number; endMin: number; label: string; rest?: true };
 type SrcBlock = { weekday: number; startMin: number; endMin: number; kind: string; label: string };
 export function tableBlocks(
   blocks: SrcBlock[],
@@ -46,17 +47,19 @@ export function tableBlocks(
 ): TableBlock[] {
   const out: TableBlock[] = [];
   for (const b of blocks) {
-    if (b.kind === 'commute' || (b.kind === 'fixed' && b.label !== '준비')) {
-      out.push({ weekday: b.weekday, startMin: b.startMin, endMin: Math.min(b.endMin, 1440), label: b.label });
+    if (b.kind === 'commute' || b.kind === 'rest' || (b.kind === 'fixed' && b.label !== '준비')) {
+      const rest = b.kind === 'rest' ? ({ rest: true } as const) : {};
+      out.push({ weekday: b.weekday, startMin: b.startMin, endMin: Math.min(b.endMin, 1440), label: b.label, ...rest });
       if (b.endMin > 1440 && b.weekday < 6)
-        out.push({ weekday: b.weekday + 1, startMin: 0, endMin: b.endMin - 1440, label: b.label });
+        out.push({ weekday: b.weekday + 1, startMin: 0, endMin: b.endMin - 1440, label: b.label, ...rest });
     }
   }
   for (const e of exceptions) {
     const d = dayIndex(weekStart, e.date);
     if (d >= 0 && d <= 6) out.push({ weekday: d, startMin: e.startMin, endMin: e.endMin, label: e.label });
   }
-  return out.sort((a, b) => a.weekday - b.weekday || a.startMin - b.startMin);
+  // 쉬기 칸이 먼저(아래에 깔린다) — 쉬는 날 낮에 일정이 겹치면 일정이 위
+  return out.sort((a, b) => a.weekday - b.weekday || Number(!!b.rest) - Number(!!a.rest) || a.startMin - b.startMin);
 }
 
 // 그리드 세로 범위(정시) — 끝은 늘 24시(11-18 도연 '22시 이후엔 스크롤해야 해?'), 시작은 8시 · 더 이른 틈 · 일정이 있으면 그 정시.

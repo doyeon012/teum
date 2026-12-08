@@ -32,6 +32,13 @@ export function endSlots(start: number, maxLen = 12 * 60, until = Infinity): num
 // 하루 통째 복사 — from 요일의 내 고정 일정을 to 요일들에 그대로. to 요일에 있던 내 고정 일정은 지우고 바꾼다(덮어쓰기).
 // 출퇴근(commute)도 내 일정이라 같이 옮긴다. 기본 생활(잠 · 식사 · 준비 · 쉬기)은 fixed 배열에 없다.
 export const mine = (b: BlockInput) => userFixed(b) || b.kind === 'commute';
+
+// 이동 칸(출근 · 퇴근) — 기본은 고정 일정, '이동 중 틈으로 쓰기'를 켠 칸만 틈(kind commute)으로 센다(12-08 #209 도연 '출퇴근 일단 고정').
+// 이름으로 본다 — 예전에 commute 로 넣은 칸은 이름이 달라도 스위치가 보이게 was 를 같이 받는다.
+export const MOVE_NAMES = ['출근', '퇴근', '출퇴근'];
+export const isMove = (name: string, was?: string) => was === 'commute' || MOVE_NAMES.includes(name.trim());
+export const moveKind = (name: string, asGap: boolean, was?: string): 'fixed' | 'commute' =>
+  asGap && isMove(name, was) ? 'commute' : 'fixed';
 export function copyDay(fixed: BlockInput[], from: number, to: number[]): BlockInput[] {
   const targets = to.filter((d) => d !== from);
   const src = fixed.filter((b) => b.weekday === from && mine(b));

@@ -49,10 +49,12 @@ import {
 import { moveClash, sameDays, sheetBlocks } from '@/lib/timetable-grid';
 import {
   copyDay,
+  isMove,
   DAY_PRESETS,
   DEFAULT_LABEL,
   lostBy,
   mine,
+  moveKind,
   parseRecent,
   presetOf,
   pushRecent,
@@ -439,7 +441,8 @@ function Editor({ current, onOpenList }: { current: Timetable | undefined; onOpe
 // 넣기 순서 = 이름(큰 밑줄 칸 + 작은 칩: 최근에 넣은 것 · 자주 쓰는 이름) → 요일 동그라미 7개 → 시각(큰 글자 + 10분 칸).
 // '매일 · 평일' 묶음 칩은 뺌(도연 '공간만 차지') — 동그라미를 바로 누른다. 칸 이름(요일 · 시간)도 뺌, 보면 안다.
 // 고칠 땐 시간 → 이름 → 접힌 '다른 요일에도 넣기'(11-12, 켜면 거기에도 넣는다 = 복사). 지우기는 2단계("한 번 더 눌러 지우기").
-const NAME_PICKS = ['근무', '수업', '운동', '약속'];
+// 운동 · 공부는 일정이 아니라 챌린지(틈에 계획으로 넣는다) — 칩에서 뺌. 출근 · 퇴근은 '이동 중 틈으로 쓰기' 칸이 따라 나온다(12-08 #209)
+const NAME_PICKS = ['근무', '수업', '출근', '퇴근', '약속'];
 function BlockSheet({
   seed,
   others,
@@ -463,12 +466,14 @@ function BlockSheet({
   const editing = seed.index !== undefined;
   const locked = seed.locked ?? [];
   const commute = seed.kind === 'commute';
+  const [asGap, setAsGap] = useState(commute); // 이동 중 틈으로 쓰기 — 처음 값 꺼짐(고정)
 
   const name = label.trim() || (commute ? seed.label : DEFAULT_LABEL);
+  const move = isMove(name, seed.kind);
   const blocks = sheetBlocks(days, locked, editing ? seed.days[0] : null, {
     startMin: start,
     endMin: end,
-    kind: seed.kind ?? 'fixed',
+    kind: moveKind(name, asGap, seed.kind),
     label: name,
   });
   const clash = findOverlap(blocks, others);
@@ -529,6 +534,11 @@ function BlockSheet({
             />
           ))}
         </ScrollView>
+      ) : null}
+      {move ? (
+        <View style={styles.moveRow}>
+          <Chip small label="이동 중 틈으로 쓰기" on={asGap} onPress={() => setAsGap((v) => !v)} />
+        </View>
       ) : null}
     </View>
   );
@@ -957,6 +967,7 @@ const styles = StyleSheet.create({
   recent: { gap: space.xs },
   nameInput: { fontSize: 20, fontWeight: '700', minHeight: 48, borderBottomWidth: 1, paddingVertical: space.s },
   dayRow: { flexDirection: 'row', gap: 6 },
+  moveRow: { flexDirection: 'row' },
   dayCircle: { flex: 1, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   dimDay: { opacity: 0.6 },
   center: { alignSelf: 'center' },
