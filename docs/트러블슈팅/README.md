@@ -12,3 +12,4 @@
 | 2026-10-20 | [헬스체크 경로가 `/health` 가 아니라 `/v1/health`](2026-10-20_health-path-versioning.md) | NestJS · Render | #11 |
 | 2026-10-20 | [GitHub Actions 가 billing issue 로 잠김 (보류)](2026-10-20_github-actions-billing-lock.md) | GitHub | #11 |
 | 2026-11-17 | [폴더 이름을 바꾸니 빈 DB 컨테이너가 하나 더 생김](2026-11-17_폴더-이름-바꾸니-빈-DB-컨테이너.md) | Docker | #165 |
+| 2026-12-01 | [외부 크론이 429 로 2주 멈춤 — 잠든 Render 를 깨우는 요청이 막힘](2026-12-01_cron-429.md) | cron-job.org · Render | #206 |
