@@ -58,5 +58,3 @@ API 타입: `apps/api`에서 `npm run openapi` → `apps/mobile`에서 `npm run 
 | [전체일정](docs/전체일정.md) | 마일스톤 0~11, 진행 기록 |
 | [코드설계](docs/코드설계.md) | 모듈 경계·데이터 흐름·시간·테스트 규칙 |
 | [조사](docs/조사) | 레퍼런스 앱 화면 (다른 조사 원문은 레포 밖 `teum-보관/`) |
-
-기획이 바뀐 과정은 `git log -p docs/기획노트.md` 로 볼 수 있다.
