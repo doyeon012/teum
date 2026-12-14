@@ -20,7 +20,7 @@
 - API 가 바뀌면 같은 PR 에서 `npm run openapi`(api) → `npm run gen:api`(mobile).
 - 시간: 저장 UTC, 계산 KST, 주 = 월요일 시작. 타입은 셋만 — 시각 `Date`/ISO, 날짜 `'YYYY-MM-DD'`, 하루 안 시각 0~1440 분. 변환은 `common/kst.ts` 에만.
 
-## 머지 전 (GitHub Actions 는 계정 잠금으로 안 돎 — 로컬에서)
+## 머지 전 (로컬에서 확인)
 - api: `docker compose up -d` → `npm run lint && npm run typecheck && npm run build && npm test && npm run test:e2e` (typecheck 는 test/ 까지 — build 는 src 만 봐서 테스트 타입 에러를 못 잡음, 11-02)
 - mobile: `npm run lint && npm run typecheck && npm test && npm run build:web`
 - 화면: 로컬(API + Docker DB + Expo 웹)을 ego-lite 로 띄워 기능 흐름 · 리뷰 지적 재현 · 고친 뒤를 직접 돌린다(320px · 라이트/다크 포함)
