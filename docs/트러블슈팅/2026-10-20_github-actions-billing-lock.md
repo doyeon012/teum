@@ -18,7 +18,7 @@ The job was not started because your account is locked due to a billing issue.
 | 이번 달 Actions 사용량 | 0분 (무료 2,000분) |
 | 예산 | Actions 등 $0 · Usage blocked (기본값, 초과 사용만 막음) |
 
-화면 어디에도 잠긴 이유가 보이지 않았다. 빅마음 조직 레포에서는 CI 가 잘 돌았는데, 조직 레포는 조직 결제로 돌기 때문에 개인 계정 잠금이 드러나지 않았던 것으로 보인다.
+화면 어디에도 잠긴 이유가 보이지 않았다. 회사 조직 레포에서는 CI 가 잘 돌았는데, 조직 레포는 조직 결제로 돌기 때문에 개인 계정 잠금이 드러나지 않았던 것으로 보인다.
 
 ## 영향
 
