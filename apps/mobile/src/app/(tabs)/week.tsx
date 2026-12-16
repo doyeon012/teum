@@ -1,6 +1,6 @@
 // 시간표 탭(11-18 시안 — 도연 '에브리타임처럼 결국 이번 주 · 오늘 시간표가 메인'). 예전 6 이번 주 화면((stack)/week)이 탭으로.
 // GET /v1/weeks/current(틈 조각 · 이번 주만 다른 일정) + GET /today(조각별 채운 분 · 오늘 · 서버 시각) + GET /timetables(그 주 시간표 블록).
-// 한 화면, 스크롤 없이: 머리(제목 · '바꾸기' + 날짜 · 채움 / 틈 한 줄) → 주 그리드(일정 회색 · 틈 포인트색 테두리 · 채운 만큼 칠함)
+// 한 화면: 머리(제목 · '바꾸기' + 날짜 · 채움 / 틈 한 줄) → 주 그리드(일정 회색 · 틈 포인트색 · 채운 만큼 칠함 — (12-09 #212) 한 시간 60, 그리드 안에서만 세로 스크롤)
 // → 오늘 다음 틈 한 칸(기록 → 홈) → 작은 글자 링크 둘(이번 주 기록 · 지난주 돌아보기).
 // (12-04 #207) GET /plans — 틈 칸에 계획(챌린지 이름). 틈 칸을 누르면 계획 넣기, 계획 칸을 누르면 고치기(components/plan-sheet.tsx).
 import { Redirect, router } from 'expo-router';
@@ -31,7 +31,7 @@ import { useApi } from '@/lib/use-api';
 import { useLook, usePalette } from '@/lib/use-palette';
 import { minutesKo } from '@/lib/time';
 import { DAY_NAMES } from '@/lib/timetable-draft';
-import { dayIndex, nextGap, tableBlocks, tableHours } from '@/lib/week-view';
+import { dayIndex, nextGap, tableBlocks } from '@/lib/week-view';
 
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000);
 const md = (d: Date) => `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`;
@@ -96,9 +96,9 @@ export default function WeekScreen() {
   const planSum = planList.reduce((a, p) => a + p.endMin - p.startMin, 0);
   const myPlan = t && todayIdx !== null ? todayPlan(planList, todayIdx, nowMin) : null;
   const canPlan = !!t && !t.offline && !week.data.finalizedAt; // 챌린지 목록(/today)이 있어야 고를 수 있다
-  // 한 시간 높이 — 머리 · 다음 틈 · 탭 바를 뺀 나머지에 그리드가 꼭 맞게(390×844 에서 약 27). 아주 낮은 폰은 14 아래로 안 줄이고 스크롤
-  const { from, to } = tableHours([...blocks, ...pieces]);
-  const hourH = Math.max(14, Math.min(34, Math.floor((height - 400) / Math.max(1, to - from))));
+  // (12-09 #212) 한 시간은 60 고정(에브리타임처럼 큼직하게 — 이름이 다 보이고 누르기 쉽게). 그리드 창 높이 = 머리 · 다음 틈 · 탭 바를 뺀 나머지, 그 안에서 세로 스크롤
+  const hourH = 60;
+  const viewH = Math.max(240, height - 400);
 
   return (
     <SafeAreaView edges={['top']} style={[styles.screen, { backgroundColor: c.bg }]}>
@@ -129,6 +129,7 @@ export default function WeekScreen() {
             todayIdx={todayIdx}
             nowMin={t ? nowMin : null}
             hourH={hourH}
+            viewH={viewH}
             plans={planList}
             pieceOpen={(piece) => piece.weekday > (todayIdx ?? -1) || (piece.weekday === todayIdx && piece.endMin > nowMin)}
             onPiece={
@@ -386,7 +387,7 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: space.l, paddingTop: space.l, paddingBottom: space.xl },
   grow: { flex: 1 },
   bold: { fontWeight: '700' },
-  tableCard: { paddingHorizontal: 12, paddingTop: 14, paddingBottom: 16 }, // 숨 쉴 여백(11-18 도연 '되게 좁아 보여')
+  tableCard: { paddingHorizontal: 8, paddingTop: 14, paddingBottom: 16 }, // 숨 쉴 여백(11-18 도연 '되게 좁아 보여')
   nextCard: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: 14, paddingHorizontal: 18 },
   links: { flexDirection: 'row', justifyContent: 'center', gap: space.xl },
   link: { minHeight: 32, justifyContent: 'center' },
